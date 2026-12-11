@@ -1,24 +1,30 @@
-// The New document panel: a title and an optional folder.
+// The New document panel: a title, an optional folder and an optional type.
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
+import { Select } from '../../custom-ui/io/select.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
+import { typeOptions } from '../workspace/document-types.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 
 /**
  * Creates a campaign document.
  *
- * @param {{ title: string, folder?: string }} input
- * @returns {Promise<{ path: string, label: string }>}
+ * @param {{ title: string, folder?: string, type?: string }} input
+ * @returns {Promise<{ path: string, label: string, type: string|null, aliases: string[] }>}
  */
-export async function createCampaignDocument({ title, folder = '' }) {
+export async function createCampaignDocument({
+  title,
+  folder = '',
+  type = '',
+}) {
   const res = await fetch('/api/campaign/documents', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, folder }),
+    body: JSON.stringify(type ? { title, folder, type } : { title, folder }),
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body.error ?? res.statusText)
@@ -27,10 +33,7 @@ export async function createCampaignDocument({ title, folder = '' }) {
 
 /** Adds a document to the file browser list, keeping it sorted by label. */
 export function addDocument(state, doc) {
-  const rest = state.documents.value.filter((d) => d.path !== doc.path)
-  state.documents.value = [...rest, doc].sort((a, b) =>
-    a.label.localeCompare(b.label),
-  )
+  state.upsertDocument(doc)
 }
 
 function formClass(theme) {
@@ -45,15 +48,17 @@ function formClass(theme) {
 /**
  * Panel content. Creating the document opens it in the document column.
  *
- * @param {{ state?: object, close: () => void, folder?: string }} props
+ * @param {{ state?: object, close: () => void, folder?: string, type?: string }} props
  */
 export function NewDocumentPanel({
   state = workspace,
   close,
   folder: start = '',
+  type: startType = '',
 }) {
   const [title, setTitle] = useState('')
   const [folder, setFolder] = useState(start)
+  const [type, setType] = useState(startType)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -66,6 +71,7 @@ export function NewDocumentPanel({
       const doc = await createCampaignDocument({
         title: title.trim(),
         folder: folder.trim(),
+        type,
       })
       addDocument(state, doc)
       state.openColumn(
@@ -97,6 +103,14 @@ export function NewDocumentPanel({
         placeholder="npcs"
         value=${folder}
         onInput=${(e) => setFolder(e.target.value)}
+      />
+      <${Select}
+        label="Type (optional)"
+        id="new-document-type"
+        widthScale="full"
+        options=${typeOptions(startType || null)}
+        value=${type}
+        onChange=${(e) => setType(e.target.value)}
       />
       ${error && html`<${Caption} role="alert">${error}<//>`}
       <div>

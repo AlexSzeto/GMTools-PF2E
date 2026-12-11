@@ -36,6 +36,7 @@ export function countWords(text) {
 export function createWorkspaceState({ now = () => new Date() } = {}) {
   const campaign = createStore(null)
   const documents = createStore([])
+  const favorites = createStore([])
   const columns = createStore([])
   const notifications = createStore([])
   const wordCount = createStore(0)
@@ -157,6 +158,19 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     }
   }
 
+  /**
+   * Adds a document to the list or replaces its entry, keeping the list
+   * sorted by label. Only `path`, `label`, `type` and `aliases` are kept.
+   *
+   * @param {{ path: string, label: string, type?: string|null, aliases?: string[] }} doc
+   */
+  function upsertDocument({ path, label, type = null, aliases = [] }) {
+    const rest = documents.value.filter((d) => d.path !== path)
+    documents.value = [...rest, { path, label, type, aliases }].sort((a, b) =>
+      a.label.localeCompare(b.label),
+    )
+  }
+
   /** The label of a campaign document, else its column title, else its path. */
   function documentTitle(path) {
     return (
@@ -169,6 +183,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   return {
     campaign,
     documents,
+    favorites,
     columns,
     notifications,
     wordCount,
@@ -184,6 +199,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     latestNotification,
     registerMenuEntry,
     documentTitle,
+    upsertDocument,
   }
 }
 

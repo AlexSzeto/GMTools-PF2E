@@ -5,6 +5,8 @@ import { registerShortcut } from '../workspace/shortcuts.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { registerHelper } from './helper-registry.mjs'
 import { ImageHelperPanel } from './image-helper-panel.mjs'
+import { LinkHelperPanel } from './link-helper-panel.mjs'
+import { NameLinkingPanel } from './name-linking-panel.mjs'
 import { NAME_KINDS, NameHelperPanel } from './name-helper-panel.mjs'
 
 /**
@@ -43,6 +45,25 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     component: ImageHelperPanel,
   })
 
+  registry.registerPanel({
+    id: 'link-helper',
+    title: 'Link to document',
+    kind: 'floating',
+    icon: 'link',
+    position: 'center',
+    component: LinkHelperPanel,
+  })
+
+  registry.registerPanel({
+    id: 'name-linking',
+    title: 'Link known names',
+    kind: 'floating',
+    icon: 'link',
+    position: 'center',
+    component: (props) =>
+      html`<${NameLinkingPanel} state=${state} ...${props} />`,
+  })
+
   for (const kind of NAME_KINDS) {
     registerHelper({
       id: `name-${kind.id}`,
@@ -62,6 +83,22 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     icon: 'image',
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('image-helper', { target: editor }),
+  })
+
+  registerHelper({
+    id: 'link-document',
+    label: 'Link to document…',
+    icon: 'link',
+    run: ({ editor, registry: panelRegistry = registry }) =>
+      panelRegistry.openPanel('link-helper', { target: editor }),
+  })
+
+  registerHelper({
+    id: 'link-names',
+    label: 'Link known names…',
+    icon: 'link',
+    run: ({ editor, registry: panelRegistry = registry }) =>
+      panelRegistry.openPanel('name-linking', { target: editor }),
   })
 
   registerShortcut({

@@ -2,6 +2,41 @@
 
 Campaign documents are the markdown files under the campaign's `docs/` folder. The client code lives in `public/js/app-ui/documents/`; `index.mjs` registers the `document` column view and, through `documentsFor({ state, registry })`, the document panels, the editing shortcuts and a save on page unload.
 
+## Front matter
+
+A document may open with a front matter block between two `---` lines. Two fields are read:
+
+- `type`: what the document is about, such as `character`, `location`, `faction`, `session`, `world` or `item`. It is case-insensitive and groups the document in the file browser.
+- `aliases`: other names for the subject, as a single value or a list. Link suggestions use them.
+
+```markdown
+---
+type: character
+aliases: [Iga the Ferrywoman, Old Iga]
+---
+
+# Iga
+```
+
+Other fields are kept as written. The formatted view does not show the block. `public/js/shared/front-matter.mjs` reads it (`parseFrontMatter`) and changes one field while leaving the rest of the file as it was (`setFrontMatterField`); the server and the client share it.
+
+The document toolbar has:
+
+- **Type picker:** No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document.
+- **Star:** adds the document to Favorites or removes it.
+
+Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
+
+## Previews
+
+The **Preview** action on a document link opens a floating panel (`preview-panel.mjs`, one per document). `previewOf(text)` picks what it shows:
+
+- The type, and the type's key fields that the front matter has: character (role, ancestry, faction, location), location (region, ruler), faction (leader, base), session (date), item (owner, level). A list shows comma-separated.
+- The first campaign image.
+- The first paragraph that is not a heading, an image alone or a fenced block.
+
+**Open beside** opens the document and closes the preview. The key fields live in `DOCUMENT_TYPES` in `workspace/document-types.mjs`.
+
 ## Snippets
 
 A **snippet** is a block of a document between blank lines (`snippets.mjs`). A fenced code block (` ``` ` or `~~~`) is one snippet even with blank lines inside, because campaign docs use fences for read-aloud text. YAML front matter is never a snippet.
@@ -21,6 +56,7 @@ Replacing a snippet splices it by offset, so the rest of the file stays byte-ide
 
 - Headings 1 to 3 use the page-scale `H1`/`H2`/`H3`.
 - A relative image path is a campaign image: `portrait-iga.jpg`, `./maps/keep.png` and `../images/keep.png` resolve to `/campaign-media/...` (the campaign `images/` folder) and render inline. Clicking one opens the floating **Image** panel. External images stay links, so opening a document never contacts another host.
+- A link to a `.md` file is a document link (`resolveDocumentLink(href, fromPath)` in `document-links.mjs`). It is relative to the linking document, or to `docs/` when it starts with `/`; a `#heading` is ignored. A document link is a workspace link: a click opens the document beside, or flashes its column if it is open, and a right-click lists its actions. A link to a document that does not exist is struck through, with the missing path as its tooltip. Other links open in a new browser tab.
 
 ## Editing
 
@@ -39,4 +75,4 @@ The document view has two ways to edit:
 
 ## New documents
 
-The **New document** menu panel (`new-document-panel.mjs`) takes a title and an optional folder under `docs/`. It calls `POST /api/campaign/documents`, adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label) and opens it in the document column. A name that already exists shows the server's error in the panel.
+The **New document** menu panel (`new-document-panel.mjs`) takes a title, an optional folder under `docs/` and an optional type. It calls `POST /api/campaign/documents`, adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label, in its type's group) and opens it in the document column. A name that already exists shows the server's error in the panel.

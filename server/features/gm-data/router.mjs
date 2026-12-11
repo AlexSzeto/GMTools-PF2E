@@ -27,5 +27,18 @@ export function createGmDataRouter({ service }) {
     }
   })
 
+  router.get('/api/gm-data/favorites', (req, res) => {
+    res.json(service.getFavorites())
+  })
+
+  router.put('/api/gm-data/favorites', (req, res) => {
+    try {
+      res.json(service.setFavorites(req.body))
+    } catch (error) {
+      if (!(error instanceof GmDataValidationError)) throw error
+      res.status(400).json({ error: error.message })
+    }
+  })
+
   return router
 }

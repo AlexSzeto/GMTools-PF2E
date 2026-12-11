@@ -81,6 +81,15 @@
           }
         }
       }
+    },
+    "favorites": {
+      "type": "array",
+      "default": [],
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   }
 }

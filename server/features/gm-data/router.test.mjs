@@ -75,4 +75,34 @@ describe('gm-data router', () => {
       .send({ columns: [], panels: [], extra: true })
     expect(res.status).toBe(400)
   })
+
+  test('favorites start empty', async () => {
+    const res = await request(app).get('/api/gm-data/favorites')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual([])
+  })
+
+  test('favorites round-trip and land in the GM data file', async () => {
+    const favorites = ['npcs/iga.md', 'overview.md']
+    const put = await request(app).put('/api/gm-data/favorites').send(favorites)
+    expect(put.status).toBe(200)
+    expect(put.body).toEqual(favorites)
+    const res = await request(app).get('/api/gm-data/favorites')
+    expect(res.body).toEqual(favorites)
+    const stored = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+    expect(stored.favorites).toEqual(favorites)
+  })
+
+  test.each([
+    ['an object', { path: 'a.md' }],
+    ['a list with a number', ['a.md', 3]],
+    ['a list with an empty path', ['']],
+    ['a list with duplicates', ['a.md', 'a.md']],
+  ])('favorites reject %s with 400', async (_, value) => {
+    const res = await request(app).put('/api/gm-data/favorites').send(value)
+    expect(res.status).toBe(400)
+    expect(res.body.error).toMatch(/Invalid favorites/)
+    const after = await request(app).get('/api/gm-data/favorites')
+    expect(after.body).toEqual([])
+  })
 })
