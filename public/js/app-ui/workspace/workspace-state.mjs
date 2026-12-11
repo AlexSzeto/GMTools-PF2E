@@ -157,9 +157,13 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     }
   }
 
-  /** The label of a campaign document, or its path when unknown. */
+  /** The label of a campaign document, else its column title, else its path. */
   function documentTitle(path) {
-    return documents.value.find((doc) => doc.path === path)?.label ?? path
+    return (
+      documents.value.find((doc) => doc.path === path)?.label ??
+      columns.value.find((column) => column.target.path === path)?.title ??
+      path
+    )
   }
 
   return {

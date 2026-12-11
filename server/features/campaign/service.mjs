@@ -83,6 +83,21 @@ export function resolveInside(base, relativePath) {
 }
 
 /**
+ * A file-name slug: lowercase letters and digits joined by `-`.
+ *
+ * @param {string} title
+ * @returns {string}
+ */
+export function slugify(title) {
+  return String(title ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/**
  * @param {{ campaignsRoot: string, getCampaignId: () => string }} deps
  *   campaignsRoot is absolute; getCampaignId reads GM data on each call so a
  *   hand edit takes effect without a restart.
@@ -195,6 +210,43 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
    * @param {string} mediaPath - Relative to images/
    */
   /**
+   * Overwrite an existing document.
+   *
+   * @param {string} docPath
+   * @param {string} text
+   */
+  function writeDocument(docPath, text) {
+    if (typeof text !== 'string') {
+      throw new CampaignPathError('Document text must be a string')
+    }
+    fs.writeFileSync(documentFile(docPath), text, 'utf8')
+  }
+
+  /**
+   * Create `docs/<folder>/<slug>.md` holding `# <title>`.
+   *
+   * @param {{ title: string, folder?: string }} options
+   * @returns {{ path: string, label: string }}
+   */
+  function createDocument({ title, folder = '' } = {}) {
+    const cleanTitle = String(title ?? '').trim()
+    const slug = slugify(cleanTitle)
+    if (!slug) throw new CampaignPathError('A new document needs a title')
+    const cleanFolder = String(folder ?? '')
+      .trim()
+      .replace(/\\/g, '/')
+      .replace(/^\/+|\/+$/g, '')
+    const docPath = cleanFolder ? `${cleanFolder}/${slug}.md` : `${slug}.md`
+    const file = resolveInside(folderFor('docs'), docPath)
+    if (fs.existsSync(file)) {
+      throw new CampaignPathError(`${docPath} already exists`, 409)
+    }
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, `# ${cleanTitle}\n`, 'utf8')
+    return { path: docPath, label: cleanTitle }
+  }
+
+  /**
    * Path, label, size in bytes and last modified time of one document.
    *
    * @param {string} docPath
@@ -236,6 +288,8 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
     listDocuments,
     documentFile,
     readDocument,
+    writeDocument,
+    createDocument,
     documentInfo,
     getLocation,
     mediaFile,

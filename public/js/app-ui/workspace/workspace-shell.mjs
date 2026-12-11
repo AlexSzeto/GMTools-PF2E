@@ -31,17 +31,24 @@ const Grid = styled('div')`
 `
 
 /**
- * A separate workspace (state, panel registry and link model wired together,
- * with the built-ins registered). The app uses the shared module instances;
- * tests use this.
+ * A separate workspace (state, panel registry, link model and session store
+ * wired together, with the built-ins registered). The app uses the shared
+ * module instances; tests use this.
  *
- * @param {{ now?: () => Date, builtins?: boolean }} [options]
+ * @param {{ now?: () => Date, builtins?: boolean, extensions?: Function[] }} [options]
+ *   `extensions` are registration functions (like `builtinsFor`) called with
+ *   `{ state, registry, links }`
  */
-export function createWorkspace({ now, builtins = true } = {}) {
+export function createWorkspace({
+  now,
+  builtins = true,
+  extensions = [],
+} = {}) {
   const state = createWorkspaceState({ now })
   const registry = createPanelRegistry({ state })
   const links = createLinkActions({ state, registry })
   if (builtins) builtinsFor({ state, registry, links })
+  for (const extend of extensions) extend({ state, registry, links })
   const session = createSessionStore({ state, registry, links })
   return { state, registry, links, session }
 }
@@ -80,7 +87,7 @@ export function WorkspaceShell({
     <${Grid}>
       <${TopMenu} state=${state} />
       <${FileBrowser} state=${state} links=${links} />
-      <${Columns} state=${state} />
+      <${Columns} state=${state} registry=${registry} links=${links} />
       <${FullPanelHost} registry=${registry} />
       <${Footer} state=${state}><${PanelTray} registry=${registry} /><//>
       <${FloatingPanelHost} registry=${registry} />

@@ -11,7 +11,7 @@ const views = new Map()
 
 /**
  * Sets the component that renders columns of `kind`. It receives
- * `{ column, state }`.
+ * `{ column, state, registry, links }`.
  */
 export function registerColumnView(kind, component) {
   views.set(kind, component)
