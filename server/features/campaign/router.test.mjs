@@ -246,4 +246,47 @@ describe('campaign router', () => {
       { path: 'portrait-iga.jpg', name: 'portrait-iga' },
     ])
   })
+
+  describe('document search', () => {
+    beforeEach(() => {
+      const docs = service.folderFor('docs')
+      fs.writeFileSync(
+        path.join(docs, 'ferry.md'),
+        '# The Ferry\n\nOld Iga runs the **ferry** across the Ash river every dawn.\n',
+      )
+      fs.writeFileSync(
+        path.join(docs, 'keeper.md'),
+        '---\naliases: [Iga the Ferrywoman]\n---\n# Keeper\n\nA title.\n',
+      )
+    })
+
+    test('ranks label matches, then aliases, then text, with excerpts', async () => {
+      const res = await request(app)
+        .get('/api/campaign/documents/search')
+        .query({ q: 'iga' })
+      expect(res.status).toBe(200)
+      expect(res.body.map((d) => [d.path, d.match])).toEqual([
+        ['npcs/iga.md', 'label'],
+        ['keeper.md', 'alias'],
+        ['ferry.md', 'text'],
+      ])
+      expect(res.body[2]).toMatchObject({
+        label: 'The Ferry',
+        type: null,
+        excerpt: 'Old Iga runs the ferry across the Ash river every dawn.',
+      })
+    })
+
+    test('every word must match, in any order and case', async () => {
+      const res = await request(app)
+        .get('/api/campaign/documents/search')
+        .query({ q: 'DAWN ferry' })
+      expect(res.body.map((d) => d.path)).toEqual(['ferry.md'])
+    })
+
+    test('an empty query finds nothing', async () => {
+      const res = await request(app).get('/api/campaign/documents/search')
+      expect(res.body).toEqual([])
+    })
+  })
 })

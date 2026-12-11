@@ -80,6 +80,7 @@ describe('name helper', () => {
       'Faction name…',
       'Item name…',
       'Insert image…',
+      'Link to document…',
     ]
     expect(items).toHaveLength(labels.length)
     items.forEach((item, i) =>

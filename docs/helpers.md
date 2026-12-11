@@ -24,6 +24,7 @@ Every `MarkdownEditor` registers itself as an editor target with an id (`editor-
 | `releaseEditor(id, reason)`  | Ends that hold                                                                           |
 | `focusEditor(id, position?)` | Puts focus back in the editor                                                            |
 | `hasEditor(id)`              | Whether the editor is still open                                                         |
+| `editorPath(id)`             | The path of the document the editor edits, for helpers that write relative links         |
 
 A snippet editor normally finishes when it loses focus. While the helper list or a helper's panel is open the editor is held, so it stays open and gets the inserted text. Closing the list without a choice gives focus back to the editor.
 
@@ -40,3 +41,7 @@ The **Name generator** in the top menu is the same panel with no editor, so it o
 ## Insert image
 
 **Insert image…** opens a floating panel with every image in the campaign's `images/` folder (`GET /api/campaign/images`), as thumbnails with a filter box. Choosing one inserts `![Title](path)` at the cursor, where the title comes from the file name (`portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`.
+
+## Link to document
+
+**Link to document…** opens a floating panel with a search box. Typing searches the campaign (`GET /api/campaign/documents/search?q=`): every word must appear in the label, an alias or the text, and label matches come first, then aliases, then text. Each result shows its label, type and a short excerpt; the document being edited is left out. Choosing one inserts `[Label](path)` at the cursor, relative to the edited document (`relativeDocumentLink` in `documents/document-links.mjs`), so the link opens beside in the formatted view.

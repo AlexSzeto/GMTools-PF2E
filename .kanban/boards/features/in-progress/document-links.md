@@ -40,7 +40,7 @@ Links between documents work like the rest of the workspace: left-clicking a doc
 
 ### Phase 3 — Relationship search
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `GET /api/campaign/documents/search?q=` returns documents whose label, aliases or text contain the words, with a short excerpt around the first match, best matches (label, then aliases, then text) first
   - `Link to document…` writing helper: a floating panel with a search box and results (label, type, excerpt); choosing one inserts `[Label](relative/path.md)` at the cursor, relative to the document being edited
   - Tests: search ranking and excerpts, insert writes a relative link that opens beside

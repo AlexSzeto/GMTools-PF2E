@@ -98,6 +98,37 @@ export function documentMeta(text) {
 }
 
 /**
+ * A short excerpt of a document body around the first of `words` it holds,
+ * or its first prose when none is found. Headings marks, emphasis marks and
+ * line breaks are flattened.
+ *
+ * @param {string} body - Markdown without front matter
+ * @param {string[]} words - Lower-case search words
+ * @param {number} [size] - About how many characters to keep
+ * @returns {string}
+ */
+export function documentExcerpt(body, words = [], size = 120) {
+  const flat = body
+    .replace(/^#+\s+.*$/gm, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!flat) return ''
+  const lower = flat.toLowerCase()
+  const at = words
+    .map((word) => lower.indexOf(word))
+    .filter((index) => index !== -1)
+    .sort((a, b) => a - b)[0]
+  const start = at === undefined ? 0 : Math.max(0, at - Math.floor(size / 3))
+  const end = Math.min(flat.length, start + size)
+  return `${start > 0 ? '…' : ''}${flat.slice(start, end).trim()}${
+    end < flat.length ? '…' : ''
+  }`
+}
+
+/**
  * Resolve `relativePath` inside `base`, refusing anything that escapes it.
  * @param {string} base - Absolute folder
  * @param {string} relativePath - Path from the request
@@ -194,7 +225,7 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
    * Every markdown document under docs/, recursively.
    * @returns {Array<{ path: string, label: string }>} paths use forward slashes, relative to docs/
    */
-  function listDocuments() {
+  function readAllDocuments() {
     const docsDir = folderFor('docs')
     if (!fs.existsSync(docsDir)) return []
     const results = []
@@ -209,15 +240,60 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
             .join('/')
           const text = fs.readFileSync(full, 'utf8')
           results.push({
-            path: relative,
-            label: documentLabel(entry.name, text),
-            ...documentMeta(text),
+            doc: {
+              path: relative,
+              label: documentLabel(entry.name, text),
+              ...documentMeta(text),
+            },
+            text,
           })
         }
       }
     }
     walk(docsDir)
-    return results.sort((a, b) => a.label.localeCompare(b.label))
+    return results.sort((a, b) => a.doc.label.localeCompare(b.doc.label))
+  }
+
+  function listDocuments() {
+    return readAllDocuments().map(({ doc }) => doc)
+  }
+
+  /**
+   * Documents whose label, aliases or text contain every word of `query`,
+   * ignoring case: label matches first, then alias matches, then text
+   * matches, each by label.
+   *
+   * @param {string} query
+   * @param {{ limit?: number }} [options]
+   * @returns {{ path: string, label: string, type: string|null, aliases: string[], match: 'label'|'alias'|'text', excerpt: string }[]}
+   */
+  function searchDocuments(query, { limit = 20 } = {}) {
+    const words = String(query ?? '')
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (words.length === 0) return []
+    const all = (haystack) => {
+      const lower = haystack.toLowerCase()
+      return words.every((word) => lower.includes(word))
+    }
+    const rank = { label: 0, alias: 1, text: 2 }
+    const found = []
+    for (const { doc, text } of readAllDocuments()) {
+      const body = parseFrontMatter(text).body
+      let match = null
+      if (all(doc.label)) match = 'label'
+      else if (doc.aliases.some(all)) match = 'alias'
+      else if (all(body)) match = 'text'
+      if (!match) continue
+      found.push({ ...doc, match, excerpt: documentExcerpt(body, words) })
+    }
+    return found
+      .sort(
+        (a, b) =>
+          rank[a.match] - rank[b.match] || a.label.localeCompare(b.label),
+      )
+      .slice(0, limit)
   }
 
   /**
@@ -357,6 +433,7 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
     ensureFolder,
     getInfo,
     listDocuments,
+    searchDocuments,
     documentFile,
     readDocument,
     writeDocument,

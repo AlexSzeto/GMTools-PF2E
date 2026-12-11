@@ -130,6 +130,7 @@ export function FormattedDocument({
             onFinish=${finish}
             state=${state}
             registry=${registry}
+            path=${path}
             autoFocus
             aria-label="Snippet markdown"
           />
@@ -200,6 +201,7 @@ export function DocumentView({ column, state, registry, links }) {
             onFinish=${() => setWhole(false)}
             state=${state}
             registry=${registry}
+            path=${path}
             whole
             autoFocus
             aria-label="Document markdown"

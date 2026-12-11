@@ -38,6 +38,10 @@ export function createCampaignRouter({ service }) {
     res.json(service.listDocuments())
   })
 
+  router.get('/api/campaign/documents/search', (req, res) => {
+    res.json(service.searchDocuments(String(req.query.q ?? '')))
+  })
+
   router.get('/api/campaign/documents/content', (req, res) => {
     withPathErrors(res, () => {
       res.type('text/markdown').send(service.readDocument(req.query.path))
