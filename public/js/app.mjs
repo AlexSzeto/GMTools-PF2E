@@ -6,11 +6,13 @@ import { Page } from './custom-ui/layout/page.mjs'
 import { TooltipProvider } from './custom-ui/overlays/tooltip.mjs'
 import { currentTheme } from './custom-ui/theme.mjs'
 import { documentsFor } from './app-ui/documents/index.mjs'
+import { helpersFor } from './app-ui/helpers/index.mjs'
 import { builtinsFor } from './app-ui/workspace/builtins.mjs'
 import { WorkspaceShell } from './app-ui/workspace/workspace-shell.mjs'
 
 builtinsFor()
 documentsFor()
+helpersFor()
 
 /**
  * Root application component.

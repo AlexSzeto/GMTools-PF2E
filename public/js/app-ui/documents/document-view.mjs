@@ -57,9 +57,9 @@ export function Snippet({ snippet, index, renderers, ...rest }) {
  * Formatted snippets of a document. With `onChange`, double-clicking a
  * snippet edits it in place; Escape or leaving the textarea finishes.
  *
- * @param {{ text: string, registry?: object, onChange?: (text: string) => void }} props
+ * @param {{ text: string, state?: object, registry?: object, onChange?: (text: string) => void }} props
  */
-export function FormattedDocument({ text, registry, onChange }) {
+export function FormattedDocument({ text, state, registry, onChange }) {
   // While a snippet is edited, the rest of the document is shown as it was
   // when editing began, and each keystroke splices the draft into that text.
   const [editing, setEditing] = useState(null)
@@ -104,6 +104,8 @@ export function FormattedDocument({ text, registry, onChange }) {
             value=${editing.draft}
             onInput=${input}
             onFinish=${finish}
+            state=${state}
+            registry=${registry}
             autoFocus
             aria-label="Snippet markdown"
           />
@@ -142,12 +144,15 @@ export function DocumentView({ column, state, registry }) {
             value=${text}
             onInput=${update}
             onFinish=${() => setWhole(false)}
+            state=${state}
+            registry=${registry}
             whole
             autoFocus
             aria-label="Document markdown"
           />`
         : html`<${FormattedDocument}
             text=${text}
+            state=${state}
             registry=${registry}
             onChange=${update}
           />`

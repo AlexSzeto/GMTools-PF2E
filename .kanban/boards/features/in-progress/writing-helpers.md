@@ -2,16 +2,16 @@
 version: 1
 id: 'writing-helpers'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T20:09:36Z'
-modified: '2026-12-11T20:09:36Z'
+modified: '2026-12-11T20:12:46.204Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'a1'
+order: 'a0VV'
 metadata:
   feature: 'text-generation-helpers'
 ---
@@ -26,7 +26,7 @@ While editing a document, the GM presses Ctrl+Space or right-clicks in the edito
 
 ### Phase 1 — Helper framework
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/helpers/helper-registry.mjs`: `registerHelper({ id, label, icon, run })`, `getHelpers()`; `run({ editor, state, registry })`
   - Editor targets: each `MarkdownEditor` registers an insert target with a stable id; `insertAt(textarea, text)` replaces the selection, moves the cursor after the text and reports the new value through the editor's `onInput`
   - Ctrl+Space in an editor opens the helper menu at the editor's caret line; a right-click in an editor opens the same list as a context menu
