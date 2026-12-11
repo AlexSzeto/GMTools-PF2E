@@ -36,3 +36,7 @@ One helper per kind of name: **Person name…**, **Place name…**, **Tavern nam
 3. Each result shows the name, its meaning and a short description. **Insert** puts the name at the editor's cursor and closes the panel; the copy button puts it on the clipboard.
 
 The **Name generator** in the top menu is the same panel with no editor, so it only copies, like the old name generator page. Server errors, such as Ollama not running, show in the panel.
+
+## Insert image
+
+**Insert image…** opens a floating panel with every image in the campaign's `images/` folder (`GET /api/campaign/images`), as thumbnails with a filter box. Choosing one inserts `![Title](path)` at the cursor, where the title comes from the file name (`portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`.

@@ -4,6 +4,7 @@ import { panels } from '../workspace/panel-registry.mjs'
 import { registerShortcut } from '../workspace/shortcuts.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { registerHelper } from './helper-registry.mjs'
+import { ImageHelperPanel } from './image-helper-panel.mjs'
 import { NAME_KINDS, NameHelperPanel } from './name-helper-panel.mjs'
 
 /**
@@ -33,6 +34,15 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     component: NamePanel,
   })
 
+  registry.registerPanel({
+    id: 'image-helper',
+    title: 'Insert image',
+    kind: 'floating',
+    icon: 'image',
+    position: 'center',
+    component: ImageHelperPanel,
+  })
+
   for (const kind of NAME_KINDS) {
     registerHelper({
       id: `name-${kind.id}`,
@@ -45,6 +55,14 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
         }),
     })
   }
+
+  registerHelper({
+    id: 'insert-image',
+    label: 'Insert image…',
+    icon: 'image',
+    run: ({ editor, registry: panelRegistry = registry }) =>
+      panelRegistry.openPanel('image-helper', { target: editor }),
+  })
 
   registerShortcut({
     id: 'helpers',

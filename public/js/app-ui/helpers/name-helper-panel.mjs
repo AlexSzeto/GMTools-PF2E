@@ -216,39 +216,39 @@ export function NameHelperPanel({
         names.length > 0 &&
         html`<ul class=${resultsClass(theme)} aria-label="Names">
           ${names.map(
-          (n) =>
-            html`<li key=${n.name}>
-              <span
-                ><strong>${n.name}</strong>${
-              n.meaning && html` <span class="meaning">${n.meaning}</span>`
-            }</span
-              >
-              <span class="actions">
+            (n) =>
+              html`<li key=${n.name}>
+                <span
+                  ><strong>${n.name}</strong>${
+                  n.meaning && html` <span class="meaning">${n.meaning}</span>`
+                }</span
+                >
+                <span class="actions">
+                  ${
+                  canInsert &&
+                  html`<${Button}
+                    size="small"
+                    icon="plus"
+                    color="primary"
+                    aria-label=${`Insert ${n.name}`}
+                    onClick=${() => insert(n.name)}
+                    >Insert<//
+                  >`
+                }
+                  <${Button}
+                    size="small"
+                    icon="copy"
+                    color="secondary"
+                    aria-label=${`Copy ${n.name}`}
+                    onClick=${() => copy(n.name)}
+                  />
+                </span>
                 ${
-                canInsert &&
-                html`<${Button}
-                  size="small"
-                  icon="plus"
-                  color="primary"
-                  aria-label=${`Insert ${n.name}`}
-                  onClick=${() => insert(n.name)}
-                  >Insert<//
-                >`
+                n.description &&
+                html`<span class="description">${n.description}</span>`
               }
-                <${Button}
-                  size="small"
-                  icon="copy"
-                  color="secondary"
-                  aria-label=${`Copy ${n.name}`}
-                  onClick=${() => copy(n.name)}
-                />
-              </span>
-              ${
-              n.description &&
-              html`<span class="description">${n.description}</span>`
-            }
-            </li>`,
-        )}
+              </li>`,
+          )}
         </ul>`
       }
     </form>

@@ -73,12 +73,17 @@ describe('name helper', () => {
     fireEvent.contextMenu(view.getByLabelText('Snippet markdown'))
     const items = await view.findAllByRole('menuitem')
     // Each item's text ends with its label (the icon's ligature comes first).
-    const labels = ['Person', 'Place', 'Tavern', 'Faction', 'Item']
+    const labels = [
+      'Person name…',
+      'Place name…',
+      'Tavern name…',
+      'Faction name…',
+      'Item name…',
+      'Insert image…',
+    ]
     expect(items).toHaveLength(labels.length)
     items.forEach((item, i) =>
-      expect(item.textContent.trim()).toMatch(
-        new RegExp(`${labels[i]} name…$`),
-      ),
+      expect(item.textContent.trim().endsWith(labels[i])).toBe(true),
     )
   })
 

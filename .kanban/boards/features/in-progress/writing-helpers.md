@@ -44,6 +44,6 @@ While editing a document, the GM presses Ctrl+Space or right-clicks in the edito
 
 ### Phase 3 — Insert image
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `Insert image…` helper: a floating panel listing campaign images with a filter box and thumbnails; choosing one inserts `![Name](path)` at the cursor
   - Tests: filter, insert writes a relative path that the formatted view renders
