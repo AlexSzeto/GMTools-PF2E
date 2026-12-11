@@ -22,8 +22,8 @@ Campaign documents open fully formatted in the document column. The GM can edit 
 
 ## Stories
 
+- [x] `formatted-document-view.md` — Formatted Document View
 - [ ] `document-editing.md` — Document Editing
-- [ ] `formatted-document-view.md` — Formatted Document View
 
 ## Tickets
 

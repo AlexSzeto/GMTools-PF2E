@@ -2,16 +2,16 @@
 version: 1
 id: 'formatted-document-view'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T20:00:23Z'
-modified: '2026-12-11T20:00:23.367Z'
-completedAt: null
+modified: '2026-12-11T20:02:35.260Z'
+completedAt: '2026-12-11T20:02:35Z'
 labels: ['story']
 attachments: []
-order: 'a0V'
+order: 'a0'
 metadata:
   feature: 'markdown-documents'
 ---
