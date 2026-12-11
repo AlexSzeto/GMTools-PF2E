@@ -24,7 +24,7 @@ Opening GMTools shows the confirmed layout for the campaign named in GM data: a 
 
 - [x] `campaign-workspace-layout.md` — Campaign Workspace Layout
 - [x] `floating-and-full-panels.md` — Floating and Full-Sized Panels
-- [ ] `session-restore.md` — Session Restore
+- [x] `session-restore.md` — Session Restore
 
 ## Tickets
 

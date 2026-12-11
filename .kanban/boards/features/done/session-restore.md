@@ -2,16 +2,16 @@
 version: 1
 id: 'session-restore'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'medium'
 assignee: null
 dueDate: null
 created: '2026-12-11T19:44:18Z'
-modified: '2026-12-11T19:56:49.295Z'
-completedAt: null
+modified: '2026-12-11T19:58:31.362Z'
+completedAt: '2026-12-11T19:58:31Z'
 labels: ['story']
 attachments: []
-order: 'a0V'
+order: 'a0VV'
 metadata:
   feature: 'workspace-shell'
 ---
