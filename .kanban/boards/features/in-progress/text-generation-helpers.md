@@ -23,7 +23,7 @@ While writing a document, the GM calls up a helper with a shortcut key combo or 
 ## Stories
 
 - [x] `name-generation-service.md` — Name Generation Service
-- [ ] `writing-helpers.md` — Writing Helpers
+- [x] `writing-helpers.md` — Writing Helpers
 
 ## Tickets
 

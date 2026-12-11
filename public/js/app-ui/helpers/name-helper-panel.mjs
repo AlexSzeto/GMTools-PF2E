@@ -220,21 +220,22 @@ export function NameHelperPanel({
               html`<li key=${n.name}>
                 <span
                   ><strong>${n.name}</strong>${
-                  n.meaning && html` <span class="meaning">${n.meaning}</span>`
-                }</span
+                    n.meaning &&
+                    html` <span class="meaning">${n.meaning}</span>`
+                  }</span
                 >
                 <span class="actions">
                   ${
-                  canInsert &&
-                  html`<${Button}
-                    size="small"
-                    icon="plus"
-                    color="primary"
-                    aria-label=${`Insert ${n.name}`}
-                    onClick=${() => insert(n.name)}
-                    >Insert<//
-                  >`
-                }
+                    canInsert &&
+                    html`<${Button}
+                      size="small"
+                      icon="plus"
+                      color="primary"
+                      aria-label=${`Insert ${n.name}`}
+                      onClick=${() => insert(n.name)}
+                      >Insert<//
+                    >`
+                  }
                   <${Button}
                     size="small"
                     icon="copy"
@@ -244,9 +245,9 @@ export function NameHelperPanel({
                   />
                 </span>
                 ${
-                n.description &&
-                html`<span class="description">${n.description}</span>`
-              }
+                  n.description &&
+                  html`<span class="description">${n.description}</span>`
+                }
               </li>`,
           )}
         </ul>`

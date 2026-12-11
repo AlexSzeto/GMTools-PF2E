@@ -2,16 +2,16 @@
 version: 1
 id: 'writing-helpers'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T20:09:36Z'
-modified: '2026-12-11T20:12:46.204Z'
-completedAt: null
+modified: '2026-12-11T20:17:13.806Z'
+completedAt: '2026-12-11T20:17:13Z'
 labels: ['story']
 attachments: []
-order: 'a0VV'
+order: 'a0V'
 metadata:
   feature: 'text-generation-helpers'
 ---

@@ -167,22 +167,22 @@ export function ImageHelperPanel({ target, close }) {
         shown.length > 0 &&
         html`<ul class=${gridClass(theme)} aria-label="Images">
           ${shown.map(
-          (image) =>
-            html`<li key=${image.path}>
-              <button
-                type="button"
-                title=${image.path}
-                onClick=${() => choose(image)}
-              >
-                <img
-                  src=${campaignImageSrc(image.path)}
-                  alt=""
-                  loading="lazy"
-                />
-                ${imageTitle(image.name)}
-              </button>
-            </li>`,
-        )}
+            (image) =>
+              html`<li key=${image.path}>
+                <button
+                  type="button"
+                  title=${image.path}
+                  onClick=${() => choose(image)}
+                >
+                  <img
+                    src=${campaignImageSrc(image.path)}
+                    alt=""
+                    loading="lazy"
+                  />
+                  ${imageTitle(image.name)}
+                </button>
+              </li>`,
+          )}
         </ul>`
       }
     </div>
