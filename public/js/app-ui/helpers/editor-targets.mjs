@@ -88,6 +88,23 @@ export function insertIntoEditor(id, text) {
   return true
 }
 
+/** The editor's current text, or null when it is gone. */
+export function editorText(id) {
+  return targets.get(id)?.textarea()?.value ?? null
+}
+
+/**
+ * Replaces the editor's whole text through its input handler.
+ *
+ * @returns {boolean} False when the editor is gone
+ */
+export function replaceEditorText(id, text) {
+  const target = targets.get(id)
+  if (!target?.textarea()) return false
+  target.input(text)
+  return true
+}
+
 /**
  * After a helper closes without inserting: give focus back to the editor if
  * nothing else took it, or finish a snippet editor if the GM moved on.

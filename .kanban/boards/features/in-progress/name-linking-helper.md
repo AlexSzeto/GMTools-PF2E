@@ -2,16 +2,16 @@
 version: 1
 id: 'name-linking-helper'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T20:18:30Z'
-modified: '2026-12-11T20:18:30Z'
+modified: '2026-12-11T20:29:21.202Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'a2'
+order: 'a0V'
 metadata:
   feature: 'document-types-and-links'
 ---
@@ -26,7 +26,7 @@ The GM asks for link suggestions while editing, and the helper finds names of kn
 
 ### Phase 1 — Find and apply link suggestions
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `findLinkSuggestions(text, documents, fromPath)`: whole-word, case-sensitive matches of each typed document's label and aliases outside existing links, code, headings' link syntax and front matter; longer names win over names inside them; skips the document's own names; one suggestion per name with every position it occurs at
   - `applyLinkSuggestion(text, suggestion, occurrence)`: wraps that occurrence in a markdown link relative to the edited document
   - `Link known names…` writing helper: a floating panel listing suggestions (name, target, the line it is on), with Link (first unlinked occurrence), Link all, and Skip; it works on the editor it came from and updates as links are added

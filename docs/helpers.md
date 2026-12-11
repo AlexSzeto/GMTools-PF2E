@@ -45,3 +45,14 @@ The **Name generator** in the top menu is the same panel with no editor, so it o
 ## Link to document
 
 **Link to document…** opens a floating panel with a search box. Typing searches the campaign (`GET /api/campaign/documents/search?q=`): every word must appear in the label, an alias or the text, and label matches come first, then aliases, then text. Each result shows its label, type and a short excerpt; the document being edited is left out. Choosing one inserts `[Label](path)` at the cursor, relative to the edited document (`relativeDocumentLink` in `documents/document-links.mjs`), so the link opens beside in the formatted view.
+
+## Link known names
+
+**Link known names…** lists the names of typed documents (labels and aliases) that appear in the edited text without a link (`findLinkSuggestions` in `documents/link-suggestions.mjs`):
+
+- Matches are whole words and case-sensitive, so "brisa" or "Igathon" never match "Brisa" or "Iga".
+- A longer name wins over a name inside it ("Ash Keep" before "Keep" and "Ash").
+- Front matter, headings, fenced and inline code, links, images and URLs are skipped.
+- The edited document's own names, untyped documents and names shared by two documents are left out.
+
+Each suggestion shows the name (and the document it points to when that is an alias), its type, how many places it occurs and the first line it is on. **Link** links the first place, **Link all** every place, and **Skip** hides it for this panel. Links are relative to the edited document, and the rest of the text stays as it was. Nothing is linked without a press.
