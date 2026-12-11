@@ -40,6 +40,24 @@ export function createCampaignRouter({ service }) {
     })
   })
 
+  router.put(
+    '/api/campaign/documents/content',
+    express.text({ type: ['text/markdown', 'text/plain'], limit: '5mb' }),
+    (req, res) => {
+      withPathErrors(res, () => {
+        const text = typeof req.body === 'string' ? req.body : req.body?.text
+        service.writeDocument(req.query.path, text)
+        res.json(service.documentInfo(req.query.path))
+      })
+    },
+  )
+
+  router.post('/api/campaign/documents', (req, res) => {
+    withPathErrors(res, () => {
+      res.status(201).json(service.createDocument(req.body ?? {}))
+    })
+  })
+
   router.get('/api/campaign/documents/info', (req, res) => {
     withPathErrors(res, () => {
       res.json(service.documentInfo(req.query.path))

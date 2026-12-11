@@ -2,16 +2,16 @@
 version: 1
 id: 'document-editing'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T20:00:23Z'
-modified: '2026-12-11T20:00:23Z'
+modified: '2026-12-11T20:02:40.684Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'a1'
+order: 'a0V'
 metadata:
   feature: 'markdown-documents'
 ---
@@ -26,7 +26,7 @@ The GM can edit a whole document as markdown, or double-click one snippet to edi
 
 ### Phase 1 — Save and create on the server
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `PUT /api/campaign/documents/content?path=` with a `text/markdown` or `{ text }` body writes an existing document (400 outside the campaign or not `.md`, 404 if missing)
   - `POST /api/campaign/documents` with `{ title, folder? }` creates `docs/<folder>/<slug>.md` holding `# <title>` and returns `{ path, label }` (409 if the file exists, 400 on an empty title or a folder outside `docs/`)
   - Tests: write round trip, traversal rejected, create, create conflict
