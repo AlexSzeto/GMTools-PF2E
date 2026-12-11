@@ -5,7 +5,10 @@ import { useEffect, useState } from 'preact/hooks'
 import { Page } from './custom-ui/layout/page.mjs'
 import { TooltipProvider } from './custom-ui/overlays/tooltip.mjs'
 import { currentTheme } from './custom-ui/theme.mjs'
+import { builtinsFor } from './app-ui/workspace/builtins.mjs'
 import { WorkspaceShell } from './app-ui/workspace/workspace-shell.mjs'
+
+builtinsFor()
 
 /**
  * Root application component.

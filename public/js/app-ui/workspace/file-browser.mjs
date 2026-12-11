@@ -6,6 +6,7 @@ import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { useStore } from './store.mjs'
+import { WorkspaceLink } from './workspace-link.mjs'
 import { targetId, workspace } from './workspace-state.mjs'
 
 const Side = styled('aside')`
@@ -64,23 +65,10 @@ export function filterDocuments(documents, filter) {
 }
 
 /**
- * Opens a document in the document column.
- *
- * @param {object} state - Workspace state
- * @param {string} path
+ * @param {{ state?: object, links?: object }} props - Workspace state and link
+ *   model (default to the app's)
  */
-export function openDocument(state, path) {
-  return state.openColumn(
-    { kind: 'document', path },
-    { title: state.documentTitle(path) },
-  )
-}
-
-/**
- * @param {{ state?: object, renderEntry?: Function }} props - `renderEntry(doc,
- *   { isOpen })` lets later features wrap entries (e.g. in workspace links).
- */
-export function FileBrowser({ state = workspace, renderEntry }) {
+export function FileBrowser({ state = workspace, links }) {
   const documents = useStore(state.documents)
   const columns = useStore(state.columns)
   const [filter, setFilter] = useState('')
@@ -102,16 +90,15 @@ export function FileBrowser({ state = workspace, renderEntry }) {
           const isOpen = openIds.has(targetId({ kind: 'document', ...doc }))
           return html`
             <li key=${doc.path}>
-              ${
-                renderEntry
-                  ? renderEntry(doc, { isOpen })
-                  : html`<${Entry}
-                      data-open=${isOpen}
-                      title=${doc.path}
-                      onClick=${() => openDocument(state, doc.path)}
-                      >${doc.label}<//
-                    >`
-              }
+              <${WorkspaceLink}
+                as=${Entry}
+                links=${links}
+                target=${{ kind: 'document', path: doc.path }}
+                placement="document"
+                title=${doc.label}
+                data-open=${isOpen}
+                >${doc.label}<//
+              >
             </li>
           `
         })}
@@ -125,5 +112,3 @@ export function FileBrowser({ state = workspace, renderEntry }) {
     <//>
   `
 }
-
-export { Entry as FileBrowserEntry }

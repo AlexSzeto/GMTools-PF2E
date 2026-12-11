@@ -35,7 +35,7 @@ Panels open from the top menu and from link actions. A floating panel overlays t
 
 ### Phase 2 — Link model and the first panels
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/link-actions.mjs`: `registerLinkAction(kind, { id, label, icon, run })`, `getLinkActions(target)`
   - `public/js/app-ui/workspace/workspace-link.mjs`: `WorkspaceLink` renders a target; left-click views it (`viewTarget`), right-click opens a context menu of its actions at the pointer
   - `public/js/app-ui/workspace/context-menu.mjs`: pointer-positioned menu, closes on pick, Escape or outside click

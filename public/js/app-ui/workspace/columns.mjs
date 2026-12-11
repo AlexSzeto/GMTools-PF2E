@@ -1,7 +1,7 @@
 // Columns area: the document column first, resource columns to its right.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { styled } from '../../custom-ui/goober-setup.mjs'
+import { css, styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
@@ -22,20 +22,20 @@ const Area = styled('main')`
   padding: ${() => currentTheme.value.spacing.medium.padding};
 `
 
-const Frame = styled('section')`
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: ${() => currentTheme.value.colors.background.card};
-  border: 2px solid
-    ${(props) =>
-      props['data-flash']
-        ? currentTheme.value.colors.border.highlight
-        : currentTheme.value.colors.border.secondary};
-  border-radius: ${() => currentTheme.value.border.radius.medium};
-  transition: border-color 0.3s ease;
-`
+/** Class for a column frame; a plain element so its ref is the DOM node. */
+function frameClass(theme, flashing) {
+  return css`
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: ${theme.colors.background.card};
+    border: 2px solid
+      ${flashing ? theme.colors.border.highlight : theme.colors.border.secondary};
+    border-radius: ${theme.border.radius.medium};
+    transition: border-color 0.3s ease;
+  `
+}
 
 const Header = styled('header')`
   display: flex;
@@ -93,7 +93,8 @@ function Column({ column, state }) {
 
   const View = getColumnView(column.target.kind)
   return html`
-    <${Frame}
+    <section
+      class=${frameClass(currentTheme.value, flashing)}
       ref=${ref}
       data-column=${column.id}
       data-flash=${flashing}
@@ -110,7 +111,7 @@ function Column({ column, state }) {
         />
       <//>
       <${Body}><${View} column=${column} state=${state} /><//>
-    <//>
+    </section>
   `
 }
 

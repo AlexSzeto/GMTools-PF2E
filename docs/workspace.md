@@ -32,3 +32,55 @@ A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 ## Column views
 
 `column-views.mjs` maps a target kind to the component that renders its column body (`registerColumnView(kind, Component)`). The component receives `{ column, state }`. The built-in `document` view shows the raw markdown and reports its word count; `useDocumentText(column, state)` is the shared loader.
+
+## Panels
+
+`panel-registry.mjs` holds panel definitions and the open panels (`createPanelRegistry({ state })`, app instance `panels`).
+
+```javascript
+panels.registerPanel({
+  id: 'name-generator',
+  title: 'Name Generator',
+  kind: 'floating', // or 'full'
+  icon: 'user',
+  menu: true, // adds a top menu button
+  component: NameGeneratorPanel, // receives open props + { close, panel }
+})
+panels.openPanel('document-details', { path }, { key: path })
+```
+
+- **Floating** panels render through custom-ui `FloatingPanel` (`floating-panel-host.mjs`). A mousedown outside every floating panel closes the unpinned ones; elements marked `data-keep-panels` (the context menu, the footer tray) do not count as outside. The pin action keeps a panel open and adds minimize; minimized panels stay mounted and show as chips in the footer tray (`panel-tray.mjs`).
+- **Full-sized** panels cover the columns area (`full-panel-host.mjs`), one at a time; Escape or the close button returns to the columns.
+- Opening a panel whose id and key are already open brings that instance back instead of opening a second.
+
+## Links
+
+A `WorkspaceLink` (`workspace-link.mjs`) renders a target. Left-click views it (`viewTarget`: by default opens a column, `placement` `document` or `beside`); right-click opens the context menu (`context-menu.mjs`) with the actions registered for its kind in `link-actions.mjs`:
+
+```javascript
+linkActions.registerLinkAction('document', {
+  id,
+  label,
+  icon,
+  run: (target, { state, registry }) => {},
+})
+linkActions.registerViewer(
+  'image',
+  (target, { placement, title }, { state, registry }) => {},
+)
+```
+
+The file browser's entries are workspace links that open into the document column.
+
+## Built-ins
+
+`builtins.mjs` registers, for a workspace (`builtinsFor({ state, registry, links })`):
+
+| Name        | Kind              | What it does                                                             |
+| ----------- | ----------------- | ------------------------------------------------------------------------ |
+| Open beside | document action   | Opens the document in a new resource column                              |
+| Details     | document action   | Floating panel with the file's title, path, size and modified time       |
+| Shortcuts   | floating, in menu | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`) |
+| Settings    | full, in menu     | Shows the campaign id, its folder and the campaigns root                 |
+
+`createWorkspace()` in `workspace-shell.mjs` builds a separate state, registry and link model with the built-ins, for tests.

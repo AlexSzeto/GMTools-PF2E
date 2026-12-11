@@ -1,0 +1,61 @@
+// A link to a target: left-click views it, right-click lists its actions.
+import { html } from 'htm/preact'
+import { styled } from '../../custom-ui/goober-setup.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import { showContextMenu } from './context-menu.mjs'
+import { linkActions } from './link-actions.mjs'
+import { targetId } from './workspace-state.mjs'
+
+const DefaultLink = styled('button')`
+  display: inline;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: ${() => currentTheme.value.colors.primary.background};
+  &:hover {
+    color: ${() => currentTheme.value.colors.primary.hover};
+    text-decoration: underline;
+  }
+`
+
+/**
+ * @param {object} props
+ * @param {{ kind: string, path: string }} props.target
+ * @param {'document'|'beside'} [props.placement='beside'] - Where viewing opens it
+ * @param {string} [props.title] - Column title when viewed
+ * @param {any} [props.as] - Element or component to render (default: a link-styled button)
+ * @param {object} [props.links] - Link model (defaults to the app's)
+ */
+export function WorkspaceLink({
+  target,
+  placement = 'beside',
+  title,
+  as = DefaultLink,
+  links = linkActions,
+  children,
+  ...rest
+}) {
+  const onClick = (event) => {
+    event.preventDefault()
+    links.viewTarget(target, { placement, title })
+  }
+  const onContextMenu = (event) => {
+    event.preventDefault()
+    showContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      items: links.getLinkActions(target),
+    })
+  }
+  return html`
+    <${as}
+      data-target=${targetId(target)}
+      onClick=${onClick}
+      onContextMenu=${onContextMenu}
+      ...${rest}
+      >${children}<//
+    >
+  `
+}
