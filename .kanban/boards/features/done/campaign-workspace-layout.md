@@ -2,16 +2,16 @@
 version: 1
 id: 'campaign-workspace-layout'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T19:44:18Z'
-modified: '2026-12-11T19:44:21.465Z'
-completedAt: null
+modified: '2026-12-11T19:51:43.864Z'
+completedAt: '2026-12-11T19:51:43Z'
 labels: ['story']
 attachments: []
-order: 'a0V'
+order: 'a0'
 metadata:
   feature: 'workspace-shell'
 ---
