@@ -65,6 +65,7 @@ describe('campaign router', () => {
     const res = await request(app).get('/api/campaign/documents')
     expect(res.body).toEqual([
       { path: 'overview.md', label: 'Campaign Overview' },
+      { path: 'getting-started.md', label: 'Getting Started' },
       { path: 'npcs/iga.md', label: 'Iga' },
       { path: 'session-history.md', label: 'Session History' },
     ])

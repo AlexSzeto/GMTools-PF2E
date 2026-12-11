@@ -35,7 +35,7 @@ Opening GMTools loads the campaign named in GM data and shows the confirmed layo
 
 ### Phase 2 — Client: menu, file browser, columns and footer
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/workspace-shell.mjs`: grid of top menu, body (file browser + columns) and footer, filling the viewport
   - `public/js/app-ui/workspace/top-menu.mjs`: campaign name (click returns to an empty workspace) and description, then one button per registered menu entry
   - `public/js/app-ui/workspace/file-browser.mjs`: lists documents by label, sorted, with a filter box; left-click opens the document in the document column

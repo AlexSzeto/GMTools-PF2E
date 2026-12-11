@@ -1,11 +1,11 @@
-// Main application entry point for VR180 Studio.
+// Main application entry point for GMTools.
 import { render } from 'preact'
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { Page } from './custom-ui/layout/page.mjs'
-import { Panel } from './custom-ui/layout/panel.mjs'
-import { Caption, H1, VerticalLayout } from './custom-ui/themed-base.mjs'
+import { TooltipProvider } from './custom-ui/overlays/tooltip.mjs'
 import { currentTheme } from './custom-ui/theme.mjs'
+import { WorkspaceShell } from './app-ui/workspace/workspace-shell.mjs'
 
 /**
  * Root application component.
@@ -18,14 +18,9 @@ function App() {
   useEffect(() => currentTheme.subscribe(setTheme), [])
 
   return html`
-    <${Page}>
-      <${Panel} padding="large">
-        <${VerticalLayout}>
-          <${H1}>VR180 Studio<//>
-          <${Caption}
-            >Project scaffold — features arrive through the kanban board.<//
-          >
-        <//>
+    <${Page} noPadding>
+      <${TooltipProvider}>
+        <${WorkspaceShell} />
       <//>
     <//>
   `
