@@ -5,7 +5,11 @@ import { styled } from '../../custom-ui/goober-setup.mjs'
 import { loadCampaign } from './campaign-api.mjs'
 import { Columns } from './columns.mjs'
 import { FileBrowser } from './file-browser.mjs'
+import { FloatingPanelHost } from './floating-panel-host.mjs'
 import { Footer } from './footer.mjs'
+import { FullPanelHost } from './full-panel-host.mjs'
+import { PanelTray } from './panel-tray.mjs'
+import { panels } from './panel-registry.mjs'
 import { TopMenu } from './top-menu.mjs'
 import { workspace } from './workspace-state.mjs'
 
@@ -23,14 +27,15 @@ const Grid = styled('div')`
 `
 
 /**
- * @param {{ state?: object, load?: boolean, footerExtras?: any, children?: any }} props
- *   `load` fetches the campaign on mount (default true). `children` render inside
- *   the grid after the regions (overlays such as panel hosts).
+ * @param {{ state?: object, registry?: object, load?: boolean, children?: any }} props
+ *   `registry` is the panel registry (defaults to the app's). `load` fetches the
+ *   campaign on mount (default true). `children` render inside the grid after
+ *   the regions.
  */
 export function WorkspaceShell({
   state = workspace,
+  registry = panels,
   load = true,
-  footerExtras,
   children,
 }) {
   useEffect(() => {
@@ -41,7 +46,9 @@ export function WorkspaceShell({
       <${TopMenu} state=${state} />
       <${FileBrowser} state=${state} />
       <${Columns} state=${state} />
-      <${Footer} state=${state}>${footerExtras}<//>
+      <${FullPanelHost} registry=${registry} />
+      <${Footer} state=${state}><${PanelTray} registry=${registry} /><//>
+      <${FloatingPanelHost} registry=${registry} />
       ${children}
     <//>
   `

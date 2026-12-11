@@ -2,16 +2,16 @@
 version: 1
 id: 'floating-and-full-panels'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T19:44:18Z'
-modified: '2026-12-11T19:44:18Z'
+modified: '2026-12-11T19:51:52.052Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'a1'
+order: 'a0V'
 metadata:
   feature: 'workspace-shell'
 ---
@@ -26,7 +26,7 @@ Panels open from the top menu and from link actions. A floating panel overlays t
 
 ### Phase 1 — Panel host and registry
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/panel-registry.mjs`: `registerPanel({ id, title, kind: 'floating'|'full', component, menu, icon })`, `openPanel(id, props)`, `closePanel(instanceId)`, pin and minimize state (unit tests for open, pin, minimize, restore, dismiss-unpinned)
   - `public/js/app-ui/workspace/floating-panel-host.mjs`: renders open floating panels with custom-ui `FloatingPanel`, pin and minimize actions; a mousedown outside every floating panel closes unpinned ones
   - Minimized panels show as chips in the footer tray; clicking one restores it

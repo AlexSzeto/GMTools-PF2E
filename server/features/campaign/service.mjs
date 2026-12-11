@@ -194,6 +194,32 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
    * Absolute path of an existing media file under images/.
    * @param {string} mediaPath - Relative to images/
    */
+  /**
+   * Path, label, size in bytes and last modified time of one document.
+   *
+   * @param {string} docPath
+   * @returns {{ path: string, label: string, size: number, modified: string }}
+   */
+  function documentInfo(docPath) {
+    const file = documentFile(docPath)
+    const stat = fs.statSync(file)
+    return {
+      path: docPath,
+      label: documentLabel(path.basename(file), fs.readFileSync(file, 'utf8')),
+      size: stat.size,
+      modified: stat.mtime.toISOString(),
+    }
+  }
+
+  /** Where the campaign lives on disk: `{ id, campaignsRoot, folder }`. */
+  function getLocation() {
+    return {
+      id: getCampaignId(),
+      campaignsRoot: path.resolve(campaignsRoot),
+      folder: getFolder(),
+    }
+  }
+
   function mediaFile(mediaPath) {
     const file = resolveInside(folderFor('images'), mediaPath)
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
@@ -210,6 +236,8 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
     listDocuments,
     documentFile,
     readDocument,
+    documentInfo,
+    getLocation,
     mediaFile,
   }
 }

@@ -40,6 +40,16 @@ export function createCampaignRouter({ service }) {
     })
   })
 
+  router.get('/api/campaign/documents/info', (req, res) => {
+    withPathErrors(res, () => {
+      res.json(service.documentInfo(req.query.path))
+    })
+  })
+
+  router.get('/api/campaign/location', (req, res) => {
+    res.json(service.getLocation())
+  })
+
   // Images referenced from documents by bare file name (`![img](portrait-iga.jpg)`)
   router.get('/campaign-media/*mediaPath', (req, res) => {
     withPathErrors(res, () => {

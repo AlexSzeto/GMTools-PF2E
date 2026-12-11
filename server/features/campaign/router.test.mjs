@@ -71,6 +71,35 @@ describe('campaign router', () => {
     ])
   })
 
+  test('returns document details', async () => {
+    const res = await request(app)
+      .get('/api/campaign/documents/info')
+      .query({ path: 'npcs/iga.md' })
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({
+      path: 'npcs/iga.md',
+      label: 'Iga',
+      size: 30,
+    })
+    expect(Number.isNaN(Date.parse(res.body.modified))).toBe(false)
+  })
+
+  test('document details reject traversal', async () => {
+    const res = await request(app)
+      .get('/api/campaign/documents/info')
+      .query({ path: '../secret.md' })
+    expect(res.status).toBe(400)
+  })
+
+  test('reports where the campaign lives', async () => {
+    const res = await request(app).get('/api/campaign/location')
+    expect(res.body).toEqual({
+      id: 'shadow-of-ashes',
+      campaignsRoot: path.resolve(root),
+      folder: path.join(path.resolve(root), 'shadow-of-ashes'),
+    })
+  })
+
   test('returns document text', async () => {
     const res = await request(app)
       .get('/api/campaign/documents/content')
