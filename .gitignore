@@ -159,3 +159,15 @@ vite.config.ts.timestamp-*
 
 # Local clones of reference repos (pf2e-remaster-dm-tools, pf2e-drakonis-data)
 reference/
+
+# GMTools runtime data (local to each install)
+server/logs/
+server/temp/
+server/database/
+server/config.json
+scripts/migrate/backups/
+scratch/
+.kanban-serve.log
+
+# Default campaigns root (point config.json's campaignsRoot elsewhere to use another folder)
+campaigns/

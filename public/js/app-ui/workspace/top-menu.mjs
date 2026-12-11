@@ -1,0 +1,81 @@
+// Top menu: campaign name and description, then the registered menu buttons.
+import { html } from 'htm/preact'
+import { styled } from '../../custom-ui/goober-setup.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import { useStore } from './store.mjs'
+import { workspace } from './workspace-state.mjs'
+
+const Bar = styled('header')`
+  grid-area: menu;
+  display: flex;
+  align-items: center;
+  gap: ${() => currentTheme.value.spacing.large.gap};
+  padding: ${() => currentTheme.value.spacing.medium.padding}
+    ${() => currentTheme.value.spacing.large.padding};
+  background: ${() => currentTheme.value.colors.background.secondary};
+  border-bottom: 1px solid ${() => currentTheme.value.colors.border.secondary};
+  min-width: 0;
+`
+
+const CampaignName = styled('button')`
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: ${() => currentTheme.value.typography.fontSize.large};
+  font-weight: ${() => currentTheme.value.typography.fontWeight.bold};
+  color: ${() => currentTheme.value.colors.text.primary};
+  white-space: nowrap;
+  &:hover {
+    color: ${() => currentTheme.value.colors.primary.hover};
+  }
+`
+
+const Description = styled('span')`
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: ${() => currentTheme.value.typography.fontSize.small};
+  color: ${() => currentTheme.value.colors.text.secondary};
+`
+
+const Entries = styled('nav')`
+  display: flex;
+  gap: ${() => currentTheme.value.spacing.small.gap};
+`
+
+/**
+ * @param {{ state?: object }} props - Workspace state (defaults to the app's)
+ */
+export function TopMenu({ state = workspace }) {
+  const campaign = useStore(state.campaign)
+  const entries = useStore(state.menuEntries)
+  return html`
+    <${Bar}>
+      <${CampaignName}
+        title="Close every column"
+        onClick=${() => state.clearWorkspace()}
+        >${campaign?.name ?? 'GMTools'}<//
+      >
+      <${Description}>${campaign?.description ?? ''}<//>
+      <${Entries}>
+        ${entries.map(
+          (entry) => html`
+            <${Button}
+              key=${entry.id}
+              size="small"
+              icon=${entry.icon}
+              color="transparent"
+              onClick=${entry.onClick}
+              >${entry.label}<//
+            >
+          `,
+        )}
+      <//>
+    <//>
+  `
+}

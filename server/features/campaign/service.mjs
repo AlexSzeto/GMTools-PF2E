@@ -1,0 +1,243 @@
+/**
+ * Campaign service: resolves the campaign folder named in GM data and reads
+ * from it in place, in the pf2e-drakonis-data layout.
+ */
+import fs from 'fs'
+import path from 'path'
+import { log } from '../../core/logger.mjs'
+
+/** Sub-folders every campaign folder has (pf2e-drakonis-data layout). */
+export const CAMPAIGN_SUBFOLDERS = [
+  'docs',
+  'images',
+  'audio',
+  'maps',
+  'files',
+  'card-illustrations',
+]
+
+/** First document in a campaign folder GMTools creates itself. */
+const WELCOME_DOCUMENT = `# Getting Started
+
+This campaign folder was created by GMTools. Documents live in its \`docs\` folder and images in \`images\`.
+
+To load an existing campaign instead, set \`campaign\` in \`server/database/gm-data.json\` to its folder name, and \`campaignsRoot\` in \`server/config.json\` to the folder that holds your campaigns.
+`
+
+/** Thrown when a request names a path outside the campaign folder or a missing file. */
+export class CampaignPathError extends Error {
+  /**
+   * @param {string} message
+   * @param {number} status - HTTP status the router should answer with
+   */
+  constructor(message, status = 400) {
+    super(message)
+    this.status = status
+  }
+}
+
+/**
+ * Turn a folder id or file name into a readable title.
+ * `shadow-of-ashes` → `Shadow Of Ashes`, `session-history.md` → `Session History`
+ * @param {string} name
+ * @returns {string}
+ */
+export function titleFromName(name) {
+  return name
+    .replace(/\.md$/i, '')
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
+/**
+ * Label for a document: its leading `# ` heading, else its title-cased name.
+ * Front matter (a leading `---` block) is skipped before looking for the heading.
+ * @param {string} fileName
+ * @param {string} text
+ * @returns {string}
+ */
+export function documentLabel(fileName, text) {
+  const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
+  const firstLine = body.split(/\r?\n/).find((line) => line.trim() !== '')
+  const heading = firstLine?.match(/^#\s+(.+?)\s*#*\s*$/)
+  return heading ? heading[1] : titleFromName(path.basename(fileName))
+}
+
+/**
+ * Resolve `relativePath` inside `base`, refusing anything that escapes it.
+ * @param {string} base - Absolute folder
+ * @param {string} relativePath - Path from the request
+ * @returns {string} Absolute path inside `base`
+ */
+export function resolveInside(base, relativePath) {
+  if (typeof relativePath !== 'string' || relativePath.trim() === '') {
+    throw new CampaignPathError('A path is required')
+  }
+  const resolved = path.resolve(base, relativePath)
+  if (resolved !== base && !resolved.startsWith(base + path.sep)) {
+    throw new CampaignPathError('Path is outside the campaign folder')
+  }
+  return resolved
+}
+
+/**
+ * @param {{ campaignsRoot: string, getCampaignId: () => string }} deps
+ *   campaignsRoot is absolute; getCampaignId reads GM data on each call so a
+ *   hand edit takes effect without a restart.
+ */
+export function createCampaignService({ campaignsRoot, getCampaignId }) {
+  function getFolder() {
+    return resolveInside(path.resolve(campaignsRoot), getCampaignId())
+  }
+
+  function folderFor(sub) {
+    return path.join(getFolder(), sub)
+  }
+
+  /**
+   * Create the campaign folder layout where it is missing. Existing files and
+   * folders are left untouched, so an old campaign loads unchanged.
+   */
+  function ensureFolder() {
+    const folder = getFolder()
+    for (const sub of CAMPAIGN_SUBFOLDERS) {
+      fs.mkdirSync(path.join(folder, sub), { recursive: true })
+    }
+    const dataPath = path.join(folder, 'data.json')
+    if (!fs.existsSync(dataPath)) {
+      const id = getCampaignId()
+      const data = { id, name: titleFromName(id), description: '' }
+      fs.writeFileSync(dataPath, JSON.stringify(data, null, 2), 'utf8')
+      const welcome = path.join(folder, 'docs', 'getting-started.md')
+      if (!fs.existsSync(welcome))
+        fs.writeFileSync(welcome, WELCOME_DOCUMENT, 'utf8')
+      log(
+        'campaign',
+        'info',
+        `Created campaign folder for "${id}" at ${folder}`,
+      )
+    }
+  }
+
+  /** @returns {{ id: string, name: string, description: string }} */
+  function getInfo() {
+    const id = getCampaignId()
+    const dataPath = path.join(getFolder(), 'data.json')
+    let data = {}
+    if (fs.existsSync(dataPath)) {
+      try {
+        data = JSON.parse(fs.readFileSync(dataPath, 'utf8'))
+      } catch (error) {
+        log('campaign', 'warn', `Unreadable data.json for "${id}": ${error}`)
+      }
+    }
+    return {
+      id,
+      name:
+        typeof data.name === 'string' && data.name
+          ? data.name
+          : titleFromName(id),
+      description: typeof data.description === 'string' ? data.description : '',
+    }
+  }
+
+  /**
+   * Every markdown document under docs/, recursively.
+   * @returns {Array<{ path: string, label: string }>} paths use forward slashes, relative to docs/
+   */
+  function listDocuments() {
+    const docsDir = folderFor('docs')
+    if (!fs.existsSync(docsDir)) return []
+    const results = []
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) walk(full)
+        else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
+          const relative = path
+            .relative(docsDir, full)
+            .split(path.sep)
+            .join('/')
+          results.push({
+            path: relative,
+            label: documentLabel(entry.name, fs.readFileSync(full, 'utf8')),
+          })
+        }
+      }
+    }
+    walk(docsDir)
+    return results.sort((a, b) => a.label.localeCompare(b.label))
+  }
+
+  /**
+   * Absolute path of an existing document.
+   * @param {string} docPath - Relative to docs/
+   */
+  function documentFile(docPath) {
+    if (!String(docPath).toLowerCase().endsWith('.md')) {
+      throw new CampaignPathError('Documents are markdown files')
+    }
+    const file = resolveInside(folderFor('docs'), docPath)
+    if (!fs.existsSync(file))
+      throw new CampaignPathError('No such document', 404)
+    return file
+  }
+
+  /** @param {string} docPath - Relative to docs/ */
+  function readDocument(docPath) {
+    return fs.readFileSync(documentFile(docPath), 'utf8')
+  }
+
+  /**
+   * Absolute path of an existing media file under images/.
+   * @param {string} mediaPath - Relative to images/
+   */
+  /**
+   * Path, label, size in bytes and last modified time of one document.
+   *
+   * @param {string} docPath
+   * @returns {{ path: string, label: string, size: number, modified: string }}
+   */
+  function documentInfo(docPath) {
+    const file = documentFile(docPath)
+    const stat = fs.statSync(file)
+    return {
+      path: docPath,
+      label: documentLabel(path.basename(file), fs.readFileSync(file, 'utf8')),
+      size: stat.size,
+      modified: stat.mtime.toISOString(),
+    }
+  }
+
+  /** Where the campaign lives on disk: `{ id, campaignsRoot, folder }`. */
+  function getLocation() {
+    return {
+      id: getCampaignId(),
+      campaignsRoot: path.resolve(campaignsRoot),
+      folder: getFolder(),
+    }
+  }
+
+  function mediaFile(mediaPath) {
+    const file = resolveInside(folderFor('images'), mediaPath)
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      throw new CampaignPathError('No such image', 404)
+    }
+    return file
+  }
+
+  return {
+    getFolder,
+    folderFor,
+    ensureFolder,
+    getInfo,
+    listDocuments,
+    documentFile,
+    readDocument,
+    documentInfo,
+    getLocation,
+    mediaFile,
+  }
+}
