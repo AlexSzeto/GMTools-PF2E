@@ -34,7 +34,7 @@ Every document can have a type such as character, location, faction or session, 
 
 ### Phase 2 — Favorites in GM data
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - GM data gains `favorites: string[]` (document paths) with schema default `[]`; `GET /api/gm-data/favorites` and `PUT /api/gm-data/favorites` (array of strings, 400 otherwise)
   - Tests: default, round trip, validation
 
