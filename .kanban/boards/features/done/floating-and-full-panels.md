@@ -2,13 +2,13 @@
 version: 1
 id: 'floating-and-full-panels'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T19:44:18Z'
-modified: '2026-12-11T19:51:52.052Z'
-completedAt: null
+modified: '2026-12-11T19:56:40.470Z'
+completedAt: '2026-12-11T19:56:40Z'
 labels: ['story']
 attachments: []
 order: 'a0V'
