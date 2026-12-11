@@ -26,7 +26,7 @@ A document opens fully formatted in its column: document-scale headings, lists, 
 
 ### Phase 1 — Snippets and the formatted view
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/documents/snippets.mjs`: `splitFrontMatter(text)` → `{ frontMatter, body, bodyStart }`; `splitSnippets(text)` → `[{ text, start, end }]` with offsets into the whole document; a blank line ends a snippet except inside a code fence; `replaceSnippet(text, snippet, next)` splices one snippet back without touching the rest (tests: fences with blank lines stay one snippet, several blank lines, front matter, CRLF, round trip leaves the file byte-identical)
   - `public/js/app-ui/documents/document-renderers.mjs`: custom-ui `Markdown` renderer overrides: headings on the document scale; `image` renders an `<img>` for campaign images (a relative path such as `portrait-iga.jpg` or `./maps/keep.png` resolves to `/campaign-media/<path>`), while an external image stays a link; clicking a campaign image calls `onImage(src, alt)`
   - `public/js/app-ui/documents/document-view.mjs`: loads the document (`useDocumentText`), renders each snippet as its own block (`data-snippet` index) with the renderers, reports the word count; registered as the `document` column view in place of the raw text view
