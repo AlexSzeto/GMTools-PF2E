@@ -33,13 +33,14 @@ The GM can edit a whole document as markdown, or double-click one snippet to edi
 
 ### Phase 2 — Edit modes and autosave on the client
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/documents/document-session.mjs`: one shared text per open document path (a document open in two columns shows the same edits), `update(path, text)`, autosave one second after the last edit, `flush()` on column close and page unload, notifications `Saved <title>` and save errors
   - Snippet editing: double-click a snippet to replace it with a textarea sized to its text; Escape or a click elsewhere ends editing and keeps the change; an emptied snippet is removed with its blank line
   - Whole-document editing: an Edit button at the top of the document toggles a full textarea (front matter included) and back
   - New document: a `New document` menu panel (floating) with a title and an optional folder, which creates the file, adds it to the file browser and opens it in the document column
   - Shortcuts registered: double-click (edit snippet), Escape (finish editing)
   - Tests: edit a snippet and the saved text changes only there, Escape finishes, whole-document edit saves, debounce saves once, create opens the document
+  - Note: the workspace opens a document once (one column per target), so sharing is tested in the session; `documentTitle` falls back to the column title for a document not yet in the file browser list
 
 ## Implementation Details
 

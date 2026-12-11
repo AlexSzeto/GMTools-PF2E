@@ -1,6 +1,6 @@
 # Documents
 
-Campaign documents are the markdown files under the campaign's `docs/` folder. The client code lives in `public/js/app-ui/documents/`; `index.mjs` registers the `document` column view and, through `documentsFor({ registry })`, the document panels.
+Campaign documents are the markdown files under the campaign's `docs/` folder. The client code lives in `public/js/app-ui/documents/`; `index.mjs` registers the `document` column view and, through `documentsFor({ state, registry })`, the document panels, the editing shortcuts and a save on page unload.
 
 ## Snippets
 
@@ -21,3 +21,22 @@ Replacing a snippet splices it by offset, so the rest of the file stays byte-ide
 
 - Headings 1 to 3 use the page-scale `H1`/`H2`/`H3`.
 - A relative image path is a campaign image: `portrait-iga.jpg`, `./maps/keep.png` and `../images/keep.png` resolve to `/campaign-media/...` (the campaign `images/` folder) and render inline. Clicking one opens the floating **Image** panel. External images stay links, so opening a document never contacts another host.
+
+## Editing
+
+Every open document has one shared text in the **document session** (`document-session.mjs`, one per workspace state through `documentSessionFor(state)`). Column views read it with `useDocument(column, state)`, which returns `{ text, error, update }`; the document column also reports its word count to the footer.
+
+- `update(path, text)` replaces the text and saves one second after the last change (`AUTOSAVE_DELAY_MS`) with `PUT /api/campaign/documents/content`.
+- A document is also saved when its last column closes (and then forgotten, so the next open reads the file) and on page unload (`flushAll()`).
+- Each save shows `Saved <title>` in the footer; a failed save shows the server's error.
+
+The document view has two ways to edit:
+
+- **Snippet editing:** double-click a snippet to swap it for a textarea that grows with its text. Each keystroke splices the draft into the document as it was when editing began, so the rest of the file stays byte-identical. Escape or a click elsewhere finishes and keeps the change. An emptied snippet is removed with its blank line.
+- **Whole-document editing:** the **Edit** button at the top of the column shows the full markdown, front matter included; **Done** returns to the formatted view.
+
+`document-editor.mjs` holds the shared `MarkdownEditor` textarea. Escape inside it is stopped there, so it never closes an open panel.
+
+## New documents
+
+The **New document** menu panel (`new-document-panel.mjs`) takes a title and an optional folder under `docs/`. It calls `POST /api/campaign/documents`, adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label) and opens it in the document column. A name that already exists shows the server's error in the panel.
