@@ -24,7 +24,7 @@ Every document has a type such as character, location, faction or session. The f
 
 - [x] `document-links.md` — Document Links
 - [x] `document-types.md` — Document Types
-- [ ] `name-linking-helper.md` — Name-Linking Helper
+- [x] `name-linking-helper.md` — Name-Linking Helper
 
 ## Tickets
 

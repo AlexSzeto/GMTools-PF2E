@@ -2,16 +2,16 @@
 version: 1
 id: 'name-linking-helper'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T20:18:30Z'
-modified: '2026-12-11T20:29:21.202Z'
-completedAt: null
+modified: '2026-12-11T20:31:07.517Z'
+completedAt: '2026-12-11T20:31:07Z'
 labels: ['story']
 attachments: []
-order: 'a0V'
+order: 'a0VV'
 metadata:
   feature: 'document-types-and-links'
 ---
