@@ -2,6 +2,24 @@
 
 Campaign documents are the markdown files under the campaign's `docs/` folder. The client code lives in `public/js/app-ui/documents/`; `index.mjs` registers the `document` column view and, through `documentsFor({ state, registry })`, the document panels, the editing shortcuts and a save on page unload.
 
+## Front matter
+
+A document may open with a front matter block between two `---` lines. Two fields are read:
+
+- `type`: what the document is about, such as `character`, `location`, `faction`, `session`, `world` or `item`. It is case-insensitive and groups the document in the file browser.
+- `aliases`: other names for the subject, as a single value or a list. Link suggestions use them.
+
+```markdown
+---
+type: character
+aliases: [Iga the Ferrywoman, Old Iga]
+---
+
+# Iga
+```
+
+Other fields are kept as written. The formatted view does not show the block.
+
 ## Snippets
 
 A **snippet** is a block of a document between blank lines (`snippets.mjs`). A fenced code block (` ``` ` or `~~~`) is one snippet even with blank lines inside, because campaign docs use fences for read-aloud text. YAML front matter is never a snippet.

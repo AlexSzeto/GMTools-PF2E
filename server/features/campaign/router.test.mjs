@@ -65,10 +65,25 @@ describe('campaign router', () => {
   test('lists markdown documents recursively, labelled and sorted', async () => {
     const res = await request(app).get('/api/campaign/documents')
     expect(res.body).toEqual([
-      { path: 'overview.md', label: 'Campaign Overview' },
-      { path: 'getting-started.md', label: 'Getting Started' },
-      { path: 'npcs/iga.md', label: 'Iga' },
-      { path: 'session-history.md', label: 'Session History' },
+      {
+        path: 'overview.md',
+        label: 'Campaign Overview',
+        type: null,
+        aliases: [],
+      },
+      {
+        path: 'getting-started.md',
+        label: 'Getting Started',
+        type: null,
+        aliases: [],
+      },
+      { path: 'npcs/iga.md', label: 'Iga', type: 'character', aliases: [] },
+      {
+        path: 'session-history.md',
+        label: 'Session History',
+        type: null,
+        aliases: [],
+      },
     ])
   })
 
@@ -80,6 +95,8 @@ describe('campaign router', () => {
     expect(res.body).toMatchObject({
       path: 'npcs/iga.md',
       label: 'Iga',
+      type: 'character',
+      aliases: [],
       size: 30,
     })
     expect(Number.isNaN(Date.parse(res.body.modified))).toBe(false)
@@ -184,6 +201,8 @@ describe('campaign router', () => {
     expect(res.body).toEqual({
       path: 'npcs/captain-odra-vale.md',
       label: 'Captain Ödra Vale!',
+      type: null,
+      aliases: [],
     })
     expect(
       fs.readFileSync(
@@ -193,6 +212,20 @@ describe('campaign router', () => {
     ).toBe('# Captain Ödra Vale!\n')
     const list = await request(app).get('/api/campaign/documents')
     expect(list.body.map((d) => d.path)).toContain('npcs/captain-odra-vale.md')
+  })
+
+  test('creates a typed document with front matter', async () => {
+    const res = await request(app)
+      .post('/api/campaign/documents')
+      .send({ title: 'Brisa Gale', folder: 'npcs', type: ' Character ' })
+    expect(res.status).toBe(201)
+    expect(res.body.type).toBe('character')
+    expect(
+      fs.readFileSync(
+        path.join(service.folderFor('docs'), 'npcs', 'brisa-gale.md'),
+        'utf8',
+      ),
+    ).toBe('---\ntype: character\n---\n# Brisa Gale\n')
   })
 
   test('creating refuses an existing file, an empty title and an outside folder', async () => {

@@ -5,6 +5,10 @@
 import fs from 'fs'
 import path from 'path'
 import { log } from '../../core/logger.mjs'
+import {
+  parseFrontMatter,
+  setFrontMatterField,
+} from '../../../public/js/shared/front-matter.mjs'
 
 /** Sub-folders every campaign folder has (pf2e-drakonis-data layout). */
 export const CAMPAIGN_SUBFOLDERS = [
@@ -74,6 +78,23 @@ export function documentLabel(fileName, text) {
   const firstLine = body.split(/\r?\n/).find((line) => line.trim() !== '')
   const heading = firstLine?.match(/^#\s+(.+?)\s*#*\s*$/)
   return heading ? heading[1] : titleFromName(path.basename(fileName))
+}
+
+/**
+ * A document's type (lower-cased, or null) and aliases from its front matter.
+ * @param {string} text
+ * @returns {{ type: string|null, aliases: string[] }}
+ */
+export function documentMeta(text) {
+  const { data } = parseFrontMatter(text)
+  const type =
+    typeof data.type === 'string' && data.type.trim()
+      ? data.type.trim().toLowerCase()
+      : null
+  const aliases = (Array.isArray(data.aliases) ? data.aliases : [data.aliases])
+    .filter((alias) => typeof alias === 'string' && alias.trim())
+    .map((alias) => alias.trim())
+  return { type, aliases }
 }
 
 /**
@@ -186,9 +207,11 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
             .relative(docsDir, full)
             .split(path.sep)
             .join('/')
+          const text = fs.readFileSync(full, 'utf8')
           results.push({
             path: relative,
-            label: documentLabel(entry.name, fs.readFileSync(full, 'utf8')),
+            label: documentLabel(entry.name, text),
+            ...documentMeta(text),
           })
         }
       }
@@ -235,7 +258,7 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
    * @param {{ title: string, folder?: string }} options
    * @returns {{ path: string, label: string }}
    */
-  function createDocument({ title, folder = '' } = {}) {
+  function createDocument({ title, folder = '', type = '' } = {}) {
     const cleanTitle = String(title ?? '').trim()
     const slug = slugify(cleanTitle)
     if (!slug) throw new CampaignPathError('A new document needs a title')
@@ -249,8 +272,16 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
       throw new CampaignPathError(`${docPath} already exists`, 409)
     }
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, `# ${cleanTitle}\n`, 'utf8')
-    return { path: docPath, label: cleanTitle }
+    const cleanType = String(type ?? '')
+      .trim()
+      .toLowerCase()
+    const text = setFrontMatterField(
+      `# ${cleanTitle}\n`,
+      'type',
+      cleanType || null,
+    )
+    fs.writeFileSync(file, text, 'utf8')
+    return { path: docPath, label: cleanTitle, ...documentMeta(text) }
   }
 
   /**
@@ -262,9 +293,11 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
   function documentInfo(docPath) {
     const file = documentFile(docPath)
     const stat = fs.statSync(file)
+    const text = fs.readFileSync(file, 'utf8')
     return {
       path: docPath,
-      label: documentLabel(path.basename(file), fs.readFileSync(file, 'utf8')),
+      label: documentLabel(path.basename(file), text),
+      ...documentMeta(text),
       size: stat.size,
       modified: stat.mtime.toISOString(),
     }

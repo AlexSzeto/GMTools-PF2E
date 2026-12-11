@@ -26,7 +26,7 @@ Every document can have a type such as character, location, faction or session, 
 
 ### Phase 1 — Front matter and typed listings
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/shared/front-matter.mjs` (used by the server and the client): `parseFrontMatter(text)` → `{ data, body }` for flat `key: value` lines, quoted strings and inline `[a, b]` lists; `setFrontMatterField(text, key, value)` adds, changes or (with null) removes one line and leaves the rest of the file byte-identical, creating or removing the block as needed
   - `listDocuments()` and `documentInfo()` include `type` (lower-cased, or null) and `aliases`
   - `createDocument({ title, folder, type })` writes front matter with the type when given

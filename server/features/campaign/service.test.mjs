@@ -6,6 +6,7 @@ import {
   CAMPAIGN_SUBFOLDERS,
   createCampaignService,
   documentLabel,
+  documentMeta,
   titleFromName,
 } from './service.mjs'
 
@@ -97,5 +98,19 @@ describe('campaign service', () => {
     expect(service.listImages()).toEqual([])
     service.ensureFolder()
     expect(service.listImages()).toEqual([])
+  })
+
+  test('documentMeta reads the type and aliases', () => {
+    expect(
+      documentMeta('---\ntype: Location\naliases: [The Keep]\n---\n# Keep'),
+    ).toEqual({
+      type: 'location',
+      aliases: ['The Keep'],
+    })
+    expect(documentMeta('---\naliases: Iga\n---\n')).toEqual({
+      type: null,
+      aliases: ['Iga'],
+    })
+    expect(documentMeta('# Plain')).toEqual({ type: null, aliases: [] })
   })
 })
