@@ -18,7 +18,14 @@ aliases: [Iga the Ferrywoman, Old Iga]
 # Iga
 ```
 
-Other fields are kept as written. The formatted view does not show the block.
+Other fields are kept as written. The formatted view does not show the block. `public/js/shared/front-matter.mjs` reads it (`parseFrontMatter`) and changes one field while leaving the rest of the file as it was (`setFrontMatterField`); the server and the client share it.
+
+The document toolbar has:
+
+- **Type picker:** No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document.
+- **Star:** adds the document to Favorites or removes it.
+
+Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
 
 ## Snippets
 
@@ -57,4 +64,4 @@ The document view has two ways to edit:
 
 ## New documents
 
-The **New document** menu panel (`new-document-panel.mjs`) takes a title and an optional folder under `docs/`. It calls `POST /api/campaign/documents`, adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label) and opens it in the document column. A name that already exists shows the server's error in the panel.
+The **New document** menu panel (`new-document-panel.mjs`) takes a title, an optional folder under `docs/` and an optional type. It calls `POST /api/campaign/documents`, adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label, in its type's group) and opens it in the document column. A name that already exists shows the server's error in the panel.

@@ -1,10 +1,12 @@
-// Built-in panels and link actions: Shortcuts, Settings, document Details and Open beside.
+// Built-in panels and link actions: Shortcuts, Settings, document Details,
+// Open beside and the favorite toggle.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { formatFileSize } from '../../custom-ui/util.mjs'
+import { isFavorite, toggleFavorite } from './favorites.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { registerShortcut, shortcuts } from './shortcuts.mjs'
@@ -169,6 +171,16 @@ export function builtinsFor({
         },
         { key: target.path },
       ),
+  })
+
+  links.registerLinkAction('document', {
+    id: 'favorite',
+    label: (target) =>
+      isFavorite(state, target.path)
+        ? 'Remove from favorites'
+        : 'Add to favorites',
+    icon: 'star',
+    run: (target) => toggleFavorite(state, target.path),
   })
 
   registerShortcut({

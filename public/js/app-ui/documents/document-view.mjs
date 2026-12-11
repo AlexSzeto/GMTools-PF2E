@@ -4,12 +4,20 @@ import { html } from 'htm/preact'
 import { useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
+import { Select } from '../../custom-ui/io/select.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
+import {
+  parseFrontMatter,
+  setFrontMatterField,
+} from '../../shared/front-matter.mjs'
+import { typeOptions } from '../workspace/document-types.mjs'
+import { toggleFavorite } from '../workspace/favorites.mjs'
+import { useStore } from '../workspace/store.mjs'
 import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
-import { useDocument } from './document-session.mjs'
+import { documentSessionFor, useDocument } from './document-session.mjs'
 import { openImage } from './image-panel.mjs'
 import { replaceSnippet, splitSnippets } from './snippets.mjs'
 
@@ -31,6 +39,7 @@ function toolbarClass(theme) {
   return css`
     display: flex;
     justify-content: flex-end;
+    align-items: center;
     gap: ${theme.spacing.small.gap};
     margin-bottom: ${theme.spacing.small.gap};
   `
@@ -126,10 +135,40 @@ export function FormattedDocument({ text, state, registry, onChange }) {
 export function DocumentView({ column, state, registry }) {
   const { text, error, update } = useDocument(column, state)
   const [whole, setWhole] = useState(false)
+  const favorites = useStore(state.favorites)
+  const path = column.target.path
   if (error) return html`<${Caption}>${error.message}<//>`
   if (text === null) return html`<${Caption}>Loading…<//>`
+  const type = parseFrontMatter(text).data.type
+  const current = typeof type === 'string' ? type.trim().toLowerCase() : ''
+  const starred = favorites.includes(path)
+  const changeType = (value) => {
+    update(setFrontMatterField(text, 'type', value || null))
+    // Save now so the file browser regroups the document.
+    documentSessionFor(state).save(path)
+  }
   return html`
     <div class=${toolbarClass(currentTheme.value)}>
+      <${Select}
+        size="small"
+        widthScale="auto"
+        aria-label="Document type"
+        tooltip="Document type"
+        options=${typeOptions(current || null).map((o) =>
+          o.value ? o : { ...o, label: 'No type' },
+        )}
+        value=${current}
+        onChange=${(e) => changeType(e.target.value)}
+      />
+      <${Button}
+        size="small"
+        icon="star"
+        color=${starred ? 'primary' : 'secondary'}
+        aria-pressed=${starred}
+        aria-label=${starred ? 'Remove from favorites' : 'Add to favorites'}
+        title=${starred ? 'Remove from favorites' : 'Add to favorites'}
+        onClick=${() => toggleFavorite(state, path)}
+      />
       <${Button}
         size="small"
         icon=${whole ? 'check' : 'edit'}
