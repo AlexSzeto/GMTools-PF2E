@@ -26,7 +26,7 @@ The server asks the configured language model for names of a given kind that fit
 
 ### Phase 1 — Language model client and names endpoint
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `config.json` gains `llm: { url, model, timeoutMs }` with defaults `http://localhost:11434`, `llama3.2`, 60000 (schema defaults, so old config files keep working)
   - `server/features/llm/ollama.mjs`: `createOllamaClient({ url, model, timeoutMs, fetch })` with `generate(prompt, { json })` calling `POST /api/generate` with `stream: false`; a connection failure is an `LlmUnavailableError` (503) naming the address
   - `server/features/names/service.mjs`: `NAME_KINDS` (person, place, tavern, faction, item), `buildNamePrompt({ kind, prompt, campaign, count })` including the campaign name and description, `parseNames(text)` (strips think blocks and code fences, accepts an array or `{ names: [...] }`, repairs a cut-off array, keeps entries with a string `name`, trims meaning and description), `generateNames()` with up to two retries on unusable output (then 502)
