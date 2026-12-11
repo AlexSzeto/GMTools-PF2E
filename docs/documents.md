@@ -25,6 +25,8 @@ The document toolbar has:
 - **Type picker:** No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document.
 - **Star:** adds the document to Favorites or removes it.
 
+Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
+
 ## Previews
 
 The **Preview** action on a document link opens a floating panel (`preview-panel.mjs`, one per document). `previewOf(text)` picks what it shows:
@@ -34,8 +36,6 @@ The **Preview** action on a document link opens a floating panel (`preview-panel
 - The first paragraph that is not a heading, an image alone or a fenced block.
 
 **Open beside** opens the document and closes the preview. The key fields live in `DOCUMENT_TYPES` in `workspace/document-types.mjs`.
-
-Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
 
 ## Snippets
 
