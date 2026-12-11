@@ -2,13 +2,13 @@
 version: 1
 id: 'name-generation-service'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T20:09:36Z'
-modified: '2026-12-11T20:09:36Z'
-completedAt: null
+modified: '2026-12-11T20:11:42.847Z'
+completedAt: '2026-12-11T20:11:42Z'
 labels: ['story']
 attachments: []
 order: 'a0'
