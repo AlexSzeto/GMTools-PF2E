@@ -36,7 +36,7 @@ The server asks the configured language model for names of a given kind that fit
 
 ### Phase 2 — Campaign image list
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `listImages()` in the campaign service: every file under `images/` with an image extension, as `{ path, name }` sorted by path (`name` is the file name without extension)
   - `GET /api/campaign/images` returns that list
   - Tests: nested folders, non-image files skipped, empty folder
