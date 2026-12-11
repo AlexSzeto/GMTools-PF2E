@@ -2,13 +2,13 @@
 version: 1
 id: 'document-types'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T20:18:30Z'
-modified: '2026-12-11T20:18:30Z'
-completedAt: null
+modified: '2026-12-11T20:24:39.113Z'
+completedAt: '2026-12-11T20:24:39Z'
 labels: ['story']
 attachments: []
 order: 'a0'

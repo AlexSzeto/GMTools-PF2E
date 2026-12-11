@@ -22,9 +22,9 @@ Every document has a type such as character, location, faction or session. The f
 
 ## Stories
 
+- [x] `document-types.md` — Document Types
 - [ ] `document-links.md` — Document Links
 - [ ] `name-linking-helper.md` — Name-Linking Helper
-- [ ] `document-types.md` — Document Types
 
 ## Tickets
 
