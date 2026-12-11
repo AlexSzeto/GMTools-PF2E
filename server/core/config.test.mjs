@@ -26,3 +26,15 @@ describe('config loader', () => {
     expect(getConfig()).toBe(config)
   })
 })
+
+describe('language model settings', () => {
+  test('default to a local Ollama with llama3.2', () => {
+    const defaults = JSON.parse(fs.readFileSync(DEFAULT_CONFIG_PATH, 'utf8'))
+    expect(defaults.llm).toEqual({
+      url: 'http://localhost:11434',
+      model: 'llama3.2',
+      timeoutMs: 60000,
+    })
+    expect(loadConfig().llm.model).toBeTypeOf('string')
+  })
+})

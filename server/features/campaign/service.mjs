@@ -25,6 +25,17 @@ To load an existing campaign instead, set \`campaign\` in \`server/database/gm-d
 `
 
 /** Thrown when a request names a path outside the campaign folder or a missing file. */
+/** File extensions listed as campaign images. */
+export const IMAGE_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.svg',
+  '.avif',
+])
+
 export class CampaignPathError extends Error {
   /**
    * @param {string} message
@@ -206,10 +217,6 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
   }
 
   /**
-   * Absolute path of an existing media file under images/.
-   * @param {string} mediaPath - Relative to images/
-   */
-  /**
    * Overwrite an existing document.
    *
    * @param {string} docPath
@@ -272,6 +279,37 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
     }
   }
 
+  /**
+   * Every image under images/, as `{ path, name }` sorted by path. `name` is
+   * the file name without its extension.
+   */
+  function listImages() {
+    const imagesDir = folderFor('images')
+    if (!fs.existsSync(imagesDir)) return []
+    const results = []
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) walk(full)
+        else if (
+          entry.isFile() &&
+          IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
+        ) {
+          results.push({
+            path: path.relative(imagesDir, full).split(path.sep).join('/'),
+            name: path.basename(entry.name, path.extname(entry.name)),
+          })
+        }
+      }
+    }
+    walk(imagesDir)
+    return results.sort((a, b) => a.path.localeCompare(b.path))
+  }
+
+  /**
+   * Absolute path of an existing media file under images/.
+   * @param {string} mediaPath - Relative to images/
+   */
   function mediaFile(mediaPath) {
     const file = resolveInside(folderFor('images'), mediaPath)
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
@@ -292,6 +330,7 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
     createDocument,
     documentInfo,
     getLocation,
+    listImages,
     mediaFile,
   }
 }
