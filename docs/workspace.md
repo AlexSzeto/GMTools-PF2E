@@ -84,3 +84,7 @@ The file browser's entries are workspace links that open into the document colum
 | Settings    | full, in menu     | Shows the campaign id, its folder and the campaigns root                 |
 
 `createWorkspace()` in `workspace-shell.mjs` builds a separate state, registry and link model with the built-ins, for tests.
+
+## Session restore
+
+`session-store.mjs` keeps the open layout in GM data (`layout` in `server/database/gm-data.json`). The shell loads the campaign, then `restore()` reopens the saved columns (in order, with their widths and roles) and the pinned floating panels, then `start()` saves one second after the last change to the columns or panels (and once more on page unload). Documents no longer in the campaign are skipped with a notification. Unpinned floating panels and full-sized panels are not saved.

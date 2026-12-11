@@ -40,6 +40,7 @@ export async function fetchDocumentText(path) {
  * Loads the campaign info and document list into a workspace state.
  * Failures become notifications rather than exceptions.
  *
+ * @returns {Promise<boolean>} Whether the campaign loaded
  * @param {ReturnType<import('./workspace-state.mjs').createWorkspaceState>} state
  */
 export async function loadCampaign(state) {
@@ -47,9 +48,11 @@ export async function loadCampaign(state) {
     const [info, docs] = await Promise.all([fetchCampaign(), fetchDocuments()])
     state.campaign.value = info
     state.documents.value = docs
+    return true
   } catch (error) {
     state.notify(`Could not load the campaign: ${error.message}`, {
       level: 'error',
     })
+    return false
   }
 }

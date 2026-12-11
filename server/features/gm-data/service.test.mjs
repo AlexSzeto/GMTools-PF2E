@@ -27,7 +27,11 @@ describe('gm-data service', () => {
   test('ensureSaved writes a versioned file the GM can edit', () => {
     service.ensureSaved()
     const stored = JSON.parse(fs.readFileSync(filePath, 'utf8'))
-    expect(stored).toEqual({ campaign: 'example-campaign', version: 1 })
+    expect(stored).toEqual({
+      campaign: 'example-campaign',
+      layout: { columns: [], panels: [] },
+      version: 1,
+    })
   })
 
   test('reads the campaign named in the file and drops unknown fields', () => {
@@ -35,7 +39,10 @@ describe('gm-data service', () => {
       filePath,
       JSON.stringify({ campaign: 'shadow-of-ashes', stale: true }),
     )
-    expect(service.get()).toEqual({ campaign: 'shadow-of-ashes' })
+    expect(service.get()).toEqual({
+      campaign: 'shadow-of-ashes',
+      layout: { columns: [], panels: [] },
+    })
   })
 
   test('setProperty persists the new value', () => {

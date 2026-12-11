@@ -9,6 +9,78 @@
       "type": "string",
       "minLength": 1,
       "default": "example-campaign"
+    },
+    "layout": {
+      "type": "object",
+      "default": {
+        "columns": [],
+        "panels": []
+      },
+      "additionalProperties": false,
+      "required": ["columns", "panels"],
+      "properties": {
+        "columns": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "required": ["target"],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "object",
+                "required": ["kind", "path"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "role": {
+                "type": "string",
+                "enum": ["document", "resource"]
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "panels": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "key": {
+                "type": "string"
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "minimized": {
+                "type": "boolean"
+              },
+              "props": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

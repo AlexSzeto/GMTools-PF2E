@@ -2,16 +2,16 @@
 version: 1
 id: 'session-restore'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'medium'
 assignee: null
 dueDate: null
 created: '2026-12-11T19:44:18Z'
-modified: '2026-12-11T19:44:18Z'
+modified: '2026-12-11T19:56:49.295Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'a2'
+order: 'a0V'
 metadata:
   feature: 'workspace-shell'
 ---
@@ -26,7 +26,7 @@ After a reload, the same columns (in order, with their widths) and the same pinn
 
 ### Phase 1 — Save and restore the open layout
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - GM data gains `layout: { columns: [{ target, width }], panels: [{ id, pinned, minimized, props }] }` (schema default empty)
   - `GET /api/gm-data/layout` and `PUT /api/gm-data/layout` (validated against the schema; 400 on invalid body)
   - `public/js/app-ui/workspace/session-store.mjs`: saves the layout one second after the last change; restores it on startup, skipping documents that no longer exist with a notification

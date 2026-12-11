@@ -3,6 +3,16 @@
  * and later favorites and the open layout).
  */
 
+import { validateGmDataProperty } from './sanitizer.mjs'
+
+/** A GM data value that does not match the schema (HTTP 400). */
+export class GmDataValidationError extends Error {
+  constructor(message) {
+    super(message)
+    this.status = 400
+  }
+}
+
 /**
  * @param {{ repository: ReturnType<import('./repository.mjs').createGmDataRepository> }} deps
  */
@@ -37,5 +47,27 @@ export function createGmDataService({ repository }) {
     return repository.save(data)
   }
 
-  return { get, getCampaignId, ensureSaved, setProperty }
+  /** @returns {{ columns: Array, panels: Array }} The saved workspace layout */
+  function getLayout() {
+    return repository.load().layout
+  }
+
+  /**
+   * Validate and store the workspace layout.
+   * @param {*} layout
+   * @returns {Object} The stored layout
+   * @throws {GmDataValidationError} When the layout does not match the schema
+   */
+  function setLayout(layout) {
+    const { valid, errors } = validateGmDataProperty('layout', layout)
+    if (!valid) {
+      const detail = errors
+        .map((e) => `${e.instancePath || 'layout'} ${e.message}`)
+        .join('; ')
+      throw new GmDataValidationError(`Invalid layout: ${detail}`)
+    }
+    return setProperty('layout', layout).layout
+  }
+
+  return { get, getCampaignId, ensureSaved, setProperty, getLayout, setLayout }
 }

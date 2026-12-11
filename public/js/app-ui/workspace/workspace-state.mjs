@@ -57,10 +57,14 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    * `placement: 'beside'` adds a resource column at the right end.
    *
    * @param {{ kind: string, path: string }} target
-   * @param {{ title?: string, placement?: 'document'|'beside', width?: number }} [options]
+   * @param {{ title?: string, placement?: 'document'|'beside', width?: number, focus?: boolean }} [options]
+   *   `focus: false` skips the scroll-and-flash (used when restoring a session)
    * @returns {object} The opened or existing column
    */
-  function openColumn(target, { title, placement = 'document', width } = {}) {
+  function openColumn(
+    target,
+    { title, placement = 'document', width, focus = true } = {},
+  ) {
     const id = targetId(target)
     const existing = columns.value.find((column) => column.id === id)
     if (existing) {
@@ -81,7 +85,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     } else {
       columns.value = [...columns.value, column]
     }
-    focusColumn(id)
+    if (focus) focusColumn(id)
     return column
   }
 

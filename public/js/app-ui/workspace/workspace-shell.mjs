@@ -12,6 +12,7 @@ import { Footer } from './footer.mjs'
 import { FullPanelHost } from './full-panel-host.mjs'
 import { createLinkActions, linkActions } from './link-actions.mjs'
 import { PanelTray } from './panel-tray.mjs'
+import { createSessionStore, sessionStore } from './session-store.mjs'
 import { createPanelRegistry, panels } from './panel-registry.mjs'
 import { TopMenu } from './top-menu.mjs'
 import { createWorkspaceState, workspace } from './workspace-state.mjs'
@@ -41,24 +42,39 @@ export function createWorkspace({ now, builtins = true } = {}) {
   const registry = createPanelRegistry({ state })
   const links = createLinkActions({ state, registry })
   if (builtins) builtinsFor({ state, registry, links })
-  return { state, registry, links }
+  const session = createSessionStore({ state, registry, links })
+  return { state, registry, links, session }
 }
 
 /**
- * @param {{ state?: object, registry?: object, links?: object, load?: boolean, children?: any }} props
- *   `state`, `registry` and `links` default to the app's. `load` fetches the
- *   campaign on mount (default true). `children` render inside the grid after
- *   the regions.
+ * @param {{ state?: object, registry?: object, links?: object, session?: object, load?: boolean, children?: any }} props
+ *   `state`, `registry`, `links` and `session` default to the app's. `load`
+ *   fetches the campaign, restores the saved layout and starts saving changes
+ *   (default true). `children` render inside the grid after the regions.
  */
 export function WorkspaceShell({
   state = workspace,
   registry = panels,
   links = linkActions,
+  session = sessionStore,
   load = true,
   children,
 }) {
   useEffect(() => {
-    if (load) loadCampaign(state)
+    if (!load) return
+    let live = true
+    loadCampaign(state).then(async (loaded) => {
+      if (!live || !loaded) return
+      await session.restore()
+      if (live) session.start()
+    })
+    const flush = () => session.flush()
+    window.addEventListener('beforeunload', flush)
+    return () => {
+      live = false
+      session.stop()
+      window.removeEventListener('beforeunload', flush)
+    }
   }, [])
   return html`
     <${Grid}>
