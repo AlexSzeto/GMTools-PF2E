@@ -1,0 +1,169 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@testing-library/preact'
+import { html } from 'htm/preact'
+import { documentsFor } from '../documents/index.mjs'
+import {
+  WorkspaceShell,
+  createWorkspace,
+} from '../workspace/workspace-shell.mjs'
+import { contextMenu } from '../workspace/context-menu.mjs'
+import { helpers } from './helper-registry.mjs'
+import { helpersFor } from './index.mjs'
+
+const DOC = ['# Session History', '', 'The party met  at the forge.', ''].join(
+  '\n',
+)
+const NAMES = [
+  { name: 'Old Ruk', meaning: 'the old one', description: 'A gruff smith.' },
+  { name: 'Grenna', meaning: 'green', description: 'Keeps the bellows.' },
+]
+let puts
+let nameRequests
+let nameAnswer
+
+beforeEach(() => {
+  puts = []
+  nameRequests = []
+  nameAnswer = () => Response.json({ names: NAMES })
+  vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init = {}) => {
+      const u = new URL(url, 'http://localhost')
+      if (u.pathname === '/api/helpers/names') {
+        nameRequests.push(JSON.parse(init.body))
+        return nameAnswer()
+      }
+      if (u.pathname === '/api/campaign/documents/content') {
+        if (init.method === 'PUT') {
+          puts.push(init.body)
+          return Response.json({})
+        }
+        return new Response(DOC, { status: 200 })
+      }
+      return Response.json({}, { status: 404 })
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  helpers.value = []
+  contextMenu.value = null
+  vi.unstubAllGlobals()
+})
+
+function setup() {
+  const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
+  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+  return { ...app, view }
+}
+
+describe('name helper', () => {
+  test('lists one helper per name kind', async () => {
+    const { state, view } = setup()
+    state.openColumn({ kind: 'document', path: 's.md' }, { title: 'Session' })
+    fireEvent.dblClick(await view.findByText('The party met at the forge.'))
+    fireEvent.contextMenu(view.getByLabelText('Snippet markdown'))
+    const items = await view.findAllByRole('menuitem')
+    // Each item's text ends with its label (the icon's ligature comes first).
+    const labels = ['Person', 'Place', 'Tavern', 'Faction', 'Item']
+    expect(items).toHaveLength(labels.length)
+    items.forEach((item, i) =>
+      expect(item.textContent.trim()).toMatch(
+        new RegExp(`${labels[i]} name…$`),
+      ),
+    )
+  })
+
+  test('generates names and inserts the chosen one at the cursor', async () => {
+    const { state, registry, view } = setup()
+    state.openColumn({ kind: 'document', path: 's.md' }, { title: 'Session' })
+    fireEvent.dblClick(await view.findByText('The party met at the forge.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    editor.setSelectionRange(14, 14) // between the two spaces
+    fireEvent.keyDown(editor, { key: ' ', code: 'Space', ctrlKey: true })
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Person name…$/ }),
+    )
+    const prompt = await view.findByLabelText('Describe the names')
+    editor.blur()
+    // The snippet editor stays open while the helper is open.
+    await new Promise((r) => setTimeout(r, 10))
+    expect(view.queryByLabelText('Snippet markdown')).not.toBe(null)
+
+    fireEvent.input(prompt, { target: { value: 'gruff half-orc smith' } })
+    fireEvent.click(view.getByText('Generate').closest('button'))
+    await view.findByText('Old Ruk')
+    expect(nameRequests).toEqual([
+      { kind: 'person', prompt: 'gruff half-orc smith' },
+    ])
+    view.getByText('A gruff smith.')
+    view.getByText('the old one')
+
+    fireEvent.click(view.getByLabelText('Insert Old Ruk'))
+    await waitFor(() => expect(registry.open.value).toHaveLength(0))
+    await waitFor(() =>
+      expect(view.getByLabelText('Snippet markdown').value).toBe(
+        'The party met Old Ruk at the forge.',
+      ),
+    )
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+    expect(puts[0]).toBe(
+      '# Session History\n\nThe party met Old Ruk at the forge.\n',
+    )
+  })
+
+  test('the chosen kind goes to the server', async () => {
+    const { registry, view } = setup()
+    act(() => registry.openPanel('name-generator'))
+    fireEvent.click(await view.findByRole('radio', { name: /Tavern$/ }))
+    fireEvent.input(view.getByLabelText('Describe the names'), {
+      target: { value: 'rowdy dockside inn' },
+    })
+    fireEvent.click(view.getByText('Generate').closest('button'))
+    await view.findByText('Old Ruk')
+    expect(nameRequests[0].kind).toBe('tavern')
+  })
+
+  test('the Name generator copies names and has no Insert', async () => {
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const { registry, view } = setup()
+    act(() => registry.openPanel('name-generator'))
+    fireEvent.input(await view.findByLabelText('Describe the names'), {
+      target: { value: 'dwarf clan' },
+    })
+    fireEvent.click(view.getByText('Generate').closest('button'))
+    await view.findByText('Grenna')
+    expect(view.queryByLabelText('Insert Grenna')).toBe(null)
+    fireEvent.click(view.getByLabelText('Copy Grenna'))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Grenna'))
+    await view.findByText(/Copied Grenna$/)
+  })
+
+  test('a server error shows in the panel', async () => {
+    nameAnswer = () =>
+      Response.json(
+        {
+          error:
+            'The language model at http://localhost:11434 is not reachable. Is Ollama running?',
+        },
+        { status: 503 },
+      )
+    const { registry, view } = setup()
+    act(() => registry.openPanel('name-generator'))
+    fireEvent.input(await view.findByLabelText('Describe the names'), {
+      target: { value: 'x' },
+    })
+    fireEvent.click(view.getByText('Generate').closest('button'))
+    const alert = await view.findByRole('alert')
+    expect(alert.textContent).toContain('Is Ollama running?')
+  })
+})

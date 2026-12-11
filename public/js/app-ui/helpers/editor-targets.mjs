@@ -4,7 +4,10 @@
 // editor is "held", so a snippet editor stays open even though focus moved
 // into the helper's panel.
 
-/** id → { textarea: () => HTMLTextAreaElement|null, input: (value: string) => void } */
+/**
+ * id → { textarea: () => HTMLTextAreaElement|null, input: (value: string) => void,
+ *        finish?: () => void }
+ */
 const targets = new Map()
 /** id → Set of hold reasons */
 const holds = new Map()
@@ -77,4 +80,18 @@ export function insertIntoEditor(id, text) {
   // moves the cursor to the end; put it back after the inserted text.
   setTimeout(() => focusEditor(id, caret), 0)
   return true
+}
+
+/**
+ * After a helper closes without inserting: give focus back to the editor if
+ * nothing else took it, or finish a snippet editor if the GM moved on.
+ */
+export function settleEditor(id) {
+  const target = targets.get(id)
+  const textarea = target?.textarea()
+  if (!textarea || isEditorHeld(id)) return
+  const active = document.activeElement
+  if (active === textarea) return
+  if (!active || active === document.body) focusEditor(id)
+  else target.finish?.()
 }

@@ -36,7 +36,7 @@ While editing a document, the GM presses Ctrl+Space or right-clicks in the edito
 
 ### Phase 2 — Name helpers and the Name generator
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `name-helper-panel.mjs`: kind chips (person, place, tavern, faction, item), a prompt box with the old placeholder style, Generate, a list of results (name, meaning, description) each with Insert (when opened from an editor) and Copy; errors from the server show in the panel
   - One helper per kind (`Person name…`, `Place name…` and so on) opens the panel with that kind and the editor as its target
   - `Name generator` menu panel: the same panel with no target (Copy only)

@@ -1,7 +1,10 @@
 // Writing helpers: the helper menu in markdown editors and the helpers in it.
+import { html } from 'htm/preact'
 import { panels } from '../workspace/panel-registry.mjs'
 import { registerShortcut } from '../workspace/shortcuts.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
+import { registerHelper } from './helper-registry.mjs'
+import { NAME_KINDS, NameHelperPanel } from './name-helper-panel.mjs'
 
 /**
  * Registers the writing helpers and their panels for a workspace.
@@ -9,6 +12,40 @@ import { workspace } from '../workspace/workspace-state.mjs'
  * @param {{ state?: object, registry?: object }} [deps]
  */
 export function helpersFor({ state = workspace, registry = panels } = {}) {
+  const NamePanel = (props) =>
+    html`<${NameHelperPanel} state=${state} ...${props} />`
+
+  registry.registerPanel({
+    id: 'name-helper',
+    title: 'Names',
+    kind: 'floating',
+    icon: 'sparkles',
+    position: 'center',
+    component: NamePanel,
+  })
+  registry.registerPanel({
+    id: 'name-generator',
+    title: 'Name generator',
+    kind: 'floating',
+    icon: 'sparkles',
+    menu: true,
+    position: 'center',
+    component: NamePanel,
+  })
+
+  for (const kind of NAME_KINDS) {
+    registerHelper({
+      id: `name-${kind.id}`,
+      label: `${kind.label} name…`,
+      icon: kind.icon,
+      run: ({ editor, registry: panelRegistry = registry }) =>
+        panelRegistry.openPanel('name-helper', {
+          kind: kind.id,
+          target: editor,
+        }),
+    })
+  }
+
   registerShortcut({
     id: 'helpers',
     keys: 'Ctrl+Space',

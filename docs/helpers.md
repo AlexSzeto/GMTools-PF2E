@@ -26,3 +26,13 @@ Every `MarkdownEditor` registers itself as an editor target with an id (`editor-
 | `hasEditor(id)`              | Whether the editor is still open                                                         |
 
 A snippet editor normally finishes when it loses focus. While the helper list or a helper's panel is open the editor is held, so it stays open and gets the inserted text. Closing the list without a choice gives focus back to the editor.
+
+## Name helpers
+
+One helper per kind of name: **Person name…**, **Place name…**, **Tavern name…**, **Faction name…** and **Item name…**. Each opens the floating **Names** panel (`name-helper-panel.mjs`) for the editor it came from:
+
+1. Pick a kind (the chips at the top) and describe the names, for example "gruff half-orc smith".
+2. **Generate** asks `POST /api/helpers/names` (see [server.md](server.md)), which adds the campaign's name and description to the prompt.
+3. Each result shows the name, its meaning and a short description. **Insert** puts the name at the editor's cursor and closes the panel; the copy button puts it on the clipboard.
+
+The **Name generator** in the top menu is the same panel with no editor, so it only copies, like the old name generator page. Server errors, such as Ollama not running, show in the panel.

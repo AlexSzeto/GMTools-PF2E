@@ -72,6 +72,7 @@ export function MarkdownEditor({
       registerEditorTarget(id.current, {
         textarea: () => ref.current,
         input: (next) => latest.current.onInput(next),
+        finish: whole ? undefined : () => latest.current.onFinish?.(),
       }),
     [],
   )
