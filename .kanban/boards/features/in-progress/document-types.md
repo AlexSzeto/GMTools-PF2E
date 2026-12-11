@@ -40,7 +40,7 @@ Every document can have a type such as character, location, faction or session, 
 
 ### Phase 3 — Grouped file browser, type picker and favorite toggle
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - File browser: a Favorites group first, then one collapsible group per type (suggested types in a fixed order, other types alphabetically), Uncategorized last; the filter applies inside groups and hides empty groups
   - `state.favorites` store loaded with the campaign; `toggleFavorite(path)` saves to GM data
   - Link action `Add to favorites` / `Remove from favorites` on document links; a star button in the document toolbar
