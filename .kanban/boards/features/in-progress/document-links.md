@@ -2,16 +2,16 @@
 version: 1
 id: 'document-links'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-11T20:18:30Z'
-modified: '2026-12-11T20:18:30Z'
+modified: '2026-12-11T20:24:45.634Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'a1'
+order: 'a0V'
 metadata:
   feature: 'document-types-and-links'
 ---
@@ -26,7 +26,7 @@ Links between documents work like the rest of the workspace: left-clicking a doc
 
 ### Phase 1 — Document links in the formatted view
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `resolveDocumentLink(href, fromPath)`: a link to a `.md` file (relative to the linking document, or from `docs/` with a leading `/`, with `#heading` and URL encoding stripped) resolves to a document path; anything else is not a document link
   - The formatted view renders document links as `WorkspaceLink`s (open beside on left-click, link actions on right-click); a link to a missing document is shown struck through with a tooltip; other links open in a new browser tab
   - Tests: resolution cases, left-click opens beside, a second click on the same link focuses the open column, missing document

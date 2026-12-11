@@ -14,12 +14,14 @@ import {
 } from '../../shared/front-matter.mjs'
 import { typeOptions } from '../workspace/document-types.mjs'
 import { toggleFavorite } from '../workspace/favorites.mjs'
-import { useStore } from '../workspace/store.mjs'
+import { createStore, useStore } from '../workspace/store.mjs'
 import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
 import { openImage } from './image-panel.mjs'
 import { replaceSnippet, splitSnippets } from './snippets.mjs'
+
+const EMPTY_STORE = createStore([])
 
 function snippetClass(theme) {
   return css`
@@ -66,20 +68,33 @@ export function Snippet({ snippet, index, renderers, ...rest }) {
  * Formatted snippets of a document. With `onChange`, double-clicking a
  * snippet edits it in place; Escape or leaving the textarea finishes.
  *
- * @param {{ text: string, state?: object, registry?: object, onChange?: (text: string) => void }} props
+ * @param {{ text: string, path?: string, state?: object, registry?: object, links?: object, onChange?: (text: string) => void }} props
  */
-export function FormattedDocument({ text, state, registry, onChange }) {
+export function FormattedDocument({
+  text,
+  path = '',
+  state,
+  registry,
+  links,
+  onChange,
+}) {
   // While a snippet is edited, the rest of the document is shown as it was
   // when editing began, and each keystroke splices the draft into that text.
   const [editing, setEditing] = useState(null)
   const base = editing ? editing.base : text
   const snippets = useMemo(() => splitSnippets(base), [base])
+  const documents = useStore(state?.documents ?? EMPTY_STORE)
   const renderers = useMemo(
     () =>
       documentRenderers({
         onImage: (src, alt) => registry && openImage(registry, src, alt),
+        fromPath: path,
+        findDocument: state
+          ? (target) => documents.find((doc) => doc.path === target)
+          : undefined,
+        links,
       }),
-    [registry],
+    [registry, path, documents, links],
   )
 
   const start = (index) => {
@@ -132,7 +147,7 @@ export function FormattedDocument({ text, state, registry, onChange }) {
 }
 
 /** Column view for `document` targets. */
-export function DocumentView({ column, state, registry }) {
+export function DocumentView({ column, state, registry, links }) {
   const { text, error, update } = useDocument(column, state)
   const [whole, setWhole] = useState(false)
   const favorites = useStore(state.favorites)
@@ -191,8 +206,10 @@ export function DocumentView({ column, state, registry }) {
           />`
         : html`<${FormattedDocument}
             text=${text}
+            path=${path}
             state=${state}
             registry=${registry}
+            links=${links}
             onChange=${update}
           />`
     }
