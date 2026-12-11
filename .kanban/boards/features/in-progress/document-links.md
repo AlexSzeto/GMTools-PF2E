@@ -33,7 +33,7 @@ Links between documents work like the rest of the workspace: left-clicking a doc
 
 ### Phase 2 — Preview cards
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `Preview` link action on document links opens a floating `Preview` panel: the label, the type, the type's key fields from front matter, the first campaign image and the first paragraph, with Open beside
   - Key fields per type: character (role, ancestry, faction, location), location (region, ruler), faction (leader, base), session (date), item (owner, level)
   - Tests: fields shown per type, untyped documents show the first paragraph only, Open beside

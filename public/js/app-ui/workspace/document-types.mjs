@@ -8,17 +8,37 @@ export const DOCUMENT_TYPES = [
     label: 'Character',
     plural: 'Characters',
     icon: 'user',
+    fields: ['role', 'ancestry', 'faction', 'location'],
   },
   {
     value: 'location',
     label: 'Location',
     plural: 'Locations',
     icon: 'location',
+    fields: ['region', 'ruler'],
   },
-  { value: 'faction', label: 'Faction', plural: 'Factions', icon: 'group' },
-  { value: 'session', label: 'Session', plural: 'Sessions', icon: 'calendar' },
-  { value: 'world', label: 'World', plural: 'World', icon: 'map' },
-  { value: 'item', label: 'Item', plural: 'Items', icon: 'archive-alt' },
+  {
+    value: 'faction',
+    label: 'Faction',
+    plural: 'Factions',
+    icon: 'group',
+    fields: ['leader', 'base'],
+  },
+  {
+    value: 'session',
+    label: 'Session',
+    plural: 'Sessions',
+    icon: 'calendar',
+    fields: ['date'],
+  },
+  { value: 'world', label: 'World', plural: 'World', icon: 'map', fields: [] },
+  {
+    value: 'item',
+    label: 'Item',
+    plural: 'Items',
+    icon: 'archive-alt',
+    fields: ['owner', 'level'],
+  },
 ]
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -28,13 +48,14 @@ const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1)
  * capitalized, with a tag icon.
  *
  * @param {string} type - Lower-case type
- * @returns {{ value: string, label: string, plural: string, icon: string }}
+ * @returns {{ value: string, label: string, plural: string, icon: string, fields: string[] }}
+ *   `fields` are the front matter keys a preview shows for the type
  */
 export function typeInfo(type) {
   const known = DOCUMENT_TYPES.find((t) => t.value === type)
   if (known) return known
   const label = capitalize(type)
-  return { value: type, label, plural: label, icon: 'tag' }
+  return { value: type, label, plural: label, icon: 'tag', fields: [] }
 }
 
 /**
