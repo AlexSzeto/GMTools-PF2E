@@ -2,12 +2,12 @@
 version: 1
 id: 'workspace-shell'
 boardId: 'features'
-status: 'backlog'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-10-11T01:36:00Z'
-modified: '2026-10-11T01:36:00Z'
+modified: '2026-12-11T19:42:34.392Z'
 completedAt: null
 labels: ['feature']
 attachments: []
@@ -21,6 +21,10 @@ order: 'a0'
 Opening GMTools shows the confirmed layout for the campaign named in GM data: a top menu (same as the old pf2e tools), then a file browser, a resizable document column and further resource columns, then a footer for word count and notifications. Floating panels and full-sized non-document panels open from the menu, and the open layout is restored after a reload.
 
 ## Stories
+
+- [ ] `floating-and-full-panels.md` — Floating and Full-Sized Panels
+- [ ] `session-restore.md` — Session Restore
+- [ ] `campaign-workspace-layout.md` — Campaign Workspace Layout
 
 ## Tickets
 

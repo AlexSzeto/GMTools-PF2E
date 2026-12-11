@@ -1,0 +1,12 @@
+# Server API
+
+| Method | Path                                    | Response                                                                    |
+| ------ | --------------------------------------- | --------------------------------------------------------------------------- |
+| GET    | `/status`                               | `{ ok: true, uptime }` — health/readiness                                   |
+| GET    | `/api/gm-data`                          | The GM data object (`{ campaign, version }`)                                |
+| GET    | `/api/campaign`                         | `{ id, name, description }` from the campaign folder's `data.json`          |
+| GET    | `/api/campaign/documents`               | `[{ path, label }]` — every `.md` under `docs/`, recursive, sorted by label |
+| GET    | `/api/campaign/documents/content?path=` | The document's raw markdown; 400 outside the campaign, 404 if missing       |
+| GET    | `/campaign-media/<path>`                | A file from the campaign's `images/` folder                                 |
+
+Feature domains add their endpoints here as they land.
