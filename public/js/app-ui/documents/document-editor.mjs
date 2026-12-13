@@ -45,6 +45,7 @@ function fit(textarea) {
  * @param {boolean} [props.whole] - Whole-document editor (taller, no auto-finish on blur)
  * @param {boolean} [props.autoFocus]
  * @param {(textarea: HTMLTextAreaElement|null) => void} [props.textareaRef]
+ * @param {string} [props.path] - The document being edited, for helpers that write links
  * @param {object} [props.state] - Workspace state, for helpers
  * @param {object} [props.registry] - Panel registry; with it, Ctrl+Space and
  *   a right-click open the writing helpers
@@ -58,6 +59,7 @@ export function MarkdownEditor({
   textareaRef,
   state,
   registry,
+  path = '',
   ...rest
 }) {
   const ref = useRef(null)
@@ -73,8 +75,9 @@ export function MarkdownEditor({
         textarea: () => ref.current,
         input: (next) => latest.current.onInput(next),
         finish: whole ? undefined : () => latest.current.onFinish?.(),
+        path,
       }),
-    [],
+    [path],
   )
   useEffect(() => {
     textareaRef?.(ref.current)

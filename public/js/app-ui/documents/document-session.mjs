@@ -106,8 +106,10 @@ export function createDocumentSession({
     const text = e.store.value.text
     if (text === null || text === e.saved) return
     try {
-      await saveDocumentText(path, text)
+      const details = await saveDocumentText(path, text)
       e.saved = text
+      // The title, type and aliases may have changed with the text.
+      if (details?.path) state.upsertDocument(details)
       state.notify(`Saved ${state.documentTitle(path)}`, { level: 'success' })
     } catch (error) {
       state.notify(

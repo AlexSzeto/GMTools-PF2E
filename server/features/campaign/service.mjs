@@ -5,6 +5,10 @@
 import fs from 'fs'
 import path from 'path'
 import { log } from '../../core/logger.mjs'
+import {
+  parseFrontMatter,
+  setFrontMatterField,
+} from '../../../public/js/shared/front-matter.mjs'
 
 /** Sub-folders every campaign folder has (pf2e-drakonis-data layout). */
 export const CAMPAIGN_SUBFOLDERS = [
@@ -74,6 +78,54 @@ export function documentLabel(fileName, text) {
   const firstLine = body.split(/\r?\n/).find((line) => line.trim() !== '')
   const heading = firstLine?.match(/^#\s+(.+?)\s*#*\s*$/)
   return heading ? heading[1] : titleFromName(path.basename(fileName))
+}
+
+/**
+ * A document's type (lower-cased, or null) and aliases from its front matter.
+ * @param {string} text
+ * @returns {{ type: string|null, aliases: string[] }}
+ */
+export function documentMeta(text) {
+  const { data } = parseFrontMatter(text)
+  const type =
+    typeof data.type === 'string' && data.type.trim()
+      ? data.type.trim().toLowerCase()
+      : null
+  const aliases = (Array.isArray(data.aliases) ? data.aliases : [data.aliases])
+    .filter((alias) => typeof alias === 'string' && alias.trim())
+    .map((alias) => alias.trim())
+  return { type, aliases }
+}
+
+/**
+ * A short excerpt of a document body around the first of `words` it holds,
+ * or its first prose when none is found. Headings marks, emphasis marks and
+ * line breaks are flattened.
+ *
+ * @param {string} body - Markdown without front matter
+ * @param {string[]} words - Lower-case search words
+ * @param {number} [size] - About how many characters to keep
+ * @returns {string}
+ */
+export function documentExcerpt(body, words = [], size = 120) {
+  const flat = body
+    .replace(/^#+\s+.*$/gm, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!flat) return ''
+  const lower = flat.toLowerCase()
+  const at = words
+    .map((word) => lower.indexOf(word))
+    .filter((index) => index !== -1)
+    .sort((a, b) => a - b)[0]
+  const start = at === undefined ? 0 : Math.max(0, at - Math.floor(size / 3))
+  const end = Math.min(flat.length, start + size)
+  return `${start > 0 ? '…' : ''}${flat.slice(start, end).trim()}${
+    end < flat.length ? '…' : ''
+  }`
 }
 
 /**
@@ -173,7 +225,7 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
    * Every markdown document under docs/, recursively.
    * @returns {Array<{ path: string, label: string }>} paths use forward slashes, relative to docs/
    */
-  function listDocuments() {
+  function readAllDocuments() {
     const docsDir = folderFor('docs')
     if (!fs.existsSync(docsDir)) return []
     const results = []
@@ -186,15 +238,62 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
             .relative(docsDir, full)
             .split(path.sep)
             .join('/')
+          const text = fs.readFileSync(full, 'utf8')
           results.push({
-            path: relative,
-            label: documentLabel(entry.name, fs.readFileSync(full, 'utf8')),
+            doc: {
+              path: relative,
+              label: documentLabel(entry.name, text),
+              ...documentMeta(text),
+            },
+            text,
           })
         }
       }
     }
     walk(docsDir)
-    return results.sort((a, b) => a.label.localeCompare(b.label))
+    return results.sort((a, b) => a.doc.label.localeCompare(b.doc.label))
+  }
+
+  function listDocuments() {
+    return readAllDocuments().map(({ doc }) => doc)
+  }
+
+  /**
+   * Documents whose label, aliases or text contain every word of `query`,
+   * ignoring case: label matches first, then alias matches, then text
+   * matches, each by label.
+   *
+   * @param {string} query
+   * @param {{ limit?: number }} [options]
+   * @returns {{ path: string, label: string, type: string|null, aliases: string[], match: 'label'|'alias'|'text', excerpt: string }[]}
+   */
+  function searchDocuments(query, { limit = 20 } = {}) {
+    const words = String(query ?? '')
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (words.length === 0) return []
+    const all = (haystack) => {
+      const lower = haystack.toLowerCase()
+      return words.every((word) => lower.includes(word))
+    }
+    const rank = { label: 0, alias: 1, text: 2 }
+    const found = []
+    for (const { doc, text } of readAllDocuments()) {
+      const body = parseFrontMatter(text).body
+      let match = null
+      if (all(doc.label)) match = 'label'
+      else if (doc.aliases.some(all)) match = 'alias'
+      else if (all(body)) match = 'text'
+      if (!match) continue
+      found.push({ ...doc, match, excerpt: documentExcerpt(body, words) })
+    }
+    return found
+      .sort(
+        (a, b) =>
+          rank[a.match] - rank[b.match] || a.label.localeCompare(b.label),
+      )
+      .slice(0, limit)
   }
 
   /**
@@ -235,7 +334,7 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
    * @param {{ title: string, folder?: string }} options
    * @returns {{ path: string, label: string }}
    */
-  function createDocument({ title, folder = '' } = {}) {
+  function createDocument({ title, folder = '', type = '' } = {}) {
     const cleanTitle = String(title ?? '').trim()
     const slug = slugify(cleanTitle)
     if (!slug) throw new CampaignPathError('A new document needs a title')
@@ -249,8 +348,16 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
       throw new CampaignPathError(`${docPath} already exists`, 409)
     }
     fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, `# ${cleanTitle}\n`, 'utf8')
-    return { path: docPath, label: cleanTitle }
+    const cleanType = String(type ?? '')
+      .trim()
+      .toLowerCase()
+    const text = setFrontMatterField(
+      `# ${cleanTitle}\n`,
+      'type',
+      cleanType || null,
+    )
+    fs.writeFileSync(file, text, 'utf8')
+    return { path: docPath, label: cleanTitle, ...documentMeta(text) }
   }
 
   /**
@@ -262,9 +369,11 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
   function documentInfo(docPath) {
     const file = documentFile(docPath)
     const stat = fs.statSync(file)
+    const text = fs.readFileSync(file, 'utf8')
     return {
       path: docPath,
-      label: documentLabel(path.basename(file), fs.readFileSync(file, 'utf8')),
+      label: documentLabel(path.basename(file), text),
+      ...documentMeta(text),
       size: stat.size,
       modified: stat.mtime.toISOString(),
     }
@@ -324,6 +433,7 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
     ensureFolder,
     getInfo,
     listDocuments,
+    searchDocuments,
     documentFile,
     readDocument,
     writeDocument,

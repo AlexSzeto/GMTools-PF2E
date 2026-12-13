@@ -4,6 +4,8 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { defaultRenderers } from '../../custom-ui/layout/markdown/renderers.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { H1, H2, H3 } from '../../custom-ui/themed-base.mjs'
+import { WorkspaceLink } from '../workspace/workspace-link.mjs'
+import { resolveDocumentLink } from './document-links.mjs'
 
 const HEADINGS = { 1: H1, 2: H2, 3: H3 }
 
@@ -49,14 +51,59 @@ function imageClass(theme) {
   `
 }
 
+function missingClass(theme) {
+  return css`
+    color: ${theme.colors.text.secondary};
+    text-decoration: line-through;
+    cursor: help;
+  `
+}
+
 /**
- * Renderer overrides: document-scale headings and inline campaign images.
+ * Renderer overrides: document-scale headings, inline campaign images and
+ * links to other documents.
  *
- * @param {{ onImage?: (src: string, alt: string) => void }} [options]
+ * A link to a document becomes a workspace link that opens beside; a link to
+ * a document that does not exist is struck through.
+ *
+ * @param {object} [options]
+ * @param {(src: string, alt: string) => void} [options.onImage]
+ * @param {string} [options.fromPath] - Path of the rendered document
+ * @param {(path: string) => { label: string }|undefined} [options.findDocument]
+ *   - Looks a document up by path; without it document links are left as is
+ * @param {object} [options.links] - Link model for document links
  * @returns {object} A `renderers` prop for custom-ui `Markdown`
  */
-export function documentRenderers({ onImage } = {}) {
+export function documentRenderers({
+  onImage,
+  fromPath = '',
+  findDocument,
+  links,
+} = {}) {
   return {
+    link: (token) => {
+      const path = findDocument && resolveDocumentLink(token.href, fromPath)
+      if (!path) return defaultRenderers.link(token)
+      const content = token.children ?? token.text
+      const doc = findDocument(path)
+      if (!doc) {
+        return html`<span
+          key=${token.key}
+          class=${missingClass(currentTheme.value)}
+          title=${`No document at ${path}`}
+          data-missing-document=${path}
+          >${content}</span
+        >`
+      }
+      return html`<${WorkspaceLink}
+        key=${token.key}
+        target=${{ kind: 'document', path }}
+        placement="beside"
+        title=${doc.label}
+        links=${links}
+        >${content}<//
+      >`
+    },
     heading: (token) => {
       const Tag = HEADINGS[token.depth]
       if (!Tag) return defaultRenderers.heading(token)

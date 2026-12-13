@@ -5,8 +5,10 @@ import { workspace } from './workspace-state.mjs'
 /**
  * @typedef {object} LinkAction
  * @property {string} id
- * @property {string} label
- * @property {string} [icon] - ICON_MAP key
+ * @property {string|((target: object, context: object) => string)} label -
+ *   Text, or a function of the target for labels that depend on state
+ * @property {string|((target: object, context: object) => string)} [icon] -
+ *   ICON_MAP key, or a function of the target
  * @property {(target: object, context: object) => void} run - Receives the
  *   target and `{ state, registry }`
  */
@@ -28,10 +30,14 @@ export function createLinkActions({
     actions.set(kind, [...list, action])
   }
 
-  /** The actions for a target, each with `run()` bound to it. */
+  /** The actions for a target, with labels resolved and `run()` bound to it. */
   function getLinkActions(target) {
+    const resolve = (value) =>
+      typeof value === 'function' ? value(target, context) : value
     return (actions.get(target.kind) ?? []).map((action) => ({
       ...action,
+      label: resolve(action.label),
+      icon: resolve(action.icon),
       run: () => action.run(target, context),
     }))
   }

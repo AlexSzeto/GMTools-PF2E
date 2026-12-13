@@ -1,6 +1,6 @@
 /**
  * GM data service: the GM's own server-side state (which campaign to load,
- * and later favorites and the open layout).
+ * favorite documents and the open layout).
  */
 
 import { validateGmDataProperty } from './sanitizer.mjs'
@@ -69,5 +69,36 @@ export function createGmDataService({ repository }) {
     return setProperty('layout', layout).layout
   }
 
-  return { get, getCampaignId, ensureSaved, setProperty, getLayout, setLayout }
+  /** @returns {string[]} Paths of the GM's favorite documents */
+  function getFavorites() {
+    return repository.load().favorites
+  }
+
+  /**
+   * Validate and store the favorite document paths.
+   * @param {*} favorites
+   * @returns {string[]} The stored favorites
+   * @throws {GmDataValidationError} When the value is not an array of paths
+   */
+  function setFavorites(favorites) {
+    const { valid, errors } = validateGmDataProperty('favorites', favorites)
+    if (!valid) {
+      const detail = errors
+        .map((e) => `${e.instancePath || 'favorites'} ${e.message}`)
+        .join('; ')
+      throw new GmDataValidationError(`Invalid favorites: ${detail}`)
+    }
+    return setProperty('favorites', favorites).favorites
+  }
+
+  return {
+    get,
+    getCampaignId,
+    ensureSaved,
+    setProperty,
+    getLayout,
+    setLayout,
+    getFavorites,
+    setFavorites,
+  }
 }

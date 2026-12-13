@@ -1,4 +1,5 @@
 // Fetch helpers for the campaign endpoints.
+import { fetchFavorites } from './favorites.mjs'
 
 async function failure(res) {
   let message = `${res.status} ${res.statusText}`
@@ -22,7 +23,7 @@ export function fetchCampaign() {
   return getJson('/api/campaign')
 }
 
-/** Every campaign document as `{ path, label }`, sorted by label. */
+/** Every campaign document as `{ path, label, type, aliases }`, sorted by label. */
 export function fetchDocuments() {
   return getJson('/api/campaign/documents')
 }
@@ -48,6 +49,8 @@ export async function loadCampaign(state) {
     const [info, docs] = await Promise.all([fetchCampaign(), fetchDocuments()])
     state.campaign.value = info
     state.documents.value = docs
+    // Favorites are a convenience: the campaign still loads without them.
+    state.favorites.value = await fetchFavorites().catch(() => [])
     return true
   } catch (error) {
     state.notify(`Could not load the campaign: ${error.message}`, {

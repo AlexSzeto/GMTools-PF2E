@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/preact'
+import { html } from 'htm/preact'
+import { parseFrontMatter } from '../../shared/front-matter.mjs'
+import { documentsFor } from './index.mjs'
+import {
+  WorkspaceShell,
+  createWorkspace,
+} from '../workspace/workspace-shell.mjs'
+
+let files
+let puts
+let posts
+let favoritePuts
+
+function details(path) {
+  const text = files[path]
+  const { data } = parseFrontMatter(text)
+  return {
+    path,
+    label: text.match(/^# (.+)$/m)?.[1] ?? path,
+    type: data.type ?? null,
+    aliases: [],
+  }
+}
+
+beforeEach(() => {
+  files = {
+    'iga.md': '# Iga\n\nA dwarf priest.\n',
+    'keep.md': '---\ntype: location\n---\n# Keep\n\nA ruin.\n',
+  }
+  puts = []
+  posts = []
+  favoritePuts = []
+  vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init = {}) => {
+      const u = new URL(url, 'http://localhost')
+      const path = u.searchParams.get('path')
+      if (u.pathname === '/api/campaign/documents/content') {
+        if (init.method === 'PUT') {
+          puts.push({ path, text: init.body })
+          files[path] = init.body
+          return Response.json(details(path))
+        }
+        return new Response(files[path], { status: 200 })
+      }
+      if (u.pathname === '/api/campaign/documents' && init.method === 'POST') {
+        const body = JSON.parse(init.body)
+        posts.push(body)
+        const path = `${body.title.toLowerCase()}.md`
+        files[path] = body.type
+          ? `---\ntype: ${body.type}\n---\n# ${body.title}\n`
+          : `# ${body.title}\n`
+        return Response.json(details(path), { status: 201 })
+      }
+      if (u.pathname === '/api/gm-data/favorites' && init.method === 'PUT') {
+        favoritePuts.push(JSON.parse(init.body))
+        return new Response(init.body, { status: 200 })
+      }
+      return Response.json({}, { status: 404 })
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+async function open(path, title) {
+  const app = createWorkspace({ extensions: [documentsFor] })
+  app.state.documents.value = ['iga.md', 'keep.md'].map(details)
+  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+  app.state.openColumn({ kind: 'document', path }, { title })
+  await view.findByLabelText('Document type')
+  return { ...app, view }
+}
+
+function pickType(view, label) {
+  fireEvent.click(view.getByLabelText('Document type'))
+  const popover = document.querySelector('[data-select-popover]')
+  fireEvent.click(within(popover).getByRole('option', { name: label }))
+}
+
+describe('document type picker', () => {
+  test('shows the type from the front matter', async () => {
+    const { view } = await open('keep.md', 'Keep')
+    expect(view.getByLabelText('Document type').textContent).toMatch(/Location/)
+  })
+
+  test('picking a type writes front matter, saves at once and regroups the document', async () => {
+    const { state, view } = await open('iga.md', 'Iga')
+    expect(view.getByLabelText('Document type').textContent).toMatch(/No type/)
+    pickType(view, 'Character')
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      '---\ntype: character\n---\n# Iga\n\nA dwarf priest.\n',
+    )
+    await waitFor(() =>
+      within(view.getByRole('list', { name: 'Characters' })).getByText('Iga'),
+    )
+    expect(state.documents.value.find((d) => d.path === 'iga.md').type).toBe(
+      'character',
+    )
+  })
+
+  test('picking No type removes the front matter', async () => {
+    const { view } = await open('keep.md', 'Keep')
+    pickType(view, 'No type')
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe('# Keep\n\nA ruin.\n')
+  })
+})
+
+describe('favorite star', () => {
+  test('the star adds and removes the open document from favorites', async () => {
+    const { state, view } = await open('iga.md', 'Iga')
+    const star = view.getByRole('button', { name: /Add to favorites$/ })
+    expect(star.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(star)
+    await waitFor(() => expect(favoritePuts).toEqual([['iga.md']]))
+    const pressed = view.getByRole('button', { name: /Remove from favorites$/ })
+    expect(pressed.getAttribute('aria-pressed')).toBe('true')
+    within(view.getByRole('list', { name: 'Favorites' })).getByText('Iga')
+    fireEvent.click(pressed)
+    await waitFor(() => expect(favoritePuts).toHaveLength(2))
+    expect(state.favorites.value).toEqual([])
+  })
+})
+
+describe('new document type', () => {
+  test('a type picked in New document is sent and the document is grouped by it', async () => {
+    const { state, registry, view } = await open('iga.md', 'Iga')
+    registry.openPanel('new-document')
+    fireEvent.input(await screen.findByLabelText('Title'), {
+      target: { value: 'Odra' },
+    })
+    fireEvent.click(screen.getByLabelText('Type (optional)'))
+    const popover = document.querySelector('[data-select-popover]')
+    fireEvent.click(within(popover).getByRole('option', { name: 'Character' }))
+    fireEvent.click(screen.getByText('Create').closest('button'))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toEqual({ title: 'Odra', folder: '', type: 'character' })
+    await waitFor(() =>
+      within(view.getByRole('list', { name: 'Characters' })).getByText('Odra'),
+    )
+    expect(state.documents.value.find((d) => d.path === 'odra.md').type).toBe(
+      'character',
+    )
+  })
+})

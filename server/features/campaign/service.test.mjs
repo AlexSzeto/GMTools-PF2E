@@ -6,6 +6,8 @@ import {
   CAMPAIGN_SUBFOLDERS,
   createCampaignService,
   documentLabel,
+  documentMeta,
+  documentExcerpt,
   titleFromName,
 } from './service.mjs'
 
@@ -97,5 +99,31 @@ describe('campaign service', () => {
     expect(service.listImages()).toEqual([])
     service.ensureFolder()
     expect(service.listImages()).toEqual([])
+  })
+
+  test('documentMeta reads the type and aliases', () => {
+    expect(
+      documentMeta('---\ntype: Location\naliases: [The Keep]\n---\n# Keep'),
+    ).toEqual({
+      type: 'location',
+      aliases: ['The Keep'],
+    })
+    expect(documentMeta('---\naliases: Iga\n---\n')).toEqual({
+      type: null,
+      aliases: ['Iga'],
+    })
+    expect(documentMeta('# Plain')).toEqual({ type: null, aliases: [] })
+  })
+
+  test('documentExcerpt centres on the first matching word and trims', () => {
+    const body = `# Title\n\n${'word '.repeat(60)}the keep stands here ${'more '.repeat(40)}`
+    const excerpt = documentExcerpt(body, ['keep'], 60)
+    expect(excerpt.startsWith('…')).toBe(true)
+    expect(excerpt.endsWith('…')).toBe(true)
+    expect(excerpt).toContain('the keep stands')
+    expect(documentExcerpt('# Only\n\n[Iga](iga.md) is *here*.', [])).toBe(
+      'Iga is here.',
+    )
+    expect(documentExcerpt('# Only a heading\n', ['x'])).toBe('')
   })
 })

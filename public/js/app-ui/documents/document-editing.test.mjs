@@ -36,7 +36,11 @@ beforeEach(() => {
         if (init.method === 'PUT') {
           puts.push({ path, text: init.body })
           files[path] = init.body
-          return Response.json({ path, label: path, size: init.body.length })
+          return Response.json({
+            path,
+            label: init.body.match(/^# (.+)$/m)?.[1] ?? path,
+            size: init.body.length,
+          })
         }
         if (!(path in files))
           return Response.json({ error: 'nope' }, { status: 404 })
@@ -248,8 +252,8 @@ describe('new document', () => {
     addDocument(state, { path: 'a.md', label: 'A' })
     addDocument(state, { path: 'b.md', label: 'B2' })
     expect(state.documents.value).toEqual([
-      { path: 'a.md', label: 'A' },
-      { path: 'b.md', label: 'B2' },
+      { path: 'a.md', label: 'A', type: null, aliases: [] },
+      { path: 'b.md', label: 'B2', type: null, aliases: [] },
     ])
   })
 })

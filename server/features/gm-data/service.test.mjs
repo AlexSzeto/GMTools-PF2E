@@ -30,6 +30,7 @@ describe('gm-data service', () => {
     expect(stored).toEqual({
       campaign: 'example-campaign',
       layout: { columns: [], panels: [] },
+      favorites: [],
       version: 1,
     })
   })
@@ -42,6 +43,7 @@ describe('gm-data service', () => {
     expect(service.get()).toEqual({
       campaign: 'shadow-of-ashes',
       layout: { columns: [], panels: [] },
+      favorites: [],
     })
   })
 

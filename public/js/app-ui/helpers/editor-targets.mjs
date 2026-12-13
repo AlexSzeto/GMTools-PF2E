@@ -6,7 +6,8 @@
 
 /**
  * id → { textarea: () => HTMLTextAreaElement|null, input: (value: string) => void,
- *        finish?: () => void }
+ *        finish?: () => void, path?: string }
+ * `path` is the document being edited, for helpers that write relative links.
  */
 const targets = new Map()
 /** id → Set of hold reasons */
@@ -30,6 +31,11 @@ export function registerEditorTarget(id, target) {
 /** Whether the editor is still open. */
 export function hasEditor(id) {
   return targets.has(id)
+}
+
+/** The path of the document an editor edits, or ''. */
+export function editorPath(id) {
+  return targets.get(id)?.path ?? ''
 }
 
 /** Keeps an editor open for `reason` (a menu, a panel). */
@@ -79,6 +85,23 @@ export function insertIntoEditor(id, text) {
   // The controlled textarea takes the new value on the next render, which
   // moves the cursor to the end; put it back after the inserted text.
   setTimeout(() => focusEditor(id, caret), 0)
+  return true
+}
+
+/** The editor's current text, or null when it is gone. */
+export function editorText(id) {
+  return targets.get(id)?.textarea()?.value ?? null
+}
+
+/**
+ * Replaces the editor's whole text through its input handler.
+ *
+ * @returns {boolean} False when the editor is gone
+ */
+export function replaceEditorText(id, text) {
+  const target = targets.get(id)
+  if (!target?.textarea()) return false
+  target.input(text)
   return true
 }
 
