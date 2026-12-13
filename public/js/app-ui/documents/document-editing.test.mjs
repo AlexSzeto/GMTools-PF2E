@@ -1,0 +1,255 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@testing-library/preact'
+import { html } from 'htm/preact'
+import { documentsFor } from './index.mjs'
+import { createDocumentSession } from './document-session.mjs'
+import { addDocument } from './new-document-panel.mjs'
+import {
+  WorkspaceShell,
+  createWorkspace,
+} from '../workspace/workspace-shell.mjs'
+import { createWorkspaceState } from '../workspace/workspace-state.mjs'
+
+const DOC = ['# Iga', '', 'A dwarf priest.', '', 'Lives in Uruzad.', ''].join(
+  '\n',
+)
+
+let files
+let puts
+
+beforeEach(() => {
+  files = { 'iga.md': DOC }
+  puts = []
+  vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init = {}) => {
+      const u = new URL(url, 'http://localhost')
+      const path = u.searchParams.get('path')
+      if (u.pathname === '/api/campaign/documents/content') {
+        if (init.method === 'PUT') {
+          puts.push({ path, text: init.body })
+          files[path] = init.body
+          return Response.json({ path, label: path, size: init.body.length })
+        }
+        if (!(path in files))
+          return Response.json({ error: 'nope' }, { status: 404 })
+        return new Response(files[path], { status: 200 })
+      }
+      if (u.pathname === '/api/campaign/documents' && init.method === 'POST') {
+        const { title, folder } = JSON.parse(init.body)
+        const slug = title.toLowerCase().replace(/\s+/g, '-')
+        const doc = {
+          path: folder ? `${folder}/${slug}.md` : `${slug}.md`,
+          label: title,
+        }
+        if (doc.path in files)
+          return Response.json({ error: 'exists' }, { status: 409 })
+        files[doc.path] = `# ${title}\n`
+        return Response.json(doc, { status: 201 })
+      }
+      return Response.json({}, { status: 404 })
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+async function open(path = 'iga.md', title = 'Iga') {
+  const app = createWorkspace({ extensions: [documentsFor] })
+  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+  app.state.openColumn({ kind: 'document', path }, { title })
+  await view.findByText('A dwarf priest.')
+  return { ...app, view }
+}
+
+describe('snippet editing', () => {
+  test('double-clicking a snippet edits only that snippet and saves it', async () => {
+    const { view } = await open()
+    fireEvent.dblClick(view.getByText('A dwarf priest.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    expect(editor.value).toBe('A dwarf priest.')
+    fireEvent.input(editor, { target: { value: 'A dwarf priest of Torag.' } })
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+    expect(puts[0]).toEqual({
+      path: 'iga.md',
+      text: '# Iga\n\nA dwarf priest of Torag.\n\nLives in Uruzad.\n',
+    })
+    await view.findByText(/Saved Iga$/)
+  })
+
+  test('Escape finishes editing and keeps the change', async () => {
+    const { view, registry } = await open()
+    registry.openPanel('shortcuts')
+    fireEvent.dblClick(view.getByText('Lives in Uruzad.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    fireEvent.input(editor, {
+      target: { value: 'Lives in the Five Kings Mountains.' },
+    })
+    fireEvent.keyDown(editor, { key: 'Escape' })
+    expect(view.queryByLabelText('Snippet markdown')).toBe(null)
+    view.getByText('Lives in the Five Kings Mountains.')
+    // Escape went to the editor, not the panel host.
+    expect(registry.open.value.map((p) => p.id)).toEqual(['shortcuts'])
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+  })
+
+  test('clearing a snippet removes it', async () => {
+    const { view } = await open()
+    fireEvent.dblClick(view.getByText('A dwarf priest.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    fireEvent.input(editor, { target: { value: '' } })
+    fireEvent.blur(editor)
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+    expect(puts[0].text).toBe('# Iga\n\nLives in Uruzad.\n')
+  })
+})
+
+describe('whole-document editing', () => {
+  test('Edit shows the markdown, Done shows it formatted, and the change saves', async () => {
+    const { view } = await open()
+    fireEvent.click(view.getByText('Edit'))
+    const editor = view.getByLabelText('Document markdown')
+    expect(editor.value).toBe(DOC)
+    fireEvent.input(editor, { target: { value: '# Iga\n\nRetired.\n' } })
+    fireEvent.click(view.getByText('Done'))
+    await view.findByText('Retired.')
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+    expect(files['iga.md']).toBe('# Iga\n\nRetired.\n')
+  })
+})
+
+describe('document session', () => {
+  test('views of one document share one load and one text', async () => {
+    const state = createWorkspaceState()
+    const session = createDocumentSession({ state })
+    state.columns.value = [
+      {
+        id: 'c',
+        target: { kind: 'document', path: 'iga.md' },
+        role: 'document',
+      },
+    ]
+    await Promise.all([session.load('iga.md'), session.load('iga.md')])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    session.update('iga.md', 'shared')
+    expect(await session.load('iga.md')).toBe('shared')
+    expect(session.storeFor('iga.md').value.text).toBe('shared')
+    await session.flushAll()
+  })
+
+  test('saves once after a burst of edits', async () => {
+    vi.useFakeTimers()
+    const state = createWorkspaceState()
+    state.columns.value = [
+      {
+        id: 'c',
+        target: { kind: 'document', path: 'iga.md' },
+        role: 'document',
+      },
+    ]
+    const session = createDocumentSession({ state, delay: 1000 })
+    await session.load('iga.md')
+    session.update('iga.md', 'a')
+    session.update('iga.md', 'ab')
+    session.update('iga.md', 'abc')
+    expect(session.isPending('iga.md')).toBe(true)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(puts).toEqual([{ path: 'iga.md', text: 'abc' }])
+  })
+
+  test('unchanged text is not saved, and flushAll saves pending edits', async () => {
+    const state = createWorkspaceState()
+    const session = createDocumentSession({ state, delay: 60_000 })
+    state.columns.value = [
+      {
+        id: 'c',
+        target: { kind: 'document', path: 'iga.md' },
+        role: 'document',
+      },
+    ]
+    await session.load('iga.md')
+    await session.save('iga.md')
+    expect(puts).toHaveLength(0)
+    session.update('iga.md', 'changed')
+    await session.flushAll()
+    expect(puts).toEqual([{ path: 'iga.md', text: 'changed' }])
+  })
+
+  test('closing the last column saves its edits', async () => {
+    const state = createWorkspaceState()
+    const session = createDocumentSession({ state, delay: 60_000 })
+    state.columns.value = [
+      {
+        id: 'c',
+        target: { kind: 'document', path: 'iga.md' },
+        role: 'document',
+      },
+    ]
+    await session.load('iga.md')
+    session.update('iga.md', 'closing')
+    state.columns.value = []
+    await waitFor(() =>
+      expect(puts).toEqual([{ path: 'iga.md', text: 'closing' }]),
+    )
+  })
+})
+
+describe('new document', () => {
+  test('creates the document, lists it and opens it', async () => {
+    const app = createWorkspace({ extensions: [documentsFor] })
+    app.state.documents.value = [{ path: 'zed.md', label: 'Zed' }]
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    act(() => app.registry.openPanel('new-document'))
+    fireEvent.input(await view.findByLabelText('Title'), {
+      target: { value: 'Old Ruk' },
+    })
+    fireEvent.input(view.getByLabelText('Folder (optional)'), {
+      target: { value: 'npcs' },
+    })
+    fireEvent.click(view.getByText('Create').closest('button'))
+    await waitFor(() =>
+      expect(app.state.columns.value.map((c) => c.target.path)).toEqual([
+        'npcs/old-ruk.md',
+      ]),
+    )
+    expect(app.state.documents.value.map((d) => d.label)).toEqual([
+      'Old Ruk',
+      'Zed',
+    ])
+    expect(app.registry.open.value).toHaveLength(0)
+  })
+
+  test('shows the error when the document exists', async () => {
+    const app = createWorkspace({ extensions: [documentsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    act(() => app.registry.openPanel('new-document'))
+    fireEvent.input(await view.findByLabelText('Title'), {
+      target: { value: 'Iga' },
+    })
+    fireEvent.click(view.getByText('Create').closest('button'))
+    await view.findByText('exists')
+    expect(app.state.columns.value).toHaveLength(0)
+  })
+
+  test('addDocument keeps the list sorted and replaces a duplicate', () => {
+    const state = createWorkspaceState()
+    state.documents.value = [{ path: 'b.md', label: 'B' }]
+    addDocument(state, { path: 'a.md', label: 'A' })
+    addDocument(state, { path: 'b.md', label: 'B2' })
+    expect(state.documents.value).toEqual([
+      { path: 'a.md', label: 'A' },
+      { path: 'b.md', label: 'B2' },
+    ])
+  })
+})

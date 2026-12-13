@@ -1,0 +1,103 @@
+// Splits a markdown document into snippets: blocks separated by a blank line.
+// Offsets point into the whole document so one snippet can be replaced exactly.
+
+const FRONT_MATTER = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/
+const FENCE = /^ {0,3}(`{3,}|~{3,})/
+
+/**
+ * Separates YAML front matter from the body.
+ *
+ * @param {string} text
+ * @returns {{ frontMatter: string, body: string, bodyStart: number }}
+ */
+export function splitFrontMatter(text) {
+  const match = FRONT_MATTER.exec(text)
+  if (!match) return { frontMatter: '', body: text, bodyStart: 0 }
+  return {
+    frontMatter: match[0],
+    body: text.slice(match[0].length),
+    bodyStart: match[0].length,
+  }
+}
+
+/**
+ * The document's snippets, front matter excluded. A blank line ends a snippet,
+ * except inside a fenced code block.
+ *
+ * @param {string} text - The whole document
+ * @returns {{ text: string, start: number, end: number }[]} `start`/`end` are
+ *   offsets into `text`; `text.slice(start, end)` is the snippet
+ */
+export function splitSnippets(text) {
+  const { bodyStart } = splitFrontMatter(text)
+  const snippets = []
+  let fence = null
+  let start = -1
+  let end = -1
+  let pos = bodyStart
+
+  while (pos < text.length) {
+    const newline = text.indexOf('\n', pos)
+    const lineEnd = newline === -1 ? text.length : newline
+    const next = newline === -1 ? text.length : newline + 1
+    const line = text.slice(pos, lineEnd).replace(/\r$/, '')
+    const contentEnd = text[lineEnd - 1] === '\r' ? lineEnd - 1 : lineEnd
+
+    if (fence) {
+      if (line.trim().startsWith(fence) && /^\s*[`~]+\s*$/.test(line)) {
+        fence = null
+      }
+      end = contentEnd
+    } else if (line.trim() === '') {
+      if (start !== -1) snippets.push({ start, end })
+      start = -1
+    } else {
+      const open = FENCE.exec(line)
+      if (open) fence = open[1][0].repeat(open[1].length)
+      if (start === -1) start = pos
+      end = contentEnd
+    }
+    pos = next
+  }
+  if (start !== -1) snippets.push({ start, end })
+  return snippets.map((s) => ({ ...s, text: text.slice(s.start, s.end) }))
+}
+
+/**
+ * Replaces one snippet, leaving every other byte of the document as it was.
+ * An empty replacement removes the snippet and the blank line after it.
+ *
+ * @param {string} text - The whole document
+ * @param {{ start: number, end: number }} snippet - From `splitSnippets(text)`
+ * @param {string} next - The snippet's new text
+ * @returns {string}
+ */
+export function replaceSnippet(text, snippet, next) {
+  const replacement = next.replace(/\s+$/, '')
+  if (replacement.trim() !== '') {
+    return text.slice(0, snippet.start) + replacement + text.slice(snippet.end)
+  }
+  // Remove the snippet and the blank lines that follow it (or, for the last
+  // snippet, the blank lines before it), so no double gap is left behind.
+  const after = text.slice(snippet.end)
+  const trailing = /^(?:[ \t]*\r?\n)+/.exec(after)
+  if (trailing && snippet.end + trailing[0].length < text.length) {
+    return text.slice(0, snippet.start) + after.slice(trailing[0].length)
+  }
+  const before = text.slice(0, snippet.start).replace(/(?:\r?\n[ \t]*)+$/, '')
+  const rest = after.replace(/^[ \t]*(?:\r?\n[ \t]*)*/, '')
+  return before + (rest ? '\n\n' + rest : before ? '\n' : '')
+}
+
+/**
+ * Words in a document, front matter excluded.
+ *
+ * @param {string} text
+ * @returns {number}
+ */
+export function wordCount(text) {
+  if (typeof text !== 'string') return 0
+  return splitFrontMatter(text)
+    .body.split(/\s+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+}

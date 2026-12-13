@@ -37,6 +37,7 @@ describe('campaign router', () => {
     )
     fs.writeFileSync(path.join(root, 'secret.md'), 'outside')
     app = express()
+    app.use(express.json())
     app.use(createCampaignRouter({ service }))
   })
 
@@ -130,5 +131,78 @@ describe('campaign router', () => {
   test('refuses media traversal', async () => {
     const res = await request(app).get('/campaign-media/..%2F..%2Fsecret.md')
     expect(res.status).toBe(400)
+  })
+
+  test('writes an existing document', async () => {
+    const put = await request(app)
+      .put('/api/campaign/documents/content')
+      .query({ path: 'npcs/iga.md' })
+      .set('Content-Type', 'text/markdown')
+      .send('# Iga\n\nA loyal guard.\n')
+    expect(put.status).toBe(200)
+    expect(put.body.size).toBe(22)
+    const res = await request(app)
+      .get('/api/campaign/documents/content')
+      .query({ path: 'npcs/iga.md' })
+    expect(res.text).toBe('# Iga\n\nA loyal guard.\n')
+  })
+
+  test('writing also accepts a JSON body', async () => {
+    const put = await request(app)
+      .put('/api/campaign/documents/content')
+      .query({ path: 'overview.md' })
+      .send({ text: 'Replaced' })
+    expect(put.status).toBe(200)
+    expect(
+      fs.readFileSync(
+        path.join(service.folderFor('docs'), 'overview.md'),
+        'utf8',
+      ),
+    ).toBe('Replaced')
+  })
+
+  test('writing refuses traversal, non-markdown and missing documents', async () => {
+    const send = (p) =>
+      request(app)
+        .put('/api/campaign/documents/content')
+        .query({ path: p })
+        .set('Content-Type', 'text/markdown')
+        .send('x')
+    expect((await send('../secret.md')).status).toBe(400)
+    expect((await send('notes.txt')).status).toBe(400)
+    expect((await send('missing.md')).status).toBe(404)
+    expect(fs.readFileSync(path.join(root, 'secret.md'), 'utf8')).toBe(
+      'outside',
+    )
+  })
+
+  test('creates a document from a title, in a folder', async () => {
+    const res = await request(app)
+      .post('/api/campaign/documents')
+      .send({ title: 'Captain Ödra Vale!', folder: 'npcs' })
+    expect(res.status).toBe(201)
+    expect(res.body).toEqual({
+      path: 'npcs/captain-odra-vale.md',
+      label: 'Captain Ödra Vale!',
+    })
+    expect(
+      fs.readFileSync(
+        path.join(service.folderFor('docs'), 'npcs', 'captain-odra-vale.md'),
+        'utf8',
+      ),
+    ).toBe('# Captain Ödra Vale!\n')
+    const list = await request(app).get('/api/campaign/documents')
+    expect(list.body.map((d) => d.path)).toContain('npcs/captain-odra-vale.md')
+  })
+
+  test('creating refuses an existing file, an empty title and an outside folder', async () => {
+    const create = (body) =>
+      request(app).post('/api/campaign/documents').send(body)
+    expect((await create({ title: 'Overview' })).status).toBe(409)
+    expect((await create({ title: '  !! ' })).status).toBe(400)
+    expect((await create({ title: 'Escape', folder: '../..' })).status).toBe(
+      400,
+    )
+    expect(fs.existsSync(path.join(root, 'escape.md'))).toBe(false)
   })
 })

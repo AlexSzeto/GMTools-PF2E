@@ -6,6 +6,8 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { getColumnView } from './column-views.mjs'
+import { linkActions } from './link-actions.mjs'
+import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
 import { MIN_COLUMN_WIDTH, workspace } from './workspace-state.mjs'
 
@@ -78,7 +80,7 @@ const Empty = styled('div')`
 `
 
 /** One column: header with title and close button, then its view. */
-function Column({ column, state }) {
+function Column({ column, state, registry, links }) {
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
   const request = useStore(state.focusRequest)
@@ -110,7 +112,13 @@ function Column({ column, state }) {
           onClick=${() => state.closeColumn(column.id)}
         />
       <//>
-      <${Body}><${View} column=${column} state=${state} /><//>
+      <${Body}
+        ><${View}
+          column=${column}
+          state=${state}
+          registry=${registry}
+          links=${links}
+      /><//>
     </section>
   `
 }
@@ -139,9 +147,15 @@ function ColumnDivider({ column, state }) {
 }
 
 /**
- * @param {{ state?: object }} props - Workspace state (defaults to the app's)
+ * @param {{ state?: object, registry?: object, links?: object }} props -
+ *   Workspace state, panel registry and link model (default to the app's);
+ *   each column view receives them with its column
  */
-export function Columns({ state = workspace }) {
+export function Columns({
+  state = workspace,
+  registry = panels,
+  links = linkActions,
+}) {
   const columns = useStore(state.columns)
   if (columns.length === 0) {
     return html`
@@ -156,7 +170,13 @@ export function Columns({ state = workspace }) {
     <${Area}>
       ${columns.map(
         (column) => html`
-          <${Column} key=${column.id} column=${column} state=${state} />
+          <${Column}
+            key=${column.id}
+            column=${column}
+            state=${state}
+            registry=${registry}
+            links=${links}
+          />
           <${ColumnDivider}
             key=${`${column.id}-divider`}
             column=${column}
