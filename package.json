@@ -3,14 +3,31 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "server/server.mjs",
   "description": "Document-first Pathfinder 2e (Remaster) DM tools.",
+  "license": "UNLICENSED",
   "scripts": {
+    "start": "node server/server.mjs",
+    "libs": "node scripts/download-libs.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "kanban": "kanban-lite serve --no-browser",
     "format": "prettier --write .",
     "sync:codex-skills": "node scripts/sync-codex-skills.mjs"
   },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "express": "^5.1.0",
+    "goober": "^2.1.18"
+  },
   "devDependencies": {
+    "@testing-library/preact": "^3.2.4",
+    "happy-dom": "^20.9.0",
+    "htm": "^3.1.1",
     "kanban-lite": "^1.2.22",
-    "prettier": "3.9.3"
+    "preact": "^10.29.2",
+    "prettier": "3.9.3",
+    "supertest": "^7.2.2",
+    "vitest": "^4.1.7"
   }
 }

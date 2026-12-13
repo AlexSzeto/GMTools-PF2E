@@ -1,0 +1,90 @@
+# Workspace
+
+The client is one page: the campaign workspace. Its code lives in `public/js/app-ui/workspace/`.
+
+## Layout
+
+| Region       | File               | What it shows                                                                                                  |
+| ------------ | ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Top menu     | `top-menu.mjs`     | Campaign name (click closes every column), description, then one button per registered menu entry              |
+| File browser | `file-browser.mjs` | Campaign documents by label with a filter box; a click opens the document in the document column               |
+| Columns      | `columns.mjs`      | The document column first, resource columns to its right; drag the gaps between columns to resize (240 px min) |
+| Footer       | `footer.mjs`       | Word count of the document column, open column count, latest notification with its time                        |
+
+`workspace-shell.mjs` places the four regions in a grid that fills the window and loads the campaign on mount.
+
+## State
+
+`workspace-state.mjs` exports `createWorkspaceState()` and the app's shared instance, `workspace`. Each field is a store from `store.mjs` (`value`, `subscribe`); components read them with `useStore`.
+
+| Field / function                                  | Purpose                                                                                   |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `campaign`, `documents`                           | `{ id, name, description }` and the `{ path, label }` list, filled by `loadCampaign`      |
+| `columns`                                         | `{ id, target, title, role, width }[]`; `role` is `document` (first) or `resource`        |
+| `openColumn(target, { title, placement })`        | `placement: 'document'` replaces the document column, `'beside'` adds a resource column   |
+| `closeColumn(id)`, `clearWorkspace()`             | Close one or every column                                                                 |
+| `focusRequest`                                    | Set when an already open target is opened again; its column scrolls into view and flashes |
+| `notify(message, { level })`                      | Adds to `notifications` (newest last, 50 kept); the footer shows the latest               |
+| `registerMenuEntry({ id, label, icon, onClick })` | Adds a top menu button; returns a remover                                                 |
+
+A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
+
+## Column views
+
+`column-views.mjs` maps a target kind to the component that renders its column body (`registerColumnView(kind, Component)`). The component receives `{ column, state }`. The built-in `document` view shows the raw markdown and reports its word count; `useDocumentText(column, state)` is the shared loader.
+
+## Panels
+
+`panel-registry.mjs` holds panel definitions and the open panels (`createPanelRegistry({ state })`, app instance `panels`).
+
+```javascript
+panels.registerPanel({
+  id: 'name-generator',
+  title: 'Name Generator',
+  kind: 'floating', // or 'full'
+  icon: 'user',
+  menu: true, // adds a top menu button
+  component: NameGeneratorPanel, // receives open props + { close, panel }
+})
+panels.openPanel('document-details', { path }, { key: path })
+```
+
+- **Floating** panels render through custom-ui `FloatingPanel` (`floating-panel-host.mjs`). A mousedown outside every floating panel closes the unpinned ones; elements marked `data-keep-panels` (the context menu, the footer tray) do not count as outside. The pin action keeps a panel open and adds minimize; minimized panels stay mounted and show as chips in the footer tray (`panel-tray.mjs`).
+- **Full-sized** panels cover the columns area (`full-panel-host.mjs`), one at a time; Escape or the close button returns to the columns.
+- Opening a panel whose id and key are already open brings that instance back instead of opening a second.
+
+## Links
+
+A `WorkspaceLink` (`workspace-link.mjs`) renders a target. Left-click views it (`viewTarget`: by default opens a column, `placement` `document` or `beside`); right-click opens the context menu (`context-menu.mjs`) with the actions registered for its kind in `link-actions.mjs`:
+
+```javascript
+linkActions.registerLinkAction('document', {
+  id,
+  label,
+  icon,
+  run: (target, { state, registry }) => {},
+})
+linkActions.registerViewer(
+  'image',
+  (target, { placement, title }, { state, registry }) => {},
+)
+```
+
+The file browser's entries are workspace links that open into the document column.
+
+## Built-ins
+
+`builtins.mjs` registers, for a workspace (`builtinsFor({ state, registry, links })`):
+
+| Name        | Kind              | What it does                                                             |
+| ----------- | ----------------- | ------------------------------------------------------------------------ |
+| Open beside | document action   | Opens the document in a new resource column                              |
+| Details     | document action   | Floating panel with the file's title, path, size and modified time       |
+| Shortcuts   | floating, in menu | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`) |
+| Settings    | full, in menu     | Shows the campaign id, its folder and the campaigns root                 |
+
+`createWorkspace()` in `workspace-shell.mjs` builds a separate state, registry and link model with the built-ins, for tests.
+
+## Session restore
+
+`session-store.mjs` keeps the open layout in GM data (`layout` in `server/database/gm-data.json`). The shell loads the campaign, then `restore()` reopens the saved columns (in order, with their widths and roles) and the pinned floating panels, then `start()` saves one second after the last change to the columns or panels (and once more on page unload). Documents no longer in the campaign are skipped with a notification. Unpinned floating panels and full-sized panels are not saved.

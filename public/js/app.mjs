@@ -1,0 +1,32 @@
+// Main application entry point for GMTools.
+import { render } from 'preact'
+import { html } from 'htm/preact'
+import { useEffect, useState } from 'preact/hooks'
+import { Page } from './custom-ui/layout/page.mjs'
+import { TooltipProvider } from './custom-ui/overlays/tooltip.mjs'
+import { currentTheme } from './custom-ui/theme.mjs'
+import { builtinsFor } from './app-ui/workspace/builtins.mjs'
+import { WorkspaceShell } from './app-ui/workspace/workspace-shell.mjs'
+
+builtinsFor()
+
+/**
+ * Root application component.
+ *
+ * Subscribes to `currentTheme` so the whole tree re-renders on a theme switch,
+ * per the project's theming convention.
+ */
+function App() {
+  const [, setTheme] = useState(currentTheme.value)
+  useEffect(() => currentTheme.subscribe(setTheme), [])
+
+  return html`
+    <${Page} noPadding>
+      <${TooltipProvider}>
+        <${WorkspaceShell} />
+      <//>
+    <//>
+  `
+}
+
+render(html`<${App} />`, document.getElementById('app'))
