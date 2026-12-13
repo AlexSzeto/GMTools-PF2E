@@ -1,0 +1,42 @@
+# Writing helpers
+
+Writing helpers act at the cursor of a markdown editor: a snippet being edited or the whole-document editor. The client code lives in `public/js/app-ui/helpers/`; `index.mjs` registers the helpers, their panels and shortcuts through `helpersFor({ state, registry })`.
+
+## Opening the helper list
+
+- **Ctrl+Space** in an editor opens the helper list below the cursor's line (`caretPoint(textarea)`).
+- **Right-click** in an editor opens the same list at the pointer. Outside an editor, a right-click keeps its usual meaning (link actions).
+
+The list is the workspace context menu, so Escape or a click elsewhere closes it.
+
+## Helper registry
+
+`registerHelper({ id, label, icon, run })` adds a helper (`helper-registry.mjs`). `run({ editor, state, registry })` gets the id of the editor it was started from.
+
+## Editor targets
+
+Every `MarkdownEditor` registers itself as an editor target with an id (`editor-targets.mjs`; the textarea carries it as `data-editor`).
+
+| Function                     | Does                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| `insertIntoEditor(id, text)` | Replaces the selection with `text`, saves through the editor and leaves the cursor after |
+| `holdEditor(id, reason)`     | Keeps a snippet editor open while a helper (menu or panel) has focus                     |
+| `releaseEditor(id, reason)`  | Ends that hold                                                                           |
+| `focusEditor(id, position?)` | Puts focus back in the editor                                                            |
+| `hasEditor(id)`              | Whether the editor is still open                                                         |
+
+A snippet editor normally finishes when it loses focus. While the helper list or a helper's panel is open the editor is held, so it stays open and gets the inserted text. Closing the list without a choice gives focus back to the editor.
+
+## Name helpers
+
+One helper per kind of name: **Person name…**, **Place name…**, **Tavern name…**, **Faction name…** and **Item name…**. Each opens the floating **Names** panel (`name-helper-panel.mjs`) for the editor it came from:
+
+1. Pick a kind (the chips at the top) and describe the names, for example "gruff half-orc smith".
+2. **Generate** asks `POST /api/helpers/names` (see [server.md](server.md)), which adds the campaign's name and description to the prompt.
+3. Each result shows the name, its meaning and a short description. **Insert** puts the name at the editor's cursor and closes the panel; the copy button puts it on the clipboard.
+
+The **Name generator** in the top menu is the same panel with no editor, so it only copies, like the old name generator page. Server errors, such as Ollama not running, show in the panel.
+
+## Insert image
+
+**Insert image…** opens a floating panel with every image in the campaign's `images/` folder (`GET /api/campaign/images`), as thumbnails with a filter box. Choosing one inserts `![Title](path)` at the cursor, where the title comes from the file name (`portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`.

@@ -30,6 +30,10 @@ export function createCampaignRouter({ service }) {
     res.json(service.getInfo())
   })
 
+  router.get('/api/campaign/images', (req, res) => {
+    res.json(service.listImages())
+  })
+
   router.get('/api/campaign/documents', (req, res) => {
     res.json(service.listDocuments())
   })

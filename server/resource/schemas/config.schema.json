@@ -12,6 +12,28 @@
     },
     "version": {
       "type": "number"
+    },
+    "llm": {
+      "type": "object",
+      "default": {
+        "url": "http://localhost:11434",
+        "model": "llama3.2",
+        "timeoutMs": 60000
+      },
+      "properties": {
+        "url": {
+          "type": "string",
+          "default": "http://localhost:11434"
+        },
+        "model": {
+          "type": "string",
+          "default": "llama3.2"
+        },
+        "timeoutMs": {
+          "type": "number",
+          "default": 60000
+        }
+      }
     }
   }
 }

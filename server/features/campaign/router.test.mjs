@@ -205,4 +205,12 @@ describe('campaign router', () => {
     )
     expect(fs.existsSync(path.join(root, 'escape.md'))).toBe(false)
   })
+
+  test('GET /api/campaign/images lists the campaign images', async () => {
+    const res = await request(app).get('/api/campaign/images')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual([
+      { path: 'portrait-iga.jpg', name: 'portrait-iga' },
+    ])
+  })
 })

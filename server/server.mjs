@@ -12,6 +12,9 @@ import { createGmDataService } from './features/gm-data/service.mjs'
 import { createGmDataRouter } from './features/gm-data/router.mjs'
 import { createCampaignService } from './features/campaign/service.mjs'
 import { createCampaignRouter } from './features/campaign/router.mjs'
+import { createOllamaClient } from './features/llm/ollama.mjs'
+import { createNameService } from './features/names/service.mjs'
+import { createNamesRouter } from './features/names/router.mjs'
 
 const app = express()
 
@@ -61,6 +64,11 @@ try {
   process.exit(1)
 }
 
+const nameService = createNameService({
+  llm: createOllamaClient(config.llm),
+  getCampaign: () => campaignService.getInfo(),
+})
+
 // ---------------------------------------------------------------------------
 // Middleware
 // ---------------------------------------------------------------------------
@@ -85,6 +93,7 @@ app.locals.config = config
 // ---------------------------------------------------------------------------
 app.use(createGmDataRouter({ service: gmDataService }))
 app.use(createCampaignRouter({ service: campaignService }))
+app.use(createNamesRouter({ service: nameService }))
 
 // ---------------------------------------------------------------------------
 // Routes that remain in server.mjs (not yet migrated to a feature domain)
