@@ -10,6 +10,8 @@ import { migrateAll } from './core/migrator.mjs'
 import { createGmDataRepository } from './features/gm-data/repository.mjs'
 import { createGmDataService } from './features/gm-data/service.mjs'
 import { createGmDataRouter } from './features/gm-data/router.mjs'
+import { createPlayerDisplayService } from './features/player-display/service.mjs'
+import { createPlayerDisplayRouter } from './features/player-display/router.mjs'
 import { createCampaignService } from './features/campaign/service.mjs'
 import { createCampaignRouter } from './features/campaign/router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
@@ -66,6 +68,10 @@ try {
   process.exit(1)
 }
 
+const playerDisplayService = createPlayerDisplayService({
+  gmData: gmDataService,
+})
+
 const imageLibraryService = createImageLibraryService({
   campaign: campaignService,
 })
@@ -98,6 +104,7 @@ app.locals.config = config
 // Mount feature routers
 // ---------------------------------------------------------------------------
 app.use(createGmDataRouter({ service: gmDataService }))
+app.use(createPlayerDisplayRouter({ service: playerDisplayService }))
 app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(createNamesRouter({ service: nameService }))

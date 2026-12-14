@@ -2,12 +2,12 @@
 version: 1
 id: 'display-state'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T10:00:00Z'
-modified: '2026-12-14T10:00:00Z'
+modified: '2026-12-14T08:00:38Z'
 completedAt: null
 labels: ['story']
 attachments: []
@@ -26,7 +26,7 @@ The server keeps the player display's state in GM data, validates changes, and p
 
 ### Phase 1 — State, API and events
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - Add `display` to `server/resource/schemas/gm-data.schema.json`: `{ background, left, right, cover }` with defaults `''` and `false`
   - Add the `player-display` domain in `server/features/player-display/` (service, router, tests): `get()`, `update(partial)`, `subscribe(listener)`
   - `GET /api/player-display`; `PUT /api/player-display` with a partial update; `GET /api/player-display/events` as a Server-Sent Events stream

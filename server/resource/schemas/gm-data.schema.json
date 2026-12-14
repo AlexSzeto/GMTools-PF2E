@@ -90,6 +90,37 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "display": {
+      "type": "object",
+      "default": {
+        "background": "",
+        "left": "",
+        "right": "",
+        "cover": false
+      },
+      "additionalProperties": false,
+      "properties": {
+        "background": {
+          "type": "string",
+          "maxLength": 500,
+          "default": ""
+        },
+        "left": {
+          "type": "string",
+          "maxLength": 500,
+          "default": ""
+        },
+        "right": {
+          "type": "string",
+          "maxLength": 500,
+          "default": ""
+        },
+        "cover": {
+          "type": "boolean",
+          "default": false
+        }
+      }
     }
   }
 }

@@ -31,6 +31,7 @@ describe('gm-data service', () => {
       campaign: 'example-campaign',
       layout: { columns: [], panels: [] },
       favorites: [],
+      display: { background: '', left: '', right: '', cover: false },
       version: 1,
     })
   })
@@ -44,6 +45,7 @@ describe('gm-data service', () => {
       campaign: 'shadow-of-ashes',
       layout: { columns: [], panels: [] },
       favorites: [],
+      display: { background: '', left: '', right: '', cover: false },
     })
   })
 

@@ -28,6 +28,5 @@ Every image link, inline image, image preview and Images panel entry can be sent
 
 - [ ] Complete initial implementation
   - Register the image link actions "Show as background", "Show on the left" and "Show on the right"; each updates that slot and notifies the GM
-  - A portrait-subtype image lists the left and right actions first; every other image lists the background first
   - Update `.claude/rules/client.md` (the player screen is the second page) and `docs/images.md`
   - Tests: each action sends its slot; the actions show in the context menu and the preview
