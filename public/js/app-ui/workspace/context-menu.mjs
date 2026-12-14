@@ -23,7 +23,8 @@ export function hideContextMenu() {
 function menuClass(theme) {
   return css`
     position: fixed;
-    z-index: 2000;
+    /* Above modals (10000), below select popovers (20000). */
+    z-index: 15000;
     min-width: 180px;
     list-style: none;
     padding: ${theme.spacing.small.padding};

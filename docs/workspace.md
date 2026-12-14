@@ -99,6 +99,8 @@ Every column's title bar can be dragged (`startColumnDrag`, carrying `applicatio
 - **Onto a divider between two columns:** the column moves there.
 - **Onto itself:** nothing happens.
 
+While a column is being dragged it shows at half opacity (`data-dragging` on its frame) until the drag ends.
+
 After a move the first column is the document column (the one a plain link replaces and whose words the footer counts) and the rest are resource columns. The new order is saved like any other change.
 
 ## File browser groups

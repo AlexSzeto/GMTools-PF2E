@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { contextMenu } from '../workspace/context-menu.mjs'
 import { createLinkActions } from '../workspace/link-actions.mjs'
 import { filterLibrary, parseTags } from './image-library.mjs'
 import { ImagesPanel } from './images-panel.mjs'
@@ -77,6 +78,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  contextMenu.value = null
   vi.unstubAllGlobals()
 })
 
@@ -126,7 +128,7 @@ describe('Images panel', () => {
     expect(shown(view)).toEqual(['Zekie'])
   })
 
-  test('opens on the given image and saves its details', async () => {
+  test('opens the given image in a modal that saves each change as it is made', async () => {
     const chosen = []
     const view = render(
       html`<${ImagesPanel}
@@ -135,56 +137,95 @@ describe('Images panel', () => {
       />`,
     )
     const form = await waitFor(() => {
-      const el = view.container.querySelector('[data-image-details]')
+      const el = document.querySelector('[role="dialog"] [data-image-details]')
       expect(el.dataset.imageDetails).toBe('portrait-zekie.png')
       return el
     })
+    expect(view.queryByText('Save')).toBe(null)
     const label = form.querySelector('#images-edit-label')
     const tags = form.querySelector('#images-edit-tags')
     expect(label.value).toBe('Zekie')
     expect(tags.value).toBe('ally, otari')
+    const puts = () =>
+      requests
+        .filter((r) => r.method === 'PUT')
+        .map((r) => JSON.parse(r.init.body))
 
+    // Typing alone saves nothing; leaving the field does.
     fireEvent.input(label, { target: { value: 'Zekie the Ally' } })
-    fireEvent.input(tags, { target: { value: 'Ally, friend' } })
-    fireEvent.click(view.container.querySelector('#images-edit-subtype'))
+    expect(puts()).toEqual([])
+    fireEvent.focusOut(label)
+    await waitFor(() => expect(puts()).toHaveLength(1))
+    expect(puts()[0]).toEqual({
+      label: 'Zekie the Ally',
+      subtype: 'portrait',
+      tags: ['ally', 'otari'],
+    })
+    await within(form).findByText('Saved.')
+    expect(shown(view)).toContain('Zekie the Ally')
+
+    // A subtype saves when picked.
+    fireEvent.click(form.querySelector('#images-edit-subtype'))
     fireEvent.click(
       within(document.querySelector('[data-select-popover]')).getByRole(
         'option',
         { name: 'Item' },
       ),
     )
-    fireEvent.click(view.getByText('Save'))
-    await view.findByText('Saved.')
+    await waitFor(() => expect(puts()).toHaveLength(2))
+    expect(puts()[1].subtype).toBe('item')
 
-    const put = requests.find((r) => r.method === 'PUT')
-    expect(put.url.searchParams.get('path')).toBe('portrait-zekie.png')
-    expect(JSON.parse(put.init.body)).toEqual({
+    // Leaving a field without a change saves nothing.
+    fireEvent.focusOut(label)
+    fireEvent.input(tags, { target: { value: 'Ally, friend' } })
+    fireEvent.focusOut(tags)
+    await waitFor(() => expect(puts()).toHaveLength(3))
+    expect(puts()[2]).toEqual({
       label: 'Zekie the Ally',
       subtype: 'item',
       tags: ['ally', 'friend'],
     })
-    expect(shown(view)).toContain('Zekie the Ally')
-    fireEvent.click(view.getByText('Keep').closest('button'))
-    expect(chosen).toEqual(['maps/keep.png'])
+
+    // Escape closes the modal.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() =>
+      expect(document.querySelector('[data-image-details]')).toBe(null),
+    )
+    expect(chosen).toEqual([null])
   })
 
-  test('shows the error when saving fails', async () => {
-    const view = render(html`<${ImagesPanel} path="maps/keep.png" />`)
+  test('closing the modal saves a change still being typed', async () => {
+    render(html`<${ImagesPanel} path="maps/keep.png" />`)
     const form = await waitFor(() => {
-      const el = view.container.querySelector('[data-image-details]')
+      const el = document.querySelector('[data-image-details]')
       expect(el).not.toBe(null)
       return el
     })
     fireEvent.input(form.querySelector('#images-edit-label'), {
-      target: { value: 'bad' },
+      target: { value: 'Old Keep' },
     })
-    fireEvent.click(view.getByText('Save'))
-    expect((await view.findByRole('alert')).textContent).toBe(
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() =>
+      expect(requests.filter((r) => r.method === 'PUT')).toHaveLength(1),
+    )
+  })
+
+  test('shows the error when saving fails', async () => {
+    render(html`<${ImagesPanel} path="maps/keep.png" />`)
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-image-details]')
+      expect(el).not.toBe(null)
+      return el
+    })
+    const label = form.querySelector('#images-edit-label')
+    fireEvent.input(label, { target: { value: 'bad' } })
+    fireEvent.focusOut(label)
+    expect((await within(form).findByRole('alert')).textContent).toBe(
       'That label is bad.',
     )
   })
 
-  test('lists the image actions except editing', async () => {
+  test('a right-click lists the image actions, on a thumbnail and in the modal', async () => {
     const links = createLinkActions()
     const shownTo = []
     links.registerLinkAction('image', {
@@ -202,9 +243,31 @@ describe('Images panel', () => {
     const view = render(
       html`<${ImagesPanel} links=${links} path="portrait-zekie.png" />`,
     )
-    fireEvent.click(await view.findByText('Show on the left'))
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-image-details]')
+      expect(el).not.toBe(null)
+      return el
+    })
+    // The modal has no action buttons, only the menu on its image.
+    expect(within(form).queryByText('Show on the left')).toBe(null)
+    fireEvent.contextMenu(form.querySelector('img'), {
+      clientX: 10,
+      clientY: 20,
+    })
+    expect(contextMenu.value).toMatchObject({ x: 10, y: 20 })
+    expect(contextMenu.value.items.map((i) => i.label)).toEqual([
+      'Show on the left',
+    ])
+    contextMenu.value.items[0].run()
     expect(shownTo).toEqual(['portrait-zekie.png'])
-    expect(view.queryByText('Edit details')).toBe(null)
+
+    fireEvent.contextMenu(view.getByText('Keep').closest('button'))
+    expect(contextMenu.value.items.map((i) => i.label)).toEqual([
+      'Edit details',
+      'Show on the left',
+    ])
+    contextMenu.value.items[1].run()
+    expect(shownTo).toEqual(['portrait-zekie.png', 'maps/keep.png'])
   })
 
   test('uploads a file with details guessed from its name', async () => {
@@ -232,8 +295,7 @@ describe('Images panel', () => {
 
     await waitFor(() =>
       expect(
-        view.container.querySelector('[data-image-details]')?.dataset
-          .imageDetails,
+        document.querySelector('[data-image-details]')?.dataset.imageDetails,
       ).toBe('npc-borel.png'),
     )
     const post = requests.find((r) => r.method === 'POST')

@@ -30,9 +30,10 @@ const Area = styled('main')`
 `
 
 /** Class for a column frame; a plain element so its ref is the DOM node. */
-function frameClass(theme, flashing, dropping) {
+function frameClass(theme, flashing, dropping, dragging) {
   return css`
     flex: 0 0 auto;
+    opacity: ${dragging ? 0.5 : 1};
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -108,6 +109,7 @@ const Empty = styled('div')`
 function Column({ column, state, registry, links }) {
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const drop = useDocumentDrop(
     (doc) =>
       state.replaceColumn(
@@ -131,10 +133,11 @@ function Column({ column, state, registry, links }) {
   const View = getColumnView(column.target.kind)
   return html`
     <section
-      class=${frameClass(currentTheme.value, flashing, drop.over)}
+      class=${frameClass(currentTheme.value, flashing, drop.over, dragging)}
       ref=${ref}
       data-column=${column.id}
       data-flash=${flashing}
+      data-dragging=${dragging ? '' : undefined}
       data-drop-over=${drop.over ? '' : undefined}
       ...${drop.props}
       style=${{ width: `${column.width}px` }}
@@ -143,8 +146,14 @@ function Column({ column, state, registry, links }) {
         draggable="true"
         title="Drag onto another column to swap, or between columns to move"
         data-column-handle=${column.id}
-        onDragStart=${(event) => startColumnDrag(event, column)}
-        onDragEnd=${endColumnDrag}
+        onDragStart=${(event) => {
+          startColumnDrag(event, column)
+          setDragging(true)
+        }}
+        onDragEnd=${() => {
+          endColumnDrag()
+          setDragging(false)
+        }}
       >
         <${Title} title=${column.target.path}>${column.title}<//>
         <${Button}

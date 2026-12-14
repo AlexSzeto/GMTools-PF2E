@@ -1,18 +1,21 @@
-// The Images panel: the whole campaign image library with a filter and
-// subtype chips, a details form for the chosen image and an upload form.
+// The Images column: the whole campaign image library with a filter and a
+// subtype dropdown, an upload form, and a details modal for the chosen image
+// that saves each change as it is made.
 import { html } from 'htm/preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Pill } from '../../custom-ui/io/pill.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
+import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import {
   imageLabelFromName,
   inferImageSubtype,
 } from '../../shared/image-subtypes.mjs'
+import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import {
   IMAGE_SUBTYPES,
@@ -26,8 +29,43 @@ import {
   uploadImage,
 } from './image-library.mjs'
 
-/** Action ids the panel leaves out of an image's buttons (it is the editor). */
+/** Action ids the details modal leaves out of its menu (it is the editor). */
 const HIDDEN_ACTIONS = new Set(['edit-details'])
+
+/**
+ * Shows an image's actions in the context menu at the pointer.
+ *
+ * @param {MouseEvent} event
+ * @param {object[]} items - From `links.getLinkActions`
+ */
+function imageMenu(event, items) {
+  event.preventDefault()
+  event.stopPropagation()
+  showContextMenu({ x: event.clientX, y: event.clientY, items })
+}
+
+function detailsClass(theme) {
+  return css`
+    display: flex;
+    flex-wrap: wrap;
+    gap: ${theme.spacing.medium.gap};
+    & > img {
+      width: 180px;
+      height: 180px;
+      object-fit: contain;
+      flex: none;
+      border-radius: ${theme.border.radius.small};
+      background: ${theme.colors.background.tertiary};
+    }
+    & .fields {
+      flex: 1;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: ${theme.spacing.small.gap};
+    }
+  `
+}
 
 function panelClass(theme) {
   return css`
@@ -81,14 +119,6 @@ function panelClass(theme) {
       padding-top: ${theme.spacing.medium.padding};
       border-top: 1px solid ${theme.colors.border.secondary};
     }
-    & .form > img {
-      width: 140px;
-      height: 140px;
-      object-fit: contain;
-      flex: none;
-      border-radius: ${theme.border.radius.small};
-      background: ${theme.colors.background.tertiary};
-    }
     & .fields {
       flex: 1;
       min-width: 220px;
@@ -137,8 +167,12 @@ function TagPills({ tags }) {
   <//>`
 }
 
-/** Label, subtype and tags fields shared by the edit and upload forms. */
-function DetailFields({ idPrefix, draft, setDraft }) {
+/**
+ * Label, subtype and tags fields shared by the details modal and the upload
+ * form. `onCommit(next)`, when given, hears each finished change: a text
+ * field losing focus, or a subtype being picked.
+ */
+function DetailFields({ idPrefix, draft, setDraft, onCommit }) {
   return html`
     <${Input}
       label="Label"
@@ -147,13 +181,18 @@ function DetailFields({ idPrefix, draft, setDraft }) {
       size="small"
       value=${draft.label}
       onInput=${(e) => setDraft({ ...draft, label: e.target.value })}
+      onFocusOut=${() => onCommit?.()}
     />
     <${SubtypeSelect}
       id=${`${idPrefix}-subtype`}
       label="Subtype"
       emptyLabel="None"
       value=${draft.subtype}
-      onChange=${(subtype) => setDraft({ ...draft, subtype })}
+      onChange=${(subtype) => {
+        const next = { ...draft, subtype }
+        setDraft(next)
+        onCommit?.(next)
+      }}
     />
     <${Input}
       label="Tags (comma-separated)"
@@ -163,6 +202,7 @@ function DetailFields({ idPrefix, draft, setDraft }) {
       placeholder="ally, temple"
       value=${draft.tags}
       onInput=${(e) => setDraft({ ...draft, tags: e.target.value })}
+      onFocusOut=${() => onCommit?.()}
     />
     <${TagPills} tags=${parseTags(draft.tags)} />
   `
@@ -184,63 +224,83 @@ function detailsOf(draft) {
   }
 }
 
-/** The chosen image's details form; keyed by path so each image starts fresh. */
-function ImageDetailsForm({ image, actions, onSaved, onError }) {
-  const [draft, setDraft] = useState(() => draftOf(image))
-  const [saving, setSaving] = useState(false)
-  const [notice, setNotice] = useState(null)
+/** Whether two sets of details are the same. */
+function sameDetails(a, b) {
+  return (
+    a.label === b.label &&
+    a.subtype === b.subtype &&
+    a.tags.join(',') === b.tags.join(',')
+  )
+}
 
-  const save = async () => {
-    setSaving(true)
-    setNotice(null)
-    onError(null)
+/**
+ * The chosen image's details, in a modal. There is no Save button: a text
+ * field saves when it loses focus, the subtype when one is picked, and any
+ * unsaved change when the modal closes. Right-clicking the image lists its
+ * actions. Keyed by path so each image starts fresh.
+ */
+function ImageDetailsModal({ image, actions, onSaved, onClose }) {
+  const [draft, setDraftState] = useState(() => draftOf(image))
+  const [status, setStatus] = useState(null)
+  const saved = useRef(detailsOf(draftOf(image)))
+  // The newest typing, read when a field loses focus or the modal closes,
+  // so a save never sees an older render's draft.
+  const latest = useRef(draft)
+  const setDraft = (next) => {
+    latest.current = next
+    setDraftState(next)
+  }
+
+  const commit = async (next = latest.current) => {
+    const details = detailsOf(next)
+    if (!details.label) return setStatus({ error: 'A label is needed.' })
+    if (sameDetails(details, saved.current)) return
+    saved.current = details
+    setStatus({ text: 'Saving…' })
     try {
-      onSaved(await saveImageDetails(image.path, detailsOf(draft)))
-      setNotice('Saved.')
+      onSaved(await saveImageDetails(image.path, details))
+      setStatus({ text: 'Saved.' })
     } catch (err) {
-      onError(err.message)
-    } finally {
-      setSaving(false)
+      saved.current = null
+      setStatus({ error: err.message })
     }
   }
 
-  return html`<section
-    class="form"
-    aria-label="Image details"
-    data-image-details=${image.path}
+  const close = () => {
+    commit()
+    onClose()
+  }
+
+  return html`<${Modal}
+    isOpen=${true}
+    onClose=${close}
+    title=${image.label || image.path}
+    size="large"
   >
-    <img src=${imageSrc(image.path)} alt=${image.label} />
-    <div class="fields">
-      <${Caption} style=${{ margin: 0 }}>${image.path}<//>
-      <${DetailFields}
-        idPrefix="images-edit"
-        draft=${draft}
-        setDraft=${setDraft}
+    <section
+      class=${detailsClass(currentTheme.value)}
+      aria-label="Image details"
+      data-image-details=${image.path}
+    >
+      <img
+        src=${imageSrc(image.path)}
+        alt=${image.label}
+        title="Right-click for image actions"
+        onContextMenu=${(event) => imageMenu(event, actions)}
       />
-      <${HorizontalLayout} gap="small" style=${{ flexWrap: 'wrap' }}>
-        <${Button}
-          size="small"
-          color="primary"
-          icon="check"
-          loading=${saving}
-          onClick=${save}
-          >Save<//
-        >
-        ${actions.map(
-          (action) =>
-            html`<${Button}
-              key=${action.id}
-              size="small"
-              icon=${action.icon}
-              color="secondary"
-              onClick=${() => action.run()}
-              >${action.label}<//
-            >`,
-        )}
-      <//>
-      ${notice && html`<${Caption} role="status">${notice}<//>`}
-    </div>
-  </section>`
+      <div class="fields">
+        <${Caption} style=${{ margin: 0 }}>${image.path}<//>
+        <${DetailFields}
+          idPrefix="images-edit"
+          draft=${draft}
+          setDraft=${setDraft}
+          onCommit=${commit}
+        />
+        ${status?.text && html`<${Caption} role="status">${status.text}<//>`}
+        ${status?.error && html`<${Caption} role="alert">${status.error}<//>`}
+      </div>
+    </section>
+  <//>`
 }
 
 /**
@@ -416,6 +476,11 @@ export function ImagesPanel({
                   title=${image.path}
                   aria-pressed=${image.path === selected}
                   onClick=${() => setSelected(image.path)}
+                  onContextMenu=${(event) =>
+                    imageMenu(
+                      event,
+                      links.getLinkActions(imageTarget(image.path)),
+                    )}
                 >
                   <img src=${imageSrc(image.path)} alt="" loading="lazy" />
                   ${image.label}
@@ -426,12 +491,12 @@ export function ImagesPanel({
       }
       ${
         current &&
-        html`<${ImageDetailsForm}
+        html`<${ImageDetailsModal}
           key=${current.path}
           image=${current}
           actions=${actions}
           onSaved=${saved}
-          onError=${setError}
+          onClose=${() => setSelected(null)}
         />`
       }
     </div>
