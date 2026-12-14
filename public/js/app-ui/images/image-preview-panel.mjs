@@ -93,16 +93,16 @@ export function ImagePreviewPanel({ path, links = linkActions }) {
         actions.length > 0 &&
         html`<${HorizontalLayout} gap="small" aria-label="Image actions">
           ${actions.map(
-          (action) =>
-            html`<${Button}
-              key=${action.id}
-              size="small"
-              icon=${action.icon}
-              color="secondary"
-              onClick=${() => action.run()}
-              >${action.label}<//
-            >`,
-        )}
+            (action) =>
+              html`<${Button}
+                key=${action.id}
+                size="small"
+                icon=${action.icon}
+                color="secondary"
+                onClick=${() => action.run()}
+                >${action.label}<//
+              >`,
+          )}
         <//>`
       }
     </div>

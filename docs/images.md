@@ -40,4 +40,14 @@ External images and links to other hosts stay plain links.
 | `image-preview-panel.mjs` | The full-sized preview panel                                                |
 | `index.mjs`               | `imagesFor`: registers the panels, the `image` viewer and the image actions |
 
+## Images panel
+
+**Images** in the top menu opens a floating panel with the whole library:
+
+- **Filter:** a text box that matches every word in labels, paths and tags, and subtype chips (All, Location, Portrait, Item, Map).
+- **Details:** choosing a thumbnail shows its label, subtype and tags (typed comma-separated, shown as pills) with **Save**, and a button for each image action. The **Edit details** image action opens the panel on that image.
+- **Upload:** the Upload button shows a file picker. The label comes from the file name and the subtype is guessed from it; **Upload** sends the file with its details and selects the new image. A file whose name is taken gets a `-2`, `-3`… suffix.
+
+Deleting and renaming image files is not in the panel yet; do that in the campaign folder.
+
 Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu and as buttons in the preview and the Images panel.

@@ -113,7 +113,25 @@ describe('image links in documents', () => {
     contextMenu.value = null
     fireEvent.contextMenu(view.getByAltText('Zekie'))
     const items = contextMenu.value.items
-    expect(items.map((item) => item.label)).toContain('View full size')
+    expect(items.map((item) => item.label)).toEqual(
+      expect.arrayContaining(['View full size', 'Edit details']),
+    )
+  })
+
+  test('Edit details opens the Images panel on that image', async () => {
+    const { registry, view } = await open()
+    fireEvent.contextMenu(view.getByText('her portrait'))
+    contextMenu.value.items.find((item) => item.label === 'Edit details').run()
+    await waitFor(() => {
+      const panel = registry.open.value.find((p) => p.id === 'images')
+      expect(panel.props).toEqual({ path: 'portrait-zekie.png' })
+    })
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-image-details]')
+      expect(el.dataset.imageDetails).toBe('portrait-zekie.png')
+      return el
+    })
+    expect(form.querySelector('#images-edit-label').value).toBe('Zekie')
   })
 
   test('an inline image opens the same preview', async () => {
