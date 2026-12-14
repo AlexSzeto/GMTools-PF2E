@@ -22,7 +22,14 @@ Layout and interaction changes to the Release 1 screens that Alex asked for afte
 
 ## Stories
 
+- [ ] `add-paragraph-in-view.md` — Add a Paragraph Without the Full Editor
+- [ ] `favorite-star-in-groups.md` — Favorites Also Show in Their Own Group, Starred
+- [ ] `open-several-documents.md` — Open Several Documents at Once
+
 ## Tickets
+
+- [ ] `file-browser-hierarchy.md` — Group Headers Outrank Documents
+- [ ] `file-list-below-filter.md` — File List Starts Below the Filter
 
 ## Notes
 

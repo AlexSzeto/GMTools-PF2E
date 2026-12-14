@@ -9,7 +9,7 @@ dueDate: null
 created: '2026-12-14T05:16:16Z'
 modified: '2026-12-14T05:16:16Z'
 completedAt: null
-labels: ['ticket']
+labels: ['polish']
 attachments: []
 order: 'a3'
 metadata:
