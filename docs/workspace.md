@@ -8,7 +8,7 @@ The client is one page: the campaign workspace. Its code lives in `public/js/app
 | ------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Top menu     | `top-menu.mjs`     | Campaign name (click closes every column), description, then one button per registered menu entry                                                                                 |
 | File browser | `file-browser.mjs` | Campaign documents grouped (Favorites, then by type, then Uncategorized) with a filter box; a click opens the document in a new column, and a row can be dragged into the columns |
-| Columns      | `columns.mjs`      | The document column first, resource columns to its right; drag the gaps between columns to resize (240 px min)                                                                    |
+| Columns      | `columns.mjs`      | The document column first, resource columns to its right; drag the gaps between columns to resize (240 px min), and a title bar to swap or move a column                          |
 | Footer       | `footer.mjs`       | Word count of the document column, open column count, latest notification with its time                                                                                           |
 
 `workspace-shell.mjs` places the four regions in a grid that fills the window and loads the campaign on mount.
@@ -26,6 +26,8 @@ The client is one page: the campaign workspace. Its code lives in `public/js/app
 | `openColumn(target, { title, placement })`        | `placement: 'document'` replaces the document column, `'beside'` adds a resource column (the document column when none is open) |
 | `replaceColumn(id, target, { title })`            | Puts a target in that column, keeping its width and role (a drop on a column)                                                   |
 | `insertColumn(target, { title, index })`          | Opens a target in a new column at `index`, never before the document column (a drop on open space)                              |
+| `swapColumns(id, otherId)`                        | Swaps two columns' places and widths (a column dropped on another)                                                              |
+| `moveColumn(id, index)`                           | Moves a column to `index` of the current order, keeping its width (a column dropped on open space or a divider)                 |
 | `closeColumn(id)`, `clearWorkspace()`             | Close one or every column                                                                                                       |
 | `focusRequest`                                    | Set when an already open target is opened again; its column scrolls into view and flashes                                       |
 | `notify(message, { level })`                      | Adds to `notifications` (newest last, 50 kept); the footer shows the latest                                                     |
@@ -87,6 +89,17 @@ A file browser row can be dragged into the columns area (`document-drag.mjs`; th
 - A document that is already open is only focused when dropped on open space.
 
 The zone under the pointer shows a dashed highlight. Dropped columns are saved and restored like any other.
+
+### Dragging columns
+
+Every column's title bar can be dragged (`startColumnDrag`, carrying `application/x-gmtools-column` with the column id), documents, Images and Player display alike:
+
+- **Onto another column:** the two swap places and widths (`swapColumns`).
+- **Onto open space after the last column:** the column moves to the end (`moveColumn`).
+- **Onto a divider between two columns:** the column moves there.
+- **Onto itself:** nothing happens.
+
+After a move the first column is the document column (the one a plain link replaces and whose words the footer counts) and the rest are resource columns. The new order is saved like any other change.
 
 ## File browser groups
 

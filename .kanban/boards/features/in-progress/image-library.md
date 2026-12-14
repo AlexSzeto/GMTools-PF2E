@@ -30,6 +30,7 @@ Campaign images become first-class links in documents. A link or inline image op
 ## Tickets
 
 - [x] `images-column-and-menu-keys.md` — Images Column, Subtype Dropdown and Menu Keys
+- [x] `drag-columns.md` — Drag Columns by Their Title Bar
 
 ## Notes
 

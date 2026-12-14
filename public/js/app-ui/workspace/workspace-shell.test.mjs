@@ -250,3 +250,90 @@ describe('filterDocuments', () => {
     expect(filterDocuments(DOCS, '  ')).toBe(DOCS)
   })
 })
+
+describe('dragging columns by their title bar', () => {
+  async function setup() {
+    const app = createWorkspace({ builtins: false })
+    const view = render(html`<${WorkspaceShell} ...${app} />`)
+    await waitFor(() =>
+      expect(document.querySelector('[draggable="true"]')).toBeTruthy(),
+    )
+    app.state.openColumn(
+      { kind: 'document', path: 'getting-started.md' },
+      { title: 'Getting Started', width: 300 },
+    )
+    app.state.openColumn(
+      { kind: 'document', path: 'npcs/iga.md' },
+      { placement: 'beside', title: 'Iga', width: 400 },
+    )
+    app.state.openColumn(
+      { kind: 'document', path: 'npcs/keep.md' },
+      { placement: 'beside', title: 'Keep', width: 500 },
+    )
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-column-handle]')).toHaveLength(3),
+    )
+    return { app, view }
+  }
+  const handle = (id) => document.querySelector(`[data-column-handle="${id}"]`)
+  const frame = (id) => document.querySelector(`[data-column="${id}"]`)
+  const ids = (app) => app.state.columns.value.map((c) => c.id)
+
+  test('the title bar carries the column', async () => {
+    await setup()
+    const dataTransfer = fakeTransfer()
+    fireEvent.dragStart(handle('document:npcs/iga.md'), { dataTransfer })
+    expect(dataTransfer.data.get('application/x-gmtools-column')).toBe(
+      'document:npcs/iga.md',
+    )
+    fireEvent.dragEnd(handle('document:npcs/iga.md'), { dataTransfer })
+  })
+
+  test('dropping a column on another swaps their places and widths', async () => {
+    const { app } = await setup()
+    dragDocument(
+      handle('document:npcs/keep.md'),
+      frame('document:getting-started.md'),
+    )
+    expect(app.state.columns.value).toMatchObject([
+      { id: 'document:npcs/keep.md', width: 300 },
+      { id: 'document:npcs/iga.md', width: 400 },
+      { id: 'document:getting-started.md', width: 500 },
+    ])
+  })
+
+  test('dropping a column on itself changes nothing', async () => {
+    const { app } = await setup()
+    dragDocument(handle('document:npcs/iga.md'), frame('document:npcs/iga.md'))
+    expect(ids(app)).toEqual([
+      'document:getting-started.md',
+      'document:npcs/iga.md',
+      'document:npcs/keep.md',
+    ])
+  })
+
+  test('dropping a column on open space or a divider moves it there', async () => {
+    const { app } = await setup()
+    dragDocument(
+      handle('document:getting-started.md'),
+      document.querySelector('[data-open-space]'),
+    )
+    expect(ids(app)).toEqual([
+      'document:npcs/iga.md',
+      'document:npcs/keep.md',
+      'document:getting-started.md',
+    ])
+    await waitFor(() =>
+      expect(document.querySelector('[data-drop-index="1"]')).toBeTruthy(),
+    )
+    dragDocument(
+      handle('document:getting-started.md'),
+      document.querySelector('[data-drop-index="1"]'),
+    )
+    expect(app.state.columns.value).toMatchObject([
+      { id: 'document:npcs/iga.md', role: 'document' },
+      { id: 'document:getting-started.md', width: 300, role: 'resource' },
+      { id: 'document:npcs/keep.md', role: 'resource' },
+    ])
+  })
+})

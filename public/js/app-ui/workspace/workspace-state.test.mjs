@@ -196,6 +196,70 @@ describe('drag and drop placement', () => {
   })
 })
 
+describe('moving columns', () => {
+  function threeColumns() {
+    const state = createWorkspaceState()
+    state.openColumn({ kind: 'document', path: 'a.md' }, { width: 300 })
+    state.openColumn(
+      { kind: 'document', path: 'b.md' },
+      { placement: 'beside', width: 400 },
+    )
+    state.openColumn(
+      { kind: 'images', path: 'images' },
+      { placement: 'beside', width: 500 },
+    )
+    return state
+  }
+  const ids = (state) => state.columns.value.map((c) => c.id)
+
+  test('swapping exchanges places and widths, and the first column is the document column', () => {
+    const state = threeColumns()
+    state.wordCount.value = 12
+    expect(state.swapColumns('images:images', 'document:a.md')).toBe(true)
+    expect(state.columns.value).toMatchObject([
+      { id: 'images:images', width: 300, role: 'document' },
+      { id: 'document:b.md', width: 400, role: 'resource' },
+      { id: 'document:a.md', width: 500, role: 'resource' },
+    ])
+    expect(state.wordCount.value).toBe(0)
+    expect(state.focusRequest.value.id).toBe('images:images')
+  })
+
+  test('swapping a column with itself or a closed column changes nothing', () => {
+    const state = threeColumns()
+    expect(state.swapColumns('document:b.md', 'document:b.md')).toBe(false)
+    expect(state.swapColumns('document:b.md', 'document:x.md')).toBe(false)
+    expect(ids(state)).toEqual([
+      'document:a.md',
+      'document:b.md',
+      'images:images',
+    ])
+  })
+
+  test('moving puts a column at an index of the old order and keeps its width', () => {
+    const state = threeColumns()
+    expect(state.moveColumn('document:a.md', 3)).toBe(true)
+    expect(state.columns.value).toMatchObject([
+      { id: 'document:b.md', width: 400, role: 'document' },
+      { id: 'images:images', width: 500, role: 'resource' },
+      { id: 'document:a.md', width: 300, role: 'resource' },
+    ])
+    expect(state.moveColumn('document:a.md', 1)).toBe(true)
+    expect(ids(state)).toEqual([
+      'document:b.md',
+      'document:a.md',
+      'images:images',
+    ])
+  })
+
+  test('moving a column next to itself changes nothing', () => {
+    const state = threeColumns()
+    expect(state.moveColumn('document:b.md', 1)).toBe(false)
+    expect(state.moveColumn('document:b.md', 2)).toBe(false)
+    expect(state.moveColumn('document:x.md', 0)).toBe(false)
+  })
+})
+
 describe('countWords', () => {
   test('counts words and skips front matter and bare punctuation', () => {
     expect(
