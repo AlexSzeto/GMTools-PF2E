@@ -71,7 +71,7 @@ Every open document has one shared text in the **document session** (`document-s
 The document view has two ways to edit:
 
 - **Snippet editing:** double-click a snippet to swap it for a textarea that grows with its text. Each keystroke splices the draft into the document as it was when editing began, so the rest of the file stays byte-identical. Escape or a click elsewhere finishes and keeps the change. An emptied snippet is removed with its blank line.
-- **Adding a paragraph:** below the last snippet, an "Add a paragraph…" slot opens the same editor for a new snippet, appended to the end of the document as you type. Leaving it empty adds nothing.
+- **Adding a paragraph:** below the last snippet, a blank slot (labeled "Add a paragraph" for screen readers and on hover) opens the same editor for a new snippet, appended to the end of the document as you type. Leaving it empty adds nothing.
 - **Whole-document editing:** the **Edit** button at the top of the column shows the full markdown, front matter included; **Done** returns to the formatted view.
 
 `document-editor.mjs` holds the shared `MarkdownEditor` textarea. Escape inside it is stopped there, so it never closes an open panel.

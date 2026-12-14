@@ -49,6 +49,7 @@ function addSlotClass(theme) {
     border: 1px dashed transparent;
     border-radius: ${theme.border.radius.small};
     cursor: text;
+    min-height: 3em;
     margin: ${theme.spacing.small.gap} -${theme.spacing.medium.padding} 0;
     width: calc(100% + 2 * ${theme.spacing.medium.padding});
     padding: ${theme.spacing.medium.padding};
@@ -167,10 +168,10 @@ export function FormattedDocument({
           type="button"
           class=${addSlotClass(theme)}
           data-add-snippet
+          aria-label="Add a paragraph"
+          title="Add a paragraph"
           onClick=${startNew}
-        >
-          Add a paragraph…
-        </button>`
+        ></button>`
 
   if (snippets.length === 0) {
     return html`<${Caption}
