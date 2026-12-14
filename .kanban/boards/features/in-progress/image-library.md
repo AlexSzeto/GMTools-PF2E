@@ -25,7 +25,7 @@ Campaign images become first-class links in documents. A link or inline image op
 - [x] `image-library-data.md` — Image Library Data
 - [x] `image-links.md` — Image Links and Full-Sized Preview
 - [x] `images-panel.md` — Images Panel With Upload
-- [ ] `insert-image-by-subtype.md` — Insert Image by Subtype and Tag
+- [x] `insert-image-by-subtype.md` — Insert Image by Subtype and Tag
 
 ## Tickets
 

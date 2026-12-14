@@ -2,13 +2,13 @@
 version: 1
 id: 'insert-image-by-subtype'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T08:00:00Z'
-modified: '2026-12-14T07:59:37Z'
-completedAt: null
+modified: '2026-12-14T07:59:59Z'
+completedAt: '2026-12-14T07:59:59Z'
 labels: ['story']
 attachments: []
 order: 'a4'
