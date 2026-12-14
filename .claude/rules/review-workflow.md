@@ -20,9 +20,11 @@ A Raspberry Pi on Alex's network runs the app for live review. Everything on it 
 | --------------- | -------------------------------------------------------- |
 | Checkout        | `/mnt/ai/GMTools-PF2E`                                   |
 | Node            | `/mnt/ai/node/bin` (not on `PATH`)                       |
-| Server log      | `/mnt/ai/gmtools-server.log`                             |
+| Server log      | `journalctl --user -u gmtools`                           |
 | Port            | `3290` (from `server/config.default.json`)               |
 | Sample campaign | `campaigns/shadow-of-ashes` (sample data, not committed) |
+
+The server runs as a systemd user service, `gmtools.service`, which starts on boot and restarts if it crashes. Claude Code remote control also starts on boot, as `claude-remote.service`, inside a tmux session named `claude`.
 
 To put a branch on it:
 
@@ -31,8 +33,7 @@ cd /mnt/ai/GMTools-PF2E
 git fetch origin
 git checkout <branch> && git pull --ff-only
 PATH=/mnt/ai/node/bin:$PATH npm install --omit=dev   # only when package-lock.json changed
-pkill -f "node server/[s]erver.mjs"   # brackets keep the pattern from matching this shell
-PATH=/mnt/ai/node/bin:$PATH nohup npm start > /mnt/ai/gmtools-server.log 2>&1 &
+systemctl --user restart gmtools
 ```
 
-Then check the log for the listening line before telling Alex it is ready. There is no auto-restart: if the Pi reboots, the server has to be started again.
+Then check `journalctl --user -u gmtools -n 20` for the listening line, and that `http://localhost:3290` answers, before telling Alex it is ready.
