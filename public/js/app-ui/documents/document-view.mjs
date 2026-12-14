@@ -21,7 +21,7 @@ import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
 import { appendSnippet, replaceSnippet, splitSnippets } from './snippets.mjs'
-import { taskRenderers } from './task-items.mjs'
+import { taskView } from './task-items.mjs'
 
 const EMPTY_STORE = createStore([])
 
@@ -77,8 +77,8 @@ function typeRowClass(theme) {
  * @param {{ snippet: { text: string }, index: number, renderers: object, onToggleTask?: (next: string) => void }} props
  */
 export function Snippet({ snippet, index, renderers, onToggleTask, ...rest }) {
-  const withTasks = useMemo(
-    () => taskRenderers(renderers, snippet.text, onToggleTask),
+  const view = useMemo(
+    () => taskView(renderers, snippet.text, onToggleTask),
     [renderers, snippet.text, onToggleTask],
   )
   return html`
@@ -87,7 +87,7 @@ export function Snippet({ snippet, index, renderers, onToggleTask, ...rest }) {
       data-snippet=${index}
       ...${rest}
     >
-      <${Markdown} content=${snippet.text} renderers=${withTasks} />
+      <${Markdown} content=${view.content} renderers=${view.renderers} />
     </div>
   `
 }

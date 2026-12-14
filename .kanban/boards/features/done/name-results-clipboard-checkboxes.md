@@ -7,7 +7,7 @@ priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T22:22:00Z'
-modified: '2026-12-14T22:40:00Z'
+modified: '2026-12-14T22:35:00Z'
 completedAt: '2026-12-14T22:40:00Z'
 labels: ['ticket']
 attachments: []
@@ -31,6 +31,7 @@ Alex's review round of 2026-12-14 (21:13 UTC): tidy the name generator's results
 - [x] Editor right-click menu: Cut, Copy, Paste, Select all, in that order, under a divider below the helpers
 - [x] A single click on a column title bar scrolls the column into view with the least scrolling
 - [x] Task list items render as custom-ui Checkboxes; ticking one in view mode rewrites that box and saves
+- [x] Lines that start with a loosely written box (`[ ]`, `[]`, `[   ]`, `[x]`, `[  x   ]`), as in Session 3's Example Checkboxes, are checkboxes too; ticking one writes `[x]` or `[ ]`
 - [x] Tests; helpers.md, documents.md, workspace.md
 
 ## Notes

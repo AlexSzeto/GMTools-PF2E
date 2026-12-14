@@ -233,6 +233,34 @@ describe('checkboxes', () => {
     // Still in view mode.
     expect(view.queryByLabelText('Snippet markdown')).toBe(null)
   })
+
+  test('lines that start with a loosely written box are checkboxes too', async () => {
+    const LOOSE = [
+      '# Iga',
+      '',
+      'A dwarf priest.',
+      '',
+      '## Example Checkboxes',
+      '[ ] This one is what is should be',
+      '[] But the space in the box might be missing',
+      '[  x   ] but just in case, this might happen as well...',
+      '',
+    ].join('\n')
+    files['iga.md'] = LOOSE
+    const { view } = await open()
+    await view.findByText('But the space in the box might be missing')
+    const boxes = () =>
+      document.querySelectorAll('[data-task-item] input[type="checkbox"]')
+    expect([...boxes()].map((box) => box.checked)).toEqual([false, false, true])
+    fireEvent.click(boxes()[1])
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(LOOSE.replace('[] But', '[x] But'))
+    fireEvent.click(boxes()[2])
+    await waitFor(() => expect(puts).toHaveLength(2))
+    expect(puts[1].text).toBe(
+      LOOSE.replace('[] But', '[x] But').replace('[  x   ] but', '[ ] but'),
+    )
+  })
 })
 
 describe('adding a paragraph', () => {
