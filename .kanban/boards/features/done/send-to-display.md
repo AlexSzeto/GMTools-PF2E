@@ -2,13 +2,13 @@
 version: 1
 id: 'send-to-display'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T10:00:00Z'
-modified: '2026-12-14T08:03:30Z'
-completedAt: null
+modified: '2026-12-14T08:04:45Z'
+completedAt: '2026-12-14T08:04:45Z'
 labels: ['story']
 attachments: []
 order: 'b4'
@@ -26,7 +26,7 @@ Every image link, inline image, image preview and Images panel entry can be sent
 
 ### Phase 1 — Image actions
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - Register the image link actions "Show as background", "Show on the left" and "Show on the right"; each updates that slot and notifies the GM
   - Update `.claude/rules/client.md` (the player screen is the second page) and `docs/images.md`
   - Tests: each action sends its slot; the actions show in the context menu and the preview

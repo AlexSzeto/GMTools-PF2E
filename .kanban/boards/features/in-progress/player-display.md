@@ -25,7 +25,7 @@ A player-facing screen at `/player` shows what the GM sends it: a background ima
 - [x] `display-state.md` — Player Display State
 - [x] `player-page.md` — Player Screen
 - [x] `display-panel.md` — Player Display Panel
-- [ ] `send-to-display.md` — Send Images to the Player Display
+- [x] `send-to-display.md` — Send Images to the Player Display
 
 ## Tickets
 
