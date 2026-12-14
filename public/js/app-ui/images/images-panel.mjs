@@ -16,6 +16,7 @@ import {
   inferImageSubtype,
 } from '../../shared/image-subtypes.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
+import { PanelActions } from '../workspace/panel-actions.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import {
   IMAGE_SUBTYPES,
@@ -289,7 +290,6 @@ function ImageDetailsModal({ image, actions, onSaved, onClose }) {
         onContextMenu=${(event) => imageMenu(event, actions)}
       />
       <div class="fields">
-        <${Caption} style=${{ margin: 0 }}>${image.path}<//>
         <${DetailFields}
           idPrefix="images-edit"
           draft=${draft}
@@ -392,6 +392,16 @@ export function ImagesPanel({
 
   return html`
     <div class=${panelClass(theme)} data-images-panel>
+      <${PanelActions} label="Image library actions">
+        <${Button}
+          size="small"
+          icon="image-add"
+          color=${upload ? 'primary' : 'secondary'}
+          onClick=${() =>
+            upload ? setUpload(null) : setUpload({ file: null, draft: null })}
+          >Upload<//
+        >
+      <//>
       <${HorizontalLayout} gap="small" alignItems="end">
         <${Input}
           label="Filter images"
@@ -409,14 +419,6 @@ export function ImagesPanel({
           value=${subtype}
           onChange=${setSubtype}
         />
-        <${Button}
-          size="small"
-          icon="image-add"
-          color=${upload ? 'primary' : 'secondary'}
-          onClick=${() =>
-            upload ? setUpload(null) : setUpload({ file: null, draft: null })}
-          >Upload<//
-        >
       <//>
       ${error && html`<${Caption} role="alert">${error}<//>`}
       ${

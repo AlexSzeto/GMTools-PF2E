@@ -6,6 +6,7 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { getColumnView } from './column-views.mjs'
+import { showContextMenu } from './context-menu.mjs'
 import {
   endColumnDrag,
   startColumnDrag,
@@ -105,6 +106,56 @@ const Empty = styled('div')`
   text-align: center;
 `
 
+/** Largest size of the picture that follows the pointer in a column drag. */
+const GHOST_MAX = { width: 320, height: 240 }
+
+/**
+ * Gives a column drag its own picture: an outline of the whole column,
+ * scaled down to fit, with every corner rounded and the border unbroken on
+ * all four sides, and the column's title at the top. Browsers otherwise
+ * picture only the dragged title bar.
+ */
+export function setColumnDragImage(event, frame, column, theme) {
+  const transfer = event.dataTransfer
+  if (!transfer || typeof transfer.setDragImage !== 'function') return null
+  const rect = frame?.getBoundingClientRect?.()
+  const width = rect?.width || column.width || GHOST_MAX.width
+  const height = rect?.height || GHOST_MAX.height
+  const scale = Math.min(1, GHOST_MAX.width / width, GHOST_MAX.height / height)
+  const ghost = document.createElement('div')
+  ghost.setAttribute('data-column-drag-ghost', column.id)
+  Object.assign(ghost.style, {
+    position: 'fixed',
+    top: '-10000px',
+    left: '-10000px',
+    boxSizing: 'border-box',
+    width: `${Math.round(width * scale)}px`,
+    height: `${Math.round(height * scale)}px`,
+    border: `2px solid ${theme.colors.border.highlight}`,
+    borderRadius: theme.border.radius.medium,
+    background: theme.colors.background.card,
+    color: theme.colors.text.primary,
+    fontFamily: theme.typography.fontFamily,
+    fontSize: theme.typography.fontSize.medium,
+    fontWeight: theme.typography.fontWeight.bold,
+    padding: theme.spacing.small.padding,
+    overflow: 'hidden',
+    whiteSpace: 'nowrap',
+    textOverflow: 'ellipsis',
+    pointerEvents: 'none',
+  })
+  ghost.textContent = column.title
+  document.body.appendChild(ghost)
+  try {
+    transfer.setDragImage(ghost, 16, 12)
+  } catch {
+    // No drag pictures here (a test DOM): the drag still works.
+  }
+  // The browser takes its picture straight away, so the element can go.
+  setTimeout(() => ghost.remove(), 0)
+  return ghost
+}
+
 /** One column: header with title and close button, then its view. */
 function Column({ column, state, registry, links }) {
   const ref = useRef(null)
@@ -148,6 +199,7 @@ function Column({ column, state, registry, links }) {
         data-column-handle=${column.id}
         onDragStart=${(event) => {
           startColumnDrag(event, column)
+          setColumnDragImage(event, ref.current, column, currentTheme.value)
           setDragging(true)
         }}
         onDragEnd=${() => {
@@ -212,6 +264,23 @@ function ColumnDivider({ column, state, index }) {
   />`
 }
 
+/** The right-click menu of the open space after the last column. */
+function openSpaceMenu(event, state) {
+  event.preventDefault()
+  showContextMenu({
+    x: event.clientX,
+    y: event.clientY,
+    items: [
+      {
+        id: 'close-all',
+        label: 'Close all',
+        icon: 'x',
+        run: () => state.clearWorkspace(),
+      },
+    ],
+  })
+}
+
 /**
  * @param {{ state?: object, registry?: object, links?: object }} props -
  *   Workspace state, panel registry and link model (default to the app's);
@@ -262,6 +331,8 @@ export function Columns({
       <${OpenSpace}
         data-open-space
         data-drop-over=${openSpace.over ? '' : undefined}
+        title="Right-click for workspace actions"
+        onContextMenu=${(event) => openSpaceMenu(event, state)}
         ...${openSpace.props}
       />
     <//>

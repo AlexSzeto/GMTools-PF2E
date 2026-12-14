@@ -94,12 +94,16 @@ describe('image links in documents', () => {
     await waitFor(() =>
       expect(registry.fullPanel()?.props.path).toBe('portrait-zekie.png'),
     )
-    const preview = await waitFor(() => {
-      const panel = document.querySelector('[data-image-preview]')
-      expect(panel.textContent).toContain('Portrait')
-      return panel
-    })
+    // Titled with the image's label; only the picture and its tags inside.
+    const full = document.querySelector('[data-full-panel="image-preview"]')
+    await waitFor(() =>
+      expect(full.querySelector('h2').textContent).toBe('Zekie'),
+    )
+    const preview = full.querySelector('[data-image-preview]')
     expect(preview.textContent).toContain('ally')
+    expect(preview.textContent).not.toContain('Portrait')
+    expect(preview.textContent).not.toContain('portrait-zekie.png')
+    expect(preview.querySelectorAll('button')).toHaveLength(0)
     expect(preview.querySelector('img').getAttribute('src')).toBe(
       '/campaign-media/portrait-zekie.png',
     )

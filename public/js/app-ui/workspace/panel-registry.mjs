@@ -88,6 +88,11 @@ export function createPanelRegistry({ state = workspace } = {}) {
     )
   }
 
+  /** Renames an open panel (its title bar). */
+  function setPanelTitle(instanceId, title) {
+    update(instanceId, (p) => ({ props: { ...p.props, title } }))
+  }
+
   /** Closes one panel. */
   function closePanel(instanceId) {
     open.value = open.value.filter((p) => p.instanceId !== instanceId)
@@ -125,6 +130,7 @@ export function createPanelRegistry({ state = workspace } = {}) {
     getDefinition,
     openPanel,
     closePanel,
+    setPanelTitle,
     togglePin,
     minimizePanel,
     restorePanel,

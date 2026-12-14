@@ -99,7 +99,9 @@ Every column's title bar can be dragged (`startColumnDrag`, carrying `applicatio
 - **Onto a divider between two columns:** the column moves there.
 - **Onto itself:** nothing happens.
 
-While a column is being dragged it shows at half opacity (`data-dragging` on its frame) until the drag ends.
+While a column is being dragged it shows at half opacity (`data-dragging` on its frame) until the drag ends. The picture under the pointer (`setColumnDragImage`) is an outline of the whole column, scaled down to fit 320 by 240 pixels, with rounded corners, an unbroken border on all four sides and the column's title; browsers otherwise picture only the title bar.
+
+Right-clicking the open space after the last column opens a menu with **Close all**, which closes every column (`clearWorkspace`).
 
 After a move the first column is the document column (the one a plain link replaces and whose words the footer counts) and the rest are resource columns. The new order is saved like any other change.
 
@@ -111,7 +113,7 @@ After a move the first column is the document column (the one a plain link repla
 2. **One group per type:** the suggested types in that order, then any other type alphabetically, shown capitalized.
 3. **Uncategorized:** documents with no type.
 
-Empty groups are left out. Each group header collapses its list. Headers are larger and bolder than the document rows under them, and every row starts with a star-wide slot that shows a star for a favorite, so names line up. The filter box keeps its own height, so the list starts right under it. The filter matches labels, paths and aliases, and while it has text every group with a match is open.
+Empty groups are left out. Each group header collapses its list. Headers are larger and bolder than the document rows under them, and every row starts with a heart-wide slot that shows a heart for a favorite, so names line up. Favorites use the heart icon everywhere (the Favorites group, the Favorite button, the favorite link action). The filter box keeps its own height, so the list starts right under it. The filter matches labels, paths and aliases, and while it has text every group with a match is open.
 
 `favorites.mjs` reads and writes `/api/gm-data/favorites`. `toggleFavorite(state, path)` changes `state.favorites` at once and puts it back, with a notification, if the save fails.
 
