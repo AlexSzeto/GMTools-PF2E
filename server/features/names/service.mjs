@@ -13,7 +13,7 @@ export const NAME_KINDS = {
   item: 'item or artifact',
 }
 
-export const DEFAULT_NAME_COUNT = 10
+export const DEFAULT_NAME_COUNT = 5
 const MAX_NAME_COUNT = 20
 
 /** A request the service cannot take. */

@@ -54,9 +54,9 @@ The `images` domain (`server/features/images/`) keeps each image's details in th
 Name helpers ask a local [Ollama](https://ollama.com) server through `server/features/llm/ollama.mjs`. Its address and model are in `config.json`:
 
 ```json
-"llm": { "url": "http://localhost:11434", "model": "llama3.2", "timeoutMs": 60000 }
+"llm": { "url": "http://localhost:11434", "model": "llama3.2", "timeoutMs": 300000 }
 ```
 
-Missing settings take these defaults, so an older `config.json` keeps working. The names service (`server/features/names/`) adds the campaign's name and description to the prompt, asks for JSON, repairs an answer that was cut off and retries twice before giving up. Name kinds are person, place, tavern, faction and item.
+Missing settings take these defaults, so an older `config.json` keeps working. The five-minute limit is for a small computer such as a Raspberry Pi, where llama3.2 writes about 5 tokens a second. The names service (`server/features/names/`) asks for 5 names unless the request gives a `count`. It adds the campaign's name and description to the prompt, asks for JSON, repairs an answer that was cut off and retries twice before giving up. Name kinds are person, place, tavern, faction and item.
 
 Tests use the stand-in server in `server/test/mocks/ollama.mjs`, which answers `/api/generate` from a script.

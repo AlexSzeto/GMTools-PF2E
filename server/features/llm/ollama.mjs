@@ -26,7 +26,7 @@ export class LlmResponseError extends Error {
 export function createOllamaClient({
   url = 'http://localhost:11434',
   model = 'llama3.2',
-  timeoutMs = 60000,
+  timeoutMs = 300000,
   fetch: fetchImpl = globalThis.fetch,
 } = {}) {
   const base = url.replace(/\/+$/, '')

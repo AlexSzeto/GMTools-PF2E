@@ -31,6 +31,7 @@ A player-facing screen at `/player` shows what the GM sends it: a background ima
 
 - [x] `player-display-column-and-fades.md` — Player Display Column and Fade-In
 - [x] `player-display-cleanup.md` — Player Display Column Cleanup
+- [x] `name-timeout.md` — Name Generation Within the Time Limit
 
 ## Notes
 

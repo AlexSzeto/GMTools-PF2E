@@ -48,6 +48,12 @@ describe('buildNamePrompt', () => {
     expect(prompt).toContain('"meaning"')
   })
 
+  test('asks for 5 names when no count is given', () => {
+    expect(buildNamePrompt({ kind: 'tavern', prompt: 'x' })).toContain(
+      'list of 5 different',
+    )
+  })
+
   test('leaves the setting out with no campaign name', () => {
     expect(buildNamePrompt({ kind: 'person', prompt: 'x' })).not.toContain(
       'campaign',
