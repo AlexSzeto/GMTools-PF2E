@@ -24,6 +24,7 @@ Layout and interaction changes to the Release 1 screens that Alex asked for afte
 
 - [x] `add-paragraph-in-view.md` — Add a Paragraph Without the Full Editor
 - [x] `blank-add-paragraph-slot.md` — Blank Add-a-Paragraph Slot
+- [x] `click-opens-new-column.md` — Clicking a Document Opens a New Column
 - [x] `favorite-star-in-groups.md` — Favorites Also Show in Their Own Group, Starred
 - [x] `open-several-documents.md` — Open Several Documents at Once
 

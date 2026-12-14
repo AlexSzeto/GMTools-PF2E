@@ -113,6 +113,16 @@ describe('workspace state', () => {
   })
 })
 
+test('opening beside with no document column open makes it the document column', () => {
+  const state = createWorkspaceState()
+  state.openColumn(doc('world.md'), { placement: 'beside' })
+  state.openColumn(doc('iga.md'), { placement: 'beside' })
+  expect(state.columns.value.map((c) => [c.id, c.role])).toEqual([
+    ['document:world.md', 'document'],
+    ['document:iga.md', 'resource'],
+  ])
+})
+
 describe('drag and drop placement', () => {
   test('replacing a column keeps its width and role and moves an open target', () => {
     const state = createWorkspaceState()

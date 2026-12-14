@@ -90,6 +90,19 @@ describe('workspace shell', () => {
     expect(app.state.columns.value).toHaveLength(1)
   })
 
+  test('clicking documents in the file browser opens each in a new column', async () => {
+    const app = createWorkspace()
+    const view = render(html`<${WorkspaceShell} ...${app} />`)
+    fireEvent.click(await view.findByText('Getting Started'))
+    await view.findByText(/One two three\./)
+    fireEvent.click(view.getAllByText('Iga')[0])
+    await view.findByText(/A guard\./)
+    expect(app.state.columns.value.map((c) => [c.id, c.role])).toEqual([
+      ['document:getting-started.md', 'document'],
+      ['document:npcs/iga.md', 'resource'],
+    ])
+  })
+
   test('a missing document shows its error and a notification', async () => {
     const app = createWorkspace()
     const { state } = app

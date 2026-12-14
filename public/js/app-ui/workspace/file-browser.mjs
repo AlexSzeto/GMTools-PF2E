@@ -158,7 +158,7 @@ function Group({ group, open, onToggle, openIds, starred, links }) {
                   as=${Entry}
                   links=${links}
                   target=${{ kind: 'document', path: doc.path }}
-                  placement="document"
+                  placement="beside"
                   title=${doc.label}
                   data-open=${isOpen}
                   data-favorite=${favorite ? '' : undefined}

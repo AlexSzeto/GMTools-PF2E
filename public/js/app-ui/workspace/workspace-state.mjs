@@ -59,6 +59,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    *
    * @param {{ kind: string, path: string }} target
    * @param {{ title?: string, placement?: 'document'|'beside', width?: number, focus?: boolean }} [options]
+   *   `beside` adds a resource column at the end, or the document column when none is open
    *   `focus: false` skips the scroll-and-flash (used when restoring a session)
    * @returns {object} The opened or existing column
    */
@@ -76,7 +77,12 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       id,
       target,
       title: title ?? target.path,
-      role: placement === 'beside' ? 'resource' : 'document',
+      // A column opened beside becomes the document column when there is none.
+      role:
+        placement === 'beside' &&
+        columns.value.some((c) => c.role === 'document')
+          ? 'resource'
+          : 'document',
       width: Math.max(MIN_COLUMN_WIDTH, width ?? DEFAULT_COLUMN_WIDTH),
     }
     if (column.role === 'document') {

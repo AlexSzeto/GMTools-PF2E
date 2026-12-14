@@ -4,12 +4,12 @@ The client is one page: the campaign workspace. Its code lives in `public/js/app
 
 ## Layout
 
-| Region       | File               | What it shows                                                                                                                                                                            |
-| ------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Top menu     | `top-menu.mjs`     | Campaign name (click closes every column), description, then one button per registered menu entry                                                                                        |
-| File browser | `file-browser.mjs` | Campaign documents grouped (Favorites, then by type, then Uncategorized) with a filter box; a click opens the document in the document column, and a row can be dragged into the columns |
-| Columns      | `columns.mjs`      | The document column first, resource columns to its right; drag the gaps between columns to resize (240 px min)                                                                           |
-| Footer       | `footer.mjs`       | Word count of the document column, open column count, latest notification with its time                                                                                                  |
+| Region       | File               | What it shows                                                                                                                                                                     |
+| ------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Top menu     | `top-menu.mjs`     | Campaign name (click closes every column), description, then one button per registered menu entry                                                                                 |
+| File browser | `file-browser.mjs` | Campaign documents grouped (Favorites, then by type, then Uncategorized) with a filter box; a click opens the document in a new column, and a row can be dragged into the columns |
+| Columns      | `columns.mjs`      | The document column first, resource columns to its right; drag the gaps between columns to resize (240 px min)                                                                    |
+| Footer       | `footer.mjs`       | Word count of the document column, open column count, latest notification with its time                                                                                           |
 
 `workspace-shell.mjs` places the four regions in a grid that fills the window and loads the campaign on mount.
 
@@ -17,19 +17,19 @@ The client is one page: the campaign workspace. Its code lives in `public/js/app
 
 `workspace-state.mjs` exports `createWorkspaceState()` and the app's shared instance, `workspace`. Each field is a store from `store.mjs` (`value`, `subscribe`); components read them with `useStore`.
 
-| Field / function                                  | Purpose                                                                                             |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `campaign`, `documents`                           | `{ id, name, description }` and the `{ path, label, type, aliases }` list, filled by `loadCampaign` |
-| `favorites`                                       | Favorite document paths from GM data, filled by `loadCampaign` (empty if they fail to load)         |
-| `upsertDocument(doc)`                             | Adds or replaces one document in the list, kept sorted by label                                     |
-| `columns`                                         | `{ id, target, title, role, width }[]`; `role` is `document` (first) or `resource`                  |
-| `openColumn(target, { title, placement })`        | `placement: 'document'` replaces the document column, `'beside'` adds a resource column             |
-| `replaceColumn(id, target, { title })`            | Puts a target in that column, keeping its width and role (a drop on a column)                       |
-| `insertColumn(target, { title, index })`          | Opens a target in a new column at `index`, never before the document column (a drop on open space)  |
-| `closeColumn(id)`, `clearWorkspace()`             | Close one or every column                                                                           |
-| `focusRequest`                                    | Set when an already open target is opened again; its column scrolls into view and flashes           |
-| `notify(message, { level })`                      | Adds to `notifications` (newest last, 50 kept); the footer shows the latest                         |
-| `registerMenuEntry({ id, label, icon, onClick })` | Adds a top menu button; returns a remover                                                           |
+| Field / function                                  | Purpose                                                                                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `campaign`, `documents`                           | `{ id, name, description }` and the `{ path, label, type, aliases }` list, filled by `loadCampaign`                             |
+| `favorites`                                       | Favorite document paths from GM data, filled by `loadCampaign` (empty if they fail to load)                                     |
+| `upsertDocument(doc)`                             | Adds or replaces one document in the list, kept sorted by label                                                                 |
+| `columns`                                         | `{ id, target, title, role, width }[]`; `role` is `document` (first) or `resource`                                              |
+| `openColumn(target, { title, placement })`        | `placement: 'document'` replaces the document column, `'beside'` adds a resource column (the document column when none is open) |
+| `replaceColumn(id, target, { title })`            | Puts a target in that column, keeping its width and role (a drop on a column)                                                   |
+| `insertColumn(target, { title, index })`          | Opens a target in a new column at `index`, never before the document column (a drop on open space)                              |
+| `closeColumn(id)`, `clearWorkspace()`             | Close one or every column                                                                                                       |
+| `focusRequest`                                    | Set when an already open target is opened again; its column scrolls into view and flashes                                       |
+| `notify(message, { level })`                      | Adds to `notifications` (newest last, 50 kept); the footer shows the latest                                                     |
+| `registerMenuEntry({ id, label, icon, onClick })` | Adds a top menu button; returns a remover                                                                                       |
 
 A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 
@@ -76,7 +76,7 @@ linkActions.registerViewer(
 
 An action's `label` and `icon` may be functions of `(target, context)`, for actions whose wording depends on state, such as the favorite toggle.
 
-The file browser's entries are workspace links that open into the document column.
+The file browser's entries are workspace links that open beside: a click opens the document in a new column at the end (the document column when none is open), or flashes its column if it is already open.
 
 ### Dragging documents
 
