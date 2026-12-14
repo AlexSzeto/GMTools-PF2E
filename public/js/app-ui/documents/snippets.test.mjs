@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
+  appendSnippet,
   replaceSnippet,
   splitFrontMatter,
   splitSnippets,
@@ -112,5 +113,24 @@ describe('wordCount', () => {
       wordCount('---\ntype: npc\n---\n# Iga\n\nA tall - quiet guard.'),
     ).toBe(5)
     expect(wordCount(null)).toBe(0)
+  })
+})
+
+describe('appendSnippet', () => {
+  test('adds the snippet after one blank line', () => {
+    expect(appendSnippet('# Iga\n\nA priest.\n', 'Owes a favor.')).toBe(
+      '# Iga\n\nA priest.\n\nOwes a favor.\n',
+    )
+    expect(appendSnippet('# Iga\n\n\n', 'Owes a favor.\n\n')).toBe(
+      '# Iga\n\nOwes a favor.\n',
+    )
+  })
+
+  test('a blank snippet leaves the document as it was', () => {
+    expect(appendSnippet('# Iga\n', '  \n')).toBe('# Iga\n')
+  })
+
+  test('an empty document gets just the snippet', () => {
+    expect(appendSnippet('', 'First line.')).toBe('First line.\n')
   })
 })

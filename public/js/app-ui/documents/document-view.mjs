@@ -19,7 +19,7 @@ import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
 import { openImage } from './image-panel.mjs'
-import { replaceSnippet, splitSnippets } from './snippets.mjs'
+import { appendSnippet, replaceSnippet, splitSnippets } from './snippets.mjs'
 
 const EMPTY_STORE = createStore([])
 
@@ -32,6 +32,31 @@ function snippetClass(theme) {
       margin-top: ${theme.spacing.small.gap};
     }
     &[data-editable]:hover {
+      background: ${theme.colors.background.hover};
+    }
+  `
+}
+
+function addSlotClass(theme) {
+  return css`
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    font-size: ${theme.typography.fontSize.medium};
+    color: ${theme.colors.text.secondary};
+    background: transparent;
+    border: 1px dashed transparent;
+    border-radius: ${theme.border.radius.small};
+    cursor: text;
+    margin: ${theme.spacing.small.gap} -${theme.spacing.medium.padding} 0;
+    width: calc(100% + 2 * ${theme.spacing.medium.padding});
+    padding: ${theme.spacing.medium.padding};
+    opacity: 0.6;
+    &:hover,
+    &:focus-visible {
+      opacity: 1;
+      border-color: ${theme.colors.border.secondary};
       background: ${theme.colors.background.hover};
     }
   `
@@ -106,16 +131,52 @@ export function FormattedDocument({
       draft: snippets[index].text,
     })
   }
+  // A new paragraph is edited like a snippet that does not exist yet: each
+  // keystroke appends the draft to the text as it was when adding began.
+  const startNew = () => {
+    if (!onChange) return
+    setEditing({ index: 'new', base: text, snippet: null, draft: '' })
+  }
   const input = (draft) => {
     setEditing((current) => ({ ...current, draft }))
-    onChange(replaceSnippet(editing.base, editing.snippet, draft))
+    onChange(
+      editing.snippet
+        ? replaceSnippet(editing.base, editing.snippet, draft)
+        : appendSnippet(editing.base, draft),
+    )
   }
   const finish = () => setEditing(null)
 
+  const theme = currentTheme.value
+  const addSlot = !onChange
+    ? null
+    : editing?.index === 'new'
+      ? html`<div class=${snippetClass(theme)} data-new-snippet>
+          <${MarkdownEditor}
+            value=${editing.draft}
+            onInput=${input}
+            onFinish=${finish}
+            state=${state}
+            registry=${registry}
+            path=${path}
+            autoFocus
+            aria-label="New paragraph markdown"
+          />
+        </div>`
+      : html`<button
+          type="button"
+          class=${addSlotClass(theme)}
+          data-add-snippet
+          onClick=${startNew}
+        >
+          Add a paragraph…
+        </button>`
+
   if (snippets.length === 0) {
     return html`<${Caption}
-      >This document is empty.${onChange ? ' Use Edit to write it.' : ''}<//
-    >`
+        >This document is
+        empty.${onChange ? ' Write below, or use Edit.' : ''}<//
+      >${addSlot}`
   }
   return html`${snippets.map((snippet, index) =>
     editing?.index === index
@@ -144,7 +205,7 @@ export function FormattedDocument({
           title=${onChange ? 'Double-click to edit' : undefined}
           onDblClick=${() => start(index)}
         />`,
-  )}`
+  )}${addSlot}`
 }
 
 /** Column view for `document` targets. */

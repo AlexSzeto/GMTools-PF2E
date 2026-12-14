@@ -41,12 +41,13 @@ The **Preview** action on a document link opens a floating panel (`preview-panel
 
 A **snippet** is a block of a document between blank lines (`snippets.mjs`). A fenced code block (` ``` ` or `~~~`) is one snippet even with blank lines inside, because campaign docs use fences for read-aloud text. YAML front matter is never a snippet.
 
-| Function                              | Returns                                                               |
-| ------------------------------------- | --------------------------------------------------------------------- |
-| `splitFrontMatter(text)`              | `{ frontMatter, body, bodyStart }`                                    |
-| `splitSnippets(text)`                 | `[{ text, start, end }]`, offsets into the whole document             |
-| `replaceSnippet(text, snippet, next)` | The document with only that snippet changed (empty `next` removes it) |
-| `wordCount(text)`                     | Words outside front matter                                            |
+| Function                              | Returns                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `splitFrontMatter(text)`              | `{ frontMatter, body, bodyStart }`                                                            |
+| `splitSnippets(text)`                 | `[{ text, start, end }]`, offsets into the whole document                                     |
+| `replaceSnippet(text, snippet, next)` | The document with only that snippet changed (empty `next` removes it)                         |
+| `appendSnippet(text, next)`           | The document with `next` added at the end after one blank line (blank `next` changes nothing) |
+| `wordCount(text)`                     | Words outside front matter                                                                    |
 
 Replacing a snippet splices it by offset, so the rest of the file stays byte-identical.
 
@@ -69,6 +70,7 @@ Every open document has one shared text in the **document session** (`document-s
 The document view has two ways to edit:
 
 - **Snippet editing:** double-click a snippet to swap it for a textarea that grows with its text. Each keystroke splices the draft into the document as it was when editing began, so the rest of the file stays byte-identical. Escape or a click elsewhere finishes and keeps the change. An emptied snippet is removed with its blank line.
+- **Adding a paragraph:** below the last snippet, an "Add a paragraph…" slot opens the same editor for a new snippet, appended to the end of the document as you type. Leaving it empty adds nothing.
 - **Whole-document editing:** the **Edit** button at the top of the column shows the full markdown, front matter included; **Done** returns to the formatted view.
 
 `document-editor.mjs` holds the shared `MarkdownEditor` textarea. Escape inside it is stopped there, so it never closes an open panel.
