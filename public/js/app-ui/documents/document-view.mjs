@@ -18,7 +18,6 @@ import { createStore, useStore } from '../workspace/store.mjs'
 import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
-import { openImage } from './image-panel.mjs'
 import { appendSnippet, replaceSnippet, splitSnippets } from './snippets.mjs'
 
 const EMPTY_STORE = createStore([])
@@ -113,7 +112,6 @@ export function FormattedDocument({
   const renderers = useMemo(
     () =>
       documentRenderers({
-        onImage: (src, alt) => registry && openImage(registry, src, alt),
         fromPath: path,
         findDocument: state
           ? (target) => documents.find((doc) => doc.path === target)

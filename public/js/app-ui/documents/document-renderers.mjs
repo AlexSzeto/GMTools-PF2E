@@ -4,6 +4,8 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { defaultRenderers } from '../../custom-ui/layout/markdown/renderers.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { H1, H2, H3 } from '../../custom-ui/themed-base.mjs'
+import { showContextMenu } from '../workspace/context-menu.mjs'
+import { linkActions } from '../workspace/link-actions.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
 import { resolveDocumentLink } from './document-links.mjs'
 
@@ -17,6 +19,68 @@ function safeSegment(segment) {
   }
 }
 
+/** File extensions that make a link an image link. */
+export const IMAGE_LINK_EXTENSIONS = [
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.svg',
+  '.avif',
+]
+
+function decodeSegment(segment) {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
+/**
+ * The path under the campaign `images/` folder that a relative image
+ * reference names, decoded. Images resolve by path from `images/`, not from
+ * the document, the same rule as the old app, so `./`, `/` and `../images/`
+ * prefixes are dropped. Returns null for an external image (another host or
+ * a scheme) or an empty reference.
+ *
+ * @param {string} href - The image path as written in the document
+ * @returns {string|null}
+ */
+export function campaignImagePath(href) {
+  if (typeof href !== 'string') return null
+  const trimmed = href.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    return null
+  }
+  const relative = trimmed
+    .split(/[?#]/)[0]
+    .replace(/^\/campaign-media\//, '')
+    .replace(/^\/+/, '')
+    .replace(/^(\.\/)+/, '')
+    .replace(/^(\.\.\/)*images\//, '')
+  if (!relative) return null
+  return relative.split('/').map(decodeSegment).join('/')
+}
+
+/**
+ * Whether a markdown link (not an inline image) points at a campaign image:
+ * a relative link ending in an image file extension.
+ *
+ * @param {string} href
+ * @returns {string|null} The image path under `images/`, or null
+ */
+export function imageLinkPath(href) {
+  const imagePath = campaignImagePath(href)
+  if (!imagePath) return null
+  const lower = imagePath.toLowerCase()
+  return IMAGE_LINK_EXTENSIONS.some((ext) => lower.endsWith(ext))
+    ? imagePath
+    : null
+}
+
 /**
  * Where a document image lives. A relative path is a campaign image and
  * resolves to `/campaign-media/<path>` (the campaign `images/` folder), the
@@ -26,18 +90,9 @@ function safeSegment(segment) {
  * @returns {string|null}
  */
 export function campaignImageSrc(href) {
-  if (typeof href !== 'string') return null
-  const trimmed = href.trim()
-  if (!trimmed) return null
-  if (trimmed.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
-    return null
-  }
-  if (trimmed.startsWith('/campaign-media/')) return trimmed
-  const relative = trimmed
-    .replace(/^\/+/, '')
-    .replace(/^(\.\/)+/, '')
-    .replace(/^(\.\.\/)*images\//, '')
-  return `/campaign-media/${relative.split('/').map(safeSegment).join('/')}`
+  const imagePath = campaignImagePath(href)
+  if (!imagePath) return null
+  return `/campaign-media/${imagePath.split('/').map(safeSegment).join('/')}`
 }
 
 function imageClass(theme) {
@@ -77,10 +132,13 @@ function missingClass(theme) {
  * links to other documents and fenced blocks whose lines wrap.
  *
  * A link to a document becomes a workspace link that opens beside; a link to
- * a document that does not exist is struck through.
+ * a document that does not exist is struck through. A link to a campaign
+ * image, and an inline campaign image, are image links: a click views the
+ * image (the full-sized preview) and a right-click lists its actions.
  *
  * @param {object} [options]
- * @param {(src: string, alt: string) => void} [options.onImage]
+ * @param {(src: string, alt: string) => void} [options.onImage] - Replaces
+ *   what clicking an inline image does
  * @param {string} [options.fromPath] - Path of the rendered document
  * @param {(path: string) => { label: string }|undefined} [options.findDocument]
  *   - Looks a document up by path; without it document links are left as is
@@ -93,8 +151,21 @@ export function documentRenderers({
   findDocument,
   links,
 } = {}) {
+  const model = links ?? linkActions
   return {
     link: (token) => {
+      const imagePath = imageLinkPath(token.href)
+      if (imagePath) {
+        const content = token.children ?? token.text
+        return html`<${WorkspaceLink}
+          key=${token.key}
+          target=${{ kind: 'image', path: imagePath }}
+          title=${token.text || imagePath}
+          links=${model}
+          data-image-link=${imagePath}
+          >${content}<//
+        >`
+      }
       const path = findDocument && resolveDocumentLink(token.href, fromPath)
       if (!path) return defaultRenderers.link(token)
       const content = token.children ?? token.text
@@ -132,13 +203,28 @@ export function documentRenderers({
       const src = campaignImageSrc(token.href)
       if (!src) return defaultRenderers.image(token)
       const alt = token.text ?? ''
+      const target = { kind: 'image', path: campaignImagePath(token.href) }
+      const onClick = () => {
+        if (onImage) onImage(src, alt)
+        else model.viewTarget(target, { title: alt || undefined })
+      }
+      const onContextMenu = (event) => {
+        event.preventDefault()
+        showContextMenu({
+          x: event.clientX,
+          y: event.clientY,
+          items: model.getLinkActions(target),
+        })
+      }
       return html`<img
         key=${token.key}
         class=${imageClass(currentTheme.value)}
         src=${src}
         alt=${alt}
         title=${token.title ?? alt}
-        onClick=${() => onImage?.(src, alt)}
+        data-target=${`image:${target.path}`}
+        onClick=${onClick}
+        onContextMenu=${onContextMenu}
       />`
     },
   }

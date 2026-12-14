@@ -2,12 +2,12 @@
 version: 1
 id: 'image-links'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T08:00:00Z'
-modified: '2026-12-14T08:00:00Z'
+modified: '2026-12-14T07:56:13Z'
 completedAt: null
 labels: ['story']
 attachments: []
@@ -26,7 +26,7 @@ A markdown link to an image, or an inline image, is a workspace link: a click op
 
 ### Phase 1 — Image targets in documents
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - Add `campaignImagePath(href)` to `public/js/app-ui/documents/document-renderers.mjs`: the path under `images/` of a relative image link, or null
   - In `documentRenderers`, render a link whose path ends in an image extension as a `WorkspaceLink` with target `{ kind: 'image', path }`, and give inline images the same click and right-click behaviour
   - Add `public/js/app-ui/images/` with `image-preview-panel.mjs` (full-sized panel: the image as large as fits, its label, subtype and tags, and a button per image action) and `index.mjs` (`imagesFor({ state, registry, links })` registers the panel, the image viewer and the image actions)
