@@ -1,21 +1,12 @@
-// Full-sized preview of one campaign image, with its details and actions.
+// Full-sized preview of one campaign image, titled with its label.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Button } from '../../custom-ui/io/button.mjs'
 import { Pill } from '../../custom-ui/io/pill.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
-import { linkActions } from '../workspace/link-actions.mjs'
-import {
-  SUBTYPE_LABELS,
-  fetchImageLibrary,
-  imageSrc,
-  imageTarget,
-} from './image-library.mjs'
-
-/** Action ids the preview leaves out of its buttons (it is the full view). */
-const HIDDEN_ACTIONS = new Set(['view'])
+import { HorizontalLayout } from '../../custom-ui/themed-base.mjs'
+import { panels } from '../workspace/panel-registry.mjs'
+import { fetchImageLibrary, imageSrc } from './image-library.mjs'
 
 function layoutClass(theme) {
   return css`
@@ -41,12 +32,14 @@ function layoutClass(theme) {
 }
 
 /**
- * @param {{ path: string, links?: object }} props
+ * The picture and its tags. Once the library answers, the panel's title
+ * becomes the image's label.
+ *
+ * @param {{ path: string, panel?: object, registry?: object }} props
  */
-export function ImagePreviewPanel({ path, links = linkActions }) {
+export function ImagePreviewPanel({ path, panel, registry = panels }) {
   const [entry, setEntry] = useState(null)
   const theme = currentTheme.value
-  const target = imageTarget(path)
 
   useEffect(() => {
     let live = true
@@ -61,65 +54,49 @@ export function ImagePreviewPanel({ path, links = linkActions }) {
     }
   }, [path])
 
-  const actions = links
-    .getLinkActions(target)
-    .filter((action) => !HIDDEN_ACTIONS.has(action.id))
+  useEffect(() => {
+    if (panel && entry?.label && panel.props.title !== entry.label) {
+      registry.setPanelTitle(panel.instanceId, entry.label)
+    }
+  }, [entry, panel?.instanceId])
 
+  const tags = entry?.tags ?? []
   return html`
     <div class=${layoutClass(theme)} data-image-preview=${path}>
-      <${HorizontalLayout} gap="small" alignItems="center">
-        ${
-          entry?.subtype &&
-          html`<${Pill} color="primary" size="small"
-            >${SUBTYPE_LABELS[entry.subtype] ?? entry.subtype}<//
-          >`
-        }
-        ${(entry?.tags ?? []).map(
-          (tag) =>
-            html`<${Pill}
-              key=${tag}
-              color="secondary"
-              variant="outlined"
-              size="small"
-              >${tag}<//
-            >`,
-        )}
-        <${Caption} style=${{ margin: 0 }}>${path}<//>
-      <//>
-      <div class="picture">
-        <img src=${imageSrc(path)} alt=${entry?.label ?? path} />
-      </div>
       ${
-        actions.length > 0 &&
-        html`<${HorizontalLayout} gap="small" aria-label="Image actions">
-          ${actions.map(
-            (action) =>
-              html`<${Button}
-                key=${action.id}
-                size="small"
-                icon=${action.icon}
+        tags.length > 0 &&
+        html`<${HorizontalLayout} gap="small" alignItems="center">
+          ${tags.map(
+            (tag) =>
+              html`<${Pill}
+                key=${tag}
                 color="secondary"
-                onClick=${() => action.run()}
-                >${action.label}<//
+                variant="outlined"
+                size="small"
+                >${tag}<//
               >`,
           )}
         <//>`
       }
+      <div class="picture">
+        <img src=${imageSrc(path)} alt=${entry?.label ?? ''} />
+      </div>
     </div>
   `
 }
 
 /**
- * Opens the full-sized preview of an image.
+ * Opens the full-sized preview of an image. Without a title it shows
+ * "Image" until the image's label is known.
  *
  * @param {object} registry - Panel registry
  * @param {string} path - Path under `images/`
- * @param {string} [title]
+ * @param {string} [title] - The label, when the caller knows it
  */
 export function openImagePreview(registry, path, title) {
   return registry.openPanel(
     'image-preview',
-    { path, title: title || path.split('/').pop() },
+    title ? { path, title } : { path },
     { key: path },
   )
 }

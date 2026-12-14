@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
 import { filterDocuments } from './file-browser.mjs'
+import { contextMenu } from './context-menu.mjs'
 
 const DOCS = [
   { path: 'getting-started.md', label: 'Getting Started' },
@@ -305,6 +306,44 @@ describe('dragging columns by their title bar', () => {
     await waitFor(() =>
       expect(frame(id).hasAttribute('data-dragging')).toBe(false),
     )
+  })
+
+  test('the drag picture is the whole column outline with rounded corners', async () => {
+    await setup()
+    const dataTransfer = fakeTransfer()
+    let picture = null
+    dataTransfer.setDragImage = (element) => {
+      picture = {
+        title: element.textContent,
+        id: element.getAttribute('data-column-drag-ghost'),
+        border: element.style.border,
+        radius: element.style.borderRadius,
+        width: element.style.width,
+        connected: element.isConnected,
+      }
+    }
+    const id = 'document:npcs/iga.md'
+    fireEvent.dragStart(handle(id), { dataTransfer })
+    expect(picture).toMatchObject({ title: 'Iga', id, connected: true })
+    expect(picture.border).toMatch(/^2px solid/)
+    expect(picture.radius).not.toBe('')
+    expect(picture.width).toBe('320px')
+    fireEvent.dragEnd(handle(id), { dataTransfer })
+    await waitFor(() =>
+      expect(document.querySelector('[data-column-drag-ghost]')).toBeNull(),
+    )
+  })
+
+  test('right-clicking the open space offers Close all, which closes every column', async () => {
+    const { app } = await setup()
+    const space = document.querySelector('[data-open-space]')
+    fireEvent.contextMenu(space)
+    const items = contextMenu.value.items
+    expect(items.map((item) => item.label)).toEqual(['Close all'])
+    items[0].run()
+    contextMenu.value = null
+    await waitFor(() => expect(app.state.columns.value).toEqual([]))
+    expect(document.querySelectorAll('[data-column]')).toHaveLength(0)
   })
 
   test('dropping a column on another swaps their places and widths', async () => {

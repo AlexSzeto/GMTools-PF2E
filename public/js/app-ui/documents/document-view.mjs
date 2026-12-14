@@ -14,6 +14,7 @@ import {
 } from '../../shared/front-matter.mjs'
 import { typeOptions } from '../workspace/document-types.mjs'
 import { toggleFavorite } from '../workspace/favorites.mjs'
+import { PanelActions } from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
@@ -62,12 +63,8 @@ function addSlotClass(theme) {
   `
 }
 
-function toolbarClass(theme) {
+function typeRowClass(theme) {
   return css`
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: ${theme.spacing.small.gap};
     margin-bottom: ${theme.spacing.small.gap};
   `
 }
@@ -225,34 +222,27 @@ export function DocumentView({ column, state, registry, links }) {
   if (text === null) return html`<${Caption}>Loading…<//>`
   const type = parseFrontMatter(text).data.type
   const current = typeof type === 'string' ? type.trim().toLowerCase() : ''
-  const starred = favorites.includes(path)
+  const favorite = favorites.includes(path)
   const changeType = (value) => {
     update(setFrontMatterField(text, 'type', value || null))
     // Save now so the file browser regroups the document.
     documentSessionFor(state).save(path)
   }
   return html`
-    <div class=${toolbarClass(currentTheme.value)}>
-      <${Select}
-        size="small"
-        widthScale="auto"
-        aria-label="Document type"
-        tooltip="Document type"
-        options=${typeOptions(current || null).map((o) =>
-          o.value ? o : { ...o, label: 'No type' },
-        )}
-        value=${current}
-        onChange=${(e) => changeType(e.target.value)}
-      />
+    <${PanelActions}
+      label="Document actions"
+      data-document-actions
+      style=${{ marginBottom: currentTheme.value.spacing.small.gap }}
+    >
       <${Button}
         size="small"
-        icon="star"
-        color=${starred ? 'primary' : 'secondary'}
-        aria-pressed=${starred}
-        aria-label=${starred ? 'Remove from favorites' : 'Add to favorites'}
-        title=${starred ? 'Remove from favorites' : 'Add to favorites'}
+        icon="heart"
+        color=${favorite ? 'primary' : 'secondary'}
+        aria-pressed=${favorite}
+        title=${favorite ? 'Remove from favorites' : 'Add to favorites'}
         onClick=${() => toggleFavorite(state, path)}
-      />
+        >Favorite<//
+      >
       <${Button}
         size="small"
         icon=${whole ? 'check' : 'edit'}
@@ -260,7 +250,23 @@ export function DocumentView({ column, state, registry, links }) {
         onClick=${() => setWhole(!whole)}
         >${whole ? 'Done' : 'Edit'}<//
       >
-    </div>
+    <//>
+    ${
+      whole &&
+      html`<div class=${typeRowClass(currentTheme.value)} data-document-type>
+        <${Select}
+          id=${`document-type-${path}`}
+          label="Document type"
+          size="small"
+          widthScale="normal"
+          options=${typeOptions(current || null).map((o) =>
+            o.value ? o : { ...o, label: 'No type' },
+          )}
+          value=${current}
+          onChange=${(e) => changeType(e.target.value)}
+        />
+      </div>`
+    }
     ${
       whole
         ? html`<${MarkdownEditor}

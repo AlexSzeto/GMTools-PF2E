@@ -120,7 +120,7 @@ export function groupDocuments(documents, favorites = []) {
     {
       id: 'favorites',
       label: 'Favorites',
-      icon: 'star',
+      icon: 'heart',
       documents: favoriteDocs,
     },
     ...types.map((type) => {

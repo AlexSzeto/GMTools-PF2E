@@ -58,7 +58,7 @@ export function imagesFor({
     kind: 'full',
     icon: 'image',
     component: (props) =>
-      html`<${ImagePreviewPanel} links=${links} ...${props} />`,
+      html`<${ImagePreviewPanel} registry=${registry} ...${props} />`,
   })
 
   registerColumnView('images', ImagesColumn, { title: 'Images' })

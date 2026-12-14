@@ -20,10 +20,12 @@ aliases: [Iga the Ferrywoman, Old Iga]
 
 Other fields are kept as written. The formatted view does not show the block. `public/js/shared/front-matter.mjs` reads it (`parseFrontMatter`) and changes one field while leaving the rest of the file as it was (`setFrontMatterField`); the server and the client share it.
 
-The document toolbar has:
+The document's action buttons sit at the top right of its column (`PanelActions` in `workspace/panel-actions.mjs`, shared with the Images column and the player display):
 
-- **Type picker:** No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document.
-- **Star:** adds the document to Favorites or removes it.
+- **Favorite:** a heart button labelled Favorite that adds the document to Favorites or removes it (pressed while it is a favorite).
+- **Edit / Done:** opens the whole-document markdown editor, or closes it.
+
+While the whole-document editor is open, a row between the action buttons and the editor holds the **Document type** dropdown: No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document. Outside the editor the type is not shown.
 
 Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
 

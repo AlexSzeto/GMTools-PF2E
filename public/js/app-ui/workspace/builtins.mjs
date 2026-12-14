@@ -179,7 +179,7 @@ export function builtinsFor({
       isFavorite(state, target.path)
         ? 'Remove from favorites'
         : 'Add to favorites',
-    icon: 'star',
+    icon: 'heart',
     run: (target) => toggleFavorite(state, target.path),
   })
 

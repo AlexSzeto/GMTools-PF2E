@@ -16,16 +16,15 @@ The page follows `GET /api/player-display/events` and the browser reconnects by 
 
 ## Sending images
 
-Every image link, inline image, full-sized preview and Images column entry has three image actions: **Show as background**, **Show on the left** and **Show on the right**. Each changes one slot and adds a notification to the footer log.
+Every image link, inline image and Images column thumbnail (and the image in its details modal) has three image actions, in its right-click menu: **Show as background**, **Show on the left** and **Show on the right**. Each changes one slot and adds a notification to the footer log.
 
 ## Player display column
 
 **Player display** in the top menu opens a workspace column beside the documents (target `{ kind: 'player-display', path: 'player-display' }`), so it sizes, moves and closes like any other column and is restored with the layout. It holds:
 
-- A **live** pill while it follows the event stream (**connecting** otherwise).
-- A thumbnail per slot (Background, Left, Right) with a clear button.
-- **Background covers the screen**, the cover switch.
-- **Open player display** and **Clear all**.
+- **Open player display** and **Clear all**, in the action row at the top right (`PanelActions`).
+- A thumbnail per slot (Background, Left, Right) with a clear button, and the image's label from the library under it (the file name only for an image the library does not list).
+- **Background covers the screen**, the cover switch, below the slots.
 
 Changes made in another window or tab show at once.
 

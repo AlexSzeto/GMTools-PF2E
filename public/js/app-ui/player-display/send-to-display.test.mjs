@@ -90,7 +90,7 @@ describe('send to the player display', () => {
     expect(note.message).toBe('Could not show the image on the left: Nope.')
   })
 
-  test('the full-sized preview offers the send actions as buttons', async () => {
+  test('the full-sized preview has no send buttons; sending is a right-click', async () => {
     const { view } = await open()
     fireEvent.click(view.getByAltText('Iga'))
     const preview = await waitFor(() => {
@@ -98,11 +98,7 @@ describe('send to the player display', () => {
       expect(el).not.toBe(null)
       return el
     })
-    const button = [...preview.querySelectorAll('button')].find((b) =>
-      b.textContent.includes('Show on the right'),
-    )
-    fireEvent.click(button)
-    await waitFor(() => expect(puts).toEqual([{ right: 'portrait-iga.jpg' }]))
+    expect(preview.querySelectorAll('button')).toHaveLength(0)
   })
 })
 

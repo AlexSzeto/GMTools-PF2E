@@ -141,7 +141,7 @@ describe('file browser groups', () => {
     expect(view.queryByRole('list', { name: 'Factions' })).toBeNull()
   })
 
-  test('a favorite is starred in Favorites and in its own group, and every row lines up', () => {
+  test('a favorite has a heart in Favorites and in its own group, and every row lines up', () => {
     const { view } = browse(['keep.md'])
     const row = (list, name) =>
       within(view.getByRole('list', { name: list })).getByRole('button', {
@@ -150,11 +150,13 @@ describe('file browser groups', () => {
     for (const list of ['Favorites', 'Locations']) {
       const keep = row(list, 'Keep')
       expect(keep.hasAttribute('data-favorite')).toBe(true)
-      expect(keep.querySelector('[data-star-slot]').textContent).toMatch(/star/)
+      expect(keep.querySelector('[data-heart-slot]').textContent).toMatch(
+        /favorite/,
+      )
     }
     const brisa = row('Characters', 'Brisa')
     expect(brisa.hasAttribute('data-favorite')).toBe(false)
-    const slot = brisa.querySelector('[data-star-slot]')
+    const slot = brisa.querySelector('[data-heart-slot]')
     expect(slot).not.toBeNull()
     expect(slot.textContent.trim()).toBe('')
   })

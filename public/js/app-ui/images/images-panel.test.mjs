@@ -142,6 +142,7 @@ describe('Images panel', () => {
       return el
     })
     expect(view.queryByText('Save')).toBe(null)
+    expect(form.textContent).not.toContain('portrait-zekie.png')
     const label = form.querySelector('#images-edit-label')
     const tags = form.querySelector('#images-edit-tags')
     expect(label.value).toBe('Zekie')
@@ -273,6 +274,8 @@ describe('Images panel', () => {
   test('uploads a file with details guessed from its name', async () => {
     const view = render(html`<${ImagesPanel} />`)
     await view.findByText('Zekie')
+    const actions = view.getByRole('toolbar', { name: 'Image library actions' })
+    expect(actions.textContent).toContain('Upload')
     fireEvent.click(view.getByText('Upload'))
     const file = new File(['png'], 'npc-borel.png', { type: 'image/png' })
     const input = view.container.querySelector('[data-upload-file]')

@@ -30,6 +30,7 @@ A player-facing screen at `/player` shows what the GM sends it: a background ima
 ## Tickets
 
 - [x] `player-display-column-and-fades.md` — Player Display Column and Fade-In
+- [x] `player-display-cleanup.md` — Player Display Column Cleanup
 
 ## Notes
 

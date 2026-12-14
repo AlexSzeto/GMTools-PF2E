@@ -1,18 +1,16 @@
-// The GM's Player display column: what the players' screen shows, with a
-// clear button per slot, the cover switch and a way to open the screen.
+// The GM's Player display column: what the players' screen shows, each image
+// over its label with a clear button, the cover switch and a way to open the
+// screen.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Pill } from '../../custom-ui/io/pill.mjs'
 import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import {
-  Caption,
-  HorizontalEdgesLayout,
-  HorizontalLayout,
-} from '../../custom-ui/themed-base.mjs'
+import { Caption, HorizontalEdgesLayout } from '../../custom-ui/themed-base.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
+import { fetchImageLibrary } from '../images/image-library.mjs'
+import { PanelActions } from '../workspace/panel-actions.mjs'
 import {
   DISPLAY_SLOTS,
   SLOT_LABELS,
@@ -75,18 +73,15 @@ export function PlayerDisplayPanel({
 }) {
   const theme = currentTheme.value
   const [display, setDisplay] = useState(null)
-  const [connected, setConnected] = useState(false)
   const [error, setError] = useState(null)
+  const [labels, setLabels] = useState({})
 
   useEffect(() => {
     let live = true
     fetchDisplay()
       .then((state) => live && setDisplay((current) => current ?? state))
       .catch((err) => live && setError(err.message))
-    const stop = watch((state) => {
-      setConnected(true)
-      setDisplay(state)
-    }, setConnected)
+    const stop = watch(setDisplay)
     return () => {
       live = false
       stop()
@@ -104,14 +99,43 @@ export function PlayerDisplayPanel({
 
   const anything = display && DISPLAY_SLOTS.some((slot) => display[slot])
 
+  // Each shown image's label from the library, read again when an image
+  // the panel has no label for comes up.
+  const shown = DISPLAY_SLOTS.map((slot) => display?.[slot]).filter(Boolean)
+  const missing = shown.some((path) => !(path in labels))
+  useEffect(() => {
+    if (!missing) return
+    let live = true
+    fetchImageLibrary()
+      .then((images) => {
+        if (!live) return
+        const next = {}
+        for (const image of images) next[image.path] = image.label
+        for (const path of shown) if (!(path in next)) next[path] = null
+        setLabels(next)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [missing, shown.join('|')])
+  const labelOf = (path) => labels[path] || path.split('/').pop()
+
   return html`<div class=${panelClass(theme)} data-player-display-panel>
-    <${HorizontalEdgesLayout}>
-      <${Caption} style=${{ margin: 0 }}>What the players see<//>
-      <${Pill}
+    <${PanelActions} label="Player display actions">
+      <${Button}
         size="small"
-        variant="outlined"
-        color=${connected ? 'success' : 'warning'}
-        >${connected ? 'live' : 'connecting'}<//
+        color="primary"
+        icon="arrow-out-up-right-square"
+        onClick=${() => openWindow('/player', PLAYER_WINDOW)}
+        >Open player display<//
+      >
+      <${Button}
+        size="small"
+        icon="trash"
+        disabled=${!anything}
+        onClick=${() => change({ background: '', left: '', right: '' })}
+        >Clear all<//
       >
     <//>
     ${error && html`<${Caption} role="alert">${error}<//>`}
@@ -138,7 +162,7 @@ export function PlayerDisplayPanel({
                 : 'Empty'
             }
           </div>
-          <p title=${path}>${path ? path.split('/').pop() : ' '}</p>
+          <p data-slot-label>${path ? labelOf(path) : ' '}</p>
         </div>`
       })}
     </div>
@@ -150,22 +174,6 @@ export function PlayerDisplayPanel({
       disabled=${!display}
       onChange=${(e) => change({ cover: e.target.checked })}
     />
-    <${HorizontalLayout} gap="small">
-      <${Button}
-        size="small"
-        color="primary"
-        icon="arrow-out-up-right-square"
-        onClick=${() => openWindow('/player', PLAYER_WINDOW)}
-        >Open player display<//
-      >
-      <${Button}
-        size="small"
-        icon="trash"
-        disabled=${!anything}
-        onClick=${() => change({ background: '', left: '', right: '' })}
-        >Clear all<//
-      >
-    <//>
     <${Caption} style=${{ margin: 0 }}
       >Send images from a right-click on any image. On another device, open
       /player on this server.<//

@@ -39,7 +39,7 @@ const List = styled('ul')`
 
 // Document rows sit under their group header: normal weight, secondary
 // color, indented past the header's chevron. Every row starts with a slot the
-// width of the star, so starred and unstarred names line up.
+// width of the heart, so favorite and other names line up.
 const Entry = styled('button')`
   display: flex;
   align-items: center;
@@ -69,7 +69,7 @@ const Entry = styled('button')`
   }
 `
 
-const StarSlot = styled('span')`
+const HeartSlot = styled('span')`
   display: inline-flex;
   flex: none;
   width: 14px;
@@ -165,8 +165,8 @@ function Group({ group, open, onToggle, openIds, starred, links }) {
                   draggable=${true}
                   onDragStart=${(event) => startDocumentDrag(event, doc)}
                 >
-                  <${StarSlot} aria-hidden="true" data-star-slot>
-                    ${favorite && html`<${Icon} name="star" size="14px" />`}
+                  <${HeartSlot} aria-hidden="true" data-heart-slot>
+                    ${favorite && html`<${Icon} name="heart" size="14px" />`}
                   <//>
                   <${EntryLabel}>${doc.label}<//>
                 <//>
