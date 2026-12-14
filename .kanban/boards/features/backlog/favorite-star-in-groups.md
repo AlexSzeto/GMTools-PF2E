@@ -26,5 +26,6 @@ A favorite document shows only in the Favorites group and disappears from its ty
 
 - Keep the Favorites group at the top.
 - A favorite also stays in its own type's group (or Uncategorized), with a star in front of its name there.
+- Every document row in every group leaves the same space in front of its name, so starred and unstarred names line up: unstarred rows get an empty slot the width of the star.
 - Starring or unstarring from the toolbar or the right-click action updates both places at once.
 - Note: this reverses the Release 1 decision that a favorite shows only under Favorites (`groupDocuments` in document-types.mjs).
