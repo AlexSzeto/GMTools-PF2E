@@ -24,6 +24,9 @@ Opening a document from the file browser replaces the one document column, so on
 
 ## Fix
 
-- More than one document can be open side by side from the file browser too, not only through links.
-- Decide at grooming how: for example, opening from the browser adds a column beside the others (focusing it if already open) with a way to replace instead, or a right-click "Open beside" action.
+Decided with Alex (2026-12-14): drag and drop from the file browser.
+
+- Drag a document from the file browser onto an open document's column: it replaces that document.
+- Drag it onto open space in the column area (beside or between columns): it opens in a new column there.
+- Clicking a document in the file browser keeps working as today.
 - Open documents are restored after a reload, as columns are today.
