@@ -1,0 +1,144 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render } from '@testing-library/preact'
+import { html } from 'htm/preact'
+import { EMPTY_DISPLAY, watchDisplay } from './display-api.mjs'
+import { FADE_MS, PlayerScreen } from './player-screen.mjs'
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+/** A stand-in for the event stream that the test pushes states into. */
+function fakeWatch() {
+  const watch = (onState) => {
+    watch.push = (state) => act(() => onState({ ...EMPTY_DISPLAY, ...state }))
+    return () => {
+      watch.stopped = true
+    }
+  }
+  return watch
+}
+
+function images(view, slot) {
+  return [...view.container.querySelectorAll(`[data-slot="${slot}"] img`)].map(
+    (img) => `${img.className}:${img.getAttribute('src')}`,
+  )
+}
+
+describe('player screen', () => {
+  test('waits for the GM until something is shown', async () => {
+    const watch = fakeWatch()
+    const view = render(html`<${PlayerScreen} watch=${watch} />`)
+    view.getByText('Connecting…')
+    await watch.push({})
+    view.getByText('Waiting for the GM')
+    await watch.push({ left: 'portrait-iga.jpg' })
+    expect(view.queryByText('Waiting for the GM')).toBe(null)
+  })
+
+  test('each slot shows its image, and cover changes the background fit', async () => {
+    const watch = fakeWatch()
+    const view = render(html`<${PlayerScreen} watch=${watch} />`)
+    await watch.push({
+      background: 'location-old-mill.jpg',
+      left: 'portrait-iga.jpg',
+      right: 'maps/keep map.png',
+    })
+    expect(images(view, 'background')).toEqual([
+      'contain:/campaign-media/location-old-mill.jpg',
+    ])
+    expect(images(view, 'left')).toEqual([
+      'portrait:/campaign-media/portrait-iga.jpg',
+    ])
+    expect(images(view, 'right')).toEqual([
+      'portrait:/campaign-media/maps/keep%20map.png',
+    ])
+
+    vi.useFakeTimers()
+    await watch.push({
+      background: 'location-old-mill.jpg',
+      left: 'portrait-iga.jpg',
+      right: 'maps/keep map.png',
+      cover: true,
+    })
+    await act(() => vi.advanceTimersByTime(FADE_MS + 10))
+    expect(images(view, 'background')).toEqual([
+      'cover:/campaign-media/location-old-mill.jpg',
+    ])
+  })
+
+  test('a change crossfades from the old image to the new one', async () => {
+    const watch = fakeWatch()
+    const view = render(html`<${PlayerScreen} watch=${watch} />`)
+    await watch.push({ left: 'portrait-iga.jpg' })
+    vi.useFakeTimers()
+    await watch.push({ left: 'portrait-auric.jpg' })
+    expect(images(view, 'left')).toEqual([
+      'portrait:/campaign-media/portrait-auric.jpg',
+      'portrait:/campaign-media/portrait-iga.jpg',
+    ])
+    await act(() => vi.advanceTimersByTime(FADE_MS + 10))
+    expect(images(view, 'left')).toEqual([
+      'portrait:/campaign-media/portrait-auric.jpg',
+    ])
+
+    await watch.push({ left: '' })
+    await act(() => vi.advanceTimersByTime(FADE_MS + 10))
+    expect(images(view, 'left')).toEqual([])
+  })
+
+  test('stops following the display when it closes', () => {
+    const watch = fakeWatch()
+    const view = render(html`<${PlayerScreen} watch=${watch} />`)
+    view.unmount()
+    expect(watch.stopped).toBe(true)
+  })
+
+  test('double-click toggles full screen', () => {
+    const request = vi.fn()
+    document.documentElement.requestFullscreen = request
+    const view = render(html`<${PlayerScreen} watch=${fakeWatch()} />`)
+    fireEvent.dblClick(view.container.querySelector('[data-player-screen]'))
+    expect(request).toHaveBeenCalled()
+    delete document.documentElement.requestFullscreen
+  })
+})
+
+describe('watchDisplay', () => {
+  test('follows the event stream and stops on close', () => {
+    const sources = []
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        constructor(url) {
+          this.url = url
+          this.closed = false
+          sources.push(this)
+        }
+        close() {
+          this.closed = true
+        }
+      },
+    )
+    const states = []
+    const connections = []
+    const stop = watchDisplay(
+      (s) => states.push(s),
+      (c) => connections.push(c),
+    )
+    const [source] = sources
+    expect(source.url).toBe('/api/player-display/events')
+    source.onopen()
+    source.onmessage({
+      data: JSON.stringify({ ...EMPTY_DISPLAY, left: 'a.png' }),
+    })
+    source.onmessage({ data: 'not json' })
+    source.onerror()
+    expect(states).toEqual([{ ...EMPTY_DISPLAY, left: 'a.png' }])
+    expect(connections).toEqual([true, false])
+    stop()
+    expect(source.closed).toBe(true)
+  })
+})

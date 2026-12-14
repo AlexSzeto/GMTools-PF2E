@@ -2,12 +2,12 @@
 version: 1
 id: 'player-page'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T10:00:00Z'
-modified: '2026-12-14T10:00:00Z'
+modified: '2026-12-14T08:01:38Z'
 completedAt: null
 labels: ['story']
 attachments: []
@@ -26,7 +26,7 @@ metadata:
 
 ### Phase 1 — Player page
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - Add `public/player.html` and `public/js/player/` (page, slots): subscribes to `/api/player-display/events` and reconnects when the stream drops
   - Background contained in the screen, or covering it when cover is on; left and right halves each hold a portrait at 75% of the half, with rounded corners
   - Each slot crossfades (500 ms) from its old image to the new one, and fades out when cleared
