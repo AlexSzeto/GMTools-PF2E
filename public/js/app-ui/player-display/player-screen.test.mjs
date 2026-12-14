@@ -27,6 +27,12 @@ function images(view, slot) {
   )
 }
 
+function fades(view, slot) {
+  return [
+    ...view.container.querySelectorAll(`[data-slot="${slot}"] [data-fade]`),
+  ].map((layer) => layer.dataset.fade)
+}
+
 describe('player screen', () => {
   test('waits for the GM until something is shown', async () => {
     const watch = fakeWatch()
@@ -75,18 +81,36 @@ describe('player screen', () => {
     await watch.push({ left: 'portrait-iga.jpg' })
     vi.useFakeTimers()
     await watch.push({ left: 'portrait-auric.jpg' })
+    // The old image fades out under the new one, which fades in on top.
     expect(images(view, 'left')).toEqual([
-      'portrait:/campaign-media/portrait-auric.jpg',
       'portrait:/campaign-media/portrait-iga.jpg',
+      'portrait:/campaign-media/portrait-auric.jpg',
     ])
+    expect(fades(view, 'left')).toEqual(['out', 'in'])
     await act(() => vi.advanceTimersByTime(FADE_MS + 10))
     expect(images(view, 'left')).toEqual([
       'portrait:/campaign-media/portrait-auric.jpg',
     ])
 
     await watch.push({ left: '' })
+    expect(fades(view, 'left')).toEqual(['out'])
     await act(() => vi.advanceTimersByTime(FADE_MS + 10))
     expect(images(view, 'left')).toEqual([])
+  })
+
+  test('the first image in each slot fades in, background included', async () => {
+    const watch = fakeWatch()
+    const view = render(html`<${PlayerScreen} watch=${watch} />`)
+    await watch.push({})
+    expect(fades(view, 'background')).toEqual([])
+    await watch.push({
+      background: 'location-old-mill.jpg',
+      left: 'portrait-iga.jpg',
+      right: 'portrait-auric.jpg',
+    })
+    expect(fades(view, 'background')).toEqual(['in'])
+    expect(fades(view, 'left')).toEqual(['in'])
+    expect(fades(view, 'right')).toEqual(['in'])
   })
 
   test('stops following the display when it closes', () => {

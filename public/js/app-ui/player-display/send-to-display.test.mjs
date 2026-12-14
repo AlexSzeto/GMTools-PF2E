@@ -105,3 +105,17 @@ describe('send to the player display', () => {
     await waitFor(() => expect(puts).toEqual([{ right: 'portrait-iga.jpg' }]))
   })
 })
+
+describe('Player display column', () => {
+  test('the top menu opens it as a column beside the documents', async () => {
+    const { state, view } = await open()
+    fireEvent.click(view.getByRole('button', { name: /Player display$/ }))
+    await waitFor(() => {
+      const column = state.columns.value.find(
+        (c) => c.target.kind === 'player-display',
+      )
+      expect(column.title).toBe('Player display')
+    })
+    await view.findByRole('button', { name: /Open player display/ })
+  })
+})

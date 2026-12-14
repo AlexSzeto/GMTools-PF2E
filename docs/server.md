@@ -29,7 +29,7 @@ Feature domains add their endpoints here as they land.
 
 ## Player display
 
-The player display's state is GM data's `display` property, so it comes back after a restart. `server/features/player-display/` validates updates against the GM data schema, refuses slot paths that leave `images/`, saves through the GM data service and tells every subscriber; the events route subscribes each open stream and unsubscribes it when the browser closes it. The player screen (`/player`) and the GM's Player display panel follow the stream.
+The player display's state is GM data's `display` property, so it comes back after a restart. `server/features/player-display/` validates updates against the GM data schema, refuses slot paths that leave `images/`, saves through the GM data service and tells every subscriber; the events route subscribes each open stream and unsubscribes it when the browser closes it. The player screen (`/player`) and the GM's Player display column follow the stream.
 
 ## Image library
 

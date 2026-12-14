@@ -1,4 +1,4 @@
-// The GM's Player display panel: what the players' screen shows, with a
+// The GM's Player display column: what the players' screen shows, with a
 // clear button per slot, the cover switch and a way to open the screen.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
@@ -29,8 +29,7 @@ function panelClass(theme) {
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
-    width: 460px;
-    max-width: 100%;
+    width: 100%;
     & .slots {
       display: grid;
       grid-template-columns: repeat(3, 1fr);

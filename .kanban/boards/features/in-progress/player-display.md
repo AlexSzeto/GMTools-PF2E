@@ -29,10 +29,12 @@ A player-facing screen at `/player` shows what the GM sends it: a background ima
 
 ## Tickets
 
+- [x] `player-display-column-and-fades.md` — Player Display Column and Fade-In
+
 ## Notes
 
 - Release 2, feature 6 of the release plan. Alex asked to build the whole release without stopping for decisions (2026-12-14), so each open question below was settled with the recommended option.
 - **Layout:** the old app's: the background fills the screen area (contained, or covering the screen when cover is on), with a left and a right half that each hold a portrait at 75% of its size with rounded corners. Each slot crossfades when its image changes.
 - **Sync:** Server-Sent Events (`GET /api/player-display/events`), built into browsers and Express, so no new npm dependency. The state is sent on connect and after every change, with a heartbeat comment to keep proxies from closing the stream.
 - **Storage:** GM data `display: { background, left, right, cover }`, image paths under the campaign's `images/` folder. The display comes back as it was after a restart, the same as the layout.
-- **Reaching the player screen:** the Player display panel's "Open player display" button opens `/player` in a new window; on another device, the GM opens `http://<server>:3290/player`.
+- **Reaching the player screen:** the Player display column's "Open player display" button opens `/player` in a new window; on another device, the GM opens `http://<server>:3290/player`.

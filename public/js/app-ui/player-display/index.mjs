@@ -1,10 +1,30 @@
-// Player display: the GM's Player display panel and the image actions that
+// Player display: the GM's Player display column and the image actions that
 // send an image to the players' screen.
+import { html } from 'htm/preact'
+import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { SLOT_LABELS, updateDisplay } from './display-api.mjs'
 import { PlayerDisplayPanel } from './player-display-panel.mjs'
+
+/** The Player display column's target: one display, so one column. */
+export const PLAYER_DISPLAY_TARGET = Object.freeze({
+  kind: 'player-display',
+  path: 'player-display',
+})
+
+/**
+ * Opens the Player display column beside the documents, or focuses it.
+ *
+ * @param {object} state - Workspace state
+ */
+export function openPlayerDisplayColumn(state) {
+  return state.openColumn(PLAYER_DISPLAY_TARGET, {
+    placement: 'beside',
+    title: 'Player display',
+  })
+}
 
 /** The send actions, in menu order. */
 export const SEND_ACTIONS = [
@@ -54,7 +74,8 @@ export async function sendToDisplay(state, slot, path) {
 }
 
 /**
- * Registers the Player display panel and the image actions that send an
+ * Registers the Player display column with its menu entry and the image
+ * actions that send an
  * image to the player display, for a workspace.
  *
  * @param {{ state?: object, registry?: object, links?: object }} [deps]
@@ -64,13 +85,14 @@ export function playerDisplayFor({
   registry = panels,
   links = linkActions,
 } = {}) {
-  registry.registerPanel({
-    id: 'player-display',
+  registerColumnView('player-display', () => html`<${PlayerDisplayPanel} />`, {
     title: 'Player display',
-    kind: 'floating',
+  })
+  state.registerMenuEntry({
+    id: 'player-display',
+    label: 'Player display',
     icon: 'image-alt',
-    menu: true,
-    component: PlayerDisplayPanel,
+    onClick: () => openPlayerDisplayColumn(state),
   })
   for (const action of SEND_ACTIONS) {
     links.registerLinkAction('image', {

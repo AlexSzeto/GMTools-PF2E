@@ -2,8 +2,7 @@
 // portraits, each crossfading when it changes.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { css } from '../../custom-ui/goober-setup.mjs'
-import { TransitionViewer } from '../../custom-ui/media/transition-viewer.mjs'
+import { css, keyframes } from '../../custom-ui/goober-setup.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { EMPTY_DISPLAY, watchDisplay } from './display-api.mjs'
 
@@ -12,6 +11,24 @@ export const FADE_MS = 500
 
 /** How long the pointer stays visible without moving. */
 export const POINTER_IDLE_MS = 3000
+
+const fadeIn = keyframes`
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+`
+
+const fadeOut = keyframes`
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+`
 
 const screenClass = css`
   position: fixed;
@@ -33,12 +50,26 @@ const screenClass = css`
     grid-template-columns: 1fr 1fr;
     pointer-events: none;
   }
-  & [data-slot],
-  & .transition-viewer {
+  & [data-slot] {
+    position: relative;
     width: 100%;
     height: 100%;
     min-width: 0;
     min-height: 0;
+  }
+  & [data-fade] {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  & [data-fade='in'] {
+    animation: ${fadeIn} ${FADE_MS}ms ease-in-out both;
+  }
+  & [data-fade='out'] {
+    animation: ${fadeOut} ${FADE_MS}ms ease-in-out both;
+    pointer-events: none;
   }
   & img.contain {
     max-width: calc(100vw - 2em);
@@ -70,26 +101,50 @@ const screenClass = css`
 `
 
 /**
- * One crossfading image slot.
+ * The layers of a slot after it changes to `path`: every current layer starts
+ * fading out and the new image, if any, is added on top fading in.
+ *
+ * @param {{ key: number, path: string, fit: string, fade: string }[]} layers
+ * @param {{ key: number, path: string, fit: string }|null} next
+ */
+export function nextLayers(layers, next) {
+  const out = layers.map((layer) => ({ ...layer, fade: 'out' }))
+  return next ? [...out, { ...next, fade: 'in' }] : out
+}
+
+/**
+ * One image slot. A new image fades in over the old one while the old one
+ * fades out; clearing the slot fades the image out. Faded-out layers are
+ * removed once their fade has run.
+ *
  * @param {{ slot: string, path: string, fit: string }} props
  */
 function Slot({ slot, path, fit }) {
-  const viewer = useRef(null)
+  const [layers, setLayers] = useState([])
+  const count = useRef(0)
+  const timers = useRef(new Set())
   useEffect(() => {
-    viewer.current?.transitionTo(
-      path
-        ? html`<img
-            key=${`${fit}:${path}`}
-            class=${fit}
-            src=${campaignImageSrc(path)}
+    const next = path ? { key: ++count.current, path, fit } : null
+    setLayers((current) => nextLayers(current, next))
+    const timer = setTimeout(() => {
+      timers.current.delete(timer)
+      setLayers((current) => current.filter((layer) => layer.fade !== 'out'))
+    }, FADE_MS)
+    timers.current.add(timer)
+  }, [path, fit])
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
+  return html`<div data-slot=${slot} data-path=${path}>
+    ${layers.map(
+      (layer) =>
+        html`<div key=${layer.key} data-fade=${layer.fade}>
+          <img
+            class=${layer.fit}
+            src=${campaignImageSrc(layer.path)}
             alt=""
             draggable="false"
-          />`
-        : null,
-    )
-  }, [path, fit])
-  return html`<div data-slot=${slot} data-path=${path}>
-    <${TransitionViewer} ref=${viewer} transitionMs=${FADE_MS} />
+          />
+        </div>`,
+    )}
   </div>`
 }
 

@@ -8,7 +8,7 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
 - **Components.** `public/js/custom-ui/` is the shared component library (see `docs/components.md`), frozen against rework — additive changes only (see `.claude/rules/client.md`). Project-specific components go in `public/js/app-ui/`.
 - **Workspace.** `public/js/app-ui/workspace/` holds the document-first shell: top menu, file browser, columns, footer, floating and full-sized panels, and the link model. See `docs/workspace.md`.
 - **Images.** `public/js/app-ui/images/` holds image links, the full-sized preview and the Images panel. See `docs/images.md`.
-- **Player display.** `public/player.html` (entry `public/js/player.mjs`) is the players' screen; `public/js/app-ui/player-display/` holds it, the GM's Player display panel and the send-to-display image actions. See `docs/player-display.md`.
+- **Player display.** `public/player.html` (entry `public/js/player.mjs`) is the players' screen; `public/js/app-ui/player-display/` holds it, the GM's Player display column and the send-to-display image actions. See `docs/player-display.md`.
 - **Shared code.** `public/js/shared/` holds modules that run in both browser and server: `logger.mjs` and `image-subtypes.mjs`.
 
 ## Server (`server/`)
