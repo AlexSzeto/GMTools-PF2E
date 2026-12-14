@@ -50,4 +50,6 @@ External images and links to other hosts stay plain links.
 
 Deleting and renaming image files is not in the panel yet; do that in the campaign folder.
 
+The player display adds **Show as background**, **Show on the left** and **Show on the right** (see [player-display.md](player-display.md)).
+
 Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu and as buttons in the preview and the Images panel.
