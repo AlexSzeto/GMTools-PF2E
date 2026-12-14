@@ -7,6 +7,7 @@ import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Icon } from '../../custom-ui/layout/icon.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
+import { startDocumentDrag } from './document-drag.mjs'
 import { groupDocuments } from './document-types.mjs'
 import { useStore } from './store.mjs'
 import { WorkspaceLink } from './workspace-link.mjs'
@@ -161,6 +162,8 @@ function Group({ group, open, onToggle, openIds, starred, links }) {
                   title=${doc.label}
                   data-open=${isOpen}
                   data-favorite=${favorite ? '' : undefined}
+                  draggable=${true}
+                  onDragStart=${(event) => startDocumentDrag(event, doc)}
                 >
                   <${StarSlot} aria-hidden="true" data-star-slot>
                     ${favorite && html`<${Icon} name="star" size="14px" />`}

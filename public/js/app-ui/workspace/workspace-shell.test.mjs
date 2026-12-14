@@ -118,6 +118,114 @@ describe('workspace shell', () => {
   })
 })
 
+// A stand-in for the browser's DataTransfer, which happy-dom lacks.
+function fakeTransfer() {
+  const data = new Map()
+  return {
+    data,
+    get types() {
+      return [...data.keys()]
+    },
+    setData: (type, value) => data.set(type, value),
+    getData: (type) => data.get(type) ?? '',
+    effectAllowed: 'none',
+    dropEffect: 'none',
+  }
+}
+
+function dragDocument(row, target) {
+  const dataTransfer = fakeTransfer()
+  fireEvent.dragStart(row, { dataTransfer })
+  fireEvent.dragOver(target, { dataTransfer })
+  fireEvent.drop(target, { dataTransfer })
+  return dataTransfer
+}
+
+describe('dragging documents into the workspace', () => {
+  async function setup() {
+    const app = createWorkspace({ builtins: false })
+    const view = render(html`<${WorkspaceShell} ...${app} />`)
+    const row = (label) =>
+      Array.from(document.querySelectorAll('[draggable="true"]')).find((el) =>
+        el.textContent.includes(label),
+      )
+    await waitFor(() => expect(row('Iga')).toBeTruthy())
+    return { app, view, row }
+  }
+
+  test('a file browser row carries the document', async () => {
+    const { row } = await setup()
+    const dataTransfer = fakeTransfer()
+    fireEvent.dragStart(row('Iga'), { dataTransfer })
+    expect(
+      JSON.parse(dataTransfer.data.get('application/x-gmtools-document')),
+    ).toEqual({ path: 'npcs/iga.md', label: 'Iga' })
+  })
+
+  test('dropping on the empty workspace opens the document', async () => {
+    const { app, row } = await setup()
+    dragDocument(row('Iga'), document.querySelector('[data-open-space]'))
+    expect(app.state.columns.value.map((c) => c.id)).toEqual([
+      'document:npcs/iga.md',
+    ])
+  })
+
+  test('dropping on open space opens a new column, and on a column replaces it', async () => {
+    const { app, view, row } = await setup()
+    fireEvent.click(row('Getting Started'))
+    await view.findByText(/One two three\./)
+    dragDocument(row('Iga'), document.querySelector('[data-open-space]'))
+    expect(app.state.columns.value.map((c) => c.id)).toEqual([
+      'document:getting-started.md',
+      'document:npcs/iga.md',
+    ])
+    await view.findByText(/A guard\./)
+    dragDocument(
+      row('Getting Started'),
+      document.querySelector('[data-column="document:npcs/iga.md"]'),
+    )
+    expect(app.state.columns.value.map((c) => c.id)).toEqual([
+      'document:getting-started.md',
+    ])
+    dragDocument(
+      row('Iga'),
+      document.querySelector('[data-column="document:getting-started.md"]'),
+    )
+    expect(app.state.columns.value).toMatchObject([
+      { id: 'document:npcs/iga.md', role: 'document' },
+    ])
+  })
+
+  test('dropping on a divider opens the document at that place', async () => {
+    const { app, view, row } = await setup()
+    fireEvent.click(row('Getting Started'))
+    await view.findByText(/One two three\./)
+    app.state.openColumn(
+      { kind: 'document', path: 'npcs/keep.md' },
+      { placement: 'beside', title: 'Keep' },
+    )
+    await waitFor(() =>
+      expect(document.querySelector('[data-drop-index="1"]')).toBeTruthy(),
+    )
+    dragDocument(row('Iga'), document.querySelector('[data-drop-index="1"]'))
+    expect(app.state.columns.value.map((c) => c.id)).toEqual([
+      'document:getting-started.md',
+      'document:npcs/iga.md',
+      'document:npcs/keep.md',
+    ])
+  })
+
+  test('a drag that carries no document is ignored', async () => {
+    const { app } = await setup()
+    const dataTransfer = fakeTransfer()
+    dataTransfer.setData('text/plain', 'hello')
+    fireEvent.drop(document.querySelector('[data-open-space]'), {
+      dataTransfer,
+    })
+    expect(app.state.columns.value).toEqual([])
+  })
+})
+
 describe('filterDocuments', () => {
   test('matches label or path, ignoring case', () => {
     expect(filterDocuments(DOCS, 'IGA').map((d) => d.path)).toEqual([

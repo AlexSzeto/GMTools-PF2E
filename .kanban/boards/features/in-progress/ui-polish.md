@@ -24,10 +24,11 @@ Layout and interaction changes to the Release 1 screens that Alex asked for afte
 
 - [x] `add-paragraph-in-view.md` — Add a Paragraph Without the Full Editor
 - [x] `favorite-star-in-groups.md` — Favorites Also Show in Their Own Group, Starred
-- [ ] `open-several-documents.md` — Open Several Documents at Once
+- [x] `open-several-documents.md` — Open Several Documents at Once
 
 ## Tickets
 
+- [x] `fenced-blocks-wrap.md` — Fenced Blocks Wrap Like Document Text
 - [x] `file-browser-hierarchy.md` — Group Headers Outrank Documents
 - [x] `file-list-below-filter.md` — File List Starts Below the Filter
 

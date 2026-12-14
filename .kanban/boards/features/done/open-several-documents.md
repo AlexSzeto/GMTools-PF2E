@@ -2,16 +2,16 @@
 version: 1
 id: 'open-several-documents'
 boardId: 'features'
-status: 'backlog'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T05:16:16Z'
-modified: '2026-12-14T05:16:16Z'
+modified: '2026-12-14T05:30:52.870Z'
 completedAt: null
 labels: ['polish']
 attachments: []
-order: 'a5'
+order: 'a0VVVV'
 metadata:
   feature: 'ui-polish'
 ---
