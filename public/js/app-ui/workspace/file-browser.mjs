@@ -23,6 +23,12 @@ const Side = styled('aside')`
   min-height: 0;
 `
 
+// The filter box keeps its own height: a full-width Input grows along the
+// main axis of a flex column, which pushed the list halfway down.
+const FilterBox = styled('div')`
+  flex: none;
+`
+
 const List = styled('ul')`
   list-style: none;
   overflow-y: auto;
@@ -30,25 +36,49 @@ const List = styled('ul')`
   min-height: 0;
 `
 
+// Document rows sit under their group header: normal weight, secondary
+// color, indented past the header's chevron. Every row starts with a slot the
+// width of the star, so starred and unstarred names line up.
 const Entry = styled('button')`
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: ${() => currentTheme.value.spacing.small.gap};
   width: 100%;
   text-align: left;
   border: none;
   cursor: pointer;
   font-family: inherit;
   font-size: ${() => currentTheme.value.typography.fontSize.medium};
+  font-weight: ${() => currentTheme.value.typography.fontWeight.normal};
   padding: ${() => currentTheme.value.spacing.small.padding}
     ${() => currentTheme.value.spacing.medium.padding};
+  padding-left: 24px;
   border-radius: ${() => currentTheme.value.border.radius.small};
-  color: ${() => currentTheme.value.colors.text.primary};
+  color: ${(props) =>
+    props['data-open']
+      ? currentTheme.value.colors.text.primary
+      : currentTheme.value.colors.text.secondary};
   background: ${(props) =>
     props['data-open']
       ? currentTheme.value.colors.background.tertiary
       : 'transparent'};
   &:hover {
+    color: ${() => currentTheme.value.colors.text.primary};
     background: ${() => currentTheme.value.colors.background.hover};
   }
+`
+
+const StarSlot = styled('span')`
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  justify-content: center;
+`
+
+const EntryLabel = styled('span')`
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `
 
 const GroupHeader = styled('button')`
@@ -60,14 +90,21 @@ const GroupHeader = styled('button')`
   background: transparent;
   cursor: pointer;
   font-family: inherit;
-  font-size: ${() => currentTheme.value.typography.fontSize.small};
+  font-size: ${() => currentTheme.value.typography.fontSize.large};
   font-weight: ${() => currentTheme.value.typography.fontWeight.bold};
-  color: ${() => currentTheme.value.colors.text.secondary};
+  color: ${() => currentTheme.value.colors.text.primary};
   padding: ${() => currentTheme.value.spacing.small.padding} 0;
   margin-top: ${() => currentTheme.value.spacing.small.gap};
   &:hover {
     color: ${() => currentTheme.value.colors.text.primary};
   }
+`
+
+const Count = styled('span')`
+  margin-left: auto;
+  font-size: ${() => currentTheme.value.typography.fontSize.small};
+  font-weight: ${() => currentTheme.value.typography.fontWeight.normal};
+  color: ${() => currentTheme.value.colors.text.secondary};
 `
 
 const GroupList = styled('ul')`
@@ -93,7 +130,7 @@ export function filterDocuments(documents, filter) {
 }
 
 /** One collapsible group of documents. */
-function Group({ group, open, onToggle, openIds, links }) {
+function Group({ group, open, onToggle, openIds, starred, links }) {
   const listId = `files-${group.id.replace(/[^a-z0-9]/gi, '-')}`
   return html`
     <li>
@@ -106,13 +143,14 @@ function Group({ group, open, onToggle, openIds, links }) {
         <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} size="16px" />
         <${Icon} name=${group.icon} size="16px" />
         <span>${group.label}</span>
-        <span aria-hidden="true">${group.documents.length}</span>
+        <${Count} aria-hidden="true">${group.documents.length}<//>
       <//>
       ${
         open &&
         html`<${GroupList} id=${listId} aria-label=${group.label}>
           ${group.documents.map((doc) => {
             const isOpen = openIds.has(targetId({ kind: 'document', ...doc }))
+            const favorite = starred.has(doc.path)
             return html`
               <li key=${doc.path}>
                 <${WorkspaceLink}
@@ -122,8 +160,13 @@ function Group({ group, open, onToggle, openIds, links }) {
                   placement="document"
                   title=${doc.label}
                   data-open=${isOpen}
-                  >${doc.label}<//
+                  data-favorite=${favorite ? '' : undefined}
                 >
+                  <${StarSlot} aria-hidden="true" data-star-slot>
+                    ${favorite && html`<${Icon} name="star" size="14px" />`}
+                  <//>
+                  <${EntryLabel}>${doc.label}<//>
+                <//>
               </li>
             `
           })}
@@ -146,6 +189,7 @@ export function FileBrowser({ state = workspace, links }) {
   const openIds = new Set(columns.map((column) => column.id))
   const shown = filterDocuments(documents, filter)
   const groups = groupDocuments(shown, favorites)
+  const starred = new Set(favorites)
   const filtering = filter.trim() !== ''
   const toggle = (id) => {
     const next = new Set(collapsed)
@@ -156,15 +200,17 @@ export function FileBrowser({ state = workspace, links }) {
 
   return html`
     <${Side}>
-      <${Input}
-        size="small"
-        widthScale="full"
-        prefix="search"
-        placeholder="Filter documents"
-        aria-label="Filter documents"
-        value=${filter}
-        onInput=${(e) => setFilter(e.target.value)}
-      />
+      <${FilterBox} data-filter-box>
+        <${Input}
+          size="small"
+          widthScale="full"
+          prefix="search"
+          placeholder="Filter documents"
+          aria-label="Filter documents"
+          value=${filter}
+          onInput=${(e) => setFilter(e.target.value)}
+        />
+      <//>
       <${List} aria-label="Documents">
         ${groups.map(
           (group) =>
@@ -174,6 +220,7 @@ export function FileBrowser({ state = workspace, links }) {
               open=${filtering || !collapsed.has(group.id)}
               onToggle=${() => toggle(group.id)}
               openIds=${openIds}
+              starred=${starred}
               links=${links}
             />`,
         )}

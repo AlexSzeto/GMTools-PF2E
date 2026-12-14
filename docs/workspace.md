@@ -80,11 +80,11 @@ The file browser's entries are workspace links that open into the document colum
 
 `document-types.mjs` holds the suggested types (character, location, faction, session, world, item), `typeInfo(type)` and `typeOptions(current)` for pickers, and `groupDocuments(documents, favorites)`:
 
-1. **Favorites:** every favorite document, and only there.
+1. **Favorites:** every favorite document. A favorite is also listed in its own type's group (or Uncategorized).
 2. **One group per type:** the suggested types in that order, then any other type alphabetically, shown capitalized.
 3. **Uncategorized:** documents with no type.
 
-Empty groups are left out. Each group header collapses its list. The filter matches labels, paths and aliases, and while it has text every group with a match is open.
+Empty groups are left out. Each group header collapses its list. Headers are larger and bolder than the document rows under them, and every row starts with a star-wide slot that shows a star for a favorite, so names line up. The filter box keeps its own height, so the list starts right under it. The filter matches labels, paths and aliases, and while it has text every group with a match is open.
 
 `favorites.mjs` reads and writes `/api/gm-data/favorites`. `toggleFavorite(state, path)` changes `state.favorites` at once and puts it back, with a notification, if the save fails.
 
