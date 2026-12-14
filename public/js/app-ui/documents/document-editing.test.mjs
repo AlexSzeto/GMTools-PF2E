@@ -15,6 +15,7 @@ import {
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
 import { createWorkspaceState } from '../workspace/workspace-state.mjs'
+import { contextMenu } from '../workspace/context-menu.mjs'
 
 const DOC = ['# Iga', '', 'A dwarf priest.', '', 'Lives in Uruzad.', ''].join(
   '\n',
@@ -65,6 +66,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  contextMenu.value = null
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -142,6 +144,42 @@ describe('snippet editing', () => {
     fireEvent.blur(editor)
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
     expect(puts[0].text).toBe('# Iga\n\nLives in Uruzad.\n')
+  })
+})
+
+describe('paragraph right-click menu', () => {
+  const labels = () => contextMenu.value.items.map((item) => item.label)
+
+  test('Edit opens the paragraph in place', async () => {
+    const { view } = await open()
+    fireEvent.contextMenu(view.getByText('A dwarf priest.'))
+    expect(labels()).toEqual(['Edit', 'Delete'])
+    act(() => contextMenu.value.items[0].run())
+    const editor = await view.findByLabelText('Snippet markdown')
+    expect(editor.value).toBe('A dwarf priest.')
+  })
+
+  test('Delete removes the paragraph and saves', async () => {
+    const { view } = await open()
+    fireEvent.contextMenu(view.getByText('A dwarf priest.'))
+    act(() => contextMenu.value.items[1].run())
+    await waitFor(() => expect(view.queryByText('A dwarf priest.')).toBe(null))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe('# Iga\n\nLives in Uruzad.\n')
+  })
+
+  test('a document link inside a paragraph keeps its own menu', async () => {
+    files['iga.md'] = '# Iga\n\nSee [Keep](keep.md).\n'
+    files['keep.md'] = '# Keep\n'
+    const app = createWorkspace({ extensions: [documentsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.documents.value = [
+      { path: 'iga.md', label: 'Iga' },
+      { path: 'keep.md', label: 'Keep' },
+    ]
+    app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    fireEvent.contextMenu(await view.findByText('Keep'))
+    expect(labels()).not.toContain('Delete')
   })
 })
 
