@@ -10,7 +10,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { fetchImageLibrary, filterLibrary } from '../images/image-library.mjs'
-import { SubtypeChips } from '../images/images-panel.mjs'
+import { SubtypeSelect } from '../images/images-panel.mjs'
 import {
   holdEditor,
   insertIntoEditor,
@@ -165,9 +165,10 @@ export function ImageHelperPanel({ target, close }) {
         autoFocus
         onInput=${(e) => setFilter(e.target.value)}
       />
-      <${SubtypeChips}
-        label="Show subtype"
-        allLabel="All"
+      <${SubtypeSelect}
+        id="image-helper-subtype"
+        label="Subtype"
+        emptyLabel="All"
         value=${subtype}
         onChange=${setSubtype}
       />

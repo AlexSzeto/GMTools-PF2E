@@ -42,6 +42,8 @@ function fit(textarea) {
  * @param {string} props.value
  * @param {(value: string) => void} props.onInput
  * @param {() => void} [props.onFinish] - Escape or leaving the textarea
+ * @param {() => void} [props.onAccept] - Ctrl+Enter (or Cmd+Enter): accept
+ *   and save the edit
  * @param {boolean} [props.whole] - Whole-document editor (taller, no auto-finish on blur)
  * @param {boolean} [props.autoFocus]
  * @param {(textarea: HTMLTextAreaElement|null) => void} [props.textareaRef]
@@ -54,6 +56,7 @@ export function MarkdownEditor({
   value,
   onInput,
   onFinish,
+  onAccept,
   whole = false,
   autoFocus = false,
   textareaRef,
@@ -95,6 +98,12 @@ export function MarkdownEditor({
     if (event.ctrlKey && (event.key === ' ' || event.code === 'Space')) {
       event.preventDefault()
       helpersAt(caretPoint(event.currentTarget))
+      return
+    }
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && onAccept) {
+      event.preventDefault()
+      event.stopPropagation()
+      onAccept()
       return
     }
     if (event.key === 'Escape' && onFinish) {

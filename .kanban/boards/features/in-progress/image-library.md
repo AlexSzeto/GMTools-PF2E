@@ -18,7 +18,7 @@ order: 'a0'
 
 ## Goal
 
-Campaign images become first-class links in documents. A link or inline image opens a full-sized preview on a click and lists its actions on a right-click, the Insert image helper filters the library by subtype and tag, and a floating Images panel uploads new images and edits each image's label, subtype and tags.
+Campaign images become first-class links in documents. A link or inline image opens a full-sized preview on a click and lists its actions on a right-click, the Insert image helper filters the library by subtype and tag, and an Images column uploads new images and edits each image's label, subtype and tags.
 
 ## Stories
 
@@ -28,6 +28,8 @@ Campaign images become first-class links in documents. A link or inline image op
 - [x] `insert-image-by-subtype.md` — Insert Image by Subtype and Tag
 
 ## Tickets
+
+- [x] `images-column-and-menu-keys.md` — Images Column, Subtype Dropdown and Menu Keys
 
 ## Notes
 

@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { createLinkActions } from '../workspace/link-actions.mjs'
 import { filterLibrary, parseTags } from './image-library.mjs'
@@ -74,6 +80,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** Opens the dropdown labelled `label` and picks `option`. */
+function pick(view, label, option) {
+  fireEvent.click(view.getByLabelText(label))
+  const popover = document.querySelector('[data-select-popover]')
+  fireEvent.click(within(popover).getByRole('option', { name: option }))
+}
+
 function shown(view) {
   return [...view.container.querySelectorAll('.grid button')].map((b) =>
     b.textContent.trim(),
@@ -109,13 +122,18 @@ describe('Images panel', () => {
     })
     expect(shown(view)).toEqual(['Old Mill', 'Zekie'])
 
-    const chips = view.getByRole('group', { name: 'Show subtype' })
-    fireEvent.click(chips.querySelector('button:nth-child(3)'))
+    pick(view, 'Subtype', 'Portrait')
     expect(shown(view)).toEqual(['Zekie'])
   })
 
   test('opens on the given image and saves its details', async () => {
-    const view = render(html`<${ImagesPanel} path="portrait-zekie.png" />`)
+    const chosen = []
+    const view = render(
+      html`<${ImagesPanel}
+        path="portrait-zekie.png"
+        onSelect=${(p) => chosen.push(p)}
+      />`,
+    )
     const form = await waitFor(() => {
       const el = view.container.querySelector('[data-image-details]')
       expect(el.dataset.imageDetails).toBe('portrait-zekie.png')
@@ -128,6 +146,13 @@ describe('Images panel', () => {
 
     fireEvent.input(label, { target: { value: 'Zekie the Ally' } })
     fireEvent.input(tags, { target: { value: 'Ally, friend' } })
+    fireEvent.click(view.container.querySelector('#images-edit-subtype'))
+    fireEvent.click(
+      within(document.querySelector('[data-select-popover]')).getByRole(
+        'option',
+        { name: 'Item' },
+      ),
+    )
     fireEvent.click(view.getByText('Save'))
     await view.findByText('Saved.')
 
@@ -135,10 +160,12 @@ describe('Images panel', () => {
     expect(put.url.searchParams.get('path')).toBe('portrait-zekie.png')
     expect(JSON.parse(put.init.body)).toEqual({
       label: 'Zekie the Ally',
-      subtype: 'portrait',
+      subtype: 'item',
       tags: ['ally', 'friend'],
     })
     expect(shown(view)).toContain('Zekie the Ally')
+    fireEvent.click(view.getByText('Keep').closest('button'))
+    expect(chosen).toEqual(['maps/keep.png'])
   })
 
   test('shows the error when saving fails', async () => {
@@ -193,11 +220,9 @@ describe('Images panel', () => {
       view.container.querySelector('#images-upload-label'),
     )
     expect(label.value).toBe('Npc Borel')
-    const upload = view.getByRole('region', { name: 'Upload an image' })
-    const portrait = [...upload.querySelectorAll('button')].find((b) =>
-      b.textContent.includes('Portrait'),
-    )
-    expect(portrait.getAttribute('aria-pressed')).toBe('true')
+    expect(
+      view.container.querySelector('#images-upload-subtype').textContent,
+    ).toContain('Portrait')
 
     fireEvent.input(label, { target: { value: 'Borel' } })
     fireEvent.input(view.container.querySelector('#images-upload-tags'), {

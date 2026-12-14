@@ -7,6 +7,7 @@ import {
   imageLinkPath,
 } from '../documents/document-renderers.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
+import { imageSelection } from './index.mjs'
 import {
   WorkspaceShell,
   createWorkspace,
@@ -118,14 +119,15 @@ describe('image links in documents', () => {
     )
   })
 
-  test('Edit details opens the Images panel on that image', async () => {
-    const { registry, view } = await open()
+  test('Edit details opens the Images column on that image', async () => {
+    const { state, view } = await open()
     fireEvent.contextMenu(view.getByText('her portrait'))
     contextMenu.value.items.find((item) => item.label === 'Edit details').run()
     await waitFor(() => {
-      const panel = registry.open.value.find((p) => p.id === 'images')
-      expect(panel.props).toEqual({ path: 'portrait-zekie.png' })
+      const column = state.columns.value.find((c) => c.target.kind === 'images')
+      expect(column.title).toBe('Images')
     })
+    expect(imageSelection.value).toBe('portrait-zekie.png')
     const form = await waitFor(() => {
       const el = document.querySelector('[data-image-details]')
       expect(el.dataset.imageDetails).toBe('portrait-zekie.png')

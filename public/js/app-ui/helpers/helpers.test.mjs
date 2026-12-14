@@ -83,6 +83,42 @@ describe('helper menu', () => {
     await waitFor(() => expect(after.selectionStart).toBe(8))
   })
 
+  test('arrow keys move through the menu and Enter runs the highlighted helper', async () => {
+    const ran = []
+    registerHelper({ id: 'a', label: 'First', run: () => ran.push('a') })
+    registerHelper({ id: 'b', label: 'Second', run: () => ran.push('b') })
+    registerHelper({ id: 'c', label: 'Third', run: () => ran.push('c') })
+    const { view, editor } = await editSnippet()
+    fireEvent.keyDown(editor, { key: ' ', code: 'Space', ctrlKey: true })
+    const items = await view.findAllByRole('menuitem')
+    await waitFor(() => expect(document.activeElement).toBe(items[0]))
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
+    await waitFor(() => expect(document.activeElement).toBe(items[1]))
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' })
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' })
+    // Up from the first item wraps to the last.
+    await waitFor(() => expect(document.activeElement).toBe(items[2]))
+    expect(items[2].hasAttribute('data-active')).toBe(true)
+    fireEvent.keyDown(document.activeElement, { key: 'Enter' })
+    expect(contextMenu.value).toBe(null)
+    expect(ran).toEqual(['c'])
+  })
+
+  test('Enter runs the highlighted helper even if focus stayed in the editor', async () => {
+    const ran = []
+    registerHelper({ id: 'a', label: 'First', run: () => ran.push('a') })
+    registerHelper({ id: 'b', label: 'Second', run: () => ran.push('b') })
+    const { view, editor } = await editSnippet()
+    fireEvent.keyDown(editor, { key: ' ', code: 'Space', ctrlKey: true })
+    await view.findAllByRole('menuitem')
+    fireEvent.keyDown(editor, { key: 'ArrowDown' })
+    fireEvent.keyDown(editor, { key: 'Enter' })
+    expect(ran).toEqual(['b'])
+    expect(view.getByLabelText('Snippet markdown').value).toBe(
+      'A dwarf priest.',
+    )
+  })
+
   test('a right-click in an editor lists the helpers', async () => {
     registerHelper({ id: 'a', label: 'First helper', run: () => {} })
     registerHelper({ id: 'b', label: 'Second helper', run: () => {} })
