@@ -135,13 +135,52 @@ describe('drag and drop placement', () => {
       'document:keep.md',
       'document:iga.md',
     ])
+    // Keep was open before, so it keeps its own last width.
     expect(state.columns.value[0]).toMatchObject({
       title: 'Keep',
       role: 'document',
-      width: 500,
+      width: 560,
     })
     expect(state.wordCount.value).toBe(0)
     expect(state.focusRequest.value.id).toBe('document:keep.md')
+  })
+
+  test('a target never opened before takes the width of the column it replaces', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'), { width: 500 })
+    state.replaceColumn('document:world.md', doc('iga.md'))
+    expect(state.columns.value[0]).toMatchObject({
+      id: 'document:iga.md',
+      width: 500,
+    })
+  })
+
+  test('a document reopens at the width it last had', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    state.openColumn(doc('iga.md'), { placement: 'beside' })
+    state.setColumnWidth('document:iga.md', 333)
+    state.closeColumn('document:iga.md')
+    expect(state.columnWidths.value['document:iga.md']).toBe(333)
+    state.openColumn(doc('iga.md'), { placement: 'beside' })
+    expect(state.columns.value[1].width).toBe(333)
+    state.closeColumn('document:iga.md')
+    state.insertColumn(doc('iga.md'), { index: 1 })
+    expect(state.columns.value[1].width).toBe(333)
+    state.clearWorkspace()
+    state.openColumn(doc('iga.md'))
+    expect(state.columns.value[0].width).toBe(333)
+    // An explicit width still wins, and becomes the new last width.
+    state.closeColumn('document:iga.md')
+    state.openColumn(doc('iga.md'), { width: 410 })
+    expect(state.columnWidths.value['document:iga.md']).toBe(410)
+    // A swap gives each document the other's width, which is remembered.
+    state.openColumn(doc('keep.md'), { placement: 'beside', width: 300 })
+    state.swapColumns('document:iga.md', 'document:keep.md')
+    expect(state.columnWidths.value).toMatchObject({
+      'document:iga.md': 300,
+      'document:keep.md': 410,
+    })
   })
 
   test('moving the document column onto a resource column keeps a document column', () => {

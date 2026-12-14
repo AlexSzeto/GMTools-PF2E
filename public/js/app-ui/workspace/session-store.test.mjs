@@ -76,6 +76,7 @@ describe('session store', () => {
       panels: [
         { id: 'shortcuts', key: '', pinned: true, minimized: false, props: {} },
       ],
+      widths: { 'document:world.md': 560, 'document:npcs/iga.md': 300 },
     })
     session.stop()
   })
@@ -103,6 +104,11 @@ describe('session store', () => {
           props: { path: 'world.md', title: 'Details: The World' },
         },
       ],
+      widths: {
+        'document:world.md': 700,
+        'document:npcs/iga.md': 280,
+        'document:keep.md': 420,
+      },
     }
     const { state, registry, session } = setup()
     await session.restore()
@@ -118,6 +124,12 @@ describe('session store', () => {
       minimized: true,
     })
     expect(snapshotLayout(state, registry)).toEqual(saved)
+    // A document closed before the save reopens at its saved width.
+    state.openColumn(
+      { kind: 'document', path: 'keep.md' },
+      { placement: 'beside' },
+    )
+    expect(state.columns.value[2].width).toBe(420)
   })
 
   test('a missing document is skipped with a notification', async () => {

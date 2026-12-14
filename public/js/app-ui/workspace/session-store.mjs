@@ -7,11 +7,12 @@ import { workspace } from './workspace-state.mjs'
 export const SAVE_DELAY_MS = 1000
 
 /**
- * The layout to save: every column in order, and the pinned floating panels.
+ * The layout to save: every column in order, the pinned floating panels and
+ * the last width of every column ever opened.
  *
  * @param {object} state - Workspace state
  * @param {object} registry - Panel registry
- * @returns {{ columns: object[], panels: object[] }}
+ * @returns {{ columns: object[], panels: object[], widths: object }}
  */
 export function snapshotLayout(state, registry) {
   return {
@@ -29,6 +30,7 @@ export function snapshotLayout(state, registry) {
         minimized: panel.minimized,
         props: panel.props,
       })),
+    widths: { ...state.columnWidths.value },
   }
 }
 
@@ -113,6 +115,7 @@ export function createSessionStore({
       })
       return
     }
+    state.columnWidths.value = { ...state.columnWidths.value, ...layout.widths }
     const known = new Set(state.documents.value.map((doc) => doc.path))
     const missing = []
     for (const column of layout.columns ?? []) {

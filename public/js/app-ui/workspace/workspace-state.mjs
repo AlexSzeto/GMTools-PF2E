@@ -38,12 +38,37 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   const documents = createStore([])
   const favorites = createStore([])
   const columns = createStore([])
+  // The last width each target's column had, by column id, so a target
+  // reopens at the size it was last used. Saved with the layout.
+  const columnWidths = createStore({})
   const notifications = createStore([])
   const wordCount = createStore(0)
   const focusRequest = createStore(null)
   const menuEntries = createStore([])
   let focusNonce = 0
   let notificationNonce = 0
+
+  /** Keeps the width of every open column as its target's last width. */
+  function rememberWidths(list) {
+    const known = columnWidths.value
+    const changed = list.filter((column) => known[column.id] !== column.width)
+    if (!changed.length) return
+    const next = { ...known }
+    for (const column of changed) next[column.id] = column.width
+    columnWidths.value = next
+  }
+  columns.subscribe(rememberWidths)
+
+  /**
+   * The width a column for `id` opens at: the given width, else the width its
+   * target last had, else the default.
+   */
+  function widthFor(id, width) {
+    return Math.max(
+      MIN_COLUMN_WIDTH,
+      width ?? columnWidths.value[id] ?? DEFAULT_COLUMN_WIDTH,
+    )
+  }
 
   /** Asks the column with `id` to scroll into view and flash. */
   function focusColumn(id) {
@@ -83,7 +108,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
         columns.value.some((c) => c.role === 'document')
           ? 'resource'
           : 'document',
-      width: Math.max(MIN_COLUMN_WIDTH, width ?? DEFAULT_COLUMN_WIDTH),
+      width: widthFor(id, width),
     }
     if (column.role === 'document') {
       const resources = columns.value.filter((c) => c.role !== 'document')
@@ -115,7 +140,14 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       focusColumn(id)
       return old
     }
-    const column = { ...old, id: newId, target, title: title ?? target.path }
+    const column = {
+      ...old,
+      id: newId,
+      target,
+      title: title ?? target.path,
+      // A target opened before comes back at its own last width.
+      width: columnWidths.value[newId] ?? old.width,
+    }
     const list = columns.value
       .filter((c) => c.id !== newId)
       .map((c) => (c.id === id ? column : c))
@@ -157,7 +189,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       target,
       title: title ?? target.path,
       role: 'resource',
-      width: Math.max(MIN_COLUMN_WIDTH, width ?? DEFAULT_COLUMN_WIDTH),
+      width: widthFor(id, width),
     }
     const list = [...columns.value]
     const at = Math.min(Math.max(index ?? list.length, 1), list.length)
@@ -322,6 +354,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     documents,
     favorites,
     columns,
+    columnWidths,
     notifications,
     wordCount,
     focusRequest,
