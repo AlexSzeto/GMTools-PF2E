@@ -134,3 +134,5 @@ Empty groups are left out. Each group header collapses its list. Headers are lar
 ## Session restore
 
 `session-store.mjs` keeps the open layout in GM data (`layout` in `server/database/gm-data.json`). The shell loads the campaign, then `restore()` reopens the saved columns (in order, with their widths and roles) and the pinned floating panels, then `start()` saves one second after the last change to the columns or panels (and once more on page unload). Documents no longer in the campaign are skipped with a notification. Unpinned floating panels and full-sized panels are not saved.
+
+Every column remembers its size. `state.columnWidths` keeps the last width of each column ever opened, by column id (`<kind>:<path>`), updated whenever a column opens, is resized or swaps places. Opening a target again, by a link, the file browser, a drop on open space or a drop on another column, uses that width (an explicit `width` still wins; a target never opened before takes the default, or the width of the column it replaces). The widths are saved with the layout as `widths`, so they last across reloads.

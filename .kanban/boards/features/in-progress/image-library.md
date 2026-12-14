@@ -33,6 +33,7 @@ Campaign images become first-class links in documents. A link or inline image op
 - [x] `drag-columns.md` — Drag Columns by Their Title Bar
 - [x] `image-details-modal.md` — Image Details Modal and Drag Feedback
 - [x] `panel-cleanup.md` — Panel Cleanup: Hearts, Action Rows, Drag Picture, Close All
+- [x] `remember-column-widths.md` — Reopen Columns at Their Last Width
 
 ## Notes
 
