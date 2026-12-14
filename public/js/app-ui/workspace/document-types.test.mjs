@@ -66,6 +66,7 @@ describe('document types', () => {
     expect(labels(groupDocuments(DOCS, ['keep.md']))).toEqual([
       ['Favorites', ['Keep']],
       ['Characters', ['Brisa', 'Iga']],
+      ['Locations', ['Keep']],
       ['Bestiary', ['Beasts']],
       ['Religion', ['Deities']],
       ['Uncategorized', ['Notes']],
@@ -135,8 +136,37 @@ describe('file browser groups', () => {
         .map((b) => b.textContent),
     ).toEqual(['Brisa', 'Iga'])
     within(view.getByRole('list', { name: 'Favorites' })).getByText('Keep')
+    within(view.getByRole('list', { name: 'Locations' })).getByText('Keep')
     within(view.getByRole('list', { name: 'Uncategorized' })).getByText('Notes')
-    expect(view.queryByRole('list', { name: 'Locations' })).toBeNull()
+    expect(view.queryByRole('list', { name: 'Factions' })).toBeNull()
+  })
+
+  test('a favorite is starred in Favorites and in its own group, and every row lines up', () => {
+    const { view } = browse(['keep.md'])
+    const row = (list, name) =>
+      within(view.getByRole('list', { name: list })).getByRole('button', {
+        name,
+      })
+    for (const list of ['Favorites', 'Locations']) {
+      const keep = row(list, 'Keep')
+      expect(keep.hasAttribute('data-favorite')).toBe(true)
+      expect(keep.querySelector('[data-star-slot]').textContent).toMatch(/star/)
+    }
+    const brisa = row('Characters', 'Brisa')
+    expect(brisa.hasAttribute('data-favorite')).toBe(false)
+    const slot = brisa.querySelector('[data-star-slot]')
+    expect(slot).not.toBeNull()
+    expect(slot.textContent.trim()).toBe('')
+  })
+
+  test('the document list sits right under the filter box', () => {
+    const { view } = browse()
+    const filter = view.getByRole('textbox', { name: 'Filter documents' })
+    const box = filter.closest('[data-filter-box]')
+    expect(box).not.toBeNull()
+    expect(box.nextElementSibling).toBe(
+      view.getByRole('list', { name: 'Documents' }),
+    )
   })
 
   test('a group collapses and opens again', () => {

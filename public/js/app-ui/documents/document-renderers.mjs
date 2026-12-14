@@ -51,6 +51,19 @@ function imageClass(theme) {
   `
 }
 
+// Fenced blocks in campaign documents hold read-aloud and description prose,
+// not code: keep custom-ui's block styling but wrap long lines like the rest
+// of the document instead of scrolling sideways.
+const wrappedCodeClass = css`
+  & pre {
+    overflow-x: visible;
+  }
+  & pre code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+`
+
 function missingClass(theme) {
   return css`
     color: ${theme.colors.text.secondary};
@@ -60,8 +73,8 @@ function missingClass(theme) {
 }
 
 /**
- * Renderer overrides: document-scale headings, inline campaign images and
- * links to other documents.
+ * Renderer overrides: document-scale headings, inline campaign images,
+ * links to other documents and fenced blocks whose lines wrap.
  *
  * A link to a document becomes a workspace link that opens beside; a link to
  * a document that does not exist is struck through.
@@ -111,6 +124,10 @@ export function documentRenderers({
         >${token.children ?? token.text}<//
       >`
     },
+    code: (token) =>
+      html`<div key=${token.key} class=${wrappedCodeClass} data-wrapped-code>
+        ${defaultRenderers.code({ ...token, key: undefined })}
+      </div>`,
     image: (token) => {
       const src = campaignImageSrc(token.href)
       if (!src) return defaultRenderers.image(token)

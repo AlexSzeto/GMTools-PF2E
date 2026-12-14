@@ -139,7 +139,7 @@ describe('Preview panel', () => {
     fireEvent.click(screen.getByText('Open beside').closest('button'))
     expect(state.columns.value[0]).toMatchObject({
       target: { kind: 'document', path: 'notes.md' },
-      role: 'resource',
+      role: 'document',
       title: 'Notes',
     })
     await waitFor(() =>

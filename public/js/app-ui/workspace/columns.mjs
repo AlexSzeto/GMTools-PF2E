@@ -6,6 +6,7 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { getColumnView } from './column-views.mjs'
+import { useDocumentDrop } from './document-drag.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
@@ -25,15 +26,19 @@ const Area = styled('main')`
 `
 
 /** Class for a column frame; a plain element so its ref is the DOM node. */
-function frameClass(theme, flashing) {
+function frameClass(theme, flashing, dropping) {
   return css`
     flex: 0 0 auto;
     display: flex;
     flex-direction: column;
     min-height: 0;
     background: ${theme.colors.background.card};
-    border: 2px solid
-      ${flashing ? theme.colors.border.highlight : theme.colors.border.secondary};
+    border: 2px ${dropping ? 'dashed' : 'solid'}
+      ${
+        flashing || dropping
+          ? theme.colors.border.highlight
+          : theme.colors.border.secondary
+      };
     border-radius: ${theme.border.radius.medium};
     transition: border-color 0.3s ease;
   `
@@ -68,10 +73,25 @@ const Divider = styled('div')`
   flex: 0 0 8px;
   cursor: col-resize;
   align-self: stretch;
+  border-radius: ${() => currentTheme.value.border.radius.small};
+  background: ${(props) =>
+    props['data-drop-over'] ? currentTheme.value.colors.border.highlight : ''};
   &:hover {
     background: ${() => currentTheme.value.colors.border.focus};
-    border-radius: ${() => currentTheme.value.border.radius.small};
   }
+`
+
+// Open space to the right of the last column: dropping a document there opens
+// it in a new column at the end.
+const OpenSpace = styled('div')`
+  flex: 1 0 120px;
+  align-self: stretch;
+  border-radius: ${() => currentTheme.value.border.radius.medium};
+  border: 2px dashed
+    ${(props) =>
+      props['data-drop-over']
+        ? currentTheme.value.colors.border.highlight
+        : 'transparent'};
 `
 
 const Empty = styled('div')`
@@ -83,6 +103,13 @@ const Empty = styled('div')`
 function Column({ column, state, registry, links }) {
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
+  const drop = useDocumentDrop((doc) =>
+    state.replaceColumn(
+      column.id,
+      { kind: 'document', path: doc.path },
+      { title: doc.label },
+    ),
+  )
   const request = useStore(state.focusRequest)
 
   useEffect(() => {
@@ -96,10 +123,12 @@ function Column({ column, state, registry, links }) {
   const View = getColumnView(column.target.kind)
   return html`
     <section
-      class=${frameClass(currentTheme.value, flashing)}
+      class=${frameClass(currentTheme.value, flashing, drop.over)}
       ref=${ref}
       data-column=${column.id}
       data-flash=${flashing}
+      data-drop-over=${drop.over ? '' : undefined}
+      ...${drop.props}
       style=${{ width: `${column.width}px` }}
     >
       <${Header}>
@@ -123,8 +152,14 @@ function Column({ column, state, registry, links }) {
   `
 }
 
-/** Drag handle that resizes the column to its left. */
-function ColumnDivider({ column, state }) {
+/** Drag handle that resizes the column to its left; a document dropped on it opens in a new column at `index`. */
+function ColumnDivider({ column, state, index }) {
+  const drop = useDocumentDrop((doc) =>
+    state.insertColumn(
+      { kind: 'document', path: doc.path },
+      { title: doc.label, index },
+    ),
+  )
   function start(event) {
     event.preventDefault()
     const startX = event.clientX
@@ -143,6 +178,9 @@ function ColumnDivider({ column, state }) {
     aria-orientation="vertical"
     title=${`Drag to resize (at least ${MIN_COLUMN_WIDTH}px)`}
     onPointerDown=${start}
+    data-drop-index=${index}
+    data-drop-over=${drop.over ? '' : undefined}
+    ...${drop.props}
   />`
 }
 
@@ -157,9 +195,15 @@ export function Columns({
   links = linkActions,
 }) {
   const columns = useStore(state.columns)
+  const openSpace = useDocumentDrop((doc) =>
+    state.insertColumn(
+      { kind: 'document', path: doc.path },
+      { title: doc.label },
+    ),
+  )
   if (columns.length === 0) {
     return html`
-      <${Area}>
+      <${Area} data-open-space ...${openSpace.props}>
         <${Empty}>
           <${Caption}>Open a document from the list on the left.<//>
         <//>
@@ -169,7 +213,7 @@ export function Columns({
   return html`
     <${Area}>
       ${columns.map(
-        (column) => html`
+        (column, index) => html`
           <${Column}
             key=${column.id}
             column=${column}
@@ -181,9 +225,15 @@ export function Columns({
             key=${`${column.id}-divider`}
             column=${column}
             state=${state}
+            index=${index + 1}
           />
         `,
       )}
+      <${OpenSpace}
+        data-open-space
+        data-drop-over=${openSpace.over ? '' : undefined}
+        ...${openSpace.props}
+      />
     <//>
   `
 }

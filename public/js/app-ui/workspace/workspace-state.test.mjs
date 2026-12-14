@@ -113,6 +113,89 @@ describe('workspace state', () => {
   })
 })
 
+test('opening beside with no document column open makes it the document column', () => {
+  const state = createWorkspaceState()
+  state.openColumn(doc('world.md'), { placement: 'beside' })
+  state.openColumn(doc('iga.md'), { placement: 'beside' })
+  expect(state.columns.value.map((c) => [c.id, c.role])).toEqual([
+    ['document:world.md', 'document'],
+    ['document:iga.md', 'resource'],
+  ])
+})
+
+describe('drag and drop placement', () => {
+  test('replacing a column keeps its width and role and moves an open target', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'), { width: 500 })
+    state.openColumn(doc('iga.md'), { placement: 'beside' })
+    state.openColumn(doc('keep.md'), { placement: 'beside' })
+    state.wordCount.value = 12
+    state.replaceColumn('document:world.md', doc('keep.md'), { title: 'Keep' })
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:keep.md',
+      'document:iga.md',
+    ])
+    expect(state.columns.value[0]).toMatchObject({
+      title: 'Keep',
+      role: 'document',
+      width: 500,
+    })
+    expect(state.wordCount.value).toBe(0)
+    expect(state.focusRequest.value.id).toBe('document:keep.md')
+  })
+
+  test('moving the document column onto a resource column keeps a document column', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    state.openColumn(doc('iga.md'), { placement: 'beside' })
+    state.replaceColumn('document:iga.md', doc('world.md'))
+    expect(state.columns.value).toMatchObject([
+      { id: 'document:world.md', role: 'document' },
+    ])
+  })
+
+  test('replacing a column with its own target only focuses it', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    const before = state.columns.value
+    state.replaceColumn('document:world.md', doc('world.md'))
+    expect(state.columns.value).toBe(before)
+    expect(state.focusRequest.value.id).toBe('document:world.md')
+    expect(state.replaceColumn('document:gone.md', doc('iga.md'))).toBeNull()
+  })
+
+  test('inserting opens a resource column at the index, never before the document column', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    state.openColumn(doc('iga.md'), { placement: 'beside' })
+    state.insertColumn(doc('keep.md'), { title: 'Keep', index: 1 })
+    state.insertColumn(doc('first.md'), { index: 0 })
+    state.insertColumn(doc('last.md'))
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:world.md',
+      'document:first.md',
+      'document:keep.md',
+      'document:iga.md',
+      'document:last.md',
+    ])
+    expect(state.columns.value[2]).toMatchObject({
+      title: 'Keep',
+      role: 'resource',
+    })
+  })
+
+  test('inserting into an empty workspace opens the document column; an open target is only focused', () => {
+    const state = createWorkspaceState()
+    state.insertColumn(doc('world.md'), { index: 3 })
+    expect(state.columns.value[0]).toMatchObject({
+      id: 'document:world.md',
+      role: 'document',
+    })
+    state.insertColumn(doc('world.md'))
+    expect(state.columns.value).toHaveLength(1)
+  })
+})
+
 describe('countWords', () => {
   test('counts words and skips front matter and bare punctuation', () => {
     expect(

@@ -41,12 +41,13 @@ The **Preview** action on a document link opens a floating panel (`preview-panel
 
 A **snippet** is a block of a document between blank lines (`snippets.mjs`). A fenced code block (` ``` ` or `~~~`) is one snippet even with blank lines inside, because campaign docs use fences for read-aloud text. YAML front matter is never a snippet.
 
-| Function                              | Returns                                                               |
-| ------------------------------------- | --------------------------------------------------------------------- |
-| `splitFrontMatter(text)`              | `{ frontMatter, body, bodyStart }`                                    |
-| `splitSnippets(text)`                 | `[{ text, start, end }]`, offsets into the whole document             |
-| `replaceSnippet(text, snippet, next)` | The document with only that snippet changed (empty `next` removes it) |
-| `wordCount(text)`                     | Words outside front matter                                            |
+| Function                              | Returns                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `splitFrontMatter(text)`              | `{ frontMatter, body, bodyStart }`                                                            |
+| `splitSnippets(text)`                 | `[{ text, start, end }]`, offsets into the whole document                                     |
+| `replaceSnippet(text, snippet, next)` | The document with only that snippet changed (empty `next` removes it)                         |
+| `appendSnippet(text, next)`           | The document with `next` added at the end after one blank line (blank `next` changes nothing) |
+| `wordCount(text)`                     | Words outside front matter                                                                    |
 
 Replacing a snippet splices it by offset, so the rest of the file stays byte-identical.
 
@@ -55,6 +56,7 @@ Replacing a snippet splices it by offset, so the rest of the file stays byte-ide
 `document-view.mjs` renders each snippet with custom-ui `Markdown` and the overrides from `document-renderers.mjs`:
 
 - Headings 1 to 3 use the page-scale `H1`/`H2`/`H3`.
+- A fenced block keeps custom-ui's code block look, but its lines wrap like the rest of the document instead of scrolling sideways, because campaign docs use fences for read-aloud and description text.
 - A relative image path is a campaign image: `portrait-iga.jpg`, `./maps/keep.png` and `../images/keep.png` resolve to `/campaign-media/...` (the campaign `images/` folder) and render inline. Clicking one opens the floating **Image** panel. External images stay links, so opening a document never contacts another host.
 - A link to a `.md` file is a document link (`resolveDocumentLink(href, fromPath)` in `document-links.mjs`). It is relative to the linking document, or to `docs/` when it starts with `/`; a `#heading` is ignored. A document link is a workspace link: a click opens the document beside, or flashes its column if it is open, and a right-click lists its actions. A link to a document that does not exist is struck through, with the missing path as its tooltip. Other links open in a new browser tab.
 
@@ -69,6 +71,7 @@ Every open document has one shared text in the **document session** (`document-s
 The document view has two ways to edit:
 
 - **Snippet editing:** double-click a snippet to swap it for a textarea that grows with its text. Each keystroke splices the draft into the document as it was when editing began, so the rest of the file stays byte-identical. Escape or a click elsewhere finishes and keeps the change. An emptied snippet is removed with its blank line.
+- **Adding a paragraph:** below the last snippet, a blank slot (labeled "Add a paragraph" for screen readers and on hover) opens the same editor for a new snippet, appended to the end of the document as you type. Leaving it empty adds nothing.
 - **Whole-document editing:** the **Edit** button at the top of the column shows the full markdown, front matter included; **Done** returns to the formatted view.
 
 `document-editor.mjs` holds the shared `MarkdownEditor` textarea. Escape inside it is stopped there, so it never closes an open panel.

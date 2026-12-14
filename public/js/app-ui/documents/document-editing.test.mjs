@@ -119,6 +119,34 @@ describe('snippet editing', () => {
   })
 })
 
+describe('adding a paragraph', () => {
+  test('the slot under the last snippet adds a paragraph at the end', async () => {
+    const { view } = await open()
+    fireEvent.click(view.getByRole('button', { name: 'Add a paragraph' }))
+    const editor = view.getByLabelText('New paragraph markdown')
+    expect(editor.value).toBe('')
+    fireEvent.input(editor, { target: { value: 'Owes the party a favor.' } })
+    fireEvent.keyDown(editor, { key: 'Escape' })
+    expect(view.queryByLabelText('New paragraph markdown')).toBe(null)
+    view.getByText('Owes the party a favor.')
+    view.getByRole('button', { name: 'Add a paragraph' })
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+    expect(puts[0].text).toBe(
+      '# Iga\n\nA dwarf priest.\n\nLives in Uruzad.\n\nOwes the party a favor.\n',
+    )
+  })
+
+  test('leaving the new paragraph empty changes nothing', async () => {
+    const { view } = await open()
+    fireEvent.click(view.getByRole('button', { name: 'Add a paragraph' }))
+    const editor = view.getByLabelText('New paragraph markdown')
+    fireEvent.keyDown(editor, { key: 'Escape' })
+    expect(view.queryByLabelText('New paragraph markdown')).toBe(null)
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    expect(puts.map((p) => p.text)).toEqual([])
+  })
+})
+
 describe('whole-document editing', () => {
   test('Edit shows the markdown, Done shows it formatted, and the change saves', async () => {
     const { view } = await open()

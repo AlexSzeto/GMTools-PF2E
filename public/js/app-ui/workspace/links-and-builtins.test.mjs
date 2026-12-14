@@ -76,7 +76,7 @@ describe('link model', () => {
     links.viewTarget({ kind: 'document', path: 'npcs/iga.md' })
     expect(state.columns.value[0]).toMatchObject({
       title: 'Iga',
-      role: 'resource',
+      role: 'document',
     })
   })
 

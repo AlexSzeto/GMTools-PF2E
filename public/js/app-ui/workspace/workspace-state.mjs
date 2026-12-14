@@ -59,6 +59,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    *
    * @param {{ kind: string, path: string }} target
    * @param {{ title?: string, placement?: 'document'|'beside', width?: number, focus?: boolean }} [options]
+   *   `beside` adds a resource column at the end, or the document column when none is open
    *   `focus: false` skips the scroll-and-flash (used when restoring a session)
    * @returns {object} The opened or existing column
    */
@@ -76,7 +77,12 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       id,
       target,
       title: title ?? target.path,
-      role: placement === 'beside' ? 'resource' : 'document',
+      // A column opened beside becomes the document column when there is none.
+      role:
+        placement === 'beside' &&
+        columns.value.some((c) => c.role === 'document')
+          ? 'resource'
+          : 'document',
       width: Math.max(MIN_COLUMN_WIDTH, width ?? DEFAULT_COLUMN_WIDTH),
     }
     if (column.role === 'document') {
@@ -87,6 +93,77 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       columns.value = [...columns.value, column]
     }
     if (focus) focusColumn(id)
+    return column
+  }
+
+  /**
+   * Puts a target in place of the column with `id`, keeping that column's
+   * width and role (a document dropped on a column). A target already open in
+   * another column moves here; dropping it on its own column only focuses it.
+   * When the move empties the document column, the first column takes its role.
+   *
+   * @param {string} id - The column to replace
+   * @param {{ kind: string, path: string }} target
+   * @param {{ title?: string }} [options]
+   * @returns {object|null} The new column, or null when `id` is not open
+   */
+  function replaceColumn(id, target, { title } = {}) {
+    const newId = targetId(target)
+    const old = columns.value.find((column) => column.id === id)
+    if (!old) return null
+    if (newId === id) {
+      focusColumn(id)
+      return old
+    }
+    const column = { ...old, id: newId, target, title: title ?? target.path }
+    const list = columns.value
+      .filter((c) => c.id !== newId)
+      .map((c) => (c.id === id ? column : c))
+    // Moving the document column's target leaves no document column: the
+    // first column takes that role.
+    if (!list.some((c) => c.role === 'document')) {
+      list[0] = { ...list[0], role: 'document' }
+    }
+    columns.value = list
+    if (list.some((c) => c.id === newId && c.role === 'document')) {
+      wordCount.value = 0
+    }
+    focusColumn(newId)
+    return list.find((c) => c.id === newId)
+  }
+
+  /**
+   * Opens a target in a new column at `index` (a document dropped on open
+   * space), or focuses its column when already open. It becomes the document
+   * column when there is none yet; otherwise it is a resource column, never
+   * placed before the document column.
+   *
+   * @param {{ kind: string, path: string }} target
+   * @param {{ title?: string, index?: number, width?: number }} [options] -
+   *   `index` defaults to the right end
+   * @returns {object} The opened or existing column
+   */
+  function insertColumn(target, { title, index, width } = {}) {
+    const id = targetId(target)
+    const existing = columns.value.find((column) => column.id === id)
+    if (existing) {
+      focusColumn(id)
+      return existing
+    }
+    const hasDocument = columns.value.some((c) => c.role === 'document')
+    if (!hasDocument) return openColumn(target, { title, width })
+    const column = {
+      id,
+      target,
+      title: title ?? target.path,
+      role: 'resource',
+      width: Math.max(MIN_COLUMN_WIDTH, width ?? DEFAULT_COLUMN_WIDTH),
+    }
+    const list = [...columns.value]
+    const at = Math.min(Math.max(index ?? list.length, 1), list.length)
+    list.splice(at, 0, column)
+    columns.value = list
+    focusColumn(id)
     return column
   }
 
@@ -190,6 +267,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     focusRequest,
     menuEntries,
     openColumn,
+    replaceColumn,
+    insertColumn,
     closeColumn,
     clearWorkspace,
     focusColumn,

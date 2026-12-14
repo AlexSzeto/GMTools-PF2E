@@ -124,3 +124,25 @@ describe('document view', () => {
     await view.findByText('Second floor · temple-second-floor.jpeg')
   })
 })
+
+describe('fenced blocks in documents', () => {
+  test('keep their block but wrap long lines', async () => {
+    const { Markdown } =
+      await import('../../custom-ui/layout/markdown/markdown.mjs')
+    const { documentRenderers } = await import('./document-renderers.mjs')
+    const long = 'A serene, ancient woodland bathed in ethereal light. '.repeat(
+      8,
+    )
+    render(
+      html`<${Markdown}
+        content=${`Read aloud:\n\n\`\`\`\n${long}\n\`\`\`\n`}
+        renderers=${documentRenderers()}
+      />`,
+    )
+    const wrapper = document.querySelector('[data-wrapped-code]')
+    expect(wrapper).toBeTruthy()
+    const code = wrapper.querySelector('pre code')
+    expect(code.textContent).toContain('ancient woodland')
+    expect(getComputedStyle(code).whiteSpace).toBe('pre-wrap')
+  })
+})

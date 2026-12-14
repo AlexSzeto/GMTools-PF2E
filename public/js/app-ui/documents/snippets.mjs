@@ -101,3 +101,18 @@ export function wordCount(text) {
     .body.split(/\s+/)
     .filter((word) => /[\p{L}\p{N}]/u.test(word)).length
 }
+
+/**
+ * Adds a new snippet at the end of the document, after one blank line. A
+ * blank snippet leaves the document as it was.
+ *
+ * @param {string} text - The whole document
+ * @param {string} next - The new snippet's text
+ * @returns {string}
+ */
+export function appendSnippet(text, next) {
+  const addition = next.replace(/\s+$/, '')
+  if (addition.trim() === '') return text
+  const before = text.replace(/\s+$/, '')
+  return before ? `${before}\n\n${addition}\n` : `${addition}\n`
+}
