@@ -22,7 +22,7 @@ export const PLAYER_DISPLAY_TARGET = Object.freeze({
 export function openPlayerDisplayColumn(state) {
   return state.openColumn(PLAYER_DISPLAY_TARGET, {
     placement: 'beside',
-    title: 'Player display',
+    title: 'Player Display',
   })
 }
 
@@ -86,7 +86,7 @@ export function playerDisplayFor({
   links = linkActions,
 } = {}) {
   registerColumnView('player-display', () => html`<${PlayerDisplayPanel} />`, {
-    title: 'Player display',
+    title: 'Player Display',
   })
   state.registerMenuEntry({
     id: 'player-display',

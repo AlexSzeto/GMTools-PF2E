@@ -109,7 +109,8 @@ describe('Player display panel', () => {
     })
     const panel = view.container.querySelector('[data-player-display-panel]')
     expect(panel.firstElementChild).toBe(actions)
-    expect(actions.textContent).toContain('Open player display')
+    expect(actions.textContent).toContain('Open')
+    expect(actions.textContent).not.toContain('Open player display')
     expect(actions.textContent).toContain('Clear all')
     const slots = panel.querySelector('.slots')
     const cover = document.getElementById('player-display-cover')
@@ -154,7 +155,7 @@ describe('Player display panel', () => {
         openWindow=${openWindow}
       />`,
     )
-    fireEvent.click(view.getByText('Open player display'))
+    fireEvent.click(view.getByText('Open'))
     expect(openWindow).toHaveBeenCalledWith('/player', PLAYER_WINDOW)
   })
 })

@@ -127,8 +127,9 @@ export function PlayerDisplayPanel({
         size="small"
         color="primary"
         icon="arrow-out-up-right-square"
+        title="Open the player display in its own window"
         onClick=${() => openWindow('/player', PLAYER_WINDOW)}
-        >Open player display<//
+        >Open<//
       >
       <${Button}
         size="small"

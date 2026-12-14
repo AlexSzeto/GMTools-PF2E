@@ -28,3 +28,4 @@ Alex (2026-12-14, review on Jarvis): drop the live pill and the "What the player
 - [x] `PanelActions` row with Open player display and Clear all
 - [x] Slot labels from the image library (file name only for an unlisted image)
 - [x] Tests and player-display.md
+- [x] Follow-up (Alex, 2026-12-14): the open button reads Open; the column title is Player Display

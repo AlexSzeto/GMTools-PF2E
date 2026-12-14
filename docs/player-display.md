@@ -4,7 +4,7 @@ The player display is the screen the players look at: a TV, a projector or a sec
 
 ## The players' screen
 
-Open `/player` on the server (on the GM's machine the Player display column's **Open player display** button opens it in its own window; on another device, open `http://<server>:3290/player`).
+Open `/player` on the server (on the GM's machine the Player Display column's **Open** button opens it in its own window; on another device, open `http://<server>:3290/player`).
 
 - **Background:** fills the screen area, contained with a small margin, or covering the whole screen when cover is on.
 - **Left and right:** each half of the screen holds a portrait at 75% of the half's size, with rounded corners, over the background.
@@ -20,9 +20,9 @@ Every image link, inline image and Images column thumbnail (and the image in its
 
 ## Player display column
 
-**Player display** in the top menu opens a workspace column beside the documents (target `{ kind: 'player-display', path: 'player-display' }`), so it sizes, moves and closes like any other column and is restored with the layout. It holds:
+**Player display** in the top menu opens a workspace column beside the documents (target `{ kind: 'player-display', path: 'player-display' }`), so it sizes, moves and closes like any other column and is restored with the layout. Its title is **Player Display**. It holds:
 
-- **Open player display** and **Clear all**, in the action row at the top right (`PanelActions`).
+- **Open** (opens `/player` in its own window) and **Clear all**, in the action row at the top right (`PanelActions`).
 - A thumbnail per slot (Background, Left, Right) with a clear button, and the image's label from the library under it (the file name only for an image the library does not list).
 - **Background covers the screen**, the cover switch, below the slots.
 

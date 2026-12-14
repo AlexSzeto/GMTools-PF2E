@@ -110,8 +110,8 @@ describe('Player display column', () => {
       const column = state.columns.value.find(
         (c) => c.target.kind === 'player-display',
       )
-      expect(column.title).toBe('Player display')
+      expect(column.title).toBe('Player Display')
     })
-    await view.findByRole('button', { name: /Open player display/ })
+    await view.findByRole('button', { name: /Open$/ })
   })
 })
