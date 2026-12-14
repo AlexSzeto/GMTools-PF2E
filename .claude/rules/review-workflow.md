@@ -31,7 +31,7 @@ cd /mnt/ai/GMTools-PF2E
 git fetch origin
 git checkout <branch> && git pull --ff-only
 PATH=/mnt/ai/node/bin:$PATH npm install --omit=dev   # only when package-lock.json changed
-pkill -f "node server/server.mjs"
+pkill -f "node server/[s]erver.mjs"   # brackets keep the pattern from matching this shell
 PATH=/mnt/ai/node/bin:$PATH nohup npm start > /mnt/ai/gmtools-server.log 2>&1 &
 ```
 
