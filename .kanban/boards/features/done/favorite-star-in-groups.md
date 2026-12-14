@@ -2,16 +2,16 @@
 version: 1
 id: 'favorite-star-in-groups'
 boardId: 'features'
-status: 'backlog'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T05:16:16Z'
-modified: '2026-12-14T05:16:16Z'
+modified: '2026-12-14T05:21:44.156Z'
 completedAt: null
 labels: ['polish']
 attachments: []
-order: 'a3'
+order: 'a0VV'
 metadata:
   feature: 'ui-polish'
 ---

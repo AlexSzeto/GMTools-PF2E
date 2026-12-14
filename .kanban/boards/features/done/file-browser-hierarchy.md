@@ -2,16 +2,16 @@
 version: 1
 id: 'file-browser-hierarchy'
 boardId: 'features'
-status: 'backlog'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T05:16:16Z'
-modified: '2026-12-14T05:16:16Z'
+modified: '2026-12-14T05:21:44.123Z'
 completedAt: null
 labels: ['defect']
 attachments: []
-order: 'a2'
+order: 'a0V'
 metadata:
   feature: 'ui-polish'
 ---

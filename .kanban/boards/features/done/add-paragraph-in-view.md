@@ -2,16 +2,16 @@
 version: 1
 id: 'add-paragraph-in-view'
 boardId: 'features'
-status: 'backlog'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T05:16:16Z'
-modified: '2026-12-14T05:16:16Z'
+modified: '2026-12-14T05:21:44.190Z'
 completedAt: null
 labels: ['polish']
 attachments: []
-order: 'a4'
+order: 'a0VVV'
 metadata:
   feature: 'ui-polish'
 ---
