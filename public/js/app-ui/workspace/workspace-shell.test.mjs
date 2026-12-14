@@ -289,6 +289,24 @@ describe('dragging columns by their title bar', () => {
     fireEvent.dragEnd(handle('document:npcs/iga.md'), { dataTransfer })
   })
 
+  test('the dragged column shows at half opacity until the drag ends', async () => {
+    await setup()
+    const dataTransfer = fakeTransfer()
+    const id = 'document:npcs/iga.md'
+    expect(frame(id).hasAttribute('data-dragging')).toBe(false)
+    fireEvent.dragStart(handle(id), { dataTransfer })
+    await waitFor(() =>
+      expect(frame(id).hasAttribute('data-dragging')).toBe(true),
+    )
+    expect(frame('document:npcs/keep.md').hasAttribute('data-dragging')).toBe(
+      false,
+    )
+    fireEvent.dragEnd(handle(id), { dataTransfer })
+    await waitFor(() =>
+      expect(frame(id).hasAttribute('data-dragging')).toBe(false),
+    )
+  })
+
   test('dropping a column on another swaps their places and widths', async () => {
     const { app } = await setup()
     dragDocument(

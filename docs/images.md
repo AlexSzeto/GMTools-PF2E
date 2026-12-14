@@ -46,9 +46,10 @@ External images and links to other hosts stay plain links.
 **Images** in the top menu opens the library as a workspace column beside the documents (target `{ kind: 'images', path: 'images' }`, column view `images`), so it sizes, moves and closes like any other column and is restored with the layout:
 
 - **Filter:** a text box that matches every word in labels, paths and tags, and a subtype dropdown (All, Location, Portrait, Item, Map).
-- **Details:** choosing a thumbnail shows its label, subtype (a dropdown, with None) and tags (typed comma-separated, shown as pills) with **Save**, and a button for each image action. The **Edit details** image action opens the column on that image (the `imageSelection` store in `index.mjs` holds the chosen path) and closes the full-sized preview if it is open.
-- **Upload:** the Upload button shows a file picker. The label comes from the file name and the subtype is guessed from it; **Upload** sends the file with its details and selects the new image. A file whose name is taken gets a `-2`, `-3`… suffix.
+- **Details:** choosing a thumbnail opens a modal (custom-ui `Modal`) with the image, its path and its label, subtype (a dropdown, with None) and tags (typed comma-separated, shown as pills). There is no Save button: a text field saves when it loses focus, a subtype saves as soon as it is picked, and closing the modal (Escape, the close button or a click outside) saves whatever was still being typed. Nothing is sent when the details have not changed. A caption shows Saving… then Saved., or the error. A label is required. The **Edit details** image action opens the column with the modal on that image (the `imageSelection` store in `index.mjs` holds the chosen path) and closes the full-sized preview if it is open.
+- **Right-click:** a thumbnail in the gallery and the image in the details modal both open the context menu with the image actions (the modal leaves out Edit details). The context menu sits above modals (z-index 15000) and below select popovers.
+- **Upload:** the Upload button shows a file picker. The label comes from the file name and the subtype is guessed from it; **Upload** sends the file with its details and opens the new image's details modal. A file whose name is taken gets a `-2`, `-3`… suffix.
 
 Deleting and renaming image files is not in the column yet; do that in the campaign folder.
 
-Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu and as buttons in the preview and the Images column.
+Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu (including a right-click in the Images column) and as buttons in the preview.
