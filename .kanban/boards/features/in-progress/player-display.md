@@ -22,7 +22,7 @@ A player-facing screen at `/player` shows what the GM sends it: a background ima
 
 ## Stories
 
-- [ ] `display-state.md` — Player Display State
+- [x] `display-state.md` — Player Display State
 - [ ] `player-page.md` — Player Screen
 - [ ] `display-panel.md` — Player Display Panel
 - [ ] `send-to-display.md` — Send Images to the Player Display
