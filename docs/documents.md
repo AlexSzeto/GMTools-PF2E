@@ -20,10 +20,12 @@ aliases: [Iga the Ferrywoman, Old Iga]
 
 Other fields are kept as written. The formatted view does not show the block. `public/js/shared/front-matter.mjs` reads it (`parseFrontMatter`) and changes one field while leaving the rest of the file as it was (`setFrontMatterField`); the server and the client share it.
 
-The document toolbar has:
+The document's action buttons sit at the top right of its column (`PanelActions` in `workspace/panel-actions.mjs`, shared with the Images column and the player display):
 
-- **Type picker:** No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document.
-- **Star:** adds the document to Favorites or removes it.
+- **Favorite:** a heart button labelled Favorite that adds the document to Favorites or removes it (pressed while it is a favorite).
+- **Edit / Done:** opens the whole-document markdown editor, or closes it.
+
+While the whole-document editor is open, a row between the action buttons and the editor holds the **Document type** dropdown: No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document. Outside the editor the type is not shown.
 
 Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
 
@@ -57,7 +59,7 @@ Replacing a snippet splices it by offset, so the rest of the file stays byte-ide
 
 - Headings 1 to 3 use the page-scale `H1`/`H2`/`H3`.
 - A fenced block keeps custom-ui's code block look, but its lines wrap like the rest of the document instead of scrolling sideways, because campaign docs use fences for read-aloud and description text.
-- A relative image path is a campaign image: `portrait-iga.jpg`, `./maps/keep.png` and `../images/keep.png` resolve to `/campaign-media/...` (the campaign `images/` folder) and render inline. Clicking one opens the floating **Image** panel. External images stay links, so opening a document never contacts another host.
+- A relative image path is a campaign image: `portrait-iga.jpg`, `./maps/keep.png` and `../images/keep.png` resolve to `/campaign-media/...` (the campaign `images/` folder) and render inline. Clicking one opens its full-sized preview, and right-clicking it lists the image actions (see [images.md](images.md)). A link whose target is a campaign image, such as `[her portrait](portrait-iga.jpg)`, is an image link and behaves the same way. External images stay links, so opening a document never contacts another host.
 - A link to a `.md` file is a document link (`resolveDocumentLink(href, fromPath)` in `document-links.mjs`). It is relative to the linking document, or to `docs/` when it starts with `/`; a `#heading` is ignored. A document link is a workspace link: a click opens the document beside, or flashes its column if it is open, and a right-click lists its actions. A link to a document that does not exist is struck through, with the missing path as its tooltip. Other links open in a new browser tab.
 
 ## Editing
@@ -70,8 +72,9 @@ Every open document has one shared text in the **document session** (`document-s
 
 The document view has two ways to edit:
 
-- **Snippet editing:** double-click a snippet to swap it for a textarea that grows with its text. Each keystroke splices the draft into the document as it was when editing began, so the rest of the file stays byte-identical. Escape or a click elsewhere finishes and keeps the change. An emptied snippet is removed with its blank line.
-- **Adding a paragraph:** below the last snippet, a blank slot (labeled "Add a paragraph" for screen readers and on hover) opens the same editor for a new snippet, appended to the end of the document as you type. Leaving it empty adds nothing.
+- **Snippet editing:** double-click a snippet to swap it for a textarea that grows with its text. Each keystroke splices the draft into the document as it was when editing began, so the rest of the file stays byte-identical. Escape or a click elsewhere finishes and keeps the change (saved by the usual one-second autosave). Ctrl+Enter (Cmd+Enter on a Mac) finishes and saves at once. An emptied snippet is removed with its blank line.
+- **Paragraph menu:** right-clicking a snippet shows **Edit** (the same as a double-click) and **Delete**, which removes the snippet with its blank line and saves at once. A link or picture inside the snippet keeps its own menu.
+- **Adding a paragraph:** below the last snippet, a blank slot (labeled "Add a paragraph" for screen readers and on hover) opens the same editor for a new snippet, appended to the end of the document as you type. Ctrl+Enter accepts it the same way. Leaving it empty adds nothing.
 - **Whole-document editing:** the **Edit** button at the top of the column shows the full markdown, front matter included; **Done** returns to the formatted view.
 
 `document-editor.mjs` holds the shared `MarkdownEditor` textarea. Escape inside it is stopped there, so it never closes an open panel.

@@ -10,6 +10,7 @@ import { FileBrowser } from './file-browser.mjs'
 import { FloatingPanelHost } from './floating-panel-host.mjs'
 import { Footer } from './footer.mjs'
 import { FullPanelHost } from './full-panel-host.mjs'
+import { ModalPanelHost } from './modal-panel-host.mjs'
 import { createLinkActions, linkActions } from './link-actions.mjs'
 import { PanelTray } from './panel-tray.mjs'
 import { createSessionStore, sessionStore } from './session-store.mjs'
@@ -91,6 +92,7 @@ export function WorkspaceShell({
       <${FullPanelHost} registry=${registry} />
       <${Footer} state=${state}><${PanelTray} registry=${registry} /><//>
       <${FloatingPanelHost} registry=${registry} />
+      <${ModalPanelHost} registry=${registry} />
       <${ContextMenuHost} />
       ${children}
     <//>

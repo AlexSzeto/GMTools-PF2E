@@ -8,7 +8,7 @@ The client is one page: the campaign workspace. Its code lives in `public/js/app
 | ------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Top menu     | `top-menu.mjs`     | Campaign name (click closes every column), description, then one button per registered menu entry                                                                                 |
 | File browser | `file-browser.mjs` | Campaign documents grouped (Favorites, then by type, then Uncategorized) with a filter box; a click opens the document in a new column, and a row can be dragged into the columns |
-| Columns      | `columns.mjs`      | The document column first, resource columns to its right; drag the gaps between columns to resize (240 px min)                                                                    |
+| Columns      | `columns.mjs`      | The document column first, resource columns to its right; drag the gaps between columns to resize (240 px min), and a title bar to swap or move a column                          |
 | Footer       | `footer.mjs`       | Word count of the document column, open column count, latest notification with its time                                                                                           |
 
 `workspace-shell.mjs` places the four regions in a grid that fills the window and loads the campaign on mount.
@@ -26,6 +26,8 @@ The client is one page: the campaign workspace. Its code lives in `public/js/app
 | `openColumn(target, { title, placement })`        | `placement: 'document'` replaces the document column, `'beside'` adds a resource column (the document column when none is open) |
 | `replaceColumn(id, target, { title })`            | Puts a target in that column, keeping its width and role (a drop on a column)                                                   |
 | `insertColumn(target, { title, index })`          | Opens a target in a new column at `index`, never before the document column (a drop on open space)                              |
+| `swapColumns(id, otherId)`                        | Swaps two columns' places and widths (a column dropped on another)                                                              |
+| `moveColumn(id, index)`                           | Moves a column to `index` of the current order, keeping its width (a column dropped on open space or a divider)                 |
 | `closeColumn(id)`, `clearWorkspace()`             | Close one or every column                                                                                                       |
 | `focusRequest`                                    | Set when an already open target is opened again; its column scrolls into view and flashes                                       |
 | `notify(message, { level })`                      | Adds to `notifications` (newest last, 50 kept); the footer shows the latest                                                     |
@@ -35,7 +37,7 @@ A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 
 ## Column views
 
-`column-views.mjs` maps a target kind to the component that renders its column body (`registerColumnView(kind, Component)`). The component receives `{ column, state }`. The built-in `document` view shows the raw markdown and reports its word count; `useDocumentText(column, state)` is the shared loader.
+`column-views.mjs` maps a target kind to the component that renders its column body (`registerColumnView(kind, Component, { title })`). The component receives `{ column, state, registry, links }`. A view that is not a document (the Images column, for example) passes a fixed `title`; `columnTitle(target, state)` gives that title, or the document's title for other kinds, and the session store uses it when it reopens saved columns. The built-in `document` view shows the raw markdown and reports its word count; `useDocumentText(column, state)` is the shared loader.
 
 ## Panels
 
@@ -43,23 +45,25 @@ A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 
 ```javascript
 panels.registerPanel({
-  id: 'name-generator',
-  title: 'Name Generator',
-  kind: 'floating', // or 'full'
-  icon: 'user',
+  id: 'notes',
+  title: 'Notes',
+  kind: 'floating', // or 'full' or 'modal'
+  icon: 'edit',
   menu: true, // adds a top menu button
-  component: NameGeneratorPanel, // receives open props + { close, panel }
+  component: NotesPanel, // receives open props + { close, panel }
 })
 panels.openPanel('document-details', { path }, { key: path })
 ```
 
 - **Floating** panels render through custom-ui `FloatingPanel` (`floating-panel-host.mjs`). A mousedown outside every floating panel closes the unpinned ones; elements marked `data-keep-panels` (the context menu, the footer tray) do not count as outside. The pin action keeps a panel open and adds minimize; minimized panels stay mounted and show as chips in the footer tray (`panel-tray.mjs`).
 - **Full-sized** panels cover the columns area (`full-panel-host.mjs`), one at a time; Escape or the close button returns to the columns.
+- **Modal** panels open as a custom-ui `Modal` dialog over the whole page (`modal-panel-host.mjs`), titled with the `title` open prop or the definition's title, at the definition's `width`. An outside mousedown does not close them; Escape, the overlay or the close button does. The name generator is one.
+- Right-clicking the open area of any column, floating panel or full-sized panel shows **Close panel**, which closes just that one (`panelMenu` in `panel-menu.mjs`). Something inside the panel with its own right-click menu (a link, a picture, a paragraph) keeps it, and fields keep the browser's menu.
 - Opening a panel whose id and key are already open brings that instance back instead of opening a second.
 
 ## Links
 
-A `WorkspaceLink` (`workspace-link.mjs`) renders a target. Left-click views it (`viewTarget`: by default opens a column, `placement` `document` or `beside`); right-click opens the context menu (`context-menu.mjs`) with the actions registered for its kind in `link-actions.mjs`:
+A `WorkspaceLink` (`workspace-link.mjs`) renders a target. Left-click views it (`viewTarget`: by default opens a column, `placement` `document` or `beside`); right-click opens the context menu (`context-menu.mjs`) with the actions registered for its kind in `link-actions.mjs`. While the menu is open it takes the keyboard: Up and Down (and Home and End) move the highlight, wrapping at the ends, Enter runs the highlighted item and Escape closes it.
 
 ```javascript
 linkActions.registerLinkAction('document', {
@@ -88,6 +92,21 @@ A file browser row can be dragged into the columns area (`document-drag.mjs`; th
 
 The zone under the pointer shows a dashed highlight. Dropped columns are saved and restored like any other.
 
+### Dragging columns
+
+Every column's title bar can be dragged (`startColumnDrag`, carrying `application/x-gmtools-column` with the column id), documents, Images and Player display alike:
+
+- **Onto another column:** the two swap places and widths (`swapColumns`).
+- **Onto open space after the last column:** the column moves to the end (`moveColumn`).
+- **Onto a divider between two columns:** the column moves there.
+- **Onto itself:** nothing happens.
+
+While a column is being dragged it shows at half opacity (`data-dragging` on its frame) until the drag ends. The picture under the pointer (`setColumnDragImage`) is an outline of the whole column, scaled down to fit 320 by 240 pixels, with rounded corners, an unbroken border on all four sides and the column's title; browsers otherwise picture only the title bar.
+
+Right-clicking the open space after the last column opens a menu with **Close all**, which closes every column (`clearWorkspace`).
+
+After a move the first column is the document column (the one a plain link replaces and whose words the footer counts) and the rest are resource columns. The new order is saved like any other change.
+
 ## File browser groups
 
 `document-types.mjs` holds the suggested types (character, location, faction, session, world, item), `typeInfo(type)` and `typeOptions(current)` for pickers, and `groupDocuments(documents, favorites)`:
@@ -96,7 +115,7 @@ The zone under the pointer shows a dashed highlight. Dropped columns are saved a
 2. **One group per type:** the suggested types in that order, then any other type alphabetically, shown capitalized.
 3. **Uncategorized:** documents with no type.
 
-Empty groups are left out. Each group header collapses its list. Headers are larger and bolder than the document rows under them, and every row starts with a star-wide slot that shows a star for a favorite, so names line up. The filter box keeps its own height, so the list starts right under it. The filter matches labels, paths and aliases, and while it has text every group with a match is open.
+Empty groups are left out. Each group header collapses its list. Headers are larger and bolder than the document rows under them, and every row starts with a heart-wide slot that shows a heart for a favorite, so names line up. Favorites use the heart icon everywhere (the Favorites group, the Favorite button, the favorite link action). The filter box keeps its own height, so the list starts right under it. The filter matches labels, paths and aliases, and while it has text every group with a match is open.
 
 `favorites.mjs` reads and writes `/api/gm-data/favorites`. `toggleFavorite(state, path)` changes `state.favorites` at once and puts it back, with a notification, if the save fails.
 
@@ -117,3 +136,5 @@ Empty groups are left out. Each group header collapses its list. Headers are lar
 ## Session restore
 
 `session-store.mjs` keeps the open layout in GM data (`layout` in `server/database/gm-data.json`). The shell loads the campaign, then `restore()` reopens the saved columns (in order, with their widths and roles) and the pinned floating panels, then `start()` saves one second after the last change to the columns or panels (and once more on page unload). Documents no longer in the campaign are skipped with a notification. Unpinned floating panels and full-sized panels are not saved.
+
+Every column remembers its size. `state.columnWidths` keeps the last width of each column ever opened, by column id (`<kind>:<path>`), updated whenever a column opens, is resized or swaps places. Opening a target again, by a link, the file browser, a drop on open space or a drop on another column, uses that width (an explicit `width` still wins; a target never opened before takes the default, or the width of the column it replaces). The widths are saved with the layout as `widths`, so they last across reloads.

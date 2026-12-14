@@ -4,6 +4,7 @@ import { useEffect } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { panelMenu } from './panel-menu.mjs'
 import { useStore } from './store.mjs'
 import { panels } from './panel-registry.mjs'
 
@@ -62,7 +63,10 @@ export function FullPanelHost({ registry = panels }) {
   const Content = definition.component
   const close = () => registry.closePanel(panel.instanceId)
   return html`
-    <${Cover} data-full-panel=${panel.id}>
+    <${Cover}
+      data-full-panel=${panel.id}
+      onContextMenu=${(event) => panelMenu(event, close)}
+    >
       <${TitleBar}>
         <${Title}>${panel.props.title ?? definition.title}<//>
         <${Button}

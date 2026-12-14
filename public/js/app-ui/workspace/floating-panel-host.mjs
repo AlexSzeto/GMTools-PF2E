@@ -4,6 +4,7 @@ import { useEffect } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { FloatingPanel } from '../../custom-ui/overlays/floating-panel.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { panelMenu } from './panel-menu.mjs'
 import { useStore } from './store.mjs'
 import { panels } from './panel-registry.mjs'
 
@@ -70,6 +71,7 @@ export function FloatingPanelHost({ registry = panels }) {
           width=${definition.width ?? '360px'}
           data-floating-panel=${panel.instanceId}
           data-pinned=${panel.pinned}
+          onContextMenu=${(event) => panelMenu(event, close)}
           style=${panel.minimized ? { display: 'none' } : undefined}
         >
           <${PanelTitle}>${panel.props.title ?? definition.title}<//>

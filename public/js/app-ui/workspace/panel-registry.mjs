@@ -1,4 +1,5 @@
-// Panel registry: panel definitions and the open floating and full-sized panels.
+// Panel registry: panel definitions and the open floating, full-sized and
+// modal panels.
 import { createStore } from './store.mjs'
 import { workspace } from './workspace-state.mjs'
 
@@ -6,11 +7,12 @@ import { workspace } from './workspace-state.mjs'
  * @typedef {object} PanelDefinition
  * @property {string} id
  * @property {string} title
- * @property {'floating'|'full'} kind
+ * @property {'floating'|'full'|'modal'} kind
  * @property {Function} component - Receives the open props plus `{ close, panel }`
  * @property {boolean} [menu] - Adds a top menu button that opens the panel
  * @property {string} [icon] - ICON_MAP key for the menu button and tray chip
- * @property {string} [width] - Floating panel CSS width (default 360px)
+ * @property {string} [width] - Floating panel CSS width (default 360px), or
+ *   the modal's width
  * @property {string} [position] - Floating panel initial position (default top-right)
  */
 
@@ -88,6 +90,11 @@ export function createPanelRegistry({ state = workspace } = {}) {
     )
   }
 
+  /** Renames an open panel (its title bar). */
+  function setPanelTitle(instanceId, title) {
+    update(instanceId, (p) => ({ props: { ...p.props, title } }))
+  }
+
   /** Closes one panel. */
   function closePanel(instanceId) {
     open.value = open.value.filter((p) => p.instanceId !== instanceId)
@@ -125,6 +132,7 @@ export function createPanelRegistry({ state = workspace } = {}) {
     getDefinition,
     openPanel,
     closePanel,
+    setPanelTitle,
     togglePin,
     minimizePanel,
     restorePanel,

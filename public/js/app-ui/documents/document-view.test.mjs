@@ -115,13 +115,21 @@ describe('document view', () => {
     expect(document.querySelectorAll('img')).toHaveLength(1)
   })
 
-  test('clicking a campaign image opens it in the image panel', async () => {
+  test('clicking a campaign image opens its full-sized preview', async () => {
     const { registry, view } = await open()
     fireEvent.click(view.getByAltText('Second floor'))
     await waitFor(() =>
-      expect(registry.open.value.map((p) => p.id)).toEqual(['image']),
+      expect(registry.open.value.map((p) => p.id)).toEqual(['image-preview']),
     )
-    await view.findByText('Second floor · temple-second-floor.jpeg')
+    expect(registry.open.value[0].props).toEqual({
+      path: 'temple-second-floor.jpeg',
+      title: 'Second floor',
+    })
+    const preview = document.querySelector('[data-full-panel="image-preview"]')
+    expect(preview.textContent).toContain('Second floor')
+    expect(preview.querySelector('img').getAttribute('src')).toBe(
+      '/campaign-media/temple-second-floor.jpeg',
+    )
   })
 })
 

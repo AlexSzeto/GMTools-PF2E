@@ -127,23 +127,47 @@ describe('name helper', () => {
     )
   })
 
-  test('the chosen kind goes to the server', async () => {
-    const { registry, view } = setup()
-    act(() => registry.openPanel('name-generator'))
-    fireEvent.click(await view.findByRole('radio', { name: /Tavern$/ }))
-    fireEvent.input(view.getByLabelText('Describe the names'), {
-      target: { value: 'rowdy dockside inn' },
-    })
-    fireEvent.click(view.getByText('Generate').closest('button'))
+  test('opens as a modal for the kind picked in the menu, ready to type', async () => {
+    const { state, view } = setup()
+    state.openColumn({ kind: 'document', path: 's.md' }, { title: 'Session' })
+    fireEvent.dblClick(await view.findByText('The party met at the forge.'))
+    fireEvent.contextMenu(view.getByLabelText('Snippet markdown'))
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Tavern name…$/ }),
+    )
+    const dialog = await view.findByRole('dialog')
+    expect(dialog.textContent).toContain('Tavern names')
+    // No kind choice: the menu already picked it.
+    expect(view.queryAllByRole('radio')).toHaveLength(0)
+    const prompt = view.getByLabelText('Describe the names')
+    expect(prompt.tagName).toBe('TEXTAREA')
+    await waitFor(() => expect(document.activeElement).toBe(prompt))
+    // Generate sits in its own row below the description.
+    const generate = view.getByText('Generate').closest('button')
+    expect(
+      prompt.compareDocumentPosition(generate) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    fireEvent.input(prompt, { target: { value: 'rowdy dockside inn' } })
+    fireEvent.keyDown(prompt, { key: 'Enter', ctrlKey: true })
     await view.findByText('Old Ruk')
-    expect(nameRequests[0].kind).toBe('tavern')
+    expect(nameRequests).toEqual([
+      { kind: 'tavern', prompt: 'rowdy dockside inn' },
+    ])
   })
 
-  test('the Name generator copies names and has no Insert', async () => {
+  test('the top menu has no Name generator', async () => {
+    const { state } = setup()
+    expect(state.menuEntries.value.map((entry) => entry.label)).not.toContain(
+      'Name generator',
+    )
+  })
+
+  test('without an editor it copies names and has no Insert', async () => {
     const writeText = vi.fn(async () => {})
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     const { registry, view } = setup()
-    act(() => registry.openPanel('name-generator'))
+    act(() => registry.openPanel('name-helper', { kind: 'faction' }))
     fireEvent.input(await view.findByLabelText('Describe the names'), {
       target: { value: 'dwarf clan' },
     })
@@ -165,7 +189,7 @@ describe('name helper', () => {
         { status: 503 },
       )
     const { registry, view } = setup()
-    act(() => registry.openPanel('name-generator'))
+    act(() => registry.openPanel('name-helper', { kind: 'faction' }))
     fireEvent.input(await view.findByLabelText('Describe the names'), {
       target: { value: 'x' },
     })

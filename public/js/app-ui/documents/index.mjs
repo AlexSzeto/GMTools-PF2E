@@ -1,6 +1,7 @@
 // Documents: the formatted, editable document view, the image, preview and
 // New document panels.
 import { html } from 'htm/preact'
+import { imagesFor } from '../images/index.mjs'
 import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
@@ -34,6 +35,7 @@ export function documentsFor({
     position: 'center',
     component: ImagePanel,
   })
+  imagesFor({ state, registry, links })
   registry.registerPanel({
     id: 'preview',
     title: 'Preview',

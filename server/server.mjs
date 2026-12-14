@@ -12,6 +12,8 @@ import { createGmDataService } from './features/gm-data/service.mjs'
 import { createGmDataRouter } from './features/gm-data/router.mjs'
 import { createCampaignService } from './features/campaign/service.mjs'
 import { createCampaignRouter } from './features/campaign/router.mjs'
+import { createImageLibraryService } from './features/images/service.mjs'
+import { createImagesRouter } from './features/images/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
 import { createNameService } from './features/names/service.mjs'
 import { createNamesRouter } from './features/names/router.mjs'
@@ -64,6 +66,10 @@ try {
   process.exit(1)
 }
 
+const imageLibraryService = createImageLibraryService({
+  campaign: campaignService,
+})
+
 const nameService = createNameService({
   llm: createOllamaClient(config.llm),
   getCampaign: () => campaignService.getInfo(),
@@ -93,6 +99,7 @@ app.locals.config = config
 // ---------------------------------------------------------------------------
 app.use(createGmDataRouter({ service: gmDataService }))
 app.use(createCampaignRouter({ service: campaignService }))
+app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(createNamesRouter({ service: nameService }))
 
 // ---------------------------------------------------------------------------

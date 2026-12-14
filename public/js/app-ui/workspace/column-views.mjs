@@ -8,13 +8,26 @@ import { fetchDocumentText } from './campaign-api.mjs'
 import { countWords, workspace } from './workspace-state.mjs'
 
 const views = new Map()
+const titles = new Map()
 
 /**
  * Sets the component that renders columns of `kind`. It receives
- * `{ column, state, registry, links }`.
+ * `{ column, state, registry, links }`. `title` names a column of that kind
+ * when the layout is restored; without it the column is named like a document.
+ *
+ * @param {string} kind
+ * @param {Function} component
+ * @param {{ title?: string }} [options]
  */
-export function registerColumnView(kind, component) {
+export function registerColumnView(kind, component, { title } = {}) {
   views.set(kind, component)
+  if (title) titles.set(kind, title)
+  else titles.delete(kind)
+}
+
+/** The title of a column showing `target`. */
+export function columnTitle(target, state = workspace) {
+  return titles.get(target.kind) ?? state.documentTitle(target.path)
 }
 
 /** The component registered for `kind`, or a fallback that says so. */

@@ -12,13 +12,14 @@ import {
   parseFrontMatter,
   setFrontMatterField,
 } from '../../shared/front-matter.mjs'
+import { showContextMenu } from '../workspace/context-menu.mjs'
 import { typeOptions } from '../workspace/document-types.mjs'
 import { toggleFavorite } from '../workspace/favorites.mjs'
+import { PanelActions } from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
-import { openImage } from './image-panel.mjs'
 import { appendSnippet, replaceSnippet, splitSnippets } from './snippets.mjs'
 
 const EMPTY_STORE = createStore([])
@@ -63,12 +64,8 @@ function addSlotClass(theme) {
   `
 }
 
-function toolbarClass(theme) {
+function typeRowClass(theme) {
   return css`
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: ${theme.spacing.small.gap};
     margin-bottom: ${theme.spacing.small.gap};
   `
 }
@@ -92,9 +89,10 @@ export function Snippet({ snippet, index, renderers, ...rest }) {
 
 /**
  * Formatted snippets of a document. With `onChange`, double-clicking a
- * snippet edits it in place; Escape or leaving the textarea finishes.
+ * snippet edits it in place; Escape or leaving the textarea finishes, and
+ * Ctrl+Enter finishes and calls `onSave` so the change is saved at once.
  *
- * @param {{ text: string, path?: string, state?: object, registry?: object, links?: object, onChange?: (text: string) => void }} props
+ * @param {{ text: string, path?: string, state?: object, registry?: object, links?: object, onChange?: (text: string) => void, onSave?: () => void }} props
  */
 export function FormattedDocument({
   text,
@@ -103,6 +101,7 @@ export function FormattedDocument({
   registry,
   links,
   onChange,
+  onSave,
 }) {
   // While a snippet is edited, the rest of the document is shown as it was
   // when editing began, and each keystroke splices the draft into that text.
@@ -113,7 +112,6 @@ export function FormattedDocument({
   const renderers = useMemo(
     () =>
       documentRenderers({
-        onImage: (src, alt) => registry && openImage(registry, src, alt),
         fromPath: path,
         findDocument: state
           ? (target) => documents.find((doc) => doc.path === target)
@@ -147,6 +145,38 @@ export function FormattedDocument({
     )
   }
   const finish = () => setEditing(null)
+  const remove = (index) => {
+    onChange(replaceSnippet(text, snippets[index], ''))
+    onSave?.()
+  }
+  // Right-click a paragraph for Edit and Delete; a link or picture inside it
+  // keeps its own menu.
+  const menu = (event, index) => {
+    if (!onChange || event.defaultPrevented) return
+    event.preventDefault()
+    showContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        {
+          id: 'edit-paragraph',
+          label: 'Edit',
+          icon: 'edit',
+          run: () => start(index),
+        },
+        {
+          id: 'delete-paragraph',
+          label: 'Delete',
+          icon: 'trash',
+          run: () => remove(index),
+        },
+      ],
+    })
+  }
+  const accept = () => {
+    finish()
+    onSave?.()
+  }
 
   const theme = currentTheme.value
   const addSlot = !onChange
@@ -157,6 +187,7 @@ export function FormattedDocument({
             value=${editing.draft}
             onInput=${input}
             onFinish=${finish}
+            onAccept=${accept}
             state=${state}
             registry=${registry}
             path=${path}
@@ -190,6 +221,7 @@ export function FormattedDocument({
             value=${editing.draft}
             onInput=${input}
             onFinish=${finish}
+            onAccept=${accept}
             state=${state}
             registry=${registry}
             path=${path}
@@ -203,8 +235,9 @@ export function FormattedDocument({
           index=${index}
           renderers=${renderers}
           data-editable=${onChange ? '' : undefined}
-          title=${onChange ? 'Double-click to edit' : undefined}
+          title=${onChange ? 'Double-click to edit, right-click for more' : undefined}
           onDblClick=${() => start(index)}
+          onContextMenu=${(event) => menu(event, index)}
         />`,
   )}${addSlot}`
 }
@@ -219,34 +252,27 @@ export function DocumentView({ column, state, registry, links }) {
   if (text === null) return html`<${Caption}>Loading…<//>`
   const type = parseFrontMatter(text).data.type
   const current = typeof type === 'string' ? type.trim().toLowerCase() : ''
-  const starred = favorites.includes(path)
+  const favorite = favorites.includes(path)
   const changeType = (value) => {
     update(setFrontMatterField(text, 'type', value || null))
     // Save now so the file browser regroups the document.
     documentSessionFor(state).save(path)
   }
   return html`
-    <div class=${toolbarClass(currentTheme.value)}>
-      <${Select}
-        size="small"
-        widthScale="auto"
-        aria-label="Document type"
-        tooltip="Document type"
-        options=${typeOptions(current || null).map((o) =>
-          o.value ? o : { ...o, label: 'No type' },
-        )}
-        value=${current}
-        onChange=${(e) => changeType(e.target.value)}
-      />
+    <${PanelActions}
+      label="Document actions"
+      data-document-actions
+      style=${{ marginBottom: currentTheme.value.spacing.small.gap }}
+    >
       <${Button}
         size="small"
-        icon="star"
-        color=${starred ? 'primary' : 'secondary'}
-        aria-pressed=${starred}
-        aria-label=${starred ? 'Remove from favorites' : 'Add to favorites'}
-        title=${starred ? 'Remove from favorites' : 'Add to favorites'}
+        icon="heart"
+        color=${favorite ? 'primary' : 'secondary'}
+        aria-pressed=${favorite}
+        title=${favorite ? 'Remove from favorites' : 'Add to favorites'}
         onClick=${() => toggleFavorite(state, path)}
-      />
+        >Favorite<//
+      >
       <${Button}
         size="small"
         icon=${whole ? 'check' : 'edit'}
@@ -254,7 +280,23 @@ export function DocumentView({ column, state, registry, links }) {
         onClick=${() => setWhole(!whole)}
         >${whole ? 'Done' : 'Edit'}<//
       >
-    </div>
+    <//>
+    ${
+      whole &&
+      html`<div class=${typeRowClass(currentTheme.value)} data-document-type>
+        <${Select}
+          id=${`document-type-${path}`}
+          label="Document type"
+          size="small"
+          widthScale="normal"
+          options=${typeOptions(current || null).map((o) =>
+            o.value ? o : { ...o, label: 'No type' },
+          )}
+          value=${current}
+          onChange=${(e) => changeType(e.target.value)}
+        />
+      </div>`
+    }
     ${
       whole
         ? html`<${MarkdownEditor}
@@ -275,6 +317,7 @@ export function DocumentView({ column, state, registry, links }) {
             registry=${registry}
             links=${links}
             onChange=${update}
+            onSave=${() => documentSessionFor(state).save(path)}
           />`
     }
   `

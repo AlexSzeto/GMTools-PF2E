@@ -7,7 +7,7 @@ Writing helpers act at the cursor of a markdown editor: a snippet being edited o
 - **Ctrl+Space** in an editor opens the helper list below the cursor's line (`caretPoint(textarea)`).
 - **Right-click** in an editor opens the same list at the pointer. Outside an editor, a right-click keeps its usual meaning (link actions).
 
-The list is the workspace context menu, so Escape or a click elsewhere closes it.
+The list is the workspace context menu: Up and Down move between helpers (wrapping at the ends, with Home and End for the first and last), Enter runs the highlighted one, and Escape or a click elsewhere closes it. The menu takes these keys wherever focus is, so they work even if the editor kept focus.
 
 ## Helper registry
 
@@ -30,17 +30,17 @@ A snippet editor normally finishes when it loses focus. While the helper list or
 
 ## Name helpers
 
-One helper per kind of name: **Person name…**, **Place name…**, **Tavern name…**, **Faction name…** and **Item name…**. Each opens the floating **Names** panel (`name-helper-panel.mjs`) for the editor it came from:
+One helper per kind of name: **Person name…**, **Place name…**, **Tavern name…**, **Faction name…** and **Item name…**. Each opens the name generator (`name-helper-panel.mjs`) as a modal titled for its kind, such as **Tavern names**, for the editor it came from. The menu already picked the kind, so the modal has no kind choice:
 
-1. Pick a kind (the chips at the top) and describe the names, for example "gruff half-orc smith".
-2. **Generate** asks `POST /api/helpers/names` (see [server.md](server.md)), which adds the campaign's name and description to the prompt.
+1. Describe the names in the **Describe the names** text area, which has the focus when the modal opens, for example "gruff half-orc smith".
+2. **Generate** (below the text area, at the right, or Ctrl+Enter in it) asks `POST /api/helpers/names` (see [server.md](server.md)), which adds the campaign's name and description to the prompt.
 3. Each result shows the name, its meaning and a short description. **Insert** puts the name at the editor's cursor and closes the panel; the copy button puts it on the clipboard.
 
-The **Name generator** in the top menu is the same panel with no editor, so it only copies, like the old name generator page. Server errors, such as Ollama not running, show in the panel.
+The generator is not in the top menu. Opened with no editor (`panels.openPanel('name-helper', { kind })`), it only copies. Server errors, such as Ollama not running, show in the modal.
 
 ## Insert image
 
-**Insert image…** opens a floating panel with every image in the campaign's `images/` folder (`GET /api/campaign/images`), as thumbnails with a filter box. Choosing one inserts `![Title](path)` at the cursor, where the title comes from the file name (`portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`.
+**Insert image…** opens a floating panel with the campaign's image library (`GET /api/campaign/images`) as thumbnails, with a filter box that matches labels, paths and tags, and a subtype dropdown (see [images.md](images.md)). Choosing one inserts `![Label](path)` at the cursor, where the label is the image's library label (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. With **Insert as a link** on, it inserts `[Label](path)` instead: an image link that opens the image full-sized.
 
 ## Link to document
 

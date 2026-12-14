@@ -38,12 +38,37 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   const documents = createStore([])
   const favorites = createStore([])
   const columns = createStore([])
+  // The last width each target's column had, by column id, so a target
+  // reopens at the size it was last used. Saved with the layout.
+  const columnWidths = createStore({})
   const notifications = createStore([])
   const wordCount = createStore(0)
   const focusRequest = createStore(null)
   const menuEntries = createStore([])
   let focusNonce = 0
   let notificationNonce = 0
+
+  /** Keeps the width of every open column as its target's last width. */
+  function rememberWidths(list) {
+    const known = columnWidths.value
+    const changed = list.filter((column) => known[column.id] !== column.width)
+    if (!changed.length) return
+    const next = { ...known }
+    for (const column of changed) next[column.id] = column.width
+    columnWidths.value = next
+  }
+  columns.subscribe(rememberWidths)
+
+  /**
+   * The width a column for `id` opens at: the given width, else the width its
+   * target last had, else the default.
+   */
+  function widthFor(id, width) {
+    return Math.max(
+      MIN_COLUMN_WIDTH,
+      width ?? columnWidths.value[id] ?? DEFAULT_COLUMN_WIDTH,
+    )
+  }
 
   /** Asks the column with `id` to scroll into view and flash. */
   function focusColumn(id) {
@@ -83,7 +108,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
         columns.value.some((c) => c.role === 'document')
           ? 'resource'
           : 'document',
-      width: Math.max(MIN_COLUMN_WIDTH, width ?? DEFAULT_COLUMN_WIDTH),
+      width: widthFor(id, width),
     }
     if (column.role === 'document') {
       const resources = columns.value.filter((c) => c.role !== 'document')
@@ -115,7 +140,14 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       focusColumn(id)
       return old
     }
-    const column = { ...old, id: newId, target, title: title ?? target.path }
+    const column = {
+      ...old,
+      id: newId,
+      target,
+      title: title ?? target.path,
+      // A target opened before comes back at its own last width.
+      width: columnWidths.value[newId] ?? old.width,
+    }
     const list = columns.value
       .filter((c) => c.id !== newId)
       .map((c) => (c.id === id ? column : c))
@@ -157,7 +189,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       target,
       title: title ?? target.path,
       role: 'resource',
-      width: Math.max(MIN_COLUMN_WIDTH, width ?? DEFAULT_COLUMN_WIDTH),
+      width: widthFor(id, width),
     }
     const list = [...columns.value]
     const at = Math.min(Math.max(index ?? list.length, 1), list.length)
@@ -165,6 +197,66 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     columns.value = list
     focusColumn(id)
     return column
+  }
+
+  /**
+   * Gives the first column the document role and every other column the
+   * resource role, after columns change places. A new first column clears the
+   * word count until its view reports one.
+   */
+  function setColumnOrder(list) {
+    const first = columns.value[0]?.id
+    columns.value = list.map((column, index) => {
+      const role = index === 0 ? 'document' : 'resource'
+      return column.role === role ? column : { ...column, role }
+    })
+    if (list[0]?.id !== first) wordCount.value = 0
+  }
+
+  /**
+   * Moves the column with `id` to `index` (a column dragged onto open space or
+   * between two columns), keeping its width. `index` counts positions in the
+   * list as it was before the move, so dropping a column right before or
+   * after itself changes nothing.
+   *
+   * @param {string} id
+   * @param {number} index - 0 is the front, the column count is the end
+   * @returns {boolean} Whether the column moved
+   */
+  function moveColumn(id, index) {
+    const list = [...columns.value]
+    const from = list.findIndex((column) => column.id === id)
+    if (from < 0) return false
+    const at = Math.min(Math.max(index, 0), list.length)
+    const to = at > from ? at - 1 : at
+    if (to === from) return false
+    const [column] = list.splice(from, 1)
+    list.splice(to, 0, column)
+    setColumnOrder(list)
+    focusColumn(id)
+    return true
+  }
+
+  /**
+   * Swaps two columns' places and widths (a column dragged onto another).
+   *
+   * @param {string} id - The dragged column
+   * @param {string} otherId - The column it was dropped on
+   * @returns {boolean} Whether they swapped
+   */
+  function swapColumns(id, otherId) {
+    if (id === otherId) return false
+    const list = [...columns.value]
+    const a = list.findIndex((column) => column.id === id)
+    const b = list.findIndex((column) => column.id === otherId)
+    if (a < 0 || b < 0) return false
+    const first = list[a]
+    const second = list[b]
+    list[a] = { ...second, width: first.width }
+    list[b] = { ...first, width: second.width }
+    setColumnOrder(list)
+    focusColumn(id)
+    return true
   }
 
   /** Closes the column with `id`; closing the document column clears the word count. */
@@ -262,6 +354,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     documents,
     favorites,
     columns,
+    columnWidths,
     notifications,
     wordCount,
     focusRequest,
@@ -270,6 +363,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     replaceColumn,
     insertColumn,
     closeColumn,
+    moveColumn,
+    swapColumns,
     clearWorkspace,
     focusColumn,
     setColumnWidth,

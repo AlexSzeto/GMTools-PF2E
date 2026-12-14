@@ -21,18 +21,9 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
   registry.registerPanel({
     id: 'name-helper',
     title: 'Names',
-    kind: 'floating',
+    kind: 'modal',
     icon: 'sparkles',
-    position: 'center',
-    component: NamePanel,
-  })
-  registry.registerPanel({
-    id: 'name-generator',
-    title: 'Name generator',
-    kind: 'floating',
-    icon: 'sparkles',
-    menu: true,
-    position: 'center',
+    width: '480px',
     component: NamePanel,
   })
 
@@ -72,6 +63,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
       run: ({ editor, registry: panelRegistry = registry }) =>
         panelRegistry.openPanel('name-helper', {
           kind: kind.id,
+          title: `${kind.label} names`,
           target: editor,
         }),
     })

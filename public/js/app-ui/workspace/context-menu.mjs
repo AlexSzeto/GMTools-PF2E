@@ -23,7 +23,8 @@ export function hideContextMenu() {
 function menuClass(theme) {
   return css`
     position: fixed;
-    z-index: 2000;
+    /* Above modals (10000), below select popovers (20000). */
+    z-index: 15000;
     min-width: 180px;
     list-style: none;
     padding: ${theme.spacing.small.padding};
@@ -50,11 +51,30 @@ const Item = styled('button')`
     ${() => currentTheme.value.spacing.medium.padding};
   border-radius: ${() => currentTheme.value.border.radius.small};
   &:hover,
-  &:focus {
+  &:focus,
+  &[data-active] {
     background: ${() => currentTheme.value.colors.background.hover};
     outline: none;
   }
 `
+
+/**
+ * The item index after a navigation key, wrapping at both ends. Returns null
+ * for keys that do not move.
+ *
+ * @param {string} key
+ * @param {number} index - Current index, or -1 for none
+ * @param {number} count
+ */
+export function nextMenuIndex(key, index, count) {
+  if (!count) return null
+  if (key === 'ArrowDown') return index < 0 ? 0 : (index + 1) % count
+  if (key === 'ArrowUp')
+    return index < 0 ? count - 1 : (index - 1 + count) % count
+  if (key === 'Home') return 0
+  if (key === 'End') return count - 1
+  return null
+}
 
 /** Keeps a box of `size` at `point` inside the viewport. */
 export function clampToViewport(point, size, viewport, margin = 4) {
@@ -70,13 +90,28 @@ export function clampToViewport(point, size, viewport, margin = 4) {
   }
 }
 
-/** Renders the open context menu. Mount once, in the workspace shell. */
+/** Closes the menu and runs one of its items. */
+function choose(item) {
+  hideContextMenu()
+  item.run()
+}
+
+/**
+ * Renders the open context menu. Mount once, in the workspace shell. The
+ * menu takes the keyboard while it is open: Up and Down (and Home and End)
+ * move between items, Enter runs the highlighted one and Escape closes it,
+ * wherever focus is.
+ */
 export function ContextMenuHost() {
   const menu = useStore(contextMenu)
   const ref = useRef(null)
   const [position, setPosition] = useState(null)
+  const [active, setActive] = useState(0)
+  const activeRef = useRef(0)
+  activeRef.current = active
 
   useLayoutEffect(() => {
+    setActive(0)
     if (!menu) return setPosition(null)
     const rect = ref.current?.getBoundingClientRect() ?? { width: 0, height: 0 }
     setPosition(
@@ -90,11 +125,35 @@ export function ContextMenuHost() {
 
   useEffect(() => {
     if (!menu) return
+    ref.current?.querySelectorAll('[role="menuitem"]')[active]?.focus()
+  }, [menu, active])
+
+  useEffect(() => {
+    if (!menu) return
     const onKeyDown = (event) => {
-      if (event.key !== 'Escape') return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        hideContextMenu()
+        return
+      }
+      if (event.key === 'Enter') {
+        const item = menu.items[activeRef.current]
+        if (!item) return
+        event.preventDefault()
+        event.stopPropagation()
+        choose(item)
+        return
+      }
+      const next = nextMenuIndex(
+        event.key,
+        activeRef.current,
+        menu.items.length,
+      )
+      if (next === null) return
       event.preventDefault()
       event.stopPropagation()
-      hideContextMenu()
+      setActive(next)
     }
     const onMouseDown = (event) => {
       if (!ref.current?.contains(event.target)) hideContextMenu()
@@ -118,14 +177,14 @@ export function ContextMenuHost() {
       ...${{ [KEEP_PANELS_ATTRIBUTE]: '' }}
     >
       ${menu.items.map(
-        (item) => html`
+        (item, index) => html`
           <li key=${item.id}>
             <${Item}
               role="menuitem"
-              onClick=${() => {
-                hideContextMenu()
-                item.run()
-              }}
+              tabIndex=${index === active ? 0 : -1}
+              data-active=${index === active ? '' : undefined}
+              onMouseEnter=${() => setActive(index)}
+              onClick=${() => choose(item)}
             >
               ${item.icon && html`<${Icon} name=${item.icon} size="18px" />`}
               ${item.label}

@@ -24,6 +24,11 @@ const LAYOUT = {
   panels: [
     { id: 'shortcuts', key: '', pinned: true, minimized: true, props: {} },
   ],
+  widths: {
+    'document:world.md': 600,
+    'document:npcs/iga.md': 320,
+    'document:keep.md': 410,
+  },
 }
 
 describe('gm-data router', () => {
@@ -67,6 +72,13 @@ describe('gm-data router', () => {
     expect(res.body.error).toMatch(/Invalid layout/)
     const after = await request(app).get('/api/gm-data/layout')
     expect(after.body).toEqual({ columns: [], panels: [] })
+  })
+
+  test('a width that is not a number is rejected', async () => {
+    const res = await request(app)
+      .put('/api/gm-data/layout')
+      .send({ columns: [], panels: [], widths: { 'document:a.md': 'wide' } })
+    expect(res.status).toBe(400)
   })
 
   test('unknown fields are rejected', async () => {

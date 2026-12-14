@@ -81,6 +81,7 @@ async function open(path, title) {
   app.state.documents.value = ['iga.md', 'keep.md'].map(details)
   const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
   app.state.openColumn({ kind: 'document', path }, { title })
+  fireEvent.click(await view.findByRole('button', { name: /Edit$/ }))
   await view.findByLabelText('Document type')
   return { ...app, view }
 }
@@ -92,6 +93,31 @@ function pickType(view, label) {
 }
 
 describe('document type picker', () => {
+  test('shows only while editing, in its own row under the actions', async () => {
+    const app = createWorkspace({ extensions: [documentsFor] })
+    app.state.documents.value = ['iga.md', 'keep.md'].map(details)
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openColumn(
+      { kind: 'document', path: 'keep.md' },
+      { title: 'Keep' },
+    )
+    const edit = await view.findByRole('button', { name: /Edit$/ })
+    expect(view.queryByLabelText('Document type')).toBeNull()
+    fireEvent.click(edit)
+    const row = (await view.findByLabelText('Document type')).closest(
+      '[data-document-type]',
+    )
+    const actions = document.querySelector('[data-document-actions]')
+    expect(actions.nextElementSibling).toBe(row)
+    expect(row.nextElementSibling.getAttribute('aria-label')).toBe(
+      'Document markdown',
+    )
+    fireEvent.click(view.getByRole('button', { name: /Done$/ }))
+    await waitFor(() =>
+      expect(view.queryByLabelText('Document type')).toBeNull(),
+    )
+  })
+
   test('shows the type from the front matter', async () => {
     const { view } = await open('keep.md', 'Keep')
     expect(view.getByLabelText('Document type').textContent).toMatch(/Location/)
@@ -121,15 +147,17 @@ describe('document type picker', () => {
   })
 })
 
-describe('favorite star', () => {
-  test('the star adds and removes the open document from favorites', async () => {
+describe('favorite button', () => {
+  test('the Favorite button adds and removes the open document from favorites', async () => {
     const { state, view } = await open('iga.md', 'Iga')
-    const star = view.getByRole('button', { name: /Add to favorites$/ })
-    expect(star.getAttribute('aria-pressed')).toBe('false')
-    fireEvent.click(star)
+    const favorite = view.getByRole('button', { name: /Favorite$/ })
+    expect(favorite.getAttribute('aria-pressed')).toBe('false')
+    expect(favorite.getAttribute('title')).toBe('Add to favorites')
+    fireEvent.click(favorite)
     await waitFor(() => expect(favoritePuts).toEqual([['iga.md']]))
-    const pressed = view.getByRole('button', { name: /Remove from favorites$/ })
+    const pressed = view.getByRole('button', { name: /Favorite$/ })
     expect(pressed.getAttribute('aria-pressed')).toBe('true')
+    expect(pressed.getAttribute('title')).toBe('Remove from favorites')
     within(view.getByRole('list', { name: 'Favorites' })).getByText('Iga')
     fireEvent.click(pressed)
     await waitFor(() => expect(favoritePuts).toHaveLength(2))

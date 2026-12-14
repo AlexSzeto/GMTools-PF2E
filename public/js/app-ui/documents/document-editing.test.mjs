@@ -15,6 +15,7 @@ import {
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
 import { createWorkspaceState } from '../workspace/workspace-state.mjs'
+import { contextMenu } from '../workspace/context-menu.mjs'
 
 const DOC = ['# Iga', '', 'A dwarf priest.', '', 'Lives in Uruzad.', ''].join(
   '\n',
@@ -65,6 +66,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  contextMenu.value = null
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -108,6 +110,32 @@ describe('snippet editing', () => {
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
   })
 
+  test('Ctrl+Enter accepts the change and saves it at once', async () => {
+    const { view } = await open()
+    fireEvent.dblClick(view.getByText('Lives in Uruzad.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    fireEvent.input(editor, { target: { value: 'Lives in Highhelm.' } })
+    fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true })
+    expect(view.queryByLabelText('Snippet markdown')).toBe(null)
+    view.getByText('Lives in Highhelm.')
+    // Saved without waiting for the autosave delay.
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 300 })
+    expect(puts[0].text).toBe(
+      '# Iga\n\nA dwarf priest.\n\nLives in Highhelm.\n',
+    )
+  })
+
+  test('Ctrl+Enter also accepts a new paragraph', async () => {
+    const { view } = await open()
+    fireEvent.click(view.getByRole('button', { name: 'Add a paragraph' }))
+    const editor = view.getByLabelText('New paragraph markdown')
+    fireEvent.input(editor, { target: { value: 'Owes the party a favor.' } })
+    fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
+    expect(view.queryByLabelText('New paragraph markdown')).toBe(null)
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 300 })
+    expect(puts[0].text).toContain('Owes the party a favor.')
+  })
+
   test('clearing a snippet removes it', async () => {
     const { view } = await open()
     fireEvent.dblClick(view.getByText('A dwarf priest.'))
@@ -116,6 +144,42 @@ describe('snippet editing', () => {
     fireEvent.blur(editor)
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
     expect(puts[0].text).toBe('# Iga\n\nLives in Uruzad.\n')
+  })
+})
+
+describe('paragraph right-click menu', () => {
+  const labels = () => contextMenu.value.items.map((item) => item.label)
+
+  test('Edit opens the paragraph in place', async () => {
+    const { view } = await open()
+    fireEvent.contextMenu(view.getByText('A dwarf priest.'))
+    expect(labels()).toEqual(['Edit', 'Delete'])
+    act(() => contextMenu.value.items[0].run())
+    const editor = await view.findByLabelText('Snippet markdown')
+    expect(editor.value).toBe('A dwarf priest.')
+  })
+
+  test('Delete removes the paragraph and saves', async () => {
+    const { view } = await open()
+    fireEvent.contextMenu(view.getByText('A dwarf priest.'))
+    act(() => contextMenu.value.items[1].run())
+    await waitFor(() => expect(view.queryByText('A dwarf priest.')).toBe(null))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe('# Iga\n\nLives in Uruzad.\n')
+  })
+
+  test('a document link inside a paragraph keeps its own menu', async () => {
+    files['iga.md'] = '# Iga\n\nSee [Keep](keep.md).\n'
+    files['keep.md'] = '# Keep\n'
+    const app = createWorkspace({ extensions: [documentsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.documents.value = [
+      { path: 'iga.md', label: 'Iga' },
+      { path: 'keep.md', label: 'Keep' },
+    ]
+    app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    fireEvent.contextMenu(await view.findByText('Keep'))
+    expect(labels()).not.toContain('Delete')
   })
 })
 

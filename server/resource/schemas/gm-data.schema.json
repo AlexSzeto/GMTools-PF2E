@@ -79,6 +79,14 @@
               }
             }
           }
+        },
+        "widths": {
+          "type": "object",
+          "description": "The last width of each column ever opened, by column id (`<kind>:<path>`), so it reopens at that size",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
         }
       }
     },
