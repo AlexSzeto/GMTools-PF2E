@@ -6,7 +6,11 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { getColumnView } from './column-views.mjs'
-import { useDocumentDrop } from './document-drag.mjs'
+import {
+  endColumnDrag,
+  startColumnDrag,
+  useDocumentDrop,
+} from './document-drag.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
@@ -46,6 +50,7 @@ function frameClass(theme, flashing, dropping) {
 
 const Header = styled('header')`
   display: flex;
+  cursor: grab;
   align-items: center;
   gap: ${() => currentTheme.value.spacing.small.gap};
   padding: ${() => currentTheme.value.spacing.small.padding}
@@ -82,7 +87,7 @@ const Divider = styled('div')`
 `
 
 // Open space to the right of the last column: dropping a document there opens
-// it in a new column at the end.
+// it in a new column at the end, and dropping a column moves it to the end.
 const OpenSpace = styled('div')`
   flex: 1 0 120px;
   align-self: stretch;
@@ -103,12 +108,15 @@ const Empty = styled('div')`
 function Column({ column, state, registry, links }) {
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
-  const drop = useDocumentDrop((doc) =>
-    state.replaceColumn(
-      column.id,
-      { kind: 'document', path: doc.path },
-      { title: doc.label },
-    ),
+  const drop = useDocumentDrop(
+    (doc) =>
+      state.replaceColumn(
+        column.id,
+        { kind: 'document', path: doc.path },
+        { title: doc.label },
+      ),
+    (id) => state.swapColumns(id, column.id),
+    { self: column.id },
   )
   const request = useStore(state.focusRequest)
 
@@ -131,7 +139,13 @@ function Column({ column, state, registry, links }) {
       ...${drop.props}
       style=${{ width: `${column.width}px` }}
     >
-      <${Header}>
+      <${Header}
+        draggable="true"
+        title="Drag onto another column to swap, or between columns to move"
+        data-column-handle=${column.id}
+        onDragStart=${(event) => startColumnDrag(event, column)}
+        onDragEnd=${endColumnDrag}
+      >
         <${Title} title=${column.target.path}>${column.title}<//>
         <${Button}
           size="small"
@@ -152,13 +166,18 @@ function Column({ column, state, registry, links }) {
   `
 }
 
-/** Drag handle that resizes the column to its left; a document dropped on it opens in a new column at `index`. */
+/**
+ * Drag handle that resizes the column to its left. A document dropped on it
+ * opens in a new column at `index`; a column dropped on it moves there.
+ */
 function ColumnDivider({ column, state, index }) {
-  const drop = useDocumentDrop((doc) =>
-    state.insertColumn(
-      { kind: 'document', path: doc.path },
-      { title: doc.label, index },
-    ),
+  const drop = useDocumentDrop(
+    (doc) =>
+      state.insertColumn(
+        { kind: 'document', path: doc.path },
+        { title: doc.label, index },
+      ),
+    (id) => state.moveColumn(id, index),
   )
   function start(event) {
     event.preventDefault()
@@ -195,11 +214,13 @@ export function Columns({
   links = linkActions,
 }) {
   const columns = useStore(state.columns)
-  const openSpace = useDocumentDrop((doc) =>
-    state.insertColumn(
-      { kind: 'document', path: doc.path },
-      { title: doc.label },
-    ),
+  const openSpace = useDocumentDrop(
+    (doc) =>
+      state.insertColumn(
+        { kind: 'document', path: doc.path },
+        { title: doc.label },
+      ),
+    (id) => state.moveColumn(id, state.columns.value.length),
   )
   if (columns.length === 0) {
     return html`

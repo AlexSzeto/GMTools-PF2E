@@ -167,6 +167,66 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     return column
   }
 
+  /**
+   * Gives the first column the document role and every other column the
+   * resource role, after columns change places. A new first column clears the
+   * word count until its view reports one.
+   */
+  function setColumnOrder(list) {
+    const first = columns.value[0]?.id
+    columns.value = list.map((column, index) => {
+      const role = index === 0 ? 'document' : 'resource'
+      return column.role === role ? column : { ...column, role }
+    })
+    if (list[0]?.id !== first) wordCount.value = 0
+  }
+
+  /**
+   * Moves the column with `id` to `index` (a column dragged onto open space or
+   * between two columns), keeping its width. `index` counts positions in the
+   * list as it was before the move, so dropping a column right before or
+   * after itself changes nothing.
+   *
+   * @param {string} id
+   * @param {number} index - 0 is the front, the column count is the end
+   * @returns {boolean} Whether the column moved
+   */
+  function moveColumn(id, index) {
+    const list = [...columns.value]
+    const from = list.findIndex((column) => column.id === id)
+    if (from < 0) return false
+    const at = Math.min(Math.max(index, 0), list.length)
+    const to = at > from ? at - 1 : at
+    if (to === from) return false
+    const [column] = list.splice(from, 1)
+    list.splice(to, 0, column)
+    setColumnOrder(list)
+    focusColumn(id)
+    return true
+  }
+
+  /**
+   * Swaps two columns' places and widths (a column dragged onto another).
+   *
+   * @param {string} id - The dragged column
+   * @param {string} otherId - The column it was dropped on
+   * @returns {boolean} Whether they swapped
+   */
+  function swapColumns(id, otherId) {
+    if (id === otherId) return false
+    const list = [...columns.value]
+    const a = list.findIndex((column) => column.id === id)
+    const b = list.findIndex((column) => column.id === otherId)
+    if (a < 0 || b < 0) return false
+    const first = list[a]
+    const second = list[b]
+    list[a] = { ...second, width: first.width }
+    list[b] = { ...first, width: second.width }
+    setColumnOrder(list)
+    focusColumn(id)
+    return true
+  }
+
   /** Closes the column with `id`; closing the document column clears the word count. */
   function closeColumn(id) {
     const closing = columns.value.find((column) => column.id === id)
@@ -270,6 +330,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     replaceColumn,
     insertColumn,
     closeColumn,
+    moveColumn,
+    swapColumns,
     clearWorkspace,
     focusColumn,
     setColumnWidth,
