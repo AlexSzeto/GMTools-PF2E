@@ -8,7 +8,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption } from '../../custom-ui/themed-base.mjs'
+import { Caption, H2 } from '../../custom-ui/themed-base.mjs'
 import { sendToClipboard } from '../../custom-ui/util.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -87,12 +87,23 @@ function resultsClass(theme) {
     max-height: 50vh;
     overflow-y: auto;
     & > li {
+      position: relative;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       gap: ${theme.spacing.small.gap};
       align-items: start;
       border-radius: ${theme.border.radius.small};
       background: ${theme.colors.background.secondary};
+    }
+    /* With an editor, the whole entry, Copy description included, is the
+       insert target: the button's ::after covers the row, and the copy
+       button sits above it. */
+    & > li.insertable {
+      cursor: pointer;
+    }
+    & > li.insertable:hover,
+    & > li.insertable:has(.entry:focus-visible) {
+      background: ${theme.colors.background.hover};
     }
     & .entry {
       display: flex;
@@ -108,11 +119,13 @@ function resultsClass(theme) {
     }
     & button.entry {
       cursor: pointer;
-    }
-    & button.entry:hover,
-    & button.entry:focus-visible {
-      background: ${theme.colors.background.hover};
       outline: none;
+    }
+    & button.entry::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: ${theme.border.radius.small};
     }
     & .heading {
       display: flex;
@@ -125,35 +138,33 @@ function resultsClass(theme) {
     & .meaning {
       font-style: italic;
       color: ${theme.colors.text.secondary};
+      font-size: ${theme.typography.fontSize.small};
     }
     & .description {
       color: ${theme.colors.text.secondary};
       font-size: ${theme.typography.fontSize.small};
     }
     & .copy {
+      position: relative;
+      z-index: 1;
       padding: ${theme.spacing.small.padding} ${theme.spacing.small.padding} 0 0;
     }
   `
 }
 
-function resultsTitleClass(theme) {
-  return css`
-    margin: 0;
-    font-size: ${theme.typography.fontSize.medium};
-    color: ${theme.colors.text.primary};
-  `
-}
-
 /**
- * @param {{ kind?: string, target?: string, state?: object, close: () => void }} props
+ * @param {{ kind?: string, target?: string, prompt?: string, state?: object, close: () => void }} props
+ *   `prompt` fills the description, for example with the text selected in
+ *   the editor when the helper opened.
  */
 export function NameHelperPanel({
   kind = 'person',
   target,
+  prompt: initialPrompt = '',
   state = workspace,
   close,
 }) {
-  const [prompt, setPrompt] = useState('')
+  const [prompt, setPrompt] = useState(initialPrompt)
   const [names, setNames] = useState([])
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -162,10 +173,14 @@ export function NameHelperPanel({
 
   // Start typing the description at once.
   useEffect(() => {
-    const timer = setTimeout(
-      () => form.current?.querySelector('textarea')?.focus(),
-      0,
-    )
+    const timer = setTimeout(() => {
+      const textarea = form.current?.querySelector('textarea')
+      if (!textarea) return
+      textarea.focus()
+      // A description filled from the editor's selection: type on after it.
+      const end = textarea.value.length
+      textarea.setSelectionRange?.(end, end)
+    }, 0)
     return () => clearTimeout(timer)
   }, [])
 
@@ -244,9 +259,9 @@ export function NameHelperPanel({
       ${error && html`<${Caption} role="alert">${error}<//>`}
       ${
         names.length > 0 &&
-        html`<h3 class=${resultsTitleClass(theme)} id="name-helper-results">
+        html`<${H2} id="name-helper-results" style=${{ margin: 0 }}>
             Generate Results
-          </h3>
+          <//>
           <ul
             class=${resultsClass(theme)}
             aria-labelledby="name-helper-results"
@@ -260,7 +275,10 @@ export function NameHelperPanel({
                   n.description &&
                   html`<span class="description">${n.description}</span>`
                 }`
-              return html`<li key=${n.name}>
+              return html`<li
+                key=${n.name}
+                class=${canInsert ? 'insertable' : undefined}
+              >
                 ${
                   canInsert
                     ? html`<button

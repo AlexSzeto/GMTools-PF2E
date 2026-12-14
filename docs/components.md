@@ -262,16 +262,17 @@ Multi-line text input with auto-adjusting height.
 
 ### Checkbox (`io/checkbox.mjs`)
 
-Styled checkbox with label support.
+Styled checkbox with label support. Clicking the label ticks or clears the box, the same as clicking the box; a button or field inside the label keeps its own click. A labeled box sits 12px from its label.
 
-| Prop         | Type     | Default         | Description                                                                                                                                                                                              |
-| ------------ | -------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checked`    | boolean  | `false`         | Checked state                                                                                                                                                                                            |
-| `onChange`   | function | —               | Change handler                                                                                                                                                                                           |
-| `label`      | string   | —               | Label text                                                                                                                                                                                               |
-| `size`       | string   | `'medium'`      | [Size step](../public/js/custom-ui/COMPOSITION.md#secondary-controls): box, check glyph, and label text                                                                                                  |
-| `widthScale` | string   | label-dependent | [Width scale](../public/js/custom-ui/COMPOSITION.md#width-scale): `compact`, `normal`, `wide`, `full`, `auto`. Default `full` when labeled, `auto` (min-content) when not; labeled `auto` fits the label |
-| `validation` | object   | —               | Validation result `{ status, message }`; see [Field validation](#field-validation--the-validation-prop)                                                                                                  |
+| Prop           | Type     | Default         | Description                                                                                                                                                                                                            |
+| -------------- | -------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checked`      | boolean  | `false`         | Checked state                                                                                                                                                                                                          |
+| `onChange`     | function | —               | Change handler                                                                                                                                                                                                         |
+| `label`        | string   | —               | Label text, or markup with `labelVariant="text"`                                                                                                                                                                       |
+| `labelVariant` | string   | `'control'`     | `control` styles the label like other control labels; `text` inherits the surrounding font, weight and colour, keeps the text selectable and lines the box up with the first line, for a checklist inside running text |
+| `size`         | string   | `'medium'`      | [Size step](../public/js/custom-ui/COMPOSITION.md#secondary-controls): box, check glyph, and label text                                                                                                                |
+| `widthScale`   | string   | label-dependent | [Width scale](../public/js/custom-ui/COMPOSITION.md#width-scale): `compact`, `normal`, `wide`, `full`, `auto`. Default `full` when labeled, `auto` (min-content) when not; labeled `auto` fits the label               |
+| `validation`   | object   | —               | Validation result `{ status, message }`; see [Field validation](#field-validation--the-validation-prop)                                                                                                                |
 
 ### Toggle Switch (`io/toggle-switch.mjs`)
 

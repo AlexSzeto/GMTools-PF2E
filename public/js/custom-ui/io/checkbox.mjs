@@ -28,8 +28,8 @@ ValidationColumn.className = 'checkbox-validation-column'
 const Container = styled('label')`
   display: flex;
   flex-direction: row;
-  align-items: center;
-  user-select: none;
+  align-items: ${(props) => props.alignItems};
+  user-select: ${(props) => props.userSelect};
   cursor: ${(props) => props.cursor};
   opacity: ${(props) => props.opacity};
   gap: ${(props) => props.gap};
@@ -52,6 +52,7 @@ const CheckboxVisual = styled('div')`
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  margin-top: ${(props) => props.marginTop};
   border: ${(props) => props.border};
   border-radius: ${(props) => props.borderRadius};
   background-color: ${(props) => props.backgroundColor};
@@ -76,8 +77,20 @@ const LabelText = styled('span')`
   font-size: ${(props) => props.fontSize};
   font-weight: ${(props) => props.fontWeight};
   color: ${(props) => props.color};
+  min-width: 0;
 `
 LabelText.className = 'label-text'
+
+// A button or field inside the label (a link in a checklist item, say) keeps
+// its own click: browsers skip a label's activation for these only partly, so
+// the click is kept from reaching the checkbox. Links are left to the browser,
+// because cancelling their click would stop them from opening.
+const LABEL_CONTROLS = 'button, [role="button"], input, select, textarea'
+
+function keepControlClicks(event) {
+  const control = event.target?.closest?.(LABEL_CONTROLS)
+  if (control && event.currentTarget.contains(control)) event.preventDefault()
+}
 
 /**
  * Checkbox - Themed checkbox with label and custom visual styling
@@ -92,6 +105,10 @@ LabelText.className = 'label-text'
  * @param {boolean} [props.disabled=false] - Disabled state
  * @param {boolean} [props.interactive=true] - When false, renders as a visual indicator only
  * @param {'left'|'right'} [props.labelPosition='right'] - Position of label relative to checkbox
+ * @param {'control'|'text'} [props.labelVariant='control'] - `control` styles the label like other
+ *   control labels; `text` lets it inherit the surrounding font, weight and colour, keeps it
+ *   selectable and lines the box up with its first line, for a checkbox inside running text
+ *   (a checklist in a document). Either way, clicking the label ticks or clears the box.
  * @param {string} [props.id] - ID for the input element
  * @param {Object} [props.validation] - Validation result `{ status, message }`; when present the
  *   row is wrapped in a column so the message can sit beneath it. Pair with
@@ -103,6 +120,10 @@ LabelText.className = 'label-text'
  * @example
  * // Basic checkbox with label
  * <Checkbox label="Accept terms" checked={true} onChange={handleChange} />
+ *
+ * @example
+ * // A checklist item in running text: the label is the item's content
+ * <Checkbox label=${content} labelVariant="text" widthScale="auto" checked={done} onChange={toggle} />
  *
  * @example
  * // Checkbox with label on left
@@ -148,6 +169,7 @@ export class Checkbox extends Component {
       disabled = false,
       interactive = true,
       labelPosition = 'right',
+      labelVariant = 'control',
       id,
       validation,
       widthScale,
@@ -192,9 +214,11 @@ export class Checkbox extends Component {
         ? { width: hasLabel ? 'fit-content' : 'min-content', flex: '0 0 auto' }
         : getWidthScaleStyle('checkbox', scale, { theme })
 
+    const textLabel = labelVariant === 'text'
     const checkboxVisual = html`
       <${CheckboxVisual}
         boxSize=${step.checkboxBox}
+        marginTop=${textLabel && hasLabel ? theme.spacing.tiny.gap : '0'}
         border=${`2px ${theme.border.style} ${checked ? theme.colors.primary.background : theme.colors.border.secondary}`}
         borderRadius=${theme.border.radius.small}
         backgroundColor=${checked ? theme.colors.primary.background : 'transparent'}
@@ -210,9 +234,10 @@ export class Checkbox extends Component {
     const labelElement = hasLabel
       ? html`
       <${LabelText}
-        fontSize=${step.labelFontSize}
-        fontWeight=${theme.typography.fontWeight.medium}
-        color=${theme.colors.text.secondary}
+        onClick=${keepControlClicks}
+        fontSize=${textLabel ? 'inherit' : step.labelFontSize}
+        fontWeight=${textLabel ? 'inherit' : theme.typography.fontWeight.medium}
+        color=${textLabel ? 'inherit' : theme.colors.text.secondary}
       >${label}</${LabelText}>
     `
       : null
@@ -221,7 +246,9 @@ export class Checkbox extends Component {
       <${Container}
         cursor=${disabled ? 'default' : interactive ? 'pointer' : 'inherit'}
         opacity=${disabled ? '0.6' : '1'}
-        gap=${hasLabel ? '8px' : '0'}
+        gap=${hasLabel ? '12px' : '0'}
+        alignItems=${textLabel ? 'flex-start' : 'center'}
+        userSelect=${textLabel ? 'text' : 'none'}
         minWidth=${hasLabel ? '0' : 'auto'}
         justifyContent=${hasLabel ? 'flex-start' : 'center'}
         width=${width}

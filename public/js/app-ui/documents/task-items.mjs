@@ -144,17 +144,9 @@ export function setTask(text, box, checked) {
 const TaskItem = styled('li')`
   margin: 0;
   list-style: none;
-  display: flex;
-  align-items: flex-start;
-  gap: ${() => currentTheme.value.spacing.small.gap};
   white-space: pre-wrap;
   overflow-wrap: break-word;
   word-wrap: break-word;
-
-  & > .task-box {
-    margin-top: ${() => currentTheme.value.spacing.tiny.gap};
-    flex-shrink: 0;
-  }
 `
 
 /**
@@ -186,21 +178,34 @@ function taskRenderers(base, text, items, onToggle) {
     list_item: (token) => {
       if (!token.task) return fallback(token)
       const item = items[drawn++ % items.length]
-      const { children, text: plain, key } = token
-      const content = children && children.length ? children : (plain ?? '')
+      const { children, text: plain, key, tokens = [] } = token
+      // A nested list stays out of the label, so its own boxes keep their
+      // clicks; the rest of the item is the label.
+      const parts = Array.isArray(children) ? children : []
+      const own = parts.filter((_, index) => tokens[index]?.type !== 'list')
+      const nested = parts.filter((_, index) => tokens[index]?.type === 'list')
+      const content = parts.length ? own : (plain ?? '')
       const live = Boolean(onToggle) && item.box != null
-      return html`<${TaskItem} key=${key} data-task-item>
-        <span class="task-box" onDblClick=${(event) => event.stopPropagation()}>
-          <${Checkbox}
-            size="small"
-            checked=${token.checked === true}
-            interactive=${live}
-            aria-label=${live ? 'Tick or clear this item' : 'Checked item'}
-            onChange=${(event) =>
-              onToggle(setTask(text, item.box, event.target.checked))}
-          />
-        </span>
-        <span>${content}</span>
+      // The item's text is the checkbox's label, so clicking it ticks the
+      // box too; a link in it keeps its own click. A double-click toggles
+      // twice and does not open the paragraph editor; Edit is on the
+      // right-click menu.
+      return html`<${TaskItem}
+        key=${key}
+        data-task-item
+        onDblClick=${(event) => event.stopPropagation()}
+      >
+        <${Checkbox}
+          size="small"
+          label=${content}
+          labelVariant="text"
+          widthScale="auto"
+          checked=${token.checked === true}
+          interactive=${live}
+          onChange=${(event) =>
+            onToggle(setTask(text, item.box, event.target.checked))}
+        />
+        ${nested}
       <//>`
     },
   }

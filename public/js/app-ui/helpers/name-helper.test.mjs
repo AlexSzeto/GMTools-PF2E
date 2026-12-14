@@ -165,6 +165,58 @@ describe('name helper', () => {
     ])
   })
 
+  test('text selected in the editor becomes the description', async () => {
+    const { state, view } = setup()
+    state.openColumn({ kind: 'document', path: 's.md' }, { title: 'Session' })
+    fireEvent.dblClick(await view.findByText('The party met at the forge.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    editor.setSelectionRange(4, 9) // "party"
+    fireEvent.contextMenu(editor)
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Faction name…$/ }),
+    )
+    const prompt = await view.findByLabelText('Description')
+    expect(prompt.value).toBe('party')
+    await waitFor(() => expect(document.activeElement).toBe(prompt))
+    expect(prompt.selectionStart).toBe(5)
+  })
+
+  test('with nothing selected the description starts empty', async () => {
+    const { state, view } = setup()
+    state.openColumn({ kind: 'document', path: 's.md' }, { title: 'Session' })
+    fireEvent.dblClick(await view.findByText('The party met at the forge.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    editor.setSelectionRange(4, 4)
+    fireEvent.contextMenu(editor)
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Faction name…$/ }),
+    )
+    expect((await view.findByLabelText('Description')).value).toBe('')
+  })
+
+  test('each result is one insert target that also covers Copy description', async () => {
+    const { state, view } = setup()
+    state.openColumn({ kind: 'document', path: 's.md' }, { title: 'Session' })
+    fireEvent.dblClick(await view.findByText('The party met at the forge.'))
+    fireEvent.contextMenu(view.getByLabelText('Snippet markdown'))
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Person name…$/ }),
+    )
+    fireEvent.input(await view.findByLabelText('Description'), {
+      target: { value: 'smith' },
+    })
+    fireEvent.click(view.getByText('Generate').closest('button'))
+    await view.findByText('Old Ruk')
+    const title = view.getByRole('heading', { name: 'Generate Results' })
+    expect(title.tagName).toBe('H2')
+    const insert = view.getByLabelText('Insert Old Ruk')
+    const row = insert.closest('li')
+    expect(row.classList.contains('insertable')).toBe(true)
+    expect(
+      row.contains(view.getByLabelText('Copy the description of Old Ruk')),
+    ).toBe(true)
+  })
+
   test('the top menu has no Name generator', async () => {
     const { state } = setup()
     expect(state.menuEntries.value.map((entry) => entry.label)).not.toContain(

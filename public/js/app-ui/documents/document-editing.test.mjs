@@ -234,6 +234,14 @@ describe('checkboxes', () => {
     expect(view.queryByLabelText('Snippet markdown')).toBe(null)
   })
 
+  test("clicking an item's text ticks its box too", async () => {
+    files['iga.md'] = TASKS
+    const { view } = await open()
+    fireEvent.click(await view.findByText('Find the mask maker'))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(TASKS.replace('- [ ] Find', '- [x] Find'))
+  })
+
   test('lines that start with a loosely written box are checkboxes too', async () => {
     const LOOSE = [
       '# Iga',

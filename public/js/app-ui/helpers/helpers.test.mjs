@@ -267,11 +267,33 @@ describe('editor clipboard items', () => {
     )
   })
 
-  test('Paste explains when the browser will not share the clipboard', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
+  test('Paste explains when the page is not secure, with the Mac shortcut on a Mac', async () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      platform: 'MacIntel',
+      clipboard: undefined,
+    })
     const { view, editor } = await editSnippet()
     fireEvent.click(await menuItem(view, editor, 'Paste'))
-    await view.findByText(/Use Ctrl\+V\.$/)
+    await view.findByText(/secure connection.*Use ⌘V to paste\.$/)
+    expect(view.getByLabelText('Snippet markdown').value).toBe(
+      'A dwarf priest.',
+    )
+  })
+
+  test('Paste explains when the browser refuses to read the clipboard', async () => {
+    const clipboard = stubClipboard()
+    clipboard.readText = vi.fn(async () => {
+      throw new Error('NotAllowedError')
+    })
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      platform: 'Win32',
+      clipboard,
+    })
+    const { view, editor } = await editSnippet()
+    fireEvent.click(await menuItem(view, editor, 'Paste'))
+    await view.findByText(/did not allow.*Use Ctrl\+V to paste\.$/)
     expect(view.getByLabelText('Snippet markdown').value).toBe(
       'A dwarf priest.',
     )

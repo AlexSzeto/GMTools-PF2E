@@ -33,6 +33,7 @@ A player-facing screen at `/player` shows what the GM sends it: a background ima
 - [x] `player-display-cleanup.md` — Player Display Column Cleanup
 - [x] `name-timeout.md` — Name Generation Within the Time Limit
 - [x] `name-results-clipboard-checkboxes.md` — Name Results, Editor Clipboard, Title Scroll and Checkboxes
+- [x] `review-round-3-names-and-checkboxes.md` — Name Results Polish, Selection as Description, Checkbox Labels
 
 ## Notes
 

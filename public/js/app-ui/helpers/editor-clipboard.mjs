@@ -8,6 +8,15 @@ import {
   releaseEditor,
 } from './editor-targets.mjs'
 
+/** The shortcut for a key, as this computer writes it: ⌘V on a Mac. */
+function shortcut(key) {
+  const platform =
+    globalThis.navigator?.userAgentData?.platform ??
+    globalThis.navigator?.platform ??
+    ''
+  return /mac|iphone|ipad/i.test(platform) ? `⌘${key}` : `Ctrl+${key}`
+}
+
 function textareaOf(editor) {
   return document.querySelector(`[data-editor="${editor}"]`)
 }
@@ -52,9 +61,12 @@ export async function editorClipboard(
           )
         : await sendToClipboard(text)
       if (!copied) {
-        state?.notify('The browser did not allow copying. Use Ctrl+C.', {
-          level: 'error',
-        })
+        state?.notify(
+          `The browser did not allow copying. Use ${shortcut('C')}.`,
+          {
+            level: 'error',
+          },
+        )
         return false
       }
       if (action === 'cut') {
@@ -64,15 +76,25 @@ export async function editorClipboard(
       return true
     }
     if (action === 'paste') {
+      // Browsers only offer clipboard reading on a secure page (https or
+      // localhost), so a server reached by its LAN address over http gets
+      // no Paste: say so, and point to the keyboard.
+      if (!clipboard?.readText) {
+        state?.notify(
+          `Paste from this menu needs a secure connection (https or localhost). Use ${shortcut('V')} to paste.`,
+          { level: 'error' },
+        )
+        return false
+      }
       let pasted = null
       try {
-        pasted = clipboard?.readText ? await clipboard.readText() : null
+        pasted = await clipboard.readText()
       } catch {
         pasted = null
       }
       if (pasted === null) {
         state?.notify(
-          'The browser does not let pages read the clipboard here. Use Ctrl+V.',
+          `The browser did not allow reading the clipboard. Use ${shortcut('V')} to paste.`,
           { level: 'error' },
         )
         return false

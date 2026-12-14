@@ -88,6 +88,15 @@ export function insertIntoEditor(id, text) {
   return true
 }
 
+/** The text selected in the editor, or '' when nothing is or it is gone. */
+export function editorSelection(id) {
+  const textarea = targets.get(id)?.textarea()
+  if (!textarea) return ''
+  const start = textarea.selectionStart ?? 0
+  const end = textarea.selectionEnd ?? start
+  return textarea.value.slice(start, end)
+}
+
 /** The editor's current text, or null when it is gone. */
 export function editorText(id) {
   return targets.get(id)?.textarea()?.value ?? null

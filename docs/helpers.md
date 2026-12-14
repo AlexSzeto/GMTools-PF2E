@@ -7,7 +7,7 @@ Writing helpers act at the cursor of a markdown editor: a snippet being edited o
 - **Ctrl+Space** in an editor opens the helper list below the cursor's line (`caretPoint(textarea)`).
 - **Right-click** in an editor opens the same list at the pointer. Outside an editor, a right-click keeps its usual meaning (link actions).
 
-Under the helpers, after a divider, come the usual clipboard actions, in this order (`editor-clipboard.mjs`): **Cut**, **Copy**, **Paste** and **Select all**. They act on the editor's selection; Paste replaces it. The text is markdown, so there is no "paste and match style". A browser that won't let the page use the clipboard (Paste on a page served over plain http, for example) shows a notification that points to Ctrl+C or Ctrl+V. With no helpers registered, the menu holds only these four.
+Under the helpers, after a divider, come the usual clipboard actions, in this order (`editor-clipboard.mjs`): **Cut**, **Copy**, **Paste** and **Select all**. They act on the editor's selection; Paste replaces it. The text is markdown, so there is no "paste and match style". Browsers only let a page read the clipboard over a secure connection (https or `localhost`), so Paste from the menu does nothing on a server reached by its LAN address over http, such as `http://192.168.0.201:3290`; it shows a notification that points to the keyboard shortcut instead (⌘V on a Mac, Ctrl+V elsewhere). Cut and Copy work either way. With no helpers registered, the menu holds only these four.
 
 The list is the workspace context menu: Up and Down move between items (wrapping at the ends, with Home and End for the first and last), Enter runs the highlighted one, and Escape or a click elsewhere closes it. The menu takes these keys wherever focus is, so they work even if the editor kept focus.
 
@@ -34,9 +34,9 @@ A snippet editor normally finishes when it loses focus. While the helper list or
 
 One helper per kind of name: **Person name…**, **Place name…**, **Tavern name…**, **Faction name…** and **Item name…**. Each opens the name generator (`name-helper-panel.mjs`) as a modal titled for its kind, such as **Tavern names**, for the editor it came from. The menu already picked the kind, so the modal has no kind choice:
 
-1. Describe the names in the **Description** text area, which has the focus when the modal opens, for example "gruff half-orc smith".
+1. Describe the names in the **Description** text area, which has the focus when the modal opens, for example "gruff half-orc smith". Text selected in the editor when the helper opens fills the description.
 2. **Generate** (below the text area, at the right, or Ctrl+Enter in it) asks `POST /api/helpers/names` (see [server.md](server.md)), which adds the campaign's name and description to the prompt.
-3. The results appear under the title **Generate Results**. Each shows the name with its meaning on the line below, a little space, then a short description. The whole entry is the insert button: clicking it (it highlights on hover like a document paragraph) puts the name at the editor's cursor and closes the modal. **Copy description** puts the description on the clipboard.
+3. The results appear under the title **Generate Results**. Each shows the name with its meaning on the line below, a little space, then a short description. The meaning is in italics at the description's size, and the title matches the modal's title. The whole entry, **Copy description** included, is the insert target: clicking it (it highlights on hover like a document paragraph) puts the name at the editor's cursor, replacing any selected text, and closes the modal. **Copy description** still copies the description.
 
 The generator is not in the top menu. Opened with no editor (`panels.openPanel('name-helper', { kind })`), the entries are not buttons and only **Copy description** acts. Server errors, such as Ollama not running, show in the modal.
 
