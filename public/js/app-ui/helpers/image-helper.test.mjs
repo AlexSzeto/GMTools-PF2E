@@ -64,6 +64,32 @@ describe('image markdown', () => {
     expect(imageMarkdown(IMAGES[2])).toBe('![Portrait Iga](portrait-iga.jpg)')
   })
 
+  test('library labels are the text, and a link drops the !', () => {
+    const zekie = { path: 'npc-zekie.png', name: 'npc-zekie', label: 'Zekie' }
+    expect(imageMarkdown(zekie)).toBe('![Zekie](npc-zekie.png)')
+    expect(imageMarkdown(zekie, { asLink: true })).toBe(
+      '[Zekie](npc-zekie.png)',
+    )
+  })
+
+  test('filter matches tags and narrows by subtype', () => {
+    const library = [
+      { ...IMAGES[1], label: 'Auric', subtype: 'portrait', tags: ['ally'] },
+      { ...IMAGES[2], label: 'Iga', subtype: 'portrait', tags: ['otari'] },
+      { ...IMAGES[0], label: 'Keep', subtype: 'map', tags: ['otari'] },
+    ]
+    expect(filterImages(library, 'otari').map((i) => i.label)).toEqual([
+      'Iga',
+      'Keep',
+    ])
+    expect(
+      filterImages(library, 'otari', 'portrait').map((i) => i.label),
+    ).toEqual(['Iga'])
+    expect(filterImages(library, '', 'map').map((i) => i.label)).toEqual([
+      'Keep',
+    ])
+  })
+
   test('filter matches the path or the title', () => {
     expect(filterImages(IMAGES, 'PORTRAIT').map((i) => i.name)).toEqual([
       'portrait-auric',
@@ -110,6 +136,48 @@ describe('insert image helper', () => {
     const img = await view.findByAltText('Portrait Iga')
     expect(img.getAttribute('src')).toBe('/campaign-media/portrait-iga.jpg')
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+  })
+
+  test('inserts a link to a library image when the toggle is on', async () => {
+    const library = [
+      { ...IMAGES[0], label: 'Keep', subtype: 'map', tags: [] },
+      { ...IMAGES[2], label: 'Iga', subtype: 'portrait', tags: ['otari'] },
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init = {}) => {
+        const u = new URL(url, 'http://localhost')
+        if (u.pathname === '/api/campaign/images') return Response.json(library)
+        if (init.method === 'PUT') return Response.json({})
+        return new Response(files[u.searchParams.get('path')], { status: 200 })
+      }),
+    )
+    const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    fireEvent.click(await view.findByText('Edit'))
+    const editor = view.getByLabelText('Document markdown')
+    editor.setSelectionRange(7, 7)
+    fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Insert image…$/ }),
+    )
+    await view.findByText('Keep')
+    const chips = document.querySelector('[aria-label="Show subtype"]')
+    const portrait = [...chips.querySelectorAll('button')].find((b) =>
+      b.textContent.includes('Portrait'),
+    )
+    fireEvent.click(portrait)
+    await waitFor(() => expect(view.queryByText('Keep')).toBe(null))
+    fireEvent.click(document.getElementById('image-helper-as-link'))
+    const iga = [...document.querySelectorAll('[aria-label="Images"] button')]
+    expect(iga.map((b) => b.textContent.trim())).toEqual(['Iga'])
+    fireEvent.click(iga[0])
+    await waitFor(() =>
+      expect(view.getByLabelText('Document markdown').value).toBe(
+        '# Iga\n\n[Iga](portrait-iga.jpg)A dwarf priest.\n',
+      ),
+    )
   })
 
   test('says so when the campaign has no images', async () => {

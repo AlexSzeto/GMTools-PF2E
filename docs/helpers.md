@@ -40,7 +40,7 @@ The **Name generator** in the top menu is the same panel with no editor, so it o
 
 ## Insert image
 
-**Insert image…** opens a floating panel with every image in the campaign's `images/` folder (`GET /api/campaign/images`), as thumbnails with a filter box. Choosing one inserts `![Title](path)` at the cursor, where the title comes from the file name (`portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`.
+**Insert image…** opens a floating panel with the campaign's image library (`GET /api/campaign/images`) as thumbnails, with a filter box that matches labels, paths and tags, and subtype chips (see [images.md](images.md)). Choosing one inserts `![Label](path)` at the cursor, where the label is the image's library label (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. With **Insert as a link** on, it inserts `[Label](path)` instead: an image link that opens the image full-sized.
 
 ## Link to document
 

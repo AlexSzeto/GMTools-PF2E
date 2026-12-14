@@ -102,7 +102,7 @@ function panelClass(theme) {
 }
 
 /** "All" plus a chip per subtype; `value` '' is All, or none in a form. */
-function SubtypeChips({ value, onChange, allLabel, label }) {
+export function SubtypeChips({ value, onChange, allLabel, label }) {
   return html`<${HorizontalLayout}
     gap="small"
     role="group"
@@ -375,25 +375,25 @@ export function ImagesPanel({ path, links = linkActions }) {
               />
             </label>
             ${
-            upload.file &&
-            html`
-              <${DetailFields}
-                idPrefix="images-upload"
-                draft=${upload.draft}
-                setDraft=${(next) => setUpload({ ...upload, draft: next })}
-              />
-              <${HorizontalLayout} gap="small">
-                <${Button}
-                  size="small"
-                  color="primary"
-                  icon="image-add"
-                  loading=${upload.sending}
-                  onClick=${send}
-                  >Upload ${upload.file.name}<//
-                >
-              <//>
-            `
-          }
+              upload.file &&
+              html`
+                <${DetailFields}
+                  idPrefix="images-upload"
+                  draft=${upload.draft}
+                  setDraft=${(next) => setUpload({ ...upload, draft: next })}
+                />
+                <${HorizontalLayout} gap="small">
+                  <${Button}
+                    size="small"
+                    color="primary"
+                    icon="image-add"
+                    loading=${upload.sending}
+                    onClick=${send}
+                    >Upload ${upload.file.name}<//
+                  >
+                <//>
+              `
+            }
           </div>
         </section>`
       }
@@ -411,19 +411,19 @@ export function ImagesPanel({ path, links = linkActions }) {
         shown.length > 0 &&
         html`<ul class="grid" aria-label="Images">
           ${shown.map(
-          (image) =>
-            html`<li key=${image.path}>
-              <button
-                type="button"
-                title=${image.path}
-                aria-pressed=${image.path === selected}
-                onClick=${() => setSelected(image.path)}
-              >
-                <img src=${imageSrc(image.path)} alt="" loading="lazy" />
-                ${image.label}
-              </button>
-            </li>`,
-        )}
+            (image) =>
+              html`<li key=${image.path}>
+                <button
+                  type="button"
+                  title=${image.path}
+                  aria-pressed=${image.path === selected}
+                  onClick=${() => setSelected(image.path)}
+                >
+                  <img src=${imageSrc(image.path)} alt="" loading="lazy" />
+                  ${image.label}
+                </button>
+              </li>`,
+          )}
         </ul>`
       }
       ${

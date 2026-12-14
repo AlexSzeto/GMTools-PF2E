@@ -1,12 +1,16 @@
-// The Insert image helper: the campaign's images with a filter; choosing one
-// puts a markdown image at the editor's cursor.
+// The Insert image helper: the campaign image library with a filter and
+// subtype chips; choosing one puts a markdown image, or a link to it, at the
+// editor's cursor.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
+import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
+import { fetchImageLibrary, filterLibrary } from '../images/image-library.mjs'
+import { SubtypeChips } from '../images/images-panel.mjs'
 import {
   holdEditor,
   insertIntoEditor,
@@ -14,12 +18,8 @@ import {
   settleEditor,
 } from './editor-targets.mjs'
 
-/** Every campaign image as `{ path, name }`. */
-export async function fetchImages() {
-  const res = await fetch('/api/campaign/images')
-  if (!res.ok) throw new Error(`Could not list images (${res.status})`)
-  return res.json()
-}
+/** Every campaign image with its library details. */
+export const fetchImages = fetchImageLibrary
 
 /** "portrait-iga" → "Portrait Iga". */
 export function imageTitle(name) {
@@ -30,23 +30,36 @@ export function imageTitle(name) {
     .join(' ')
 }
 
-/** The markdown for an image, with each path segment URL-encoded. */
-export function imageMarkdown(image) {
-  const path = image.path.split('/').map(encodeURIComponent).join('/')
-  return `![${imageTitle(image.name)}](${path})`
+/** An image's text: its library label, or a title from its file name. */
+export function imageText(image) {
+  return (image.label || imageTitle(image.name)).replace(/[[\]]/g, '')
 }
 
-/** Images whose path or name contains `filter`, ignoring case. */
-export function filterImages(images, filter) {
-  const needle = String(filter ?? '')
-    .trim()
-    .toLowerCase()
-  if (!needle) return images
-  return images.filter(
-    (image) =>
-      image.path.toLowerCase().includes(needle) ||
-      imageTitle(image.name).toLowerCase().includes(needle),
+/**
+ * The markdown for an image, with each path segment URL-encoded: an inline
+ * image, or with `asLink` a link to it.
+ */
+export function imageMarkdown(image, { asLink = false } = {}) {
+  const path = image.path.split('/').map(encodeURIComponent).join('/')
+  return `${asLink ? '' : '!'}[${imageText(image)}](${path})`
+}
+
+/**
+ * Images matching every word of `filter` in their label, title, path or tags,
+ * and, when given, `subtype`.
+ */
+export function filterImages(images, filter, subtype = '') {
+  const withTitles = images.map((image) => ({
+    ...image,
+    label: image.label || imageTitle(image.name),
+  }))
+  const kept = new Set(
+    filterLibrary(withTitles, { text: filter ?? '', subtype }).map(
+      (image) => image.path,
+    ),
   )
+  if (!String(filter ?? '').trim() && !subtype) return images
+  return images.filter((image) => kept.has(image.path))
 }
 
 function gridClass(theme) {
@@ -107,6 +120,8 @@ export function ImageHelperPanel({ target, close }) {
   const [images, setImages] = useState(null)
   const [error, setError] = useState(null)
   const [filter, setFilter] = useState('')
+  const [subtype, setSubtype] = useState('')
+  const [asLink, setAsLink] = useState(false)
   const theme = currentTheme.value
 
   useEffect(() => {
@@ -125,13 +140,13 @@ export function ImageHelperPanel({ target, close }) {
   }, [target])
 
   const shown = useMemo(
-    () => filterImages(images ?? [], filter),
-    [images, filter],
+    () => filterImages(images ?? [], filter, subtype),
+    [images, filter, subtype],
   )
 
   const choose = (image) => {
     releaseEditor(target, 'image-helper')
-    if (!insertIntoEditor(target, imageMarkdown(image))) {
+    if (!insertIntoEditor(target, imageMarkdown(image, { asLink }))) {
       setError('The editor this helper came from is closed.')
       return
     }
@@ -145,23 +160,36 @@ export function ImageHelperPanel({ target, close }) {
         id="image-helper-filter"
         widthScale="full"
         size="small"
-        placeholder="portrait"
+        placeholder="label, path or tag"
         value=${filter}
         autoFocus
         onInput=${(e) => setFilter(e.target.value)}
+      />
+      <${SubtypeChips}
+        label="Show subtype"
+        allLabel="All"
+        value=${subtype}
+        onChange=${setSubtype}
+      />
+      <${ToggleSwitch}
+        id="image-helper-as-link"
+        size="small"
+        label="Insert as a link"
+        checked=${asLink}
+        onChange=${(e) => setAsLink(e.target.checked)}
       />
       ${error && html`<${Caption} role="alert">${error}<//>`}
       ${images === null && !error && html`<${Caption}>Loading images…<//>`}
       ${
         images?.length === 0 &&
         html`<${Caption}
-          >This campaign has no images yet. Put them in its images folder.<//
+          >This campaign has no images yet. Upload them in the Images panel.<//
         >`
       }
       ${
         images?.length > 0 &&
         shown.length === 0 &&
-        html`<${Caption}>No image matches "${filter}".<//>`
+        html`<${Caption}>No image matches.<//>`
       }
       ${
         shown.length > 0 &&
@@ -179,7 +207,7 @@ export function ImageHelperPanel({ target, close }) {
                     alt=""
                     loading="lazy"
                   />
-                  ${imageTitle(image.name)}
+                  ${imageText(image)}
                 </button>
               </li>`,
           )}
