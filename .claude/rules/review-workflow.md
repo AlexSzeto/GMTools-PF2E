@@ -20,7 +20,7 @@ A Raspberry Pi on Alex's network runs the app for live review. Everything on it 
 | --------------- | -------------------------------------------------------- |
 | Checkout        | `/mnt/ai/GMTools-PF2E`                                   |
 | Node            | `/mnt/ai/node/bin` (not on `PATH`)                       |
-| Server log      | `journalctl --user -u gmtools`                           |
+| Server log      | `systemctl --user status gmtools` (recent lines)         |
 | Port            | `3290` (from `server/config.default.json`)               |
 | Sample campaign | `campaigns/shadow-of-ashes` (sample data, not committed) |
 
@@ -36,4 +36,4 @@ PATH=/mnt/ai/node/bin:$PATH npm install --omit=dev   # only when package-lock.js
 systemctl --user restart gmtools
 ```
 
-Then check `journalctl --user -u gmtools -n 20` for the listening line, and that `http://localhost:3290` answers, before telling Alex it is ready.
+Then check `systemctl --user status gmtools` (it shows the latest log lines) and that `http://localhost:3290` answers, before telling Alex it is ready.
