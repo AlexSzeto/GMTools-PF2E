@@ -7,7 +7,10 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { KEEP_PANELS_ATTRIBUTE } from './floating-panel-host.mjs'
 import { createStore, useStore } from './store.mjs'
 
-/** `{ x, y, items: [{ id, label, icon, run }] }` or null. */
+/**
+ * `{ x, y, items: [{ id, label, icon, run, dividerBefore? }] }` or null. An
+ * item with `dividerBefore` has a horizontal rule above it.
+ */
 export const contextMenu = createStore(null)
 
 /** Shows a menu at viewport coordinates. An empty item list shows nothing. */
@@ -34,6 +37,12 @@ function menuClass(theme) {
     box-shadow: ${theme.shadow.elevated};
   `
 }
+
+const Divider = styled('li')`
+  height: 0;
+  margin: ${() => currentTheme.value.spacing.small.gap} 0;
+  border-top: 1px solid ${() => currentTheme.value.colors.border.secondary};
+`
 
 const Item = styled('button')`
   display: flex;
@@ -178,6 +187,11 @@ export function ContextMenuHost() {
     >
       ${menu.items.map(
         (item, index) => html`
+          ${
+            item.dividerBefore &&
+            index > 0 &&
+            html`<${Divider} key=${`${item.id}:divider`} role="separator" />`
+          }
           <li key=${item.id}>
             <${Item}
               role="menuitem"

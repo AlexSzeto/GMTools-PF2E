@@ -82,6 +82,10 @@ describe('name helper', () => {
       'Insert image…',
       'Link to document…',
       'Link known names…',
+      'Cut',
+      'Copy',
+      'Paste',
+      'Select all',
     ]
     expect(items).toHaveLength(labels.length)
     items.forEach((item, i) =>
@@ -99,7 +103,7 @@ describe('name helper', () => {
     fireEvent.click(
       await view.findByRole('menuitem', { name: /Person name…$/ }),
     )
-    const prompt = await view.findByLabelText('Describe the names')
+    const prompt = await view.findByLabelText('Description')
     editor.blur()
     // The snippet editor stays open while the helper is open.
     await new Promise((r) => setTimeout(r, 10))
@@ -113,6 +117,11 @@ describe('name helper', () => {
     ])
     view.getByText('A gruff smith.')
     view.getByText('the old one')
+    view.getByRole('heading', { name: 'Generate Results' })
+    // The meaning sits under the name, inside the insert button.
+    const entry = view.getByLabelText('Insert Old Ruk')
+    expect(entry.textContent).toContain('the old one')
+    expect(entry.textContent).toContain('A gruff smith.')
 
     fireEvent.click(view.getByLabelText('Insert Old Ruk'))
     await waitFor(() => expect(registry.open.value).toHaveLength(0))
@@ -139,7 +148,7 @@ describe('name helper', () => {
     expect(dialog.textContent).toContain('Tavern names')
     // No kind choice: the menu already picked it.
     expect(view.queryAllByRole('radio')).toHaveLength(0)
-    const prompt = view.getByLabelText('Describe the names')
+    const prompt = view.getByLabelText('Description')
     expect(prompt.tagName).toBe('TEXTAREA')
     await waitFor(() => expect(document.activeElement).toBe(prompt))
     // Generate sits in its own row below the description.
@@ -156,6 +165,58 @@ describe('name helper', () => {
     ])
   })
 
+  test('text selected in the editor becomes the description', async () => {
+    const { state, view } = setup()
+    state.openColumn({ kind: 'document', path: 's.md' }, { title: 'Session' })
+    fireEvent.dblClick(await view.findByText('The party met at the forge.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    editor.setSelectionRange(4, 9) // "party"
+    fireEvent.contextMenu(editor)
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Faction name…$/ }),
+    )
+    const prompt = await view.findByLabelText('Description')
+    expect(prompt.value).toBe('party')
+    await waitFor(() => expect(document.activeElement).toBe(prompt))
+    expect(prompt.selectionStart).toBe(5)
+  })
+
+  test('with nothing selected the description starts empty', async () => {
+    const { state, view } = setup()
+    state.openColumn({ kind: 'document', path: 's.md' }, { title: 'Session' })
+    fireEvent.dblClick(await view.findByText('The party met at the forge.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    editor.setSelectionRange(4, 4)
+    fireEvent.contextMenu(editor)
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Faction name…$/ }),
+    )
+    expect((await view.findByLabelText('Description')).value).toBe('')
+  })
+
+  test('each result is one insert target that also covers Copy description', async () => {
+    const { state, view } = setup()
+    state.openColumn({ kind: 'document', path: 's.md' }, { title: 'Session' })
+    fireEvent.dblClick(await view.findByText('The party met at the forge.'))
+    fireEvent.contextMenu(view.getByLabelText('Snippet markdown'))
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Person name…$/ }),
+    )
+    fireEvent.input(await view.findByLabelText('Description'), {
+      target: { value: 'smith' },
+    })
+    fireEvent.click(view.getByText('Generate').closest('button'))
+    await view.findByText('Old Ruk')
+    const title = view.getByRole('heading', { name: 'Generate Results' })
+    expect(title.tagName).toBe('H2')
+    const insert = view.getByLabelText('Insert Old Ruk')
+    const row = insert.closest('li')
+    expect(row.classList.contains('insertable')).toBe(true)
+    expect(
+      row.contains(view.getByLabelText('Copy the description of Old Ruk')),
+    ).toBe(true)
+  })
+
   test('the top menu has no Name generator', async () => {
     const { state } = setup()
     expect(state.menuEntries.value.map((entry) => entry.label)).not.toContain(
@@ -163,20 +224,24 @@ describe('name helper', () => {
     )
   })
 
-  test('without an editor it copies names and has no Insert', async () => {
+  test('without an editor it copies descriptions and has no Insert', async () => {
     const writeText = vi.fn(async () => {})
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     const { registry, view } = setup()
     act(() => registry.openPanel('name-helper', { kind: 'faction' }))
-    fireEvent.input(await view.findByLabelText('Describe the names'), {
+    fireEvent.input(await view.findByLabelText('Description'), {
       target: { value: 'dwarf clan' },
     })
     fireEvent.click(view.getByText('Generate').closest('button'))
     await view.findByText('Grenna')
     expect(view.queryByLabelText('Insert Grenna')).toBe(null)
-    fireEvent.click(view.getByLabelText('Copy Grenna'))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Grenna'))
-    await view.findByText(/Copied Grenna$/)
+    const copy = view.getByLabelText('Copy the description of Grenna')
+    expect(copy.textContent).toContain('Copy description')
+    fireEvent.click(copy)
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('Keeps the bellows.'),
+    )
+    await view.findByText(/Copied the description of Grenna$/)
   })
 
   test('a server error shows in the panel', async () => {
@@ -190,7 +255,7 @@ describe('name helper', () => {
       )
     const { registry, view } = setup()
     act(() => registry.openPanel('name-helper', { kind: 'faction' }))
-    fireEvent.input(await view.findByLabelText('Describe the names'), {
+    fireEvent.input(await view.findByLabelText('Description'), {
       target: { value: 'x' },
     })
     fireEvent.click(view.getByText('Generate').closest('button'))

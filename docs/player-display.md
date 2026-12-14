@@ -1,0 +1,40 @@
+# Player display
+
+The player display is the screen the players look at: a TV, a projector or a second window. It shows a background image and a portrait on the left and on the right, as the old tool did.
+
+## The players' screen
+
+Open `/player` on the server (on the GM's machine the Player Display column's **Open** button opens it in its own window; on another device, open `http://<server>:3290/player`).
+
+- **Background:** fills the screen area, contained with a small margin, or covering the whole screen when cover is on.
+- **Left and right:** each half of the screen holds a portrait at 75% of the half's size, with rounded corners, over the background.
+- **Changes:** a new image fades in over 500 ms while the old one fades out under it, in the background and both portrait slots, including the first image after a page load. Clearing a slot fades its image out. Each image is its own layer (`data-fade="in"` or `"out"`, CSS keyframe animations), removed once it has faded out.
+- **Double-click** toggles full screen. The pointer hides after three seconds without moving.
+- With nothing to show it reads "Waiting for the GM" ("Connecting…" before the first state arrives).
+
+The page follows `GET /api/player-display/events` and the browser reconnects by itself when the stream drops, so the screen catches up after a server restart.
+
+## Sending images
+
+Every image link, inline image and Images column thumbnail (and the image in its details modal) has three image actions, in its right-click menu: **Show as background**, **Show on the left** and **Show on the right**. Each changes one slot and adds a notification to the footer log.
+
+## Player display column
+
+**Player display** in the top menu opens a workspace column beside the documents (target `{ kind: 'player-display', path: 'player-display' }`), so it sizes, moves and closes like any other column and is restored with the layout. Its title is **Player Display**. It holds:
+
+- **Open** (opens `/player` in its own window) and **Clear all**, in the action row at the top right (`PanelActions`).
+- A thumbnail per slot (Background, Left, Right) with a clear button, and the image's label from the library under it (the file name only for an image the library does not list).
+- **Background covers the screen**, the cover switch, below the slots.
+
+Changes made in another window or tab show at once.
+
+## Code
+
+| File                       | What it holds                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
+| `display-api.mjs`          | `fetchDisplay`, `updateDisplay`, `watchDisplay` (an `EventSource`)                       |
+| `player-screen.mjs`        | The players' screen; `nextLayers` keeps each slot's fading layers                        |
+| `player-display-panel.mjs` | The GM's Player display column body                                                      |
+| `index.mjs`                | `playerDisplayFor`: registers the column, its menu entry and the send-to-display actions |
+
+The state lives in GM data's `display`; see [server.md](server.md#player-display).

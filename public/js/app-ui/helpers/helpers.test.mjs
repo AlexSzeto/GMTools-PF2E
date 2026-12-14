@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   waitFor,
+  within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from '../documents/index.mjs'
@@ -96,7 +97,11 @@ describe('helper menu', () => {
     await waitFor(() => expect(document.activeElement).toBe(items[1]))
     fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' })
     fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' })
-    // Up from the first item wraps to the last.
+    // Up from the first item wraps to the last (Select all).
+    await waitFor(() => expect(document.activeElement).toBe(items.at(-1)))
+    for (let i = 0; i < 4; i++) {
+      fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' })
+    }
     await waitFor(() => expect(document.activeElement).toBe(items[2]))
     expect(items[2].hasAttribute('data-active')).toBe(true)
     fireEvent.keyDown(document.activeElement, { key: 'Enter' })
@@ -125,17 +130,38 @@ describe('helper menu', () => {
     const { view, editor } = await editSnippet()
     fireEvent.contextMenu(editor, { clientX: 40, clientY: 60 })
     const items = await view.findAllByRole('menuitem')
-    expect(items.map((i) => i.textContent.trim())).toEqual([
+    const labels = [
       'First helper',
       'Second helper',
-    ])
+      'Cut',
+      'Copy',
+      'Paste',
+      'Select all',
+    ]
+    expect(items).toHaveLength(labels.length)
+    items.forEach((item, i) =>
+      expect(item.textContent.trim().endsWith(labels[i])).toBe(true),
+    )
+    // The clipboard items sit under a divider.
+    const menu = view.getByRole('menu')
+    const separator = within(menu).getByRole('separator')
+    expect(
+      separator.compareDocumentPosition(items[2]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      separator.compareDocumentPosition(items[1]) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy()
     expect(contextMenu.value).toMatchObject({ x: 40, y: 60 })
   })
 
-  test('without helpers there is no menu', async () => {
-    const { editor } = await editSnippet()
+  test('without helpers the menu has only the clipboard items, with no divider', async () => {
+    const { view, editor } = await editSnippet()
     fireEvent.keyDown(editor, { key: ' ', code: 'Space', ctrlKey: true })
-    expect(contextMenu.value).toBe(null)
+    const items = await view.findAllByRole('menuitem')
+    expect(items).toHaveLength(4)
+    expect(within(view.getByRole('menu')).queryByRole('separator')).toBe(null)
   })
 
   test('the snippet editor stays open while a helper holds it', async () => {
@@ -157,7 +183,7 @@ describe('helper menu', () => {
     registerHelper({ id: 'a', label: 'Helper', run: () => {} })
     const { view, editor } = await editSnippet()
     fireEvent.contextMenu(editor, { clientX: 1, clientY: 1 })
-    await view.findByRole('menuitem')
+    await view.findAllByRole('menuitem')
     editor.blur()
     act(() => {
       contextMenu.value = null
@@ -184,5 +210,103 @@ describe('caretPoint', () => {
     textarea.setSelectionRange(5, 5)
     expect(caretPoint(textarea)).toEqual({ x: 116, y: 90 })
     textarea.remove()
+  })
+})
+
+describe('editor clipboard items', () => {
+  async function menuItem(view, editor, label) {
+    fireEvent.contextMenu(editor, { clientX: 1, clientY: 1 })
+    const items = await view.findAllByRole('menuitem')
+    return items.find((item) => item.textContent.trim().endsWith(label))
+  }
+  function stubClipboard(text = '') {
+    const clipboard = {
+      text,
+      writeText: vi.fn(async (value) => {
+        clipboard.text = value
+      }),
+      readText: vi.fn(async () => clipboard.text),
+    }
+    vi.stubGlobal('navigator', { ...navigator, clipboard })
+    return clipboard
+  }
+
+  test('Copy copies the selection and keeps the text', async () => {
+    const clipboard = stubClipboard()
+    const { view, editor } = await editSnippet()
+    editor.setSelectionRange(2, 7) // "dwarf"
+    fireEvent.click(await menuItem(view, editor, 'Copy'))
+    await waitFor(() =>
+      expect(clipboard.writeText).toHaveBeenCalledWith('dwarf'),
+    )
+    expect(view.getByLabelText('Snippet markdown').value).toBe(
+      'A dwarf priest.',
+    )
+  })
+
+  test('Cut copies the selection and removes it', async () => {
+    const clipboard = stubClipboard()
+    const { view, editor } = await editSnippet()
+    editor.setSelectionRange(1, 7) // " dwarf"
+    fireEvent.click(await menuItem(view, editor, 'Cut'))
+    await waitFor(() =>
+      expect(view.getByLabelText('Snippet markdown').value).toBe('A priest.'),
+    )
+    expect(clipboard.text).toBe(' dwarf')
+  })
+
+  test('Paste puts the clipboard text at the cursor', async () => {
+    stubClipboard('stern ')
+    const { view, editor } = await editSnippet()
+    editor.setSelectionRange(2, 2)
+    fireEvent.click(await menuItem(view, editor, 'Paste'))
+    await waitFor(() =>
+      expect(view.getByLabelText('Snippet markdown').value).toBe(
+        'A stern dwarf priest.',
+      ),
+    )
+  })
+
+  test('Paste explains when the page is not secure, with the Mac shortcut on a Mac', async () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      platform: 'MacIntel',
+      clipboard: undefined,
+    })
+    const { view, editor } = await editSnippet()
+    fireEvent.click(await menuItem(view, editor, 'Paste'))
+    await view.findByText(/secure connection.*Use ⌘V to paste\.$/)
+    expect(view.getByLabelText('Snippet markdown').value).toBe(
+      'A dwarf priest.',
+    )
+  })
+
+  test('Paste explains when the browser refuses to read the clipboard', async () => {
+    const clipboard = stubClipboard()
+    clipboard.readText = vi.fn(async () => {
+      throw new Error('NotAllowedError')
+    })
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      platform: 'Win32',
+      clipboard,
+    })
+    const { view, editor } = await editSnippet()
+    fireEvent.click(await menuItem(view, editor, 'Paste'))
+    await view.findByText(/did not allow.*Use Ctrl\+V to paste\.$/)
+    expect(view.getByLabelText('Snippet markdown').value).toBe(
+      'A dwarf priest.',
+    )
+  })
+
+  test('Select all selects the whole text', async () => {
+    const { view, editor } = await editSnippet()
+    editor.setSelectionRange(0, 0)
+    fireEvent.click(await menuItem(view, editor, 'Select all'))
+    await waitFor(() => {
+      const textarea = view.getByLabelText('Snippet markdown')
+      expect(textarea.selectionStart).toBe(0)
+      expect(textarea.selectionEnd).toBe('A dwarf priest.'.length)
+    })
   })
 })

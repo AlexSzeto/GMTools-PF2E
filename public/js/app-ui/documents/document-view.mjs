@@ -21,6 +21,7 @@ import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
 import { appendSnippet, replaceSnippet, splitSnippets } from './snippets.mjs'
+import { taskView } from './task-items.mjs'
 
 const EMPTY_STORE = createStore([])
 
@@ -73,16 +74,20 @@ function typeRowClass(theme) {
 /**
  * One snippet, formatted.
  *
- * @param {{ snippet: { text: string }, index: number, renderers: object }} props
+ * @param {{ snippet: { text: string }, index: number, renderers: object, onToggleTask?: (next: string) => void }} props
  */
-export function Snippet({ snippet, index, renderers, ...rest }) {
+export function Snippet({ snippet, index, renderers, onToggleTask, ...rest }) {
+  const view = useMemo(
+    () => taskView(renderers, snippet.text, onToggleTask),
+    [renderers, snippet.text, onToggleTask],
+  )
   return html`
     <div
       class=${snippetClass(currentTheme.value)}
       data-snippet=${index}
       ...${rest}
     >
-      <${Markdown} content=${snippet.text} renderers=${renderers} />
+      <${Markdown} content=${view.content} renderers=${view.renderers} />
     </div>
   `
 }
@@ -177,6 +182,17 @@ export function FormattedDocument({
     finish()
     onSave?.()
   }
+  // Ticking a checkbox in view mode rewrites that snippet and saves at once.
+  const toggles = useMemo(
+    () =>
+      onChange
+        ? snippets.map((snippet) => (next) => {
+            onChange(replaceSnippet(text, snippet, next))
+            onSave?.()
+          })
+        : [],
+    [snippets, text, onChange, onSave],
+  )
 
   const theme = currentTheme.value
   const addSlot = !onChange
@@ -234,6 +250,7 @@ export function FormattedDocument({
           snippet=${snippet}
           index=${index}
           renderers=${renderers}
+          onToggleTask=${toggles[index]}
           data-editable=${onChange ? '' : undefined}
           title=${onChange ? 'Double-click to edit, right-click for more' : undefined}
           onDblClick=${() => start(index)}

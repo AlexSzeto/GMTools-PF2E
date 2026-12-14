@@ -1,13 +1,14 @@
 // The name generator: a modal opened from the editor's helper menu for one
 // kind of name. A short description, then names with their meaning and
-// description, and Insert (into the editor it came from) or Copy.
+// description; clicking one inserts it into the editor it came from, and
+// Copy description copies its description.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption } from '../../custom-ui/themed-base.mjs'
+import { Caption, H2 } from '../../custom-ui/themed-base.mjs'
 import { sendToClipboard } from '../../custom-ui/util.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -86,12 +87,50 @@ function resultsClass(theme) {
     max-height: 50vh;
     overflow-y: auto;
     & > li {
+      position: relative;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: 0 ${theme.spacing.small.gap};
-      padding: ${theme.spacing.small.padding} ${theme.spacing.medium.padding};
+      gap: ${theme.spacing.small.gap};
+      align-items: start;
       border-radius: ${theme.border.radius.small};
       background: ${theme.colors.background.secondary};
+    }
+    /* With an editor, the whole entry, Copy description included, is the
+       insert target: the button's ::after covers the row, and the copy
+       button sits above it. */
+    & > li.insertable {
+      cursor: pointer;
+    }
+    & > li.insertable:hover,
+    & > li.insertable:has(.entry:focus-visible) {
+      background: ${theme.colors.background.hover};
+    }
+    & .entry {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+      border: none;
+      background: transparent;
+      padding: ${theme.spacing.small.padding} ${theme.spacing.medium.padding};
+      border-radius: ${theme.border.radius.small};
+    }
+    & button.entry {
+      cursor: pointer;
+      outline: none;
+    }
+    & button.entry::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: ${theme.border.radius.small};
+    }
+    & .heading {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: ${theme.spacing.small.padding};
     }
     & strong {
       color: ${theme.colors.text.primary};
@@ -99,31 +138,33 @@ function resultsClass(theme) {
     & .meaning {
       font-style: italic;
       color: ${theme.colors.text.secondary};
+      font-size: ${theme.typography.fontSize.small};
     }
     & .description {
-      grid-column: 1 / -1;
       color: ${theme.colors.text.secondary};
       font-size: ${theme.typography.fontSize.small};
     }
-    & .actions {
-      display: flex;
-      gap: ${theme.spacing.tiny.gap};
-      grid-row: span 2;
-      align-self: center;
+    & .copy {
+      position: relative;
+      z-index: 1;
+      padding: ${theme.spacing.small.padding} ${theme.spacing.small.padding} 0 0;
     }
   `
 }
 
 /**
- * @param {{ kind?: string, target?: string, state?: object, close: () => void }} props
+ * @param {{ kind?: string, target?: string, prompt?: string, state?: object, close: () => void }} props
+ *   `prompt` fills the description, for example with the text selected in
+ *   the editor when the helper opened.
  */
 export function NameHelperPanel({
   kind = 'person',
   target,
+  prompt: initialPrompt = '',
   state = workspace,
   close,
 }) {
-  const [prompt, setPrompt] = useState('')
+  const [prompt, setPrompt] = useState(initialPrompt)
   const [names, setNames] = useState([])
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -132,10 +173,14 @@ export function NameHelperPanel({
 
   // Start typing the description at once.
   useEffect(() => {
-    const timer = setTimeout(
-      () => form.current?.querySelector('textarea')?.focus(),
-      0,
-    )
+    const timer = setTimeout(() => {
+      const textarea = form.current?.querySelector('textarea')
+      if (!textarea) return
+      textarea.focus()
+      // A description filled from the editor's selection: type on after it.
+      const end = textarea.value.length
+      textarea.setSelectionRange?.(end, end)
+    }, 0)
     return () => clearTimeout(timer)
   }, [])
 
@@ -178,9 +223,11 @@ export function NameHelperPanel({
     close()
   }
 
-  const copy = async (name) => {
-    if (await sendToClipboard(name)) {
-      state.notify(`Copied ${name}`, { level: 'success' })
+  const copy = async (entry) => {
+    if (await sendToClipboard(entry.description)) {
+      state.notify(`Copied the description of ${entry.name}`, {
+        level: 'success',
+      })
     }
   }
 
@@ -190,7 +237,7 @@ export function NameHelperPanel({
   return html`
     <form class=${panelClass(theme)} onSubmit=${generate} ref=${form}>
       <${Textarea}
-        label="Describe the names"
+        label="Description"
         id="name-helper-prompt"
         widthScale="full"
         rows=${3}
@@ -212,43 +259,55 @@ export function NameHelperPanel({
       ${error && html`<${Caption} role="alert">${error}<//>`}
       ${
         names.length > 0 &&
-        html`<ul class=${resultsClass(theme)} aria-label="Names">
-          ${names.map(
-            (n) =>
-              html`<li key=${n.name}>
-                <span
-                  ><strong>${n.name}</strong>${
-                    n.meaning &&
-                    html` <span class="meaning">${n.meaning}</span>`
-                  }</span
-                >
-                <span class="actions">
-                  ${
-                    canInsert &&
-                    html`<${Button}
-                      size="small"
-                      icon="plus"
-                      color="primary"
-                      aria-label=${`Insert ${n.name}`}
-                      onClick=${() => insert(n.name)}
-                      >Insert<//
-                    >`
-                  }
-                  <${Button}
-                    size="small"
-                    icon="copy"
-                    color="secondary"
-                    aria-label=${`Copy ${n.name}`}
-                    onClick=${() => copy(n.name)}
-                  />
+        html`<${H2} id="name-helper-results" style=${{ margin: 0 }}>
+            Generate Results
+          <//>
+          <ul
+            class=${resultsClass(theme)}
+            aria-labelledby="name-helper-results"
+          >
+            ${names.map((n) => {
+              const body = html`<span class="heading">
+                  <strong>${n.name}</strong>
+                  ${n.meaning && html`<span class="meaning">${n.meaning}</span>`}
                 </span>
                 ${
                   n.description &&
                   html`<span class="description">${n.description}</span>`
+                }`
+              return html`<li
+                key=${n.name}
+                class=${canInsert ? 'insertable' : undefined}
+              >
+                ${
+                  canInsert
+                    ? html`<button
+                        type="button"
+                        class="entry"
+                        aria-label=${`Insert ${n.name}`}
+                        title=${`Insert ${n.name}`}
+                        onClick=${() => insert(n.name)}
+                      >
+                        ${body}
+                      </button>`
+                    : html`<div class="entry">${body}</div>`
                 }
-              </li>`,
-          )}
-        </ul>`
+                ${
+                  n.description &&
+                  html`<span class="copy"
+                    ><${Button}
+                      size="small"
+                      icon="copy"
+                      color="secondary"
+                      aria-label=${`Copy the description of ${n.name}`}
+                      onClick=${() => copy(n)}
+                      >Copy description<//
+                    ></span
+                  >`
+                }
+              </li>`
+            })}
+          </ul>`
       }
     </form>
   `

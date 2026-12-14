@@ -33,7 +33,7 @@ describe('language model settings', () => {
     expect(defaults.llm).toEqual({
       url: 'http://localhost:11434',
       model: 'llama3.2',
-      timeoutMs: 60000,
+      timeoutMs: 300000,
     })
     expect(loadConfig().llm.model).toBeTypeOf('string')
   })

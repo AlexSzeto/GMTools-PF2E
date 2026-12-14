@@ -8,6 +8,7 @@ import { ImageHelperPanel } from './image-helper-panel.mjs'
 import { LinkHelperPanel } from './link-helper-panel.mjs'
 import { NameLinkingPanel } from './name-linking-panel.mjs'
 import { NAME_KINDS, NameHelperPanel } from './name-helper-panel.mjs'
+import { editorSelection } from './editor-targets.mjs'
 
 /**
  * Registers the writing helpers and their panels for a workspace.
@@ -65,6 +66,8 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
           kind: kind.id,
           title: `${kind.label} names`,
           target: editor,
+          // Text selected in the editor becomes the description.
+          prompt: editorSelection(editor).trim(),
         }),
     })
   }

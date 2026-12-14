@@ -18,7 +18,7 @@
       "default": {
         "url": "http://localhost:11434",
         "model": "llama3.2",
-        "timeoutMs": 60000
+        "timeoutMs": 300000
       },
       "properties": {
         "url": {
@@ -31,7 +31,7 @@
         },
         "timeoutMs": {
           "type": "number",
-          "default": 60000
+          "default": 300000
         }
       }
     }

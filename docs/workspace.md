@@ -94,6 +94,8 @@ The zone under the pointer shows a dashed highlight. Dropped columns are saved a
 
 ### Dragging columns
 
+A single click on a column's title bar scrolls that column into view, only as far as needed to show as much of it as fits (`scrollIntoView` with `nearest`); the close button keeps its own meaning.
+
 Every column's title bar can be dragged (`startColumnDrag`, carrying `application/x-gmtools-column` with the column id), documents, Images and Player display alike:
 
 - **Onto another column:** the two swap places and widths (`swapColumns`).
