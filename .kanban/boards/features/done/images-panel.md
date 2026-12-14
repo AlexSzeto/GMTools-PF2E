@@ -2,13 +2,13 @@
 version: 1
 id: 'images-panel'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T08:00:00Z'
-modified: '2026-12-14T07:58:27Z'
-completedAt: null
+modified: '2026-12-14T07:58:48Z'
+completedAt: '2026-12-14T07:58:48Z'
 labels: ['story']
 attachments: []
 order: 'a3'
