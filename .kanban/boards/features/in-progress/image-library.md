@@ -23,7 +23,7 @@ Campaign images become first-class links in documents. A link or inline image op
 ## Stories
 
 - [x] `image-library-data.md` — Image Library Data
-- [ ] `image-links.md` — Image Links and Full-Sized Preview
+- [x] `image-links.md` — Image Links and Full-Sized Preview
 - [ ] `images-panel.md` — Images Panel With Upload
 - [ ] `insert-image-by-subtype.md` — Insert Image by Subtype and Tag
 
