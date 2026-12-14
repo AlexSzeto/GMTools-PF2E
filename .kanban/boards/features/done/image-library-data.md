@@ -2,13 +2,13 @@
 version: 1
 id: 'image-library-data'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-14T08:00:00Z'
-modified: '2026-12-14T08:00:00Z'
-completedAt: null
+modified: '2026-12-14T07:53:09Z'
+completedAt: '2026-12-14T07:53:09Z'
 labels: ['story']
 attachments: []
 order: 'a1'
@@ -26,7 +26,7 @@ The server lists every campaign image with its label, subtype and tags, saves ch
 
 ### Phase 1 — Library list, details and upload
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - Add `public/js/shared/image-subtypes.mjs`: `IMAGE_SUBTYPES` (location, portrait, item, map), `inferImageSubtype(path, tags)` and `imageLabelFromName(name)`
   - Add the `images` domain in `server/features/images/` (service, router, sanitizer, tests) on top of the campaign service's `listImages()` and `folderFor('images')`
   - Move `GET /api/campaign/images` from `server/features/campaign/router.mjs` to the images router; each entry is `{ path, name, label, subtype, tags }`

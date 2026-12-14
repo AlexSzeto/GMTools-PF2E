@@ -15,6 +15,7 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
 - `server/core/` — `paths.mjs` (all path constants), `config.mjs` (loads `config.json`, created from `config.default.json` on first run, sanitized against `server/resource/schemas/config.schema.json`; `resolveCampaignsRoot`), `logger.mjs`, `sanitizer.mjs` (Ajv `sanitize`/`validate`), `data-versions.mjs` + `migrator.mjs` (data versioning, below), `child-process.mjs` (the only allowed `child_process` import).
 - `server/features/<domain>/` — one folder per domain (router, service, repository, sanitizer, co-located tests):
   - `gm-data` — the GM's own state in `server/database/gm-data.json`: which campaign to load.
+  - `images` — the campaign image library: image files under `images/` with their label, subtype and tags from the `images` list of `data.json`, and uploads.
   - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the pf2e-drakonis-data layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`, `data.json`). Missing folders are created; existing files are never rewritten.
 - Default port: `3290` (`server/config.default.json`).
 

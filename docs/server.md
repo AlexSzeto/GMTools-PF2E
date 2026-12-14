@@ -16,11 +16,31 @@
 | POST   | `/api/campaign/documents`               | Create `docs/<folder>/<slug>.md` from `{ title, folder?, type? }` (a type is written as front matter); 409 if it exists, 400 on an empty title or outside folder                                                           |
 | GET    | `/api/campaign/documents/info?path=`    | `{ path, label, type, aliases, size, modified }` of one document; 400 outside the campaign, 404 if missing                                                                                                                 |
 | GET    | `/api/campaign/location`                | `{ id, campaignsRoot, folder }`: where the loaded campaign lives on disk                                                                                                                                                   |
-| GET    | `/api/campaign/images`                  | `[{ path, name }]`: every image under `images/` (png, jpg, jpeg, gif, webp, svg, avif), recursive, sorted by path                                                                                                          |
+| GET    | `/api/campaign/images`                  | `[{ path, name, label, subtype, tags }]`: every image under `images/` (png, jpg, jpeg, gif, webp, svg, avif), recursive, sorted by path, with its details from `data.json` (see Image library)                             |
+| PUT    | `/api/campaign/images/details?path=`    | Set an image's `{ label, subtype, tags }` in `data.json`; returns the image's entry; 400 on bad details, 404 for a missing image, 500 when `data.json` cannot be read                                                      |
+| POST   | `/api/campaign/images?name=`            | Upload an image (`image/*` body, 25 MB at most) with optional `label`, `subtype` and `tags` (comma-separated) in the query; returns the new entry with 201; the file name is slugged and never replaces a file             |
 | GET    | `/campaign-media/<path>`                | A file from the campaign's `images/` folder                                                                                                                                                                                |
 | POST   | `/api/helpers/names`                    | `{ names: [{ name, meaning, description }] }` for `{ kind, prompt, count? }`; 400 on an unknown kind or empty prompt, 502 when the model's answers are unusable after two retries, 503 when the model is unreachable       |
 
 Feature domains add their endpoints here as they land.
+
+## Image library
+
+The `images` domain (`server/features/images/`) keeps each image's details in the `images` list of the campaign's `data.json`, where the old DM tools app kept them:
+
+```json
+{
+  "label": "Zekie",
+  "path": "portrait-zekie.png",
+  "tags": ["portrait"],
+  "subtype": "portrait"
+}
+```
+
+- `path` is relative to `images/`. Only the `images` list is rewritten; every other key in `data.json` and every other field of an entry is kept, and so is the file's indentation. An unreadable `data.json` is never replaced.
+- Subtypes are location, portrait, item and map (`public/js/shared/image-subtypes.mjs`). An image with no stored subtype gets one from a tag that names one, else from the first word of its file name (`npc-`, `character-` and `pc-` mean portrait, `battlemap-` means map).
+- An image with no entry is still listed, with a label from its file name.
+- Uploads take the raw image as the request body, so no multipart library is needed. The file name is the slug of the uploaded name, with `-2`, `-3`… added when it is taken.
 
 ## Language model
 
