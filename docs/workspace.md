@@ -35,7 +35,7 @@ A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 
 ## Column views
 
-`column-views.mjs` maps a target kind to the component that renders its column body (`registerColumnView(kind, Component)`). The component receives `{ column, state }`. The built-in `document` view shows the raw markdown and reports its word count; `useDocumentText(column, state)` is the shared loader.
+`column-views.mjs` maps a target kind to the component that renders its column body (`registerColumnView(kind, Component, { title })`). The component receives `{ column, state, registry, links }`. A view that is not a document (the Images column, for example) passes a fixed `title`; `columnTitle(target, state)` gives that title, or the document's title for other kinds, and the session store uses it when it reopens saved columns. The built-in `document` view shows the raw markdown and reports its word count; `useDocumentText(column, state)` is the shared loader.
 
 ## Panels
 
@@ -59,7 +59,7 @@ panels.openPanel('document-details', { path }, { key: path })
 
 ## Links
 
-A `WorkspaceLink` (`workspace-link.mjs`) renders a target. Left-click views it (`viewTarget`: by default opens a column, `placement` `document` or `beside`); right-click opens the context menu (`context-menu.mjs`) with the actions registered for its kind in `link-actions.mjs`:
+A `WorkspaceLink` (`workspace-link.mjs`) renders a target. Left-click views it (`viewTarget`: by default opens a column, `placement` `document` or `beside`); right-click opens the context menu (`context-menu.mjs`) with the actions registered for its kind in `link-actions.mjs`. While the menu is open it takes the keyboard: Up and Down (and Home and End) move the highlight, wrapping at the ends, Enter runs the highlighted item and Escape closes it.
 
 ```javascript
 linkActions.registerLinkAction('document', {

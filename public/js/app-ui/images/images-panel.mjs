@@ -6,6 +6,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Pill } from '../../custom-ui/io/pill.mjs'
+import { Select } from '../../custom-ui/io/select.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import {
@@ -15,7 +16,6 @@ import {
 import { linkActions } from '../workspace/link-actions.mjs'
 import {
   IMAGE_SUBTYPES,
-  SUBTYPE_ICONS,
   SUBTYPE_LABELS,
   fetchImageLibrary,
   filterLibrary,
@@ -34,8 +34,7 @@ function panelClass(theme) {
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
-    width: 640px;
-    max-width: 100%;
+    width: 100%;
     & .grid {
       list-style: none;
       margin: 0;
@@ -43,8 +42,6 @@ function panelClass(theme) {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
       gap: ${theme.spacing.small.gap};
-      max-height: 34vh;
-      overflow-y: auto;
     }
     & .grid button {
       display: flex;
@@ -79,6 +76,7 @@ function panelClass(theme) {
     }
     & .form {
       display: flex;
+      flex-wrap: wrap;
       gap: ${theme.spacing.medium.gap};
       padding-top: ${theme.spacing.medium.padding};
       border-top: 1px solid ${theme.colors.border.secondary};
@@ -93,7 +91,7 @@ function panelClass(theme) {
     }
     & .fields {
       flex: 1;
-      min-width: 0;
+      min-width: 220px;
       display: flex;
       flex-direction: column;
       gap: ${theme.spacing.small.gap};
@@ -101,36 +99,26 @@ function panelClass(theme) {
   `
 }
 
-/** "All" plus a chip per subtype; `value` '' is All, or none in a form. */
-export function SubtypeChips({ value, onChange, allLabel, label }) {
-  return html`<${HorizontalLayout}
-    gap="small"
-    role="group"
-    aria-label=${label}
-    style=${{ flexWrap: 'wrap' }}
-  >
-    <${Button}
-      size="small"
-      variant="chip"
-      color=${value === '' ? 'primary' : 'secondary'}
-      aria-pressed=${value === ''}
-      onClick=${() => onChange('')}
-      >${allLabel}<//
-    >
-    ${IMAGE_SUBTYPES.map(
-      (subtype) =>
-        html`<${Button}
-          key=${subtype}
-          size="small"
-          variant="chip"
-          icon=${SUBTYPE_ICONS[subtype]}
-          color=${value === subtype ? 'primary' : 'secondary'}
-          aria-pressed=${value === subtype}
-          onClick=${() => onChange(subtype)}
-          >${SUBTYPE_LABELS[subtype]}<//
-        >`,
-    )}
-  <//>`
+/**
+ * A dropdown of the image subtypes. `value` '' is the first option: "All" in a
+ * filter, "None" in a form.
+ */
+export function SubtypeSelect({ id, label, value, onChange, emptyLabel }) {
+  return html`<${Select}
+    label=${label}
+    id=${id}
+    size="small"
+    widthScale="normal"
+    options=${[
+      { label: emptyLabel, value: '' },
+      ...IMAGE_SUBTYPES.map((subtype) => ({
+        label: SUBTYPE_LABELS[subtype],
+        value: subtype,
+      })),
+    ]}
+    value=${value}
+    onChange=${(e) => onChange(e.target.value)}
+  />`
 }
 
 function TagPills({ tags }) {
@@ -160,9 +148,10 @@ function DetailFields({ idPrefix, draft, setDraft }) {
       value=${draft.label}
       onInput=${(e) => setDraft({ ...draft, label: e.target.value })}
     />
-    <${SubtypeChips}
+    <${SubtypeSelect}
+      id=${`${idPrefix}-subtype`}
       label="Subtype"
-      allLabel="None"
+      emptyLabel="None"
       value=${draft.subtype}
       onChange=${(subtype) => setDraft({ ...draft, subtype })}
     />
@@ -255,15 +244,24 @@ function ImageDetailsForm({ image, actions, onSaved, onError }) {
 }
 
 /**
- * @param {{ path?: string, links?: object }} props
+ * @param {{ path?: string, onSelect?: (path: string) => void, links?: object }} props
+ *   `path` is the image to show first; `onSelect` hears each image chosen
  */
-export function ImagesPanel({ path, links = linkActions }) {
+export function ImagesPanel({
+  path,
+  onSelect = () => {},
+  links = linkActions,
+}) {
   const theme = currentTheme.value
   const [images, setImages] = useState(null)
   const [error, setError] = useState(null)
   const [text, setText] = useState('')
   const [subtype, setSubtype] = useState('')
-  const [selected, setSelected] = useState(path ?? null)
+  const [selected, setSelectedState] = useState(path ?? null)
+  const setSelected = (next) => {
+    setSelectedState(next)
+    onSelect(next)
+  }
   const [upload, setUpload] = useState(null)
 
   const reload = () =>
@@ -282,7 +280,7 @@ export function ImagesPanel({ path, links = linkActions }) {
   }, [])
 
   useEffect(() => {
-    if (path) setSelected(path)
+    if (path) setSelectedState(path)
   }, [path])
 
   const current = images?.find((image) => image.path === selected) ?? null
@@ -342,8 +340,14 @@ export function ImagesPanel({ path, links = linkActions }) {
           size="small"
           placeholder="label, path or tag"
           value=${text}
-          autoFocus
           onInput=${(e) => setText(e.target.value)}
+        />
+        <${SubtypeSelect}
+          id="images-panel-subtype"
+          label="Subtype"
+          emptyLabel="All"
+          value=${subtype}
+          onChange=${setSubtype}
         />
         <${Button}
           size="small"
@@ -354,12 +358,6 @@ export function ImagesPanel({ path, links = linkActions }) {
           >Upload<//
         >
       <//>
-      <${SubtypeChips}
-        label="Show subtype"
-        allLabel="All"
-        value=${subtype}
-        onChange=${setSubtype}
-      />
       ${error && html`<${Caption} role="alert">${error}<//>`}
       ${
         upload &&

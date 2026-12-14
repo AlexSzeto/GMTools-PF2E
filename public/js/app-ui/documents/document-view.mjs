@@ -91,9 +91,10 @@ export function Snippet({ snippet, index, renderers, ...rest }) {
 
 /**
  * Formatted snippets of a document. With `onChange`, double-clicking a
- * snippet edits it in place; Escape or leaving the textarea finishes.
+ * snippet edits it in place; Escape or leaving the textarea finishes, and
+ * Ctrl+Enter finishes and calls `onSave` so the change is saved at once.
  *
- * @param {{ text: string, path?: string, state?: object, registry?: object, links?: object, onChange?: (text: string) => void }} props
+ * @param {{ text: string, path?: string, state?: object, registry?: object, links?: object, onChange?: (text: string) => void, onSave?: () => void }} props
  */
 export function FormattedDocument({
   text,
@@ -102,6 +103,7 @@ export function FormattedDocument({
   registry,
   links,
   onChange,
+  onSave,
 }) {
   // While a snippet is edited, the rest of the document is shown as it was
   // when editing began, and each keystroke splices the draft into that text.
@@ -145,6 +147,10 @@ export function FormattedDocument({
     )
   }
   const finish = () => setEditing(null)
+  const accept = () => {
+    finish()
+    onSave?.()
+  }
 
   const theme = currentTheme.value
   const addSlot = !onChange
@@ -155,6 +161,7 @@ export function FormattedDocument({
             value=${editing.draft}
             onInput=${input}
             onFinish=${finish}
+            onAccept=${accept}
             state=${state}
             registry=${registry}
             path=${path}
@@ -188,6 +195,7 @@ export function FormattedDocument({
             value=${editing.draft}
             onInput=${input}
             onFinish=${finish}
+            onAccept=${accept}
             state=${state}
             registry=${registry}
             path=${path}
@@ -273,6 +281,7 @@ export function DocumentView({ column, state, registry, links }) {
             registry=${registry}
             links=${links}
             onChange=${update}
+            onSave=${() => documentSessionFor(state).save(path)}
           />`
     }
   `

@@ -1,6 +1,6 @@
 # Image library
 
-The campaign's `images/` folder is the image library. The server lists it, keeps each image's details and takes uploads; the client shows images in documents, previews them full-sized and manages them in the **Images** panel.
+The campaign's `images/` folder is the image library. The server lists it, keeps each image's details and takes uploads; the client shows images in documents, previews them full-sized and manages them in the **Images** column.
 
 ## Details and subtypes
 
@@ -34,20 +34,21 @@ External images and links to other hosts stay plain links.
 
 `public/js/app-ui/images/` holds the client side:
 
-| File                      | What it holds                                                               |
-| ------------------------- | --------------------------------------------------------------------------- |
-| `image-library.mjs`       | Fetch, save and upload calls, `filterLibrary`, `imageSrc`, subtype labels   |
-| `image-preview-panel.mjs` | The full-sized preview panel                                                |
-| `index.mjs`               | `imagesFor`: registers the panels, the `image` viewer and the image actions |
+| File                      | What it holds                                                                                                        |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `image-library.mjs`       | Fetch, save and upload calls, `filterLibrary`, `imageSrc`, subtype labels                                            |
+| `image-preview-panel.mjs` | The full-sized preview panel                                                                                         |
+| `images-panel.mjs`        | The Images column body and `SubtypeSelect`, shared with the Insert image helper                                      |
+| `index.mjs`               | `imagesFor`: registers the Images column and menu entry, the preview panel, the `image` viewer and the image actions |
 
-## Images panel
+## Images column
 
-**Images** in the top menu opens a floating panel with the whole library:
+**Images** in the top menu opens the library as a workspace column beside the documents (target `{ kind: 'images', path: 'images' }`, column view `images`), so it sizes, moves and closes like any other column and is restored with the layout:
 
-- **Filter:** a text box that matches every word in labels, paths and tags, and subtype chips (All, Location, Portrait, Item, Map).
-- **Details:** choosing a thumbnail shows its label, subtype and tags (typed comma-separated, shown as pills) with **Save**, and a button for each image action. The **Edit details** image action opens the panel on that image.
+- **Filter:** a text box that matches every word in labels, paths and tags, and a subtype dropdown (All, Location, Portrait, Item, Map).
+- **Details:** choosing a thumbnail shows its label, subtype (a dropdown, with None) and tags (typed comma-separated, shown as pills) with **Save**, and a button for each image action. The **Edit details** image action opens the column on that image (the `imageSelection` store in `index.mjs` holds the chosen path) and closes the full-sized preview if it is open.
 - **Upload:** the Upload button shows a file picker. The label comes from the file name and the subtype is guessed from it; **Upload** sends the file with its details and selects the new image. A file whose name is taken gets a `-2`, `-3`… suffix.
 
-Deleting and renaming image files is not in the panel yet; do that in the campaign folder.
+Deleting and renaming image files is not in the column yet; do that in the campaign folder.
 
-Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu and as buttons in the preview and the Images panel.
+Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu and as buttons in the preview and the Images column.

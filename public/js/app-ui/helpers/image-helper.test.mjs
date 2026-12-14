@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from '../documents/index.mjs'
 import {
@@ -163,11 +169,9 @@ describe('insert image helper', () => {
       await view.findByRole('menuitem', { name: /Insert image…$/ }),
     )
     await view.findByText('Keep')
-    const chips = document.querySelector('[aria-label="Show subtype"]')
-    const portrait = [...chips.querySelectorAll('button')].find((b) =>
-      b.textContent.includes('Portrait'),
-    )
-    fireEvent.click(portrait)
+    fireEvent.click(document.getElementById('image-helper-subtype'))
+    const popover = document.querySelector('[data-select-popover]')
+    fireEvent.click(within(popover).getByRole('option', { name: 'Portrait' }))
     await waitFor(() => expect(view.queryByText('Keep')).toBe(null))
     fireEvent.click(document.getElementById('image-helper-as-link'))
     const iga = [...document.querySelectorAll('[aria-label="Images"] button')]

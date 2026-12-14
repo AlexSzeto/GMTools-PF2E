@@ -7,7 +7,7 @@ Writing helpers act at the cursor of a markdown editor: a snippet being edited o
 - **Ctrl+Space** in an editor opens the helper list below the cursor's line (`caretPoint(textarea)`).
 - **Right-click** in an editor opens the same list at the pointer. Outside an editor, a right-click keeps its usual meaning (link actions).
 
-The list is the workspace context menu, so Escape or a click elsewhere closes it.
+The list is the workspace context menu: Up and Down move between helpers (wrapping at the ends, with Home and End for the first and last), Enter runs the highlighted one, and Escape or a click elsewhere closes it. The menu takes these keys wherever focus is, so they work even if the editor kept focus.
 
 ## Helper registry
 
@@ -40,7 +40,7 @@ The **Name generator** in the top menu is the same panel with no editor, so it o
 
 ## Insert image
 
-**Insert image…** opens a floating panel with the campaign's image library (`GET /api/campaign/images`) as thumbnails, with a filter box that matches labels, paths and tags, and subtype chips (see [images.md](images.md)). Choosing one inserts `![Label](path)` at the cursor, where the label is the image's library label (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. With **Insert as a link** on, it inserts `[Label](path)` instead: an image link that opens the image full-sized.
+**Insert image…** opens a floating panel with the campaign's image library (`GET /api/campaign/images`) as thumbnails, with a filter box that matches labels, paths and tags, and a subtype dropdown (see [images.md](images.md)). Choosing one inserts `![Label](path)` at the cursor, where the label is the image's library label (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. With **Insert as a link** on, it inserts `[Label](path)` instead: an image link that opens the image full-sized.
 
 ## Link to document
 

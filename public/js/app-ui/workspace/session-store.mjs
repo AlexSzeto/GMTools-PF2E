@@ -1,4 +1,5 @@
 // Saves the open columns and pinned panels to GM data and restores them on startup.
+import { columnTitle } from './column-views.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { workspace } from './workspace-state.mjs'
@@ -123,7 +124,7 @@ export function createSessionStore({
       state.openColumn(target, {
         placement: column.role === 'resource' ? 'beside' : 'document',
         width: column.width,
-        title: state.documentTitle(target.path),
+        title: columnTitle(target, state),
         focus: false,
       })
     }

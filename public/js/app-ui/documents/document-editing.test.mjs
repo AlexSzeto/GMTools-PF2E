@@ -108,6 +108,32 @@ describe('snippet editing', () => {
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
   })
 
+  test('Ctrl+Enter accepts the change and saves it at once', async () => {
+    const { view } = await open()
+    fireEvent.dblClick(view.getByText('Lives in Uruzad.'))
+    const editor = view.getByLabelText('Snippet markdown')
+    fireEvent.input(editor, { target: { value: 'Lives in Highhelm.' } })
+    fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true })
+    expect(view.queryByLabelText('Snippet markdown')).toBe(null)
+    view.getByText('Lives in Highhelm.')
+    // Saved without waiting for the autosave delay.
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 300 })
+    expect(puts[0].text).toBe(
+      '# Iga\n\nA dwarf priest.\n\nLives in Highhelm.\n',
+    )
+  })
+
+  test('Ctrl+Enter also accepts a new paragraph', async () => {
+    const { view } = await open()
+    fireEvent.click(view.getByRole('button', { name: 'Add a paragraph' }))
+    const editor = view.getByLabelText('New paragraph markdown')
+    fireEvent.input(editor, { target: { value: 'Owes the party a favor.' } })
+    fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
+    expect(view.queryByLabelText('New paragraph markdown')).toBe(null)
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 300 })
+    expect(puts[0].text).toContain('Owes the party a favor.')
+  })
+
   test('clearing a snippet removes it', async () => {
     const { view } = await open()
     fireEvent.dblClick(view.getByText('A dwarf priest.'))
