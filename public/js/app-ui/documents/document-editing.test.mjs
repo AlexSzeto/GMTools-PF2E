@@ -183,6 +183,58 @@ describe('paragraph right-click menu', () => {
   })
 })
 
+describe('checkboxes', () => {
+  const TASKS = [
+    '# Iga',
+    '',
+    'A dwarf priest.',
+    '',
+    '## Example Checkboxes',
+    '',
+    '- [ ] Find the mask maker',
+    '- [x] Warn the reeve',
+    '  - [ ] Bring the letter',
+    '',
+  ].join('\n')
+
+  test('task items show as custom-ui checkboxes', async () => {
+    files['iga.md'] = TASKS
+    const { view } = await open()
+    await view.findByText('Find the mask maker')
+    const boxes = document.querySelectorAll(
+      '[data-task-item] input[type="checkbox"]',
+    )
+    expect([...boxes].map((box) => box.checked)).toEqual([false, true, false])
+    // The custom-ui box, not the plain disabled one.
+    expect(document.querySelectorAll('.checkbox-visual')).toHaveLength(3)
+    expect([...boxes].every((box) => !box.disabled)).toBe(true)
+  })
+
+  test('ticking a box in view mode changes that line and saves', async () => {
+    files['iga.md'] = TASKS
+    const { view } = await open()
+    await view.findByText('Bring the letter')
+    const boxes = () =>
+      document.querySelectorAll('[data-task-item] input[type="checkbox"]')
+    // Nested item first: the walker draws it before its parent.
+    fireEvent.click(boxes()[2])
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(TASKS.replace('- [ ] Bring', '- [x] Bring'))
+    await waitFor(() => expect(boxes()[2].checked).toBe(true))
+
+    fireEvent.click(boxes()[1])
+    await waitFor(() => expect(puts).toHaveLength(2))
+    expect(puts[1].text).toBe(
+      TASKS.replace('- [ ] Bring', '- [x] Bring').replace(
+        '- [x] Warn',
+        '- [ ] Warn',
+      ),
+    )
+    // Still in view mode.
+    expect(view.queryByLabelText('Snippet markdown')).toBe(null)
+  })
+})
+
 describe('adding a paragraph', () => {
   test('the slot under the last snippet adds a paragraph at the end', async () => {
     const { view } = await open()

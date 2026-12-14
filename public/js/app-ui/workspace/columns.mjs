@@ -198,8 +198,17 @@ function Column({ column, state, registry, links }) {
     >
       <${Header}
         draggable="true"
-        title="Drag onto another column to swap, or between columns to move"
+        title="Click to scroll into view. Drag onto another column to swap, or between columns to move"
         data-column-handle=${column.id}
+        onClick=${(event) => {
+          if (event.target.closest?.('button')) return
+          // Scroll only as far as needed to show the whole column.
+          ref.current?.scrollIntoView?.({
+            behavior: 'smooth',
+            block: 'nearest',
+            inline: 'nearest',
+          })
+        }}
         onDragStart=${(event) => {
           startColumnDrag(event, column)
           setColumnDragImage(event, ref.current, column, currentTheme.value)

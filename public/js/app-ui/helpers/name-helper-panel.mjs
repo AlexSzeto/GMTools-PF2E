@@ -1,6 +1,7 @@
 // The name generator: a modal opened from the editor's helper menu for one
 // kind of name. A short description, then names with their meaning and
-// description, and Insert (into the editor it came from) or Copy.
+// description; clicking one inserts it into the editor it came from, and
+// Copy description copies its description.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -88,10 +89,35 @@ function resultsClass(theme) {
     & > li {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: 0 ${theme.spacing.small.gap};
-      padding: ${theme.spacing.small.padding} ${theme.spacing.medium.padding};
+      gap: ${theme.spacing.small.gap};
+      align-items: start;
       border-radius: ${theme.border.radius.small};
       background: ${theme.colors.background.secondary};
+    }
+    & .entry {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+      border: none;
+      background: transparent;
+      padding: ${theme.spacing.small.padding} ${theme.spacing.medium.padding};
+      border-radius: ${theme.border.radius.small};
+    }
+    & button.entry {
+      cursor: pointer;
+    }
+    & button.entry:hover,
+    & button.entry:focus-visible {
+      background: ${theme.colors.background.hover};
+      outline: none;
+    }
+    & .heading {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: ${theme.spacing.small.padding};
     }
     & strong {
       color: ${theme.colors.text.primary};
@@ -101,16 +127,20 @@ function resultsClass(theme) {
       color: ${theme.colors.text.secondary};
     }
     & .description {
-      grid-column: 1 / -1;
       color: ${theme.colors.text.secondary};
       font-size: ${theme.typography.fontSize.small};
     }
-    & .actions {
-      display: flex;
-      gap: ${theme.spacing.tiny.gap};
-      grid-row: span 2;
-      align-self: center;
+    & .copy {
+      padding: ${theme.spacing.small.padding} ${theme.spacing.small.padding} 0 0;
     }
+  `
+}
+
+function resultsTitleClass(theme) {
+  return css`
+    margin: 0;
+    font-size: ${theme.typography.fontSize.medium};
+    color: ${theme.colors.text.primary};
   `
 }
 
@@ -178,9 +208,11 @@ export function NameHelperPanel({
     close()
   }
 
-  const copy = async (name) => {
-    if (await sendToClipboard(name)) {
-      state.notify(`Copied ${name}`, { level: 'success' })
+  const copy = async (entry) => {
+    if (await sendToClipboard(entry.description)) {
+      state.notify(`Copied the description of ${entry.name}`, {
+        level: 'success',
+      })
     }
   }
 
@@ -190,7 +222,7 @@ export function NameHelperPanel({
   return html`
     <form class=${panelClass(theme)} onSubmit=${generate} ref=${form}>
       <${Textarea}
-        label="Describe the names"
+        label="Description"
         id="name-helper-prompt"
         widthScale="full"
         rows=${3}
@@ -212,43 +244,52 @@ export function NameHelperPanel({
       ${error && html`<${Caption} role="alert">${error}<//>`}
       ${
         names.length > 0 &&
-        html`<ul class=${resultsClass(theme)} aria-label="Names">
-          ${names.map(
-            (n) =>
-              html`<li key=${n.name}>
-                <span
-                  ><strong>${n.name}</strong>${
-                    n.meaning &&
-                    html` <span class="meaning">${n.meaning}</span>`
-                  }</span
-                >
-                <span class="actions">
-                  ${
-                    canInsert &&
-                    html`<${Button}
-                      size="small"
-                      icon="plus"
-                      color="primary"
-                      aria-label=${`Insert ${n.name}`}
-                      onClick=${() => insert(n.name)}
-                      >Insert<//
-                    >`
-                  }
-                  <${Button}
-                    size="small"
-                    icon="copy"
-                    color="secondary"
-                    aria-label=${`Copy ${n.name}`}
-                    onClick=${() => copy(n.name)}
-                  />
+        html`<h3 class=${resultsTitleClass(theme)} id="name-helper-results">
+            Generate Results
+          </h3>
+          <ul
+            class=${resultsClass(theme)}
+            aria-labelledby="name-helper-results"
+          >
+            ${names.map((n) => {
+              const body = html`<span class="heading">
+                  <strong>${n.name}</strong>
+                  ${n.meaning && html`<span class="meaning">${n.meaning}</span>`}
                 </span>
                 ${
                   n.description &&
                   html`<span class="description">${n.description}</span>`
+                }`
+              return html`<li key=${n.name}>
+                ${
+                  canInsert
+                    ? html`<button
+                        type="button"
+                        class="entry"
+                        aria-label=${`Insert ${n.name}`}
+                        title=${`Insert ${n.name}`}
+                        onClick=${() => insert(n.name)}
+                      >
+                        ${body}
+                      </button>`
+                    : html`<div class="entry">${body}</div>`
                 }
-              </li>`,
-          )}
-        </ul>`
+                ${
+                  n.description &&
+                  html`<span class="copy"
+                    ><${Button}
+                      size="small"
+                      icon="copy"
+                      color="secondary"
+                      aria-label=${`Copy the description of ${n.name}`}
+                      onClick=${() => copy(n)}
+                      >Copy description<//
+                    ></span
+                  >`
+                }
+              </li>`
+            })}
+          </ul>`
       }
     </form>
   `

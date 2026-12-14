@@ -1,5 +1,6 @@
 // The helper list, shown as a context menu next to the editor's cursor.
 import { contextMenu, showContextMenu } from '../workspace/context-menu.mjs'
+import { clipboardItems } from './editor-clipboard.mjs'
 import { getHelpers } from './helper-registry.mjs'
 import {
   focusEditor,
@@ -32,25 +33,28 @@ export function caretPoint(textarea) {
 }
 
 /**
- * Opens the helper menu for an editor. The editor is held while the menu is
+ * Opens the helper menu for an editor: the helpers, then Cut, Copy, Paste and
+ * Select all after a divider. The editor is held while the menu is
  * open; if no helper takes over, focus goes back to it.
  *
  * @param {{ editor: string, x: number, y: number, state: object, registry: object }} options
- * @returns {boolean} False when there are no helpers
+ * @returns {boolean} True: the menu always has the clipboard items
  */
 export function openHelperMenu({ editor, x, y, state, registry }) {
   const list = getHelpers()
-  if (!list.length) return false
   holdEditor(editor, 'menu')
   showContextMenu({
     x,
     y,
-    items: list.map((helper) => ({
-      id: helper.id,
-      label: helper.label,
-      icon: helper.icon,
-      run: () => helper.run({ editor, state, registry }),
-    })),
+    items: [
+      ...list.map((helper) => ({
+        id: helper.id,
+        label: helper.label,
+        icon: helper.icon,
+        run: () => helper.run({ editor, state, registry }),
+      })),
+      ...clipboardItems(editor, state),
+    ],
   })
   const stop = contextMenu.subscribe((menu) => {
     if (menu) return

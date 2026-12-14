@@ -334,6 +334,23 @@ describe('dragging columns by their title bar', () => {
     )
   })
 
+  test('clicking a title bar scrolls its column into view, as little as needed', async () => {
+    await setup()
+    const id = 'document:npcs/keep.md'
+    const scroll = vi.fn()
+    frame(id).scrollIntoView = scroll
+    fireEvent.click(handle(id).querySelector('h2'))
+    expect(scroll).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'nearest',
+    })
+    // The close button closes; it does not scroll.
+    scroll.mockClear()
+    fireEvent.click(handle(id).querySelector('button'))
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
   test('right-clicking the open space offers Close all, which closes every column', async () => {
     const { app } = await setup()
     const space = document.querySelector('[data-open-space]')
