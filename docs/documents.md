@@ -56,6 +56,7 @@ Replacing a snippet splices it by offset, so the rest of the file stays byte-ide
 `document-view.mjs` renders each snippet with custom-ui `Markdown` and the overrides from `document-renderers.mjs`:
 
 - Headings 1 to 3 use the page-scale `H1`/`H2`/`H3`.
+- A fenced block keeps custom-ui's code block look, but its lines wrap like the rest of the document instead of scrolling sideways, because campaign docs use fences for read-aloud and description text.
 - A relative image path is a campaign image: `portrait-iga.jpg`, `./maps/keep.png` and `../images/keep.png` resolve to `/campaign-media/...` (the campaign `images/` folder) and render inline. Clicking one opens the floating **Image** panel. External images stay links, so opening a document never contacts another host.
 - A link to a `.md` file is a document link (`resolveDocumentLink(href, fromPath)` in `document-links.mjs`). It is relative to the linking document, or to `docs/` when it starts with `/`; a `#heading` is ignored. A document link is a workspace link: a click opens the document beside, or flashes its column if it is open, and a right-click lists its actions. A link to a document that does not exist is struck through, with the missing path as its tooltip. Other links open in a new browser tab.
 
