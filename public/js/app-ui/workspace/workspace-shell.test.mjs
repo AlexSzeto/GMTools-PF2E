@@ -346,6 +346,17 @@ describe('dragging columns by their title bar', () => {
     expect(document.querySelectorAll('[data-column]')).toHaveLength(0)
   })
 
+  test('right-clicking a column offers Close panel, which closes only it', async () => {
+    const { app } = await setup()
+    fireEvent.contextMenu(handle('document:npcs/iga.md'))
+    const items = contextMenu.value.items
+    expect(items.map((item) => item.label)).toEqual(['Close panel'])
+    items[0].run()
+    contextMenu.value = null
+    await waitFor(() => expect(ids(app)).not.toContain('document:npcs/iga.md'))
+    expect(ids(app)).toHaveLength(2)
+  })
+
   test('dropping a column on another swaps their places and widths', async () => {
     const { app } = await setup()
     dragDocument(

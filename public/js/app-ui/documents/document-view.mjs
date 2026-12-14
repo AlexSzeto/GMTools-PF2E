@@ -12,6 +12,7 @@ import {
   parseFrontMatter,
   setFrontMatterField,
 } from '../../shared/front-matter.mjs'
+import { showContextMenu } from '../workspace/context-menu.mjs'
 import { typeOptions } from '../workspace/document-types.mjs'
 import { toggleFavorite } from '../workspace/favorites.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
@@ -144,6 +145,34 @@ export function FormattedDocument({
     )
   }
   const finish = () => setEditing(null)
+  const remove = (index) => {
+    onChange(replaceSnippet(text, snippets[index], ''))
+    onSave?.()
+  }
+  // Right-click a paragraph for Edit and Delete; a link or picture inside it
+  // keeps its own menu.
+  const menu = (event, index) => {
+    if (!onChange || event.defaultPrevented) return
+    event.preventDefault()
+    showContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        {
+          id: 'edit-paragraph',
+          label: 'Edit',
+          icon: 'edit',
+          run: () => start(index),
+        },
+        {
+          id: 'delete-paragraph',
+          label: 'Delete',
+          icon: 'trash',
+          run: () => remove(index),
+        },
+      ],
+    })
+  }
   const accept = () => {
     finish()
     onSave?.()
@@ -206,8 +235,9 @@ export function FormattedDocument({
           index=${index}
           renderers=${renderers}
           data-editable=${onChange ? '' : undefined}
-          title=${onChange ? 'Double-click to edit' : undefined}
+          title=${onChange ? 'Double-click to edit, right-click for more' : undefined}
           onDblClick=${() => start(index)}
+          onContextMenu=${(event) => menu(event, index)}
         />`,
   )}${addSlot}`
 }

@@ -7,6 +7,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { getColumnView } from './column-views.mjs'
 import { showContextMenu } from './context-menu.mjs'
+import { panelMenu } from './panel-menu.mjs'
 import {
   endColumnDrag,
   startColumnDrag,
@@ -192,6 +193,8 @@ function Column({ column, state, registry, links }) {
       data-drop-over=${drop.over ? '' : undefined}
       ...${drop.props}
       style=${{ width: `${column.width}px` }}
+      onContextMenu=${(event) =>
+        panelMenu(event, () => state.closeColumn(column.id))}
     >
       <${Header}
         draggable="true"

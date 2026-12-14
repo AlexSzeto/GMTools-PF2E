@@ -1,10 +1,11 @@
-// The name helper: a short prompt, about ten names with their meaning and
+// The name generator: a modal opened from the editor's helper menu for one
+// kind of name. A short description, then names with their meaning and
 // description, and Insert (into the editor it came from) or Copy.
 import { html } from 'htm/preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
+import { Textarea } from '../../custom-ui/io/textarea.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { sendToClipboard } from '../../custom-ui/util.mjs'
@@ -17,7 +18,7 @@ import {
   settleEditor,
 } from './editor-targets.mjs'
 
-/** Name kinds, in the order the chips show them. */
+/** Name kinds, in the order the helper menu lists them. */
 export const NAME_KINDS = [
   {
     id: 'person',
@@ -63,17 +64,14 @@ function panelClass(theme) {
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
-    width: 360px;
-    max-width: 100%;
+    width: 100%;
   `
 }
 
-function rowClass(theme) {
+function submitRowClass() {
   return css`
     display: flex;
-    flex-wrap: wrap;
-    gap: ${theme.spacing.small.gap};
-    align-items: flex-end;
+    justify-content: flex-end;
   `
 }
 
@@ -120,19 +118,26 @@ function resultsClass(theme) {
  * @param {{ kind?: string, target?: string, state?: object, close: () => void }} props
  */
 export function NameHelperPanel({
-  kind: startKind = 'person',
+  kind = 'person',
   target,
   state = workspace,
   close,
 }) {
-  const [kind, setKind] = useState(startKind)
   const [prompt, setPrompt] = useState('')
   const [names, setNames] = useState([])
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const form = useRef(null)
   const theme = currentTheme.value
 
-  useEffect(() => setKind(startKind), [startKind])
+  // Start typing the description at once.
+  useEffect(() => {
+    const timer = setTimeout(
+      () => form.current?.querySelector('textarea')?.focus(),
+      0,
+    )
+    return () => clearTimeout(timer)
+  }, [])
 
   // Keep the editor that opened the helper open until the helper closes.
   useEffect(() => {
@@ -158,6 +163,12 @@ export function NameHelperPanel({
     }
   }
 
+  // Ctrl+Enter generates; Enter alone starts a new line.
+  const onKeyDown = (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey))
+      generate(event)
+  }
+
   const insert = (name) => {
     releaseEditor(target, 'name-helper')
     if (!insertIntoEditor(target, name)) {
@@ -177,37 +188,24 @@ export function NameHelperPanel({
   const example = NAME_KINDS.find((k) => k.id === kind)?.example ?? ''
 
   return html`
-    <form class=${panelClass(theme)} onSubmit=${generate}>
-      <div class=${rowClass(theme)} role="radiogroup" aria-label="Kind of name">
-        ${NAME_KINDS.map(
-          (k) =>
-            html`<${Button}
-              key=${k.id}
-              size="small"
-              icon=${k.icon}
-              color=${k.id === kind ? 'primary' : 'secondary'}
-              role="radio"
-              aria-checked=${k.id === kind}
-              onClick=${() => setKind(k.id)}
-              >${k.label}<//
-            >`,
-        )}
-      </div>
-      <div class=${rowClass(theme)}>
-        <${Input}
-          label="Describe the names"
-          id="name-helper-prompt"
-          widthScale="full"
-          placeholder=${example}
-          value=${prompt}
-          autoFocus
-          onInput=${(e) => setPrompt(e.target.value)}
-        />
+    <form class=${panelClass(theme)} onSubmit=${generate} ref=${form}>
+      <${Textarea}
+        label="Describe the names"
+        id="name-helper-prompt"
+        widthScale="full"
+        rows=${3}
+        placeholder=${example}
+        value=${prompt}
+        onInput=${(e) => setPrompt(e.target.value)}
+        onKeyDown=${onKeyDown}
+      />
+      <div class=${submitRowClass()}>
         <${Button}
           type="submit"
           icon="sparkles"
           disabled=${!prompt.trim() || busy}
           loading=${busy}
+          title="Generate (Ctrl+Enter)"
           >Generate<//
         >
       </div>
