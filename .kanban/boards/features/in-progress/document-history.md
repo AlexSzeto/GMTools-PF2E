@@ -26,7 +26,7 @@ Each document keeps its own recent history, which the GM can look through and re
 
 ### Phase 1 — History store on the server
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `server/features/campaign/history.mjs`: `createDocumentHistory({ getFolder })` with `snapshot(docPath, text, reason)`, `list(docPath)` (newest first: `{ id, savedAt, reason, size }`), `read(docPath, id)` and `prune(docPath)`, keeping the newest 10 per document. A snapshot identical to the newest one is skipped. Files are written with `writeFileAtomic`.
   - `server/features/campaign/service.mjs` `writeDocument`: before writing, snapshots the current text with reason `earlier` when the file was last saved more than 1 hour ago, and with reason `before-overwrite` when `force` is set. New `restoreDocument(docPath, id)`: snapshots the current text (`before-restore`), writes the chosen version, and returns `{ ...documentInfo, undo }`, where `undo` is that new snapshot's id.
   - `server/features/campaign/router.mjs`: `GET /api/campaign/documents/history?path=`, `GET /api/campaign/documents/history/content?path=&id=`, `POST /api/campaign/documents/history/restore` `{ path, id }`.

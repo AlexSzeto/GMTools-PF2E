@@ -108,6 +108,32 @@ export function createCampaignRouter({ service }) {
     },
   )
 
+  // Each document's kept versions (its history), one version's text, and
+  // putting a version back.
+  router.get('/api/campaign/documents/history', (req, res) => {
+    withPathErrors(res, () => {
+      res.json(service.documentHistory(req.query.path))
+    })
+  })
+
+  router.get('/api/campaign/documents/history/content', (req, res) => {
+    withPathErrors(res, () => {
+      res.set('Cache-Control', 'no-store')
+      res
+        .type('text/markdown')
+        .send(service.readHistoryVersion(req.query.path, req.query.id))
+    })
+  })
+
+  router.post('/api/campaign/documents/history/restore', (req, res) =>
+    withPathErrors(res, async () => {
+      const { path: docPath, id } = req.body ?? {}
+      const restored = await service.restoreDocument(docPath, id)
+      res.set('ETag', `"${restored.version}"`)
+      res.json(restored)
+    }),
+  )
+
   router.post('/api/campaign/documents', (req, res) => {
     withPathErrors(res, () => {
       res.status(201).json(service.createDocument(req.body ?? {}))

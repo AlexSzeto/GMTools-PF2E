@@ -7,6 +7,10 @@ import fs from 'fs'
 import path from 'path'
 import { log } from '../../core/logger.mjs'
 import { createFileQueue, writeFileAtomic } from '../../core/safe-write.mjs'
+import { CampaignPathError, DocumentConflictError } from './errors.mjs'
+import { createDocumentHistory } from './history.mjs'
+
+export { CampaignPathError, DocumentConflictError }
 import {
   parseFrontMatter,
   setFrontMatterField,
@@ -40,34 +44,6 @@ export const IMAGE_EXTENSIONS = new Set([
   '.svg',
   '.avif',
 ])
-
-/** Thrown when a request names a path outside the campaign folder or a missing file. */
-export class CampaignPathError extends Error {
-  /**
-   * @param {string} message
-   * @param {number} status - HTTP status the router should answer with
-   */
-  constructor(message, status = 400) {
-    super(message)
-    this.status = status
-  }
-}
-
-/**
- * Thrown when a save was made from an older copy of a document than the one
- * on disk. Carries the document's current text and version so the caller can
- * show the GM what changed.
- */
-export class DocumentConflictError extends CampaignPathError {
-  /**
-   * @param {{ text: string, version: string }} current
-   */
-  constructor({ text, version }) {
-    super('This document was changed somewhere else since it was opened', 409)
-    this.text = text
-    this.version = version
-  }
-}
 
 /**
  * A document's version tag: the first 16 hex characters of the SHA-256 of
@@ -211,15 +187,23 @@ export function slugify(title) {
     .replace(/^-+|-+$/g, '')
 }
 
+/** A save keeps the version it replaces when that was saved this long ago. */
+export const HISTORY_AFTER_MS = 60 * 60 * 1000
+
 /**
- * @param {{ campaignsRoot: string, getCampaignId: () => string }} deps
+ * @param {{ campaignsRoot: string, getCampaignId: () => string, now?: () => Date }} deps
  *   campaignsRoot is absolute; getCampaignId reads GM data on each call so a
  *   hand edit takes effect without a restart.
  */
-export function createCampaignService({ campaignsRoot, getCampaignId }) {
+export function createCampaignService({
+  campaignsRoot,
+  getCampaignId,
+  now = () => new Date(),
+}) {
   // Saves to one document run one at a time, so a version check and the
   // write after it cannot interleave with another save of the same file.
   const writes = createFileQueue()
+  const history = createDocumentHistory({ getFolder: () => getFolder(), now })
 
   function getFolder() {
     return resolveInside(path.resolve(campaignsRoot), getCampaignId())
@@ -416,8 +400,56 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
       if (!force && version !== expectedVersion) {
         throw new DocumentConflictError({ text: current, version })
       }
-      if (current !== text) writeFileAtomic(file, text)
+      if (current === text) return
+      if (force) {
+        // The GM chose to overwrite another save: keep it, or do nothing.
+        history.snapshot(docPath, current, 'before-overwrite')
+      } else if (now() - fs.statSync(file).mtime >= HISTORY_AFTER_MS) {
+        // First save after a quiet hour: keep the version from before it.
+        // Failing to keep it must not cost the GM the save itself.
+        try {
+          history.snapshot(docPath, current, 'earlier')
+        } catch (error) {
+          log(
+            'campaign',
+            'warn',
+            `Could not keep history of ${docPath}: ${error}`,
+          )
+        }
+      }
+      writeFileAtomic(file, text)
     })
+  }
+
+  /**
+   * Put a kept version back. The current text is kept first, so the restore
+   * can be undone by restoring that version (`undo`).
+   *
+   * @param {string} docPath
+   * @param {string} id - A version id from `documentHistory`
+   * @returns {Promise<object>} The document's info, its restored `text` and `undo`
+   */
+  async function restoreDocument(docPath, id) {
+    const file = documentFile(docPath)
+    return writes.run(file, () => {
+      const text = history.read(docPath, id)
+      const current = fs.readFileSync(file, 'utf8')
+      const undo = history.snapshot(docPath, current, 'before-restore')
+      if (current !== text) writeFileAtomic(file, text)
+      return { ...documentInfo(docPath), text, undo }
+    })
+  }
+
+  /** A document's kept versions, newest first. */
+  function documentHistory(docPath) {
+    documentFile(docPath)
+    return history.list(docPath)
+  }
+
+  /** The text of one kept version of a document. */
+  function readHistoryVersion(docPath, id) {
+    documentFile(docPath)
+    return history.read(docPath, id)
   }
 
   /**
@@ -559,6 +591,9 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
     readDocumentWithVersion,
     writeDocument,
     saveDocumentCopy,
+    restoreDocument,
+    documentHistory,
+    readHistoryVersion,
     createDocument,
     documentInfo,
     getLocation,
