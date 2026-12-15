@@ -17,5 +17,15 @@
     "url": "http://localhost:3000",
     "timeoutMs": 30000
   },
+  "backup": {
+    "path": "backups",
+    "resticBinary": "restic",
+    "passwordFile": "server/backup-password",
+    "keep": {
+      "daily": 7,
+      "weekly": 4,
+      "monthly": 6
+    }
+  },
   "version": 1
 }

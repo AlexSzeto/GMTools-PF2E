@@ -26,7 +26,7 @@ The whole campaign is backed up every night with restic to a local folder set in
 
 ### Phase 1 — Backup run, config and timer
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `server/resource/schemas/config.schema.json` and `server/config.default.json`: new `backup` block (fields below). Schema defaults fill it into an existing `config.json`, so no migration is needed.
   - New `server/features/backup/service.mjs`: `backupPaths(config)` resolves the repository, password file, status file and what to back up; `runBackup({ config, run, now })` creates the password file (random, mode 600) and the restic repository when missing, runs `restic backup` then `restic forget --prune` with the retention, and writes the status file with `{ startedAt, finishedAt, ok, snapshot, error }`; `readStatus(config)` returns it (or `null`). `run(args, env)` is injected; the real one uses `execFile` from `server/core/child-process.mjs`.
   - New `scripts/backup.mjs`: loads the config and calls `runBackup`, exiting non-zero on failure (entrypoint guard per the server rules).

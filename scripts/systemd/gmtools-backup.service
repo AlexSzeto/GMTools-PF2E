@@ -1,0 +1,13 @@
+# DM Tools nightly backup: runs scripts/backup.mjs once (restic).
+# Install as a systemd *user* unit; see docs/backups.md. The two paths below
+# are the Jarvis review server's: the checkout and its Node.
+[Unit]
+Description=DM Tools backup (restic)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/ai/GMTools-PF2E
+ExecStart=/mnt/ai/node/bin/node scripts/backup.mjs
+# Stay out of the way of the server and anything else on the machine.
+Nice=10
+IOSchedulingClass=idle

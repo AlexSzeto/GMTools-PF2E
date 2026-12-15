@@ -104,6 +104,56 @@
           }
         }
       }
+    },
+    "backup": {
+      "type": "object",
+      "description": "Nightly restic backups: the folder holding the repository and the last run's status, the restic program, the repository's password file, and how many daily, weekly and monthly snapshots to keep. Relative paths start at the project root.",
+      "default": {
+        "path": "backups",
+        "resticBinary": "restic",
+        "passwordFile": "server/backup-password",
+        "keep": {
+          "daily": 7,
+          "weekly": 4,
+          "monthly": 6
+        }
+      },
+      "properties": {
+        "path": {
+          "type": "string",
+          "default": "backups"
+        },
+        "resticBinary": {
+          "type": "string",
+          "default": "restic"
+        },
+        "passwordFile": {
+          "type": "string",
+          "default": "server/backup-password"
+        },
+        "keep": {
+          "type": "object",
+          "default": {
+            "daily": 7,
+            "weekly": 4,
+            "monthly": 6
+          },
+          "properties": {
+            "daily": {
+              "type": "number",
+              "default": 7
+            },
+            "weekly": {
+              "type": "number",
+              "default": 4
+            },
+            "monthly": {
+              "type": "number",
+              "default": 6
+            }
+          }
+        }
+      }
     }
   }
 }
