@@ -40,6 +40,28 @@ export function fetchGenerationStatus() {
   })
 }
 
+/**
+ * The computers that can run AnyTale and the one in use.
+ * @returns {Promise<{ current: string, hosts: { name: string, url: string }[] }>}
+ */
+export function fetchAnyTaleHosts() {
+  return send('/api/anytale/hosts', {
+    fallback: 'Could not read the AnyTale hosts',
+  })
+}
+
+/**
+ * Sends image generation and AnyTale's language model to another computer.
+ * @param {string} name
+ */
+export function chooseAnyTaleHost(name) {
+  return send('/api/anytale/host', {
+    method: 'PUT',
+    body: { name },
+    fallback: 'Could not switch the AnyTale host',
+  })
+}
+
 /** @returns {Promise<object[]>} AnyTale's image workflows */
 export function fetchWorkflows() {
   return send('/api/image-generation/workflows', {

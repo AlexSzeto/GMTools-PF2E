@@ -61,6 +61,7 @@ let requests
 let reachable
 let jobs
 let push
+let host
 
 function memoryStorage() {
   const data = new Map()
@@ -76,6 +77,7 @@ beforeEach(() => {
   reachable = true
   jobs = []
   push = null
+  host = 'Vision'
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url, init = {}) => {
@@ -93,6 +95,19 @@ beforeEach(() => {
                 message: 'connect ECONNREFUSED',
               },
         )
+      if (
+        u.pathname === '/api/anytale/hosts' ||
+        u.pathname === '/api/anytale/host'
+      ) {
+        if (method === 'PUT') host = body.name
+        return Response.json({
+          current: host,
+          hosts: [
+            { name: 'Ultron', url: 'http://ultron:3000' },
+            { name: 'Vision', url: 'http://vision:3000' },
+          ],
+        })
+      }
       if (u.pathname === '/api/image-generation/workflows')
         return Response.json(WORKFLOWS)
       if (u.pathname === '/api/image-generation/jobs' && method === 'GET')
@@ -199,6 +214,29 @@ describe('Image Generation panel', () => {
     fireEvent.click(view.getByText('Reconnect'))
     await view.findByLabelText('Prompt')
     expect(view.queryByRole('alert')).toBe(null)
+  })
+
+  test('switches AnyTale to another computer and reconnects', async () => {
+    const view = render(
+      html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
+    )
+    await view.findByText('AnyTale on Vision')
+    const before = requests.filter(
+      (r) => r.path === '/api/image-generation/status',
+    ).length
+    pick(view.container, 'image-generation-host', 'AnyTale on Ultron')
+    await view.findByText('AnyTale on Ultron')
+    expect(requests).toContainEqual({
+      method: 'PUT',
+      path: '/api/anytale/host',
+      body: { name: 'Ultron' },
+    })
+    await waitFor(() =>
+      expect(
+        requests.filter((r) => r.path === '/api/image-generation/status')
+          .length,
+      ).toBe(before + 1),
+    )
   })
 
   test('the form asks for a workflow by name, with no subtype, and remembers it', async () => {

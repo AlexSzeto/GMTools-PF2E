@@ -84,6 +84,24 @@ Name helpers ask a local [Ollama](https://ollama.com) server through `server/fea
 
 Missing settings take these defaults, so an older `config.json` keeps working. The five-minute limit is for a small computer such as a Raspberry Pi, where llama3.2 writes about 5 tokens a second. The names service (`server/features/names/`) asks for 5 names unless the request gives a `count`. It adds the campaign's name and description to the prompt, asks for JSON, repairs an answer that was cut off and retries twice before giving up. Name kinds are person, place, tavern, faction and item.
 
+### Switching AnyTale between computers
+
+AnyTale can run on more than one computer. Name them in `anytale.hosts`, and `anytale.host` picks the one in use:
+
+```json
+"anytale": {
+  "host": "Ultron",
+  "hosts": {
+    "Ultron": "http://192.168.0.69:3000",
+    "Vision": "http://192.168.0.68:3000"
+  }
+}
+```
+
+- Image generation and AnyTale's language model both go to the chosen host, so its address replaces `imageGeneration.url` and `textGeneration.url`. Their other settings (model, time limits) still apply. With no `hosts`, those two addresses are used as before.
+- `server/features/anytale/hosts.mjs` holds one pair of clients per host and passes each call to the chosen one. `GET /api/anytale/hosts` lists them with the one in use; `PUT /api/anytale/host` `{ name }` switches, writes the choice back into `config.json` (only `anytale.host` changes) and lets the language model fallback try AnyTale again at once. A switch while an image is generating is refused (409), since that generation would be lost.
+- The Image Generation column shows the choice as "AnyTale on …" beside Reconnect when there are two or more hosts; switching reconnects the column.
+
 ### AnyTale's language model first
 
 With `textGeneration.enabled`, name helpers ask the bigger model that AnyTale serves (llama.cpp behind AnyTale) and use the Ollama model above only when AnyTale does not answer:

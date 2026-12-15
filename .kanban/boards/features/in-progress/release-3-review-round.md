@@ -56,3 +56,8 @@ Alex's first review of Release 3 on the live server (2026-12-15): fixes to the w
   - Alex: use AnyTale's in-layout error element rather than syncing the drifted library. `FormStatusPanel` (custom-ui `msg/form-status-panel.mjs`) is already in DM Tools' copy of custom-ui, identical to AnyTale's (checked against AnyTale ddfe5870), so nothing was copied
   - `app-ui/error-panel.mjs`: `ErrorPanel({ error })` wraps it with `role="alert"` and takes a string or an `Error`; renders nothing without one
   - Every error caption in the editor now uses it: the helpers, link names, player display, images, new document, generation (form, per-result failure, AnyTale unreachable), and the document, details, settings and preview views
+
+### Phase 4 — Switch AnyTale between Ultron and Vision
+
+- [x] Complete initial implementation
+  - Alex (2026-12-15): "a quick and dirty setting to toggle between making requests to Ultron vs Vision". `anytale.host` and `anytale.hosts` in `server/config.json`; `server/features/anytale/` switches image generation and the language model together and saves the choice; the Image Generation column has an "AnyTale on …" select beside Reconnect

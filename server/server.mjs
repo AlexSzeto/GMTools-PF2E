@@ -17,13 +17,13 @@ import { createCampaignRouter } from './features/campaign/router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
-import { createAnyTaleLlmClient } from './features/llm/anytale.mjs'
 import { createFallbackLlm } from './features/llm/fallback.mjs'
 import { createNameService } from './features/names/service.mjs'
 import { createNamesRouter } from './features/names/router.mjs'
-import { createAnyTaleClient } from './features/image-generation/anytale-client.mjs'
 import { createImageGenerationService } from './features/image-generation/service.mjs'
 import { createImageGenerationRouter } from './features/image-generation/router.mjs'
+import { createAnyTaleHosts } from './features/anytale/hosts.mjs'
+import { createAnyTaleHostsRouter } from './features/anytale/router.mjs'
 
 const app = express()
 
@@ -81,8 +81,16 @@ const imageLibraryService = createImageLibraryService({
   campaign: campaignService,
 })
 
+// Image generation and AnyTale's language model both go to the AnyTale host
+// chosen in `anytale.host` (switchable from the Image Generation column).
+const anytaleHosts = createAnyTaleHosts({
+  anytale: config.anytale,
+  imageGeneration: config.imageGeneration,
+  textGeneration: config.textGeneration,
+})
+
 const imageGenerationService = createImageGenerationService({
-  client: createAnyTaleClient(config.imageGeneration),
+  client: anytaleHosts.image,
   images: imageLibraryService,
   stagingDir: path.join(DATABASE_DIR, 'generated'),
 })
@@ -91,8 +99,10 @@ const imageGenerationService = createImageGenerationService({
 // model as the backup when AnyTale does not answer.
 const localLlm = createOllamaClient(config.llm)
 const llm = config.textGeneration?.enabled
-  ? createFallbackLlm([createAnyTaleLlmClient(config.textGeneration), localLlm])
+  ? createFallbackLlm([anytaleHosts.text, localLlm])
   : localLlm
+// A new host gets its own chance: forget that the old one did not answer.
+anytaleHosts.onChange(() => llm.reset?.())
 
 const nameService = createNameService({
   llm,
@@ -127,6 +137,15 @@ app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(createNamesRouter({ service: nameService }))
 app.use(createImageGenerationRouter({ service: imageGenerationService }))
+app.use(
+  createAnyTaleHostsRouter({
+    hosts: anytaleHosts,
+    isBusy: () =>
+      imageGenerationService
+        .list()
+        .some((job) => job.status === 'starting' || job.status === 'running'),
+  }),
+)
 
 // ---------------------------------------------------------------------------
 // Routes that remain in server.mjs (not yet migrated to a feature domain)

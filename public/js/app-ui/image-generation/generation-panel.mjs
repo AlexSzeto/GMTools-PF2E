@@ -32,6 +32,8 @@ import {
   watchGenerations,
   workflowForSubtype,
   writeGenerationMemory,
+  fetchAnyTaleHosts,
+  chooseAnyTaleHost,
 } from './generation-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 
@@ -333,6 +335,7 @@ export function GenerationPanel({
   const [error, setError] = useState(null)
   const [keeping, setKeeping] = useState(null)
   const [editing, setEditing] = useState(null)
+  const [hosts, setHosts] = useState(null)
 
   const remember = (next) => {
     memory.current = { ...memory.current, ...next }
@@ -381,6 +384,7 @@ export function GenerationPanel({
 
   useEffect(() => {
     connect()
+    loadHosts()
     fetchGenerations()
       .then(setJobs)
       .catch(() => {})
@@ -478,6 +482,22 @@ export function GenerationPanel({
     onKept(result)
   }
 
+  const loadHosts = () =>
+    fetchAnyTaleHosts()
+      .then(setHosts)
+      .catch(() => setHosts(null))
+
+  const switchHost = async (name) => {
+    if (!hosts || name === hosts.current) return
+    setError(null)
+    try {
+      setHosts(await chooseAnyTaleHost(name))
+      await connect()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   const view = (job) =>
     openImageSourcePreview(registry, {
       src: job.imageUrl,
@@ -490,6 +510,22 @@ export function GenerationPanel({
   return html`
     <div class=${panelClass(theme)} data-image-generation-panel>
       <${PanelActions} label="Image generation actions">
+        ${
+          hosts?.hosts?.length > 1 &&
+          html`<${Select}
+            id="image-generation-host"
+            size="small"
+            widthScale="auto"
+            tooltip="Which computer runs AnyTale, for images and names"
+            options=${hosts.hosts.map((h) => ({
+              label: `AnyTale on ${h.name}`,
+              value: h.name,
+              tooltip: h.url,
+            }))}
+            value=${hosts.current}
+            onChange=${(e) => switchHost(e.target.value)}
+          />`
+        }
         <${Button}
           type="button"
           size="small"

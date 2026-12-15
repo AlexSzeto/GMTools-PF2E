@@ -83,6 +83,27 @@
           "default": 30000
         }
       }
+    },
+    "anytale": {
+      "type": "object",
+      "description": "Computers that run AnyTale, by name, and the one in use. Overrides imageGeneration.url and textGeneration.url when hosts is set.",
+      "default": {
+        "host": "",
+        "hosts": {}
+      },
+      "properties": {
+        "host": {
+          "type": "string",
+          "default": ""
+        },
+        "hosts": {
+          "type": "object",
+          "default": {},
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

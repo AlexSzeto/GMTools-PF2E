@@ -48,8 +48,14 @@ export function createFallbackLlm(
     throw lastError
   }
 
+  /** Forgets which clients did not answer, so all are tried again. */
+  function reset() {
+    downUntil.clear()
+  }
+
   return {
     generate,
+    reset,
     get url() {
       return clients[0].url
     },
