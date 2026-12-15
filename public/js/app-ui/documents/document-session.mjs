@@ -15,10 +15,11 @@ export const RETRY_DELAYS_MS = [2000, 4000, 8000, 16000, 30000]
 /**
  * Save statuses shown in a document column's header:
  * `saved` — the server holds the text shown; `saving` — a save is on its way;
- * `unsaved` — the text differs from the server's (waiting to save, a failed
- * save, or a conflict); `offline` — the last save could not reach the server.
+ * `unsaved` — edits are waiting for the autosave; `failed` — the last save
+ * was refused or the document changed somewhere else (a conflict);
+ * `offline` — the last save could not reach the server.
  */
-export const SAVE_STATUSES = ['saved', 'saving', 'unsaved', 'offline']
+export const SAVE_STATUSES = ['saved', 'saving', 'unsaved', 'failed', 'offline']
 
 // Browsers refuse a keepalive request whose body is over 64 KiB, so only a
 // small save can outlive the page.
@@ -184,14 +185,18 @@ export function createDocumentSession({
     }
   }
 
-  /** `saved` or `unsaved`, from whether the shown text is the server's. */
+  /**
+   * The status once nothing is being sent: `failed` while a conflict waits
+   * for the GM, `saved` when the shown text is the server's, else `unsaved`.
+   * After a failed save the status (`failed` or `offline`) stays until a save
+   * works.
+   */
   function settle(e) {
     if (e.inFlight) return
-    if (e.conflict) setStatus(e, 'unsaved', 'Changed somewhere else')
+    if (e.conflict) setStatus(e, 'failed', 'Changed somewhere else')
     else if (e.store.value.text === e.saved || e.store.value.text === null)
       setStatus(e, 'saved')
-    else if (e.status.value.status !== 'offline' || e.failures === 0)
-      setStatus(e, 'unsaved', e.failures ? e.status.value.message : '')
+    else if (e.failures === 0) setStatus(e, 'unsaved')
   }
 
   function tellConflict(path) {
@@ -279,7 +284,7 @@ export function createDocumentSession({
         )
       }
       e.inFlight = false
-      setStatus(e, offline ? 'offline' : 'unsaved', error.message)
+      setStatus(e, offline ? 'offline' : 'failed', error.message)
       if (retryable(error)) scheduleRetry(path, e)
       return
     } finally {

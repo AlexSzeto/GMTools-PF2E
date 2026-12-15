@@ -93,9 +93,7 @@ describe('snippet editing', () => {
     })
     // The column header says so (the old "Saved" toast is gone).
     await waitFor(() =>
-      expect(
-        view.container.querySelector('[data-save-status]').textContent,
-      ).toBe('Saved'),
+      expect(view.getByRole('status').getAttribute('aria-label')).toBe('Saved'),
     )
   })
 

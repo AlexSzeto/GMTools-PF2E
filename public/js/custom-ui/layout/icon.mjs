@@ -195,6 +195,9 @@ export const ICON_MAP = {
   */
 
   // Unsorted
+  'dots-circle': 'pending',
+  'exclamation-circle': 'error',
+  unlink: 'link_off',
   sun: 'sunny',
   moon: 'bedtime',
   export: 'publish',

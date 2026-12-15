@@ -2,7 +2,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, render, waitFor } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from './index.mjs'
-import { createDocumentSession } from './document-session.mjs'
+import { SAVE_STATUSES, createDocumentSession } from './document-session.mjs'
+import {
+  SAVE_STATUS_ICON,
+  SAVE_STATUS_TEXT,
+  saveStatusColor,
+} from './save-status.mjs'
+import { ICON_MAP } from '../../custom-ui/layout/icon.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
 import {
   WorkspaceShell,
   createWorkspace,
@@ -10,7 +17,7 @@ import {
 import { createWorkspaceState } from '../workspace/workspace-state.mjs'
 
 let files
-let answer // what the next PUT does: 'ok' | 'error' | 'offline' | 'missing'
+let answer // what the next PUT does: 'ok' | 'error' | 'offline' | 'missing' | 'conflict'
 let puts
 let notices
 
@@ -35,6 +42,16 @@ beforeEach(() => {
       if (answer === 'offline') throw new TypeError('Failed to fetch')
       if (answer === 'error')
         return Response.json({ error: 'disk on fire' }, { status: 500 })
+      if (answer === 'conflict')
+        return Response.json(
+          {
+            error: 'The document changed',
+            conflict: true,
+            version: 'v9',
+            text: 'Changed elsewhere',
+          },
+          { status: 409 },
+        )
       if (answer === 'missing')
         return Response.json({ error: 'No such document' }, { status: 404 })
       files[path] = init.body
@@ -94,7 +111,7 @@ describe('save status', () => {
     expect(status()).toBe('saved')
   })
 
-  test('a server error stays unsaved and retries by itself', async () => {
+  test('a server error is failed and retries by itself', async () => {
     vi.useFakeTimers()
     const { session, status } = setup()
     await session.load('iga.md')
@@ -102,15 +119,18 @@ describe('save status', () => {
     session.update('iga.md', 'Edited')
     await vi.advanceTimersByTimeAsync(1000)
     expect(puts).toHaveLength(1)
-    expect(status()).toBe('unsaved')
+    expect(status()).toBe('failed')
     expect(session.statusFor('iga.md').value.message).toBe('disk on fire')
+    // Editing on while it fails keeps showing the failure.
+    session.update('iga.md', 'Edited more')
+    expect(status()).toBe('failed')
     await vi.advanceTimersByTimeAsync(2000)
     expect(puts).toHaveLength(2)
     answer = 'ok'
     await vi.advanceTimersByTimeAsync(4000)
     expect(puts).toHaveLength(3)
     expect(status()).toBe('saved')
-    expect(files['iga.md']).toBe('Edited')
+    expect(files['iga.md']).toBe('Edited more')
     // One notice for the run of failures, not one per try.
     expect(notices).toHaveLength(1)
   })
@@ -150,7 +170,21 @@ describe('save status', () => {
     await vi.advanceTimersByTimeAsync(1000)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(puts).toHaveLength(1)
-    expect(status()).toBe('unsaved')
+    expect(status()).toBe('failed')
+  })
+
+  test('a conflict is failed until the GM chooses', async () => {
+    const { session, status } = setup()
+    await session.load('iga.md')
+    answer = 'conflict'
+    session.update('iga.md', 'Edited')
+    await session.save('iga.md')
+    expect(status()).toBe('failed')
+    expect(session.statusFor('iga.md').value.message).toBe(
+      'Changed somewhere else',
+    )
+    session.keepServer('iga.md')
+    await waitFor(() => expect(status()).toBe('saved'))
   })
 })
 
@@ -163,11 +197,24 @@ describe('in the workspace', () => {
     return { ...app, view }
   }
 
-  test('the document column header shows the status as plain text', async () => {
-    const { view } = await open()
+  test('the document column header shows the status as an icon', async () => {
+    const { view, state } = await open()
     const status = view.getByRole('status')
-    expect(status.textContent).toBe('Saved')
     expect(status.closest('header')).not.toBeNull()
+    expect(status.getAttribute('aria-label')).toBe('Saved')
+    // Material Symbols draws the icon from its name.
+    expect(status.textContent).toBe('check_circle')
+    const { documentSessionFor } = await import('./document-session.mjs')
+    const session = documentSessionFor(state)
+    session.update('iga.md', 'Edited')
+    await waitFor(() =>
+      expect(view.getByRole('status').getAttribute('aria-label')).toBe(
+        'Unsaved',
+      ),
+    )
+    expect(view.getByRole('status').textContent).toBe('pending')
+    // Let the edit save, so this workspace's unload guard is idle again.
+    await waitFor(() => expect(session.hasUnsaved()).toBe(false))
   })
 
   test('closing the tab asks first only while something is unsaved', async () => {
@@ -185,5 +232,31 @@ describe('in the workspace', () => {
     await waitFor(() => expect(files['iga.md']).toBe('Edited'))
     await waitFor(() => expect(session.hasUnsaved()).toBe(false))
     expect(unload()).toBe(false)
+  })
+})
+
+describe('save status icons', () => {
+  test('each status has a mapped icon and a word', () => {
+    for (const status of SAVE_STATUSES) {
+      expect(ICON_MAP[SAVE_STATUS_ICON[status]]).toBeTruthy()
+      expect(SAVE_STATUS_TEXT[status]).toBeTruthy()
+    }
+    expect(SAVE_STATUS_ICON).toMatchObject({
+      saved: 'check-circle',
+      saving: 'sync',
+      unsaved: 'dots-circle',
+      failed: 'exclamation-circle',
+      offline: 'unlink',
+    })
+  })
+
+  test('only a failed save is drawn in the danger colour', () => {
+    const theme = currentTheme.value
+    expect(saveStatusColor('failed', theme)).toBe(
+      theme.colors.danger.background,
+    )
+    for (const status of ['saved', 'saving', 'unsaved', 'offline']) {
+      expect(saveStatusColor(status, theme)).toBe(theme.colors.text.secondary)
+    }
   })
 })

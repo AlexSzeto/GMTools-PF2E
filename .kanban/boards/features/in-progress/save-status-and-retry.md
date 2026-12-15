@@ -32,6 +32,12 @@ The GM always sees whether a document is saved. Each document column's header sa
   - New `SaveStatus` in `public/js/app-ui/documents/save-status.mjs`: plain `Caption` text (`Saved`, `Saving…`, `Unsaved`, `Offline`) with `role="status"`, registered for `document` columns in `public/js/app-ui/documents/index.mjs`.
   - `public/js/app-ui/documents/index.mjs`: the `beforeunload` handler still flushes pending saves and, when `hasUnsaved()` is true, calls `event.preventDefault()` and sets `event.returnValue` so the browser asks before closing.
   - Tests: status moves `unsaved` → `saving` → `saved` around a save; a 500 leaves it `unsaved` and a later timer retry saves it; a rejected fetch sets `offline` and an `online` event retries; the header shows the status text for a document column; `beforeunload` is cancelled only while something is unsaved.
+- [x] Show the save status as icons, with a separate failed state
+  - `public/js/custom-ui/layout/icon.mjs`: add three `ICON_MAP` entries (additive): `dots-circle` → `pending`, `exclamation-circle` → `error`, `unlink` → `link_off`.
+  - `public/js/app-ui/documents/document-session.mjs`: add `failed` to `SAVE_STATUSES`. A conflict and a failed save that is not a network failure set `failed` (with the reason as the message) instead of `unsaved`; `unsaved` now only means edits waiting for the autosave. `offline` is unchanged. `hasUnsaved()` is still true for every status but `saved`.
+  - `public/js/app-ui/documents/save-status.mjs`: `SaveStatus` shows an icon instead of the word: saved `check-circle`, saving `sync`, unsaved `dots-circle`, failed `exclamation-circle`, offline `unlink`. The word stays as its accessible name (`aria-label`) and the help text as its tooltip. Failed is drawn in the theme's danger colour; the others in the secondary text colour.
+  - Tests in `public/js/app-ui/documents/save-status.test.mjs`: a 500 and a conflict set `failed`, a pending edit is `unsaved`, a network failure stays `offline`; the header shows the icon for each status with the word as its label, and the failed icon uses the danger colour. `public/js/app-ui/documents/document-editing.test.mjs` checks the header's `data-save-status` and label instead of its text.
+  - Update `docs/documents.md`'s Save status bullet.
 
 ## Implementation Details
 
