@@ -10,6 +10,7 @@ These override anything below that says otherwise.
 - **Modals, not floating panels.** A new panel or dialog is a modal (`kind: 'modal'` in the panel registry, or custom-ui `Modal`), never a floating panel.
 - **Clickable results look like document paragraphs.** A list of results to choose from uses `ResultList` / `ResultItem` (`public/js/app-ui/result-list.mjs`), which scrolls inside about five rows.
 - **Errors use `ErrorPanel`.** An error shown inside a panel, form or view uses `ErrorPanel` (`public/js/app-ui/error-panel.mjs`), the outlined danger panel from custom-ui's `FormStatusPanel` with `role="alert"`. Inside a form, put it directly above the action buttons. Never a bare `Caption` for an error.
+- **Drop areas look the same everywhere.** Anything that takes a drop (a column, the space after the last column, a column divider, a document paragraph, the empty space under a document) shows a 2px dashed outline in the theme's highlight colour while something droppable is over it, from `dropAreaBorder(theme, active)` in `public/js/app-ui/workspace/drop-area.mjs`. Keep a transparent border of the same width when idle so nothing moves. No solid lines, shadows or fills for drop targets.
 
 ## Frontend Architecture
 

@@ -104,6 +104,8 @@ Every column's title bar can be dragged (`startColumnDrag`, carrying `applicatio
 - **Onto a divider between two columns:** the column moves there.
 - **Onto itself:** nothing happens.
 
+Every drop target (a column, the open space, a divider, and in documents a paragraph or the empty space under it) shows the same drop-area outline while something droppable is over it: a 2px dashed border in the theme's highlight colour, from `dropAreaBorder(theme, active)` in `drop-area.mjs`. Idle targets keep a transparent border of the same width, so nothing moves when one lights up.
+
 While a column is being dragged it shows at half opacity (`data-dragging` on its frame) until the drag ends. The picture under the pointer (`setColumnDragImage`) is an outline of the whole column, scaled down to fit 320 by 240 pixels, with rounded corners, an unbroken border on all four sides and the column's title; browsers otherwise picture only the title bar.
 
 Right-clicking the open space after the last column opens a menu with **Close all**, which closes every column (`clearWorkspace`).

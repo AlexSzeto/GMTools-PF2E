@@ -34,6 +34,7 @@ import {
 } from '../images/image-drag.mjs'
 import { taskView } from './task-items.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { dropAreaBorder } from '../workspace/drop-area.mjs'
 
 const EMPTY_STORE = createStore([])
 
@@ -41,6 +42,7 @@ function snippetClass(theme) {
   return css`
     padding: ${theme.spacing.small.padding} ${theme.spacing.medium.padding};
     margin: 0 -${theme.spacing.medium.padding};
+    border: ${dropAreaBorder(theme, false)};
     border-radius: ${theme.border.radius.small};
     & + & {
       margin-top: ${theme.spacing.small.gap};
@@ -49,7 +51,7 @@ function snippetClass(theme) {
       background: ${theme.colors.background.hover};
     }
     &[data-drop-before] {
-      box-shadow: inset 0 3px 0 0 ${theme.colors.border.highlight};
+      border: ${dropAreaBorder(theme, true)};
     }
   `
 }
@@ -84,7 +86,7 @@ function addSlotClass(theme) {
     font-size: ${theme.typography.fontSize.medium};
     color: ${theme.colors.text.secondary};
     background: transparent;
-    border: 1px dashed transparent;
+    border: ${dropAreaBorder(theme, false)};
     border-radius: ${theme.border.radius.small};
     cursor: text;
     min-height: 3em;
@@ -93,11 +95,14 @@ function addSlotClass(theme) {
     padding: ${theme.spacing.medium.padding};
     opacity: 0.6;
     &:hover,
-    &:focus-visible,
-    &[data-drop-over] {
+    &:focus-visible {
       opacity: 1;
       border-color: ${theme.colors.border.secondary};
       background: ${theme.colors.background.hover};
+    }
+    &[data-drop-over] {
+      opacity: 1;
+      border: ${dropAreaBorder(theme, true)};
     }
   `
 }
