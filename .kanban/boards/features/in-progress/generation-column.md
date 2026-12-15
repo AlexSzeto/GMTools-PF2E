@@ -26,10 +26,10 @@ An Image Generation column, opened from the top menu, lets the GM pick a workflo
 
 ### Phase 1 — The column
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/image-generation/generation-api.mjs`: fetch status, workflows, jobs; start, cancel, keep, discard; `watchJobs(onJobs)` over the events stream
   - `public/js/app-ui/image-generation/generation-panel.mjs`: subtype picker (portrait, location, item, map) that also picks a matching workflow by orientation; workflow `Select`; prompt `Textarea` (Ctrl+Enter generates); the workflow's extra inputs; Generate button; a notice with the server's message when AnyTale cannot be reached
-  - Results list, newest first: a progress bar with the step while running (Cancel), the image when done, an error when failed; Keep opens a modal with label, subtype and tags (from the prompt's words), Discard removes it; right-click on a result image opens the full-sized view
+  - Results list, newest first: a progress bar with the step while running (Cancel), the image when done, an error when failed; Keep opens a modal with label (AnyTale's caption name), subtype and tags, Discard removes it; right-click on a result image opens the full-sized view
   - `public/js/app-ui/image-generation/index.mjs`: register the column view `image-generation` and the top-menu entry "Generate image"; wire it in `public/js/app.mjs`
   - After Keep, the image shows in the Images column, selected
   - Tests: workflow list and subtype matching, a job's progress then result, Keep sends the details, Discard and Cancel, the unreachable notice

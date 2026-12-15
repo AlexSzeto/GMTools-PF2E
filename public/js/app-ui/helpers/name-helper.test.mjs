@@ -80,6 +80,7 @@ describe('name helper', () => {
       'Faction name…',
       'Item name…',
       'Insert image…',
+      'Generate image…',
       'Link to document…',
       'Link known names…',
       'Cut',

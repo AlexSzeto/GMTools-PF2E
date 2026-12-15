@@ -26,7 +26,7 @@ While editing a document, the GM picks "Generate image…" from the writing help
 
 ### Phase 1 — The helper
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Register the helper `generate-image` in `public/js/app-ui/helpers/index.mjs`: opens the column with `{ prompt: editorSelection(editor), subtype, source: { editor, path } }`
   - Subtype from the document type: character → portrait, location → location, item → item, otherwise the column's last choice
   - Jobs started from the helper remember their source document; after Keep, the image markdown goes in at the editor's cursor when that editor is still open, otherwise it is added as a new paragraph at the end of the source document

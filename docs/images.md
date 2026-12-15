@@ -55,3 +55,22 @@ Deleting and renaming image files is not in the column yet; do that in the campa
 The player display adds **Show as background**, **Show on the left** and **Show on the right** (see [player-display.md](player-display.md)).
 
 Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu, including a right-click in the Images column.
+
+## Image generation
+
+**Generate image** in the top menu opens the Image Generation column (target `{ kind: 'image-generation', path: 'image-generation' }`, column view `image-generation`). The server talks to AnyTale (see [server.md](server.md#image-generation)); the browser only talks to the server. Code is in `public/js/app-ui/image-generation/`:
+
+| File                   | What it holds                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `generation-api.mjs`   | Calls to `/api/image-generation/*`, the events stream, `workflowForSubtype`, `defaultInputs` and the remembered choices         |
+| `generation-panel.mjs` | The column body: the form, the results list, the Keep modal and the full-sized view                                             |
+| `index.mjs`            | `imageGenerationFor`, `openGenerationColumn`, the `generationRequest` store, and `afterKeep` / `placeKeptImage` for kept images |
+
+- **When AnyTale is down:** the column says AnyTale isn't reachable (with the address and the error) and offers **Reconnect**. Nothing else in DM Tools depends on AnyTale.
+- **Form:** a subtype dropdown, a workflow dropdown (AnyTale's visible text-to-image workflows, with their orientation), the prompt (Ctrl+Enter generates) and the chosen workflow's extra inputs, each by type (select, number, checkbox, text, textarea) at its default. Picking a subtype picks a workflow of the matching orientation when the chosen one doesn't fit: portrait and item → portrait, location and map → landscape. The last workflow, subtype and each workflow's inputs are kept in `localStorage` (`gmtools.image-generation`).
+- **Results:** newest first, from the server's event stream, so they survive closing the column or reloading the page. A running generation shows a progress bar with AnyTale's step and **Cancel**; a finished one shows the image, AnyTale's caption and **Keep** / **Discard**; a failed one shows the error and **Remove**. Clicking or right-clicking a result image opens it full size.
+- **Keep:** a modal with label (AnyTale's caption name, else the prompt's first words), subtype and tags. **Keep in library** adds the image to the library, opens the Images column with it selected, and notifies.
+
+### Generate image helper
+
+**Generate image…** in the writing helpers opens the column with the editor's selection as the prompt and a subtype from the document type (character → portrait, location → location, item → item). The generation remembers its source (`context: { editor, path }`, stored with the job on the server). After Keep, the image markdown goes in at that editor's cursor if the editor is still open; otherwise it is added as a new last paragraph of the source document and saved.

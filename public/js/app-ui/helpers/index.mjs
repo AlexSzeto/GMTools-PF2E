@@ -8,7 +8,15 @@ import { ImageHelperPanel } from './image-helper-panel.mjs'
 import { LinkHelperPanel } from './link-helper-panel.mjs'
 import { NameLinkingPanel } from './name-linking-panel.mjs'
 import { NAME_KINDS, NameHelperPanel } from './name-helper-panel.mjs'
-import { editorSelection } from './editor-targets.mjs'
+import { openGenerationColumn } from '../image-generation/index.mjs'
+import { editorPath, editorSelection } from './editor-targets.mjs'
+
+/** The image subtype that suits a document type, or '' for none. */
+export const SUBTYPE_BY_DOCUMENT_TYPE = {
+  character: 'portrait',
+  location: 'location',
+  item: 'item',
+}
 
 /**
  * Registers the writing helpers and their panels for a workspace.
@@ -78,6 +86,22 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     icon: 'image',
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('image-helper', { target: editor }),
+  })
+
+  registerHelper({
+    id: 'generate-image',
+    label: 'Generate image…',
+    icon: 'sparkles',
+    run: ({ editor }) => {
+      const path = editorPath(editor)
+      const type = state.documents.value.find((doc) => doc.path === path)?.type
+      openGenerationColumn(state, {
+        // Text selected in the editor becomes the prompt.
+        prompt: editorSelection(editor).trim(),
+        subtype: SUBTYPE_BY_DOCUMENT_TYPE[type] ?? '',
+        context: { editor, path },
+      })
+    },
   })
 
   registerHelper({
