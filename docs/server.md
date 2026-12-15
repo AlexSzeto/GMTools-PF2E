@@ -23,6 +23,15 @@
 | PUT    | `/api/campaign/images/details?path=`    | Set an image's `{ label, subtype, tags }` in `data.json`; returns the image's entry; 400 on bad details, 404 for a missing image, 500 when `data.json` cannot be read                                                      |
 | POST   | `/api/campaign/images?name=`            | Upload an image (`image/*` body, 25 MB at most) with optional `label`, `subtype` and `tags` (comma-separated) in the query; returns the new entry with 201; the file name is slugged and never replaces a file             |
 | GET    | `/campaign-media/<path>`                | A file from the campaign's `images/` folder                                                                                                                                                                                |
+| GET    | `/api/image-generation/status`          | `{ reachable, url, message? }`: whether AnyTale answers at `imageGeneration.url`                                                                                                                                           |
+| GET    | `/api/image-generation/workflows`       | `[{ name, orientation, optionalPrompt, extraInputs }]`: AnyTale's visible text-to-image workflows; 503 when AnyTale is unreachable                                                                                         |
+| GET    | `/api/image-generation/jobs`            | The generation jobs, newest first (see Image generation)                                                                                                                                                                   |
+| POST   | `/api/image-generation/jobs`            | Start a generation from `{ workflow, prompt, name?, seed?, inputs?, subtype?, context? }`; returns the job with 201; 400 on an unknown workflow, an empty prompt or an unknown input                                       |
+| GET    | `/api/image-generation/events`          | A Server-Sent Events stream of the whole job list: on connect and after every change, with a `: ping` comment every 25 seconds                                                                                             |
+| GET    | `/api/image-generation/jobs/:id/image`  | A finished job's image, from the staging folder; 409 before it is done                                                                                                                                                     |
+| POST   | `/api/image-generation/jobs/:id/cancel` | Stop a starting or running job (AnyTale is told too); 409 once it has ended                                                                                                                                                |
+| POST   | `/api/image-generation/jobs/:id/keep`   | Import a finished image into the image library with `{ label, subtype, tags, fileName? }`; returns `{ image, context }` with 201 and clears the job                                                                        |
+| DELETE | `/api/image-generation/jobs/:id`        | Discard a result, or clear a failed or cancelled job; 409 while it runs                                                                                                                                                    |
 | POST   | `/api/helpers/names`                    | `{ names: [{ name, meaning, description }] }` for `{ kind, prompt, count? }`; 400 on an unknown kind or empty prompt, 502 when the model's answers are unusable after two retries, 503 when the model is unreachable       |
 
 Feature domains add their endpoints here as they land.
@@ -49,6 +58,22 @@ The `images` domain (`server/features/images/`) keeps each image's details in th
 - An image with no entry is still listed, with a label from its file name.
 - Uploads take the raw image as the request body, so no multipart library is needed. The file name is the slug of the uploaded name, with `-2`, `-3`… added when it is taken.
 
+## Image generation
+
+Images are made by [AnyTale](https://codeberg.org/sylvancircle/anytale) (formerly YAAIIC), which runs ComfyUI on a machine with a graphics card. DM Tools never generates an image itself; the server relays requests, so the browser never talks to AnyTale and the Raspberry Pi review server does no image work. Its address is in `config.json`:
+
+```json
+"imageGeneration": { "url": "http://localhost:3000", "timeoutMs": 30000 }
+```
+
+`timeoutMs` limits each AnyTale request; a generation itself may take as long as it needs, as long as AnyTale keeps sending progress (10 minutes of silence counts as lost).
+
+- **Calls** (`server/features/image-generation/anytale-client.mjs`): `GET /workflows`, `POST /generate/silent/async` (silent: AnyTale keeps the file but does not add it to its own gallery), `GET /events?channels=progress:<taskId>` (Server-Sent Events of `{ channel, event, data }` frames with the events `progress`, `complete`, `error-event` and `cancelled`; an older AnyTale's `GET /progress/:taskId` is used when `/events` answers 404), `POST /generate/cancel` and `GET /media/<file>`. They follow AnyTale's main branch of December 8, 2026; a change in AnyTale's API is fixed in that one file. AnyTale answers `503 services-not-ready` while its own services start, which shows as a failed generation that says to try again in a moment.
+- **Workflows offered** are AnyTale's visible `image` workflows that need no input image. Their `imageFormat` input is always `png`, so the browser can show the result; other extra inputs (select, number, checkbox, text) are passed on after a check against the workflow.
+- **Jobs** have a `status` (`starting`, `running`, `done`, `failed`, `cancelled`), `progress` (0 to 100) and `step` from AnyTale, the request (`workflow`, `prompt`, `name`, `inputs`, `subtype`), an optional `context` the client attaches (the Generate image helper's source document), and for a finished job `imageUrl` and AnyTale's `caption` (`name`, `description`) when its workflow writes them.
+- **Staging:** a finished image is saved as `server/database/generated/<id>.<ext>` with `<id>.json` beside it, outside the campaign, so the campaign only holds images the GM kept, and results come back after a restart. Running jobs are not kept over a restart.
+- **Keep** imports through the image library's upload, so the file name is the slug of the label (or `fileName`), never replaces a file, and the details are written to `data.json`.
+
 ## Language model
 
 Name helpers ask a local [Ollama](https://ollama.com) server through `server/features/llm/ollama.mjs`. Its address and model are in `config.json`:
@@ -59,4 +84,40 @@ Name helpers ask a local [Ollama](https://ollama.com) server through `server/fea
 
 Missing settings take these defaults, so an older `config.json` keeps working. The five-minute limit is for a small computer such as a Raspberry Pi, where llama3.2 writes about 5 tokens a second. The names service (`server/features/names/`) asks for 5 names unless the request gives a `count`. It adds the campaign's name and description to the prompt, asks for JSON, repairs an answer that was cut off and retries twice before giving up. Name kinds are person, place, tavern, faction and item.
 
-Tests use the stand-in server in `server/test/mocks/ollama.mjs`, which answers `/api/generate` from a script.
+### Switching AnyTale between computers
+
+AnyTale can run on more than one computer. Name them in `anytale.hosts`, and `anytale.host` picks the one in use:
+
+```json
+"anytale": {
+  "host": "Ultron",
+  "hosts": {
+    "Ultron": "http://192.168.0.69:3000",
+    "Vision": "http://192.168.0.68:3000"
+  }
+}
+```
+
+- Image generation and AnyTale's language model both go to the chosen host, so its address replaces `imageGeneration.url` and `textGeneration.url`. Their other settings (model, time limits) still apply. With no `hosts`, those two addresses are used as before.
+- `server/features/anytale/hosts.mjs` holds one pair of clients per host and passes each call to the chosen one. `GET /api/anytale/hosts` lists them with the one in use; `PUT /api/anytale/host` `{ name }` switches, writes the choice back into `config.json` (only `anytale.host` changes) and lets the language model fallback try AnyTale again at once. A switch while an image is generating is refused (409), since that generation would be lost.
+- Settings has an **Image generation** section with the host select ("AnyTale host (images and names)") and Reconnect; switching reconnects the Image Generation column.
+
+### AnyTale's language model first
+
+With `textGeneration.enabled`, name helpers ask the bigger model that AnyTale serves (llama.cpp behind AnyTale) and use the Ollama model above only when AnyTale does not answer:
+
+```json
+"textGeneration": {
+  "enabled": true,
+  "url": "http://192.168.0.69:3000",
+  "model": "mradermacher/Huihui-gemma-4-E4B-it-abliterated-GGUF:Q4_K_M",
+  "timeoutMs": 120000,
+  "connectTimeoutMs": 5000
+}
+```
+
+- `server/features/llm/anytale.mjs` checks AnyTale's `GET /api/llm/models` within `connectTimeoutMs` and picks the listed model that `model` names: an exact name, or the shortest one holding every word of it, so `owner/model-GGUF:Q4_K_M` also finds `model-Q4_K_M`. The matched name is reused for ten minutes. It then asks `POST /api/chat` (`stream: false`, `thinking: false`), allowing `timeoutMs` for the answer.
+- `server/features/llm/fallback.mjs` tries the clients in order. A client that cannot be reached, is still starting (`503 services-not-ready`), lacks the model or fails on its side (5xx) is skipped for a minute, so a switched-off computer costs one short wait, not one per request. A refused request (4xx) or an unreadable answer is passed on as an error.
+- It is off by default, so a DM Tools without AnyTale behaves as before.
+
+Tests use the stand-in server in `server/test/mocks/ollama.mjs`, which answers `/api/generate` from a script, and a small AnyTale stand-in in `server/features/llm/anytale.test.mjs`.

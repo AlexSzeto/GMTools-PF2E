@@ -10,13 +10,14 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { fetchImageLibrary, filterLibrary } from '../images/image-library.mjs'
-import { SubtypeSelect } from '../images/images-panel.mjs'
+import { IMAGE_THUMB_SIZE, SubtypeSelect } from '../images/images-panel.mjs'
 import {
   holdEditor,
   insertIntoEditor,
   releaseEditor,
   settleEditor,
 } from './editor-targets.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 /** Every campaign image with its library details. */
 export const fetchImages = fetchImageLibrary
@@ -68,7 +69,7 @@ function gridClass(theme) {
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(${IMAGE_THUMB_SIZE}, 1fr));
     gap: ${theme.spacing.small.gap};
     max-height: 50vh;
     overflow-y: auto;
@@ -108,8 +109,6 @@ function panelClass(theme) {
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
-    width: 420px;
-    max-width: 100%;
   `
 }
 
@@ -179,7 +178,7 @@ export function ImageHelperPanel({ target, close }) {
         checked=${asLink}
         onChange=${(e) => setAsLink(e.target.checked)}
       />
-      ${error && html`<${Caption} role="alert">${error}<//>`}
+      <${ErrorPanel} error=${error} />
       ${images === null && !error && html`<${Caption}>Loading images…<//>`}
       ${
         images?.length === 0 &&

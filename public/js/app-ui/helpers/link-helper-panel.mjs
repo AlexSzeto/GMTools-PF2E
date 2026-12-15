@@ -7,6 +7,7 @@ import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { relativeDocumentLink } from '../documents/document-links.mjs'
+import { ResultItem, ResultList } from '../result-list.mjs'
 import { typeInfo } from '../workspace/document-types.mjs'
 import {
   editorPath,
@@ -15,6 +16,7 @@ import {
   releaseEditor,
   settleEditor,
 } from './editor-targets.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 export const SEARCH_DELAY_MS = 200
 
@@ -44,45 +46,11 @@ export function documentLinkMarkdown(fromPath, doc) {
   return `[${label}](${relativeDocumentLink(fromPath, doc.path)})`
 }
 
-function resultsClass(theme) {
-  return css`
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    max-height: 50vh;
-    overflow-y: auto;
-    & button {
-      display: block;
-      width: 100%;
-      text-align: left;
-      padding: ${theme.spacing.small.padding} ${theme.spacing.medium.padding};
-      border: 1px solid transparent;
-      border-radius: ${theme.border.radius.small};
-      background: transparent;
-      cursor: pointer;
-      font-family: inherit;
-      color: ${theme.colors.text.primary};
-    }
-    & button:hover,
-    & button:focus {
-      border-color: ${theme.colors.border.focus};
-      background: ${theme.colors.background.hover};
-      outline: none;
-    }
-    & small {
-      display: block;
-      color: ${theme.colors.text.secondary};
-      font-size: ${theme.typography.fontSize.small};
-    }
-  `
-}
-
 function panelClass(theme) {
   return css`
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
-    width: min(440px, 80vw);
   `
 }
 
@@ -152,29 +120,26 @@ export function LinkHelperPanel({ target, close, delay = SEARCH_DELAY_MS }) {
         autoFocus
         onInput=${(e) => setQuery(e.target.value)}
       />
-      ${error && html`<${Caption} role="alert">${error}<//>`}
+      <${ErrorPanel} error=${error} />
       ${
         results?.length === 0 &&
         html`<${Caption}>No document matches "${query.trim()}".<//>`
       }
       ${
         results?.length > 0 &&
-        html`<ul class=${resultsClass(theme)} aria-label="Documents found">
+        html`<${ResultList} label="Documents found">
           ${results.map(
             (doc) =>
-              html`<li key=${doc.path}>
-                <button
-                  type="button"
-                  title=${doc.path}
-                  onClick=${() => choose(doc)}
-                >
-                  ${doc.label}
-                  ${doc.type && html` · ${typeInfo(doc.type).label}`}
-                  ${doc.excerpt && html`<small>${doc.excerpt}</small>`}
-                </button>
-              </li>`,
+              html`<${ResultItem}
+                key=${doc.path}
+                title=${doc.path}
+                detail=${doc.excerpt}
+                onClick=${() => choose(doc)}
+              >
+                ${doc.label} ${doc.type && html` · ${typeInfo(doc.type).label}`}
+              <//>`,
           )}
-        </ul>`
+        <//>`
       }
     </div>
   `

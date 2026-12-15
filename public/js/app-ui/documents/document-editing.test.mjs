@@ -437,3 +437,82 @@ describe('new document', () => {
     ])
   })
 })
+
+describe('dropping an image from the Images column', () => {
+  // A stand-in for the browser's DataTransfer, which happy-dom lacks.
+  function imageTransfer(image) {
+    const data = new Map([
+      ['application/x-gmtools-image', JSON.stringify(image)],
+      ['text/plain', image.label],
+    ])
+    return {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      setData: (type, value) => data.set(type, value),
+      dropEffect: 'none',
+    }
+  }
+  const BOREL = { path: 'images/npc-borel.png', label: 'Borel' }
+  // happy-dom's DragEvent does not bubble, so a plain bubbling event carries
+  // the transfer, as a browser's drag event does.
+  function drag(element, type, dataTransfer) {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    act(() => {
+      element.dispatchEvent(event)
+    })
+    return event
+  }
+
+  test('a paragraph takes the image just above it', async () => {
+    const { view } = await open()
+    const target = view.getByText('Lives in Uruzad.')
+    const dataTransfer = imageTransfer(BOREL)
+    drag(target, 'dragover', dataTransfer)
+    await waitFor(() =>
+      expect(
+        target.closest('[data-snippet]').hasAttribute('data-drop-before'),
+      ).toBe(true),
+    )
+    drag(target, 'drop', dataTransfer)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      [
+        '# Iga',
+        '',
+        'A dwarf priest.',
+        '',
+        '![Borel](images/npc-borel.png)',
+        '',
+        'Lives in Uruzad.',
+        '',
+      ].join('\n'),
+    )
+    expect(view.container.querySelector('[data-drop-before]')).toBeNull()
+  })
+
+  test('the empty space under the last paragraph adds it at the end', async () => {
+    const { view } = await open()
+    const slot = view.container.querySelector('[data-add-snippet]')
+    const dataTransfer = imageTransfer(BOREL)
+    drag(slot, 'dragover', dataTransfer)
+    await waitFor(() => expect(slot.hasAttribute('data-drop-over')).toBe(true))
+    drag(slot, 'drop', dataTransfer)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(`${DOC}\n![Borel](images/npc-borel.png)\n`)
+  })
+
+  test('other drags are left alone', async () => {
+    const { view } = await open()
+    const target = view.getByText('Lives in Uruzad.')
+    const dataTransfer = imageTransfer(BOREL)
+    dataTransfer.getData = () => ''
+    Object.defineProperty(dataTransfer, 'types', { get: () => ['text/plain'] })
+    drag(target, 'dragover', dataTransfer)
+    drag(target, 'drop', dataTransfer)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(puts).toHaveLength(0)
+  })
+})

@@ -8,15 +8,24 @@ import { KEEP_PANELS_ATTRIBUTE } from './floating-panel-host.mjs'
 import { createStore, useStore } from './store.mjs'
 
 /**
- * `{ x, y, items: [{ id, label, icon, run, dividerBefore? }] }` or null. An
- * item with `dividerBefore` has a horizontal rule above it.
+ * `{ x, y, items: [{ id, label, icon, run, dividerBefore? }], keepFocus? }`
+ * or null. An item with `dividerBefore` has a horizontal rule above it.
  */
 export const contextMenu = createStore(null)
 
-/** Shows a menu at viewport coordinates. An empty item list shows nothing. */
-export function showContextMenu({ x, y, items }) {
-  contextMenu.value = items.length ? { x, y, items } : null
+/**
+ * Shows a menu at viewport coordinates. An empty item list shows nothing.
+ *
+ * With `keepFocus`, focus stays where it was (an editor keeps its selection
+ * showing): the menu is worked by pointer and by the keys it listens for,
+ * and any other key closes it and goes on to the focused element.
+ */
+export function showContextMenu({ x, y, items, keepFocus = false }) {
+  contextMenu.value = items.length ? { x, y, items, keepFocus } : null
 }
+
+/** Keys that only modify another key, so pressing one keeps the menu open. */
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta'])
 
 export function hideContextMenu() {
   contextMenu.value = null
@@ -129,11 +138,11 @@ export function ContextMenuHost() {
         height: window.innerHeight,
       }),
     )
-    ref.current?.querySelector('button')?.focus()
+    if (!menu.keepFocus) ref.current?.querySelector('button')?.focus()
   }, [menu])
 
   useEffect(() => {
-    if (!menu) return
+    if (!menu || menu.keepFocus) return
     ref.current?.querySelectorAll('[role="menuitem"]')[active]?.focus()
   }, [menu, active])
 
@@ -159,7 +168,10 @@ export function ContextMenuHost() {
         activeRef.current,
         menu.items.length,
       )
-      if (next === null) return
+      if (next === null) {
+        if (menu.keepFocus && !MODIFIER_KEYS.has(event.key)) hideContextMenu()
+        return
+      }
       event.preventDefault()
       event.stopPropagation()
       setActive(next)
@@ -183,6 +195,7 @@ export function ContextMenuHost() {
       ref=${ref}
       role="menu"
       style=${{ left: `${at.x}px`, top: `${at.y}px` }}
+      onMouseDown=${menu.keepFocus ? (event) => event.preventDefault() : undefined}
       ...${{ [KEEP_PANELS_ATTRIBUTE]: '' }}
     >
       ${menu.items.map(

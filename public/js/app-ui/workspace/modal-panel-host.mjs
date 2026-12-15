@@ -23,8 +23,11 @@ export function ModalPanelHost({ registry = panels }) {
           onClose=${close}
           title=${panel.props.title ?? definition.title}
           width=${definition.width}
+          size=${definition.size}
         >
-          <${Content} ...${panel.props} close=${close} panel=${panel} />
+          <div data-modal-panel=${panel.id}>
+            <${Content} ...${panel.props} close=${close} panel=${panel} />
+          </div>
         <//>
       `
     })}`

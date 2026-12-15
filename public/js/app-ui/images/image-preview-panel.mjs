@@ -1,10 +1,11 @@
-// Full-sized preview of one campaign image, titled with its label.
+// The image preview modal: one picture at full size, titled with its label.
+// It shows campaign images (from documents, links and the Images column) and
+// generated images that are not in the library yet.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Pill } from '../../custom-ui/io/pill.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { HorizontalLayout } from '../../custom-ui/themed-base.mjs'
+import { Caption } from '../../custom-ui/themed-base.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { fetchImageLibrary, imageSrc } from './image-library.mjs'
 
@@ -13,18 +14,14 @@ function layoutClass(theme) {
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
-    height: 100%;
-    min-height: 0;
     & .picture {
-      flex: 1;
-      min-height: 0;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     & .picture img {
       max-width: 100%;
-      max-height: 100%;
+      max-height: 75vh;
       object-fit: contain;
       border-radius: ${theme.border.radius.medium};
     }
@@ -32,16 +29,25 @@ function layoutClass(theme) {
 }
 
 /**
- * The picture and its tags. Once the library answers, the panel's title
- * becomes the image's label.
+ * The picture, with its tags or a caption under it. A campaign image is
+ * given by `path`; once the library answers, the title becomes its label. A
+ * generated image is given by `src`, with its own `caption`.
  *
- * @param {{ path: string, panel?: object, registry?: object }} props
+ * @param {{ path?: string, src?: string, caption?: string, panel?: object,
+ *   registry?: object }} props
  */
-export function ImagePreviewPanel({ path, panel, registry = panels }) {
+export function ImagePreviewPanel({
+  path,
+  src,
+  caption,
+  panel,
+  registry = panels,
+}) {
   const [entry, setEntry] = useState(null)
   const theme = currentTheme.value
 
   useEffect(() => {
+    if (!path) return
     let live = true
     setEntry(null)
     fetchImageLibrary()
@@ -61,33 +67,23 @@ export function ImagePreviewPanel({ path, panel, registry = panels }) {
   }, [entry, panel?.instanceId])
 
   const tags = entry?.tags ?? []
+  const below = path ? tags.length > 0 && `Tags: ${tags.join(', ')}` : caption
   return html`
-    <div class=${layoutClass(theme)} data-image-preview=${path}>
-      ${
-        tags.length > 0 &&
-        html`<${HorizontalLayout} gap="small" alignItems="center">
-          ${tags.map(
-            (tag) =>
-              html`<${Pill}
-                key=${tag}
-                color="secondary"
-                variant="outlined"
-                size="small"
-                >${tag}<//
-              >`,
-          )}
-        <//>`
-      }
+    <div class=${layoutClass(theme)} data-image-preview=${path ?? src}>
       <div class="picture">
-        <img src=${imageSrc(path)} alt=${entry?.label ?? ''} />
+        <img
+          src=${path ? imageSrc(path) : src}
+          alt=${entry?.label ?? panel?.props.title ?? ''}
+        />
       </div>
+      ${below && html`<${Caption}>${below}<//>`}
     </div>
   `
 }
 
 /**
- * Opens the full-sized preview of an image. Without a title it shows
- * "Image" until the image's label is known.
+ * Opens the preview of a campaign image. Without a title it shows "Image"
+ * until the image's label is known.
  *
  * @param {object} registry - Panel registry
  * @param {string} path - Path under `images/`
@@ -98,5 +94,20 @@ export function openImagePreview(registry, path, title) {
     'image-preview',
     title ? { path, title } : { path },
     { key: path },
+  )
+}
+
+/**
+ * Opens the preview of an image that is not in the library, such as a
+ * generated one.
+ *
+ * @param {object} registry - Panel registry
+ * @param {{ src: string, title: string, caption?: string }} image
+ */
+export function openImageSourcePreview(registry, { src, title, caption }) {
+  return registry.openPanel(
+    'image-preview',
+    { src, title, ...(caption ? { caption } : {}) },
+    { key: src },
   )
 }

@@ -8,7 +8,15 @@ import { ImageHelperPanel } from './image-helper-panel.mjs'
 import { LinkHelperPanel } from './link-helper-panel.mjs'
 import { NameLinkingPanel } from './name-linking-panel.mjs'
 import { NAME_KINDS, NameHelperPanel } from './name-helper-panel.mjs'
-import { editorSelection } from './editor-targets.mjs'
+import { openGenerationColumn } from '../image-generation/index.mjs'
+import { editorPath, editorSelection } from './editor-targets.mjs'
+
+/** The image subtype that suits a document type, or '' for none. */
+export const SUBTYPE_BY_DOCUMENT_TYPE = {
+  character: 'portrait',
+  location: 'location',
+  item: 'item',
+}
 
 /**
  * Registers the writing helpers and their panels for a workspace.
@@ -31,27 +39,27 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
   registry.registerPanel({
     id: 'image-helper',
     title: 'Insert image',
-    kind: 'floating',
+    kind: 'modal',
     icon: 'image',
-    position: 'center',
+    width: '560px',
     component: ImageHelperPanel,
   })
 
   registry.registerPanel({
     id: 'link-helper',
     title: 'Link to document',
-    kind: 'floating',
+    kind: 'modal',
     icon: 'link',
-    position: 'center',
+    width: '480px',
     component: LinkHelperPanel,
   })
 
   registry.registerPanel({
     id: 'name-linking',
     title: 'Link known names',
-    kind: 'floating',
+    kind: 'modal',
     icon: 'link',
-    position: 'center',
+    width: '560px',
     component: (props) =>
       html`<${NameLinkingPanel} state=${state} ...${props} />`,
   })
@@ -76,8 +84,26 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     id: 'insert-image',
     label: 'Insert image…',
     icon: 'image',
+    // The name helpers above, the image and link helpers below.
+    dividerBefore: true,
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('image-helper', { target: editor }),
+  })
+
+  registerHelper({
+    id: 'generate-image',
+    label: 'Generate image…',
+    icon: 'sparkles',
+    run: ({ editor }) => {
+      const path = editorPath(editor)
+      const type = state.documents.value.find((doc) => doc.path === path)?.type
+      openGenerationColumn(state, {
+        // Text selected in the editor becomes the prompt.
+        prompt: editorSelection(editor).trim(),
+        subtype: SUBTYPE_BY_DOCUMENT_TYPE[type] ?? '',
+        context: { editor, path },
+      })
+    },
   })
 
   registerHelper({
@@ -86,14 +112,6 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     icon: 'link',
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('link-helper', { target: editor }),
-  })
-
-  registerHelper({
-    id: 'link-names',
-    label: 'Link known names…',
-    icon: 'link',
-    run: ({ editor, registry: panelRegistry = registry }) =>
-      panelRegistry.openPanel('name-linking', { target: editor }),
   })
 
   registerShortcut({

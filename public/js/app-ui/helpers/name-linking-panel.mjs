@@ -1,11 +1,13 @@
-// The Link known names helper: lists names of typed documents found unlinked
-// in the editor's text; the GM links or skips each one.
+// Link known names: lists names of typed documents found unlinked in a
+// document's text; the GM links or skips each one. Opened from the
+// document's actions, it works on the whole document.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption } from '../../custom-ui/themed-base.mjs'
+import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
+import { documentSessionFor } from '../documents/document-session.mjs'
 import {
   applyLinkSuggestion,
   findLinkSuggestions,
@@ -13,14 +15,7 @@ import {
 import { typeInfo } from '../workspace/document-types.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
-import {
-  editorPath,
-  editorText,
-  holdEditor,
-  releaseEditor,
-  replaceEditorText,
-  settleEditor,
-} from './editor-targets.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 const LINE_LENGTH = 90
 
@@ -33,7 +28,6 @@ function panelClass(theme) {
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
-    width: min(480px, 85vw);
     ul {
       list-style: none;
       margin: 0;
@@ -52,12 +46,6 @@ function panelClass(theme) {
       border-radius: ${theme.border.radius.small};
       background: ${theme.colors.background.secondary};
     }
-    li > div {
-      display: flex;
-      gap: ${theme.spacing.small.gap};
-      align-items: center;
-      flex-wrap: wrap;
-    }
     q {
       color: ${theme.colors.text.secondary};
       font-size: ${theme.typography.fontSize.small};
@@ -66,68 +54,50 @@ function panelClass(theme) {
 }
 
 /**
- * Panel content.
+ * Modal content.
  *
- * @param {{ target: string, state?: object }} props -
- *   `target` is the editor id the helper was started from
+ * @param {{ path: string, state?: object }} props - `path` is the document
+ *   whose names are linked
  */
-export function NameLinkingPanel({ target, state = workspace }) {
+export function NameLinkingPanel({ path, state = workspace }) {
+  const session = documentSessionFor(state)
   const documents = useStore(state.documents)
-  const [text, setText] = useState(() => editorText(target))
+  const { text, error } = useStore(session.storeFor(path))
   const [skipped, setSkipped] = useState(() => new Set())
-  const [error, setError] = useState(null)
   const theme = currentTheme.value
-  const fromPath = editorPath(target)
 
   useEffect(() => {
-    if (!target) return
-    holdEditor(target, 'name-linking')
-    return () => {
-      releaseEditor(target, 'name-linking')
-      setTimeout(() => settleEditor(target), 0)
-    }
-  }, [target])
+    session.load(path).catch(() => {})
+  }, [path])
 
   const suggestions = useMemo(
     () =>
       text === null
         ? []
-        : findLinkSuggestions(text, documents, fromPath).filter(
+        : findLinkSuggestions(text, documents, path).filter(
             (s) => !skipped.has(s.name),
           ),
-    [text, documents, fromPath, skipped],
+    [text, documents, path, skipped],
   )
 
   const apply = (suggestion, which) => {
-    const current = editorText(target)
-    if (current === null) {
-      setError('The editor this helper came from is closed.')
-      return
-    }
-    // Find the suggestion again in the editor's latest text, in case it
-    // changed since the list was made.
-    const fresh = findLinkSuggestions(current, documents, fromPath).find(
+    const current = session.storeFor(path).value.text
+    if (current === null) return
+    // Find the suggestion again in the latest text, in case it changed since
+    // the list was made.
+    const fresh = findLinkSuggestions(current, documents, path).find(
       (s) => s.name === suggestion.name,
     )
-    if (!fresh) {
-      setText(current)
-      return
-    }
-    const next = applyLinkSuggestion(current, fresh, fromPath, which)
-    replaceEditorText(target, next)
-    setText(next)
+    if (!fresh) return
+    session.update(path, applyLinkSuggestion(current, fresh, path, which))
   }
   const skip = (suggestion) =>
     setSkipped((before) => new Set([...before, suggestion.name]))
 
-  if (text === null) {
-    return html`<${Caption} role="alert"
-      >Open a document for editing, then ask for link suggestions.<//
-    >`
-  }
+  if (error) return html`<${ErrorPanel} error=${error} />`
+  if (text === null) return html`<${Caption}>Loading…<//>`
   return html`
     <div class=${panelClass(theme)}>
-      ${error && html`<${Caption} role="alert">${error}<//>`}
       ${
         suggestions.length === 0
           ? html`<${Caption}
@@ -145,7 +115,7 @@ export function NameLinkingPanel({ target, state = workspace }) {
                     ${count > 1 && html` · ${count} places`}
                   </strong>
                   <q>${shorten(s.occurrences[0].line)}</q>
-                  <div>
+                  <${HorizontalLayout} gap="small" justifyContent="flex-end">
                     <${Button}
                       size="small"
                       icon="link"
@@ -153,24 +123,25 @@ export function NameLinkingPanel({ target, state = workspace }) {
                       onClick=${() => apply(s, 0)}
                       >Link<//
                     >
-                    ${
-                      count > 1 &&
-                      html`<${Button}
-                        size="small"
-                        color="secondary"
-                        aria-label=${`Link all ${s.name}`}
-                        onClick=${() => apply(s, 'all')}
-                        >Link all<//
-                      >`
-                    }
                     <${Button}
                       size="small"
                       color="secondary"
+                      icon="select-all"
+                      aria-label=${`Link all ${s.name}`}
+                      title=${count > 1 ? undefined : 'Only one place to link'}
+                      disabled=${count < 2}
+                      onClick=${() => apply(s, 'all')}
+                      >Link all<//
+                    >
+                    <${Button}
+                      size="small"
+                      color="secondary"
+                      icon="skip-next"
                       aria-label=${`Skip ${s.name}`}
                       onClick=${() => skip(s)}
                       >Skip<//
                     >
-                  </div>
+                  <//>
                 </li>`
               })}
             </ul>`

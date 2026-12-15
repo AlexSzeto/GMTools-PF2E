@@ -12,6 +12,7 @@ import { typeInfo } from '../workspace/document-types.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { campaignImageSrc } from './document-renderers.mjs'
 import { splitSnippets } from './snippets.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -100,7 +101,7 @@ export function PreviewPanel({ path, state = workspace, close }) {
       live = false
     }
   }, [path])
-  if (result.error) return html`<${Caption}>${result.error.message}<//>`
+  if (result.error) return html`<${ErrorPanel} error=${result.error} />`
   if (result.text === null) return html`<${Caption}>Loading…<//>`
   const { type, fields, image, paragraph } = previewOf(result.text)
   const label = state.documentTitle(path)

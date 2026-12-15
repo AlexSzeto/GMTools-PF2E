@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,11 @@ import {
 import { html } from 'htm/preact'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import { createLinkActions } from '../workspace/link-actions.mjs'
-import { filterLibrary, parseTags } from './image-library.mjs'
+import {
+  announceLibraryChange,
+  filterLibrary,
+  parseTags,
+} from './image-library.mjs'
 import { ImagesPanel } from './images-panel.mjs'
 
 function library() {
@@ -126,6 +131,47 @@ describe('Images panel', () => {
 
     pick(view, 'Subtype', 'Portrait')
     expect(shown(view)).toEqual(['Zekie'])
+  })
+
+  test('loads the library again when an image arrives from elsewhere', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    await view.findByText('Zekie')
+    fireEvent.input(view.getByLabelText('Filter images'), {
+      target: { value: 'otari' },
+    })
+    images = [
+      ...images,
+      {
+        path: 'tower.png',
+        name: 'tower',
+        label: 'Misty Tower',
+        subtype: '',
+        tags: [],
+      },
+      {
+        path: 'otari-gate.png',
+        name: 'otari-gate',
+        label: 'Otari Gate',
+        subtype: 'location',
+        tags: [],
+      },
+    ]
+    act(() => announceLibraryChange())
+    // The filter still applies: the gate shows, the tower does not.
+    await waitFor(() => expect(shown(view)).toContain('Otari Gate'))
+    expect(shown(view)).not.toContain('Misty Tower')
+  })
+
+  test('the details fields share one width and the picture is cropped', async () => {
+    render(html`<${ImagesPanel} path="portrait-zekie.png" />`)
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-image-details]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(getComputedStyle(form.querySelector('img')).objectFit).toBe('cover')
+    // No pills in the editor: the tags are only in their field.
+    expect(form.querySelectorAll('[class*="pill"]')).toHaveLength(0)
   })
 
   test('opens the given image in a modal that saves each change as it is made', async () => {
@@ -271,30 +317,22 @@ describe('Images panel', () => {
     expect(shownTo).toEqual(['portrait-zekie.png', 'maps/keep.png'])
   })
 
-  test('uploads a file with details guessed from its name', async () => {
+  test('Upload opens the file browser, uploads the file at once and opens its details', async () => {
     const view = render(html`<${ImagesPanel} />`)
     await view.findByText('Zekie')
     const actions = view.getByRole('toolbar', { name: 'Image library actions' })
-    expect(actions.textContent).toContain('Upload')
-    fireEvent.click(view.getByText('Upload'))
-    const file = new File(['png'], 'npc-borel.png', { type: 'image/png' })
     const input = view.container.querySelector('[data-upload-file]')
+    expect(input.hidden).toBe(true)
+    const opened = vi.fn()
+    input.click = opened
+    fireEvent.click(within(actions).getByText('Upload'))
+    expect(opened).toHaveBeenCalled()
+    // No upload form.
+    expect(view.container.querySelector('#images-upload-label')).toBe(null)
+
+    const file = new File(['png'], 'npc-borel.png', { type: 'image/png' })
     Object.defineProperty(input, 'files', { value: [file] })
     fireEvent.change(input)
-
-    const label = await waitFor(() =>
-      view.container.querySelector('#images-upload-label'),
-    )
-    expect(label.value).toBe('Npc Borel')
-    expect(
-      view.container.querySelector('#images-upload-subtype').textContent,
-    ).toContain('Portrait')
-
-    fireEvent.input(label, { target: { value: 'Borel' } })
-    fireEvent.input(view.container.querySelector('#images-upload-tags'), {
-      target: { value: 'otari' },
-    })
-    fireEvent.click(view.getByText('Upload npc-borel.png'))
 
     await waitFor(() =>
       expect(
@@ -303,10 +341,23 @@ describe('Images panel', () => {
     )
     const post = requests.find((r) => r.method === 'POST')
     expect(post.url.searchParams.get('name')).toBe('npc-borel.png')
-    expect(post.url.searchParams.get('label')).toBe('Borel')
+    expect(post.url.searchParams.get('label')).toBe('Npc Borel')
     expect(post.url.searchParams.get('subtype')).toBe('portrait')
-    expect(post.url.searchParams.get('tags')).toBe('otari')
     expect(post.init.headers['Content-Type']).toBe('image/png')
-    expect(shown(view)).toContain('Borel')
+    expect(document.querySelector('#images-edit-label').value).toBe('Npc Borel')
+    expect(shown(view)).toContain('Npc Borel')
+  })
+
+  test('a thumbnail can be dragged into a document', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    const zekie = (await view.findByText('Zekie')).closest('button')
+    expect(zekie.getAttribute('draggable')).toBe('true')
+    const data = new Map()
+    const dataTransfer = { setData: (type, value) => data.set(type, value) }
+    fireEvent.dragStart(zekie, { dataTransfer })
+    expect(JSON.parse(data.get('application/x-gmtools-image'))).toMatchObject({
+      path: 'portrait-zekie.png',
+      label: 'Zekie',
+    })
   })
 })

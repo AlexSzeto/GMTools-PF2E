@@ -5,9 +5,10 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
 ## Client (`public/`)
 
 - **No build step.** Pages are static HTML in `public/` that load ES modules through an import map (`public/index.html`). Vendored libraries live in `public/lib/` and are fetched by `npm run libs` (`scripts/download-libs.mjs`, configured by `scripts/lib.config.json`): Preact, Preact hooks/compat/signals, htm, goober, and boxicons. Fonts land in `public/fonts/` with `public/css/fonts.css`.
-- **Components.** `public/js/custom-ui/` is the shared component library (see `docs/components.md`), frozen against rework — additive changes only (see `.claude/rules/client.md`). Project-specific components go in `public/js/app-ui/`.
+- **Components.** `public/js/custom-ui/` is the shared component library (see `docs/components.md`), frozen against rework — additive changes only (see `.claude/rules/client.md`). Project-specific components go in `public/js/app-ui/`; `app-ui/result-list.mjs` is the clickable result list shared by searches, and `app-ui/error-panel.mjs` is how every panel, form and view shows an error (custom-ui's `FormStatusPanel`, announced as an alert).
 - **Workspace.** `public/js/app-ui/workspace/` holds the document-first shell: top menu, file browser, columns, footer, floating and full-sized panels, and the link model. See `docs/workspace.md`.
-- **Images.** `public/js/app-ui/images/` holds image links, the full-sized preview and the Images panel. See `docs/images.md`.
+- **Images.** `public/js/app-ui/images/` holds image links, the image preview modal and the Images panel. See `docs/images.md`.
+- **Image generation.** `public/js/app-ui/image-generation/` holds the Image Generation column and the Generate image writing helper's hand-off. See `docs/images.md`.
 - **Player display.** `public/player.html` (entry `public/js/player.mjs`) is the players' screen; `public/js/app-ui/player-display/` holds it, the GM's Player display column and the send-to-display image actions. See `docs/player-display.md`.
 - **Shared code.** `public/js/shared/` holds modules that run in both browser and server: `logger.mjs` and `image-subtypes.mjs`.
 
@@ -19,6 +20,7 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
   - `gm-data` — the GM's own state in `server/database/gm-data.json`: which campaign to load, the workspace layout, favorites and the player display.
   - `player-display` — what the players' screen shows (`display` in GM data), with a Server-Sent Events stream of changes.
   - `images` — the campaign image library: image files under `images/` with their label, subtype and tags from the `images` list of `data.json`, and uploads.
+  - `image-generation` — images made by AnyTale (formerly YAAIIC) on another machine: the text-to-image workflows, generation jobs with a Server-Sent Events stream, finished images staged in `server/database/generated/`, and the keep step that imports one into the image library. Every AnyTale call is in `anytale-client.mjs`.
   - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the pf2e-drakonis-data layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`, `data.json`). Missing folders are created; existing files are never rewritten.
 - Default port: `3290` (`server/config.default.json`).
 

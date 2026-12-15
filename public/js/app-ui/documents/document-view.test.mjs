@@ -115,7 +115,7 @@ describe('document view', () => {
     expect(document.querySelectorAll('img')).toHaveLength(1)
   })
 
-  test('clicking a campaign image opens its full-sized preview', async () => {
+  test('clicking a campaign image opens the image preview modal', async () => {
     const { registry, view } = await open()
     fireEvent.click(view.getByAltText('Second floor'))
     await waitFor(() =>
@@ -125,7 +125,9 @@ describe('document view', () => {
       path: 'temple-second-floor.jpeg',
       title: 'Second floor',
     })
-    const preview = document.querySelector('[data-full-panel="image-preview"]')
+    const preview = document
+      .querySelector('[data-modal-panel="image-preview"]')
+      .closest('[role="dialog"]')
     expect(preview.textContent).toContain('Second floor')
     expect(preview.querySelector('img').getAttribute('src')).toBe(
       '/campaign-media/temple-second-floor.jpeg',
@@ -134,7 +136,7 @@ describe('document view', () => {
 })
 
 describe('fenced blocks in documents', () => {
-  test('keep their block but wrap long lines', async () => {
+  test('are a plain block, with no header or copy button, that wraps long lines', async () => {
     const { Markdown } =
       await import('../../custom-ui/layout/markdown/markdown.mjs')
     const { documentRenderers } = await import('./document-renderers.mjs')
@@ -149,8 +151,11 @@ describe('fenced blocks in documents', () => {
     )
     const wrapper = document.querySelector('[data-wrapped-code]')
     expect(wrapper).toBeTruthy()
-    const code = wrapper.querySelector('pre code')
+    expect(wrapper.tagName).toBe('PRE')
+    const code = wrapper.querySelector('code')
     expect(code.textContent).toContain('ancient woodland')
     expect(getComputedStyle(code).whiteSpace).toBe('pre-wrap')
+    expect(document.querySelector('.markdown-code-lang')).toBeNull()
+    expect(document.querySelector('button')).toBeNull()
   })
 })

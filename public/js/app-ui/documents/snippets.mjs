@@ -116,3 +116,18 @@ export function appendSnippet(text, next) {
   const before = text.replace(/\s+$/, '')
   return before ? `${before}\n\n${addition}\n` : `${addition}\n`
 }
+
+/**
+ * Adds a new snippet just before another one, with a blank line between
+ * them. A blank snippet leaves the document as it was.
+ *
+ * @param {string} text - The whole document
+ * @param {{ start: number }} snippet - From `splitSnippets(text)`
+ * @param {string} next - The new snippet's text
+ * @returns {string}
+ */
+export function insertSnippetBefore(text, snippet, next) {
+  const addition = next.replace(/\s+$/, '')
+  if (addition.trim() === '') return text
+  return `${text.slice(0, snippet.start)}${addition}\n\n${text.slice(snippet.start)}`
+}

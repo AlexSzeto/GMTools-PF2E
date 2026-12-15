@@ -1,6 +1,6 @@
 # Image library
 
-The campaign's `images/` folder is the image library. The server lists it, keeps each image's details and takes uploads; the client shows images in documents, previews them full-sized and manages them in the **Images** column.
+The campaign's `images/` folder is the image library. The server lists it, keeps each image's details and takes uploads; the client shows images in documents, previews them in the image preview modal and manages them in the **Images** column.
 
 ## Details and subtypes
 
@@ -27,7 +27,7 @@ See [server.md](server.md#image-library) for the API.
 
 A link in a document whose target is a campaign image is an **image link**, a workspace link of kind `image` with the image's path under `images/`. Inline images (`![Zekie](portrait-zekie.png)`) are image links too:
 
-- **Click:** opens the full-sized **Image preview** panel. Its title is the image's label (set with `registry.setPanelTitle` once the library answers), and it shows only the picture and its tags: no subtype, file name or action buttons.
+- **Click:** opens the **image preview** modal (panel id `image-preview`, kind `modal`, size large). Its title is the image's label (set with `registry.setPanelTitle` once the library answers), and it shows only the picture and its tags as a line of text: no subtype, file name or action buttons. The same modal shows generated images, which are not in the library yet (`openImageSourcePreview`, with AnyTale's caption under the picture).
 - **Right-click:** the context menu lists the image actions.
 
 External images and links to other hosts stay plain links.
@@ -37,8 +37,8 @@ External images and links to other hosts stay plain links.
 | File                      | What it holds                                                                                                        |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `image-library.mjs`       | Fetch, save and upload calls, `filterLibrary`, `imageSrc`, subtype labels                                            |
-| `image-preview-panel.mjs` | The full-sized preview panel                                                                                         |
-| `images-panel.mjs`        | The Images column body and `SubtypeSelect`, shared with the Insert image helper                                      |
+| `image-preview-panel.mjs` | The image preview modal, for library images and generated ones                                                       |
+| `images-panel.mjs`        | The Images column body, `ImageDetailsModal` (shared with Keep) and `SubtypeSelect` (shared with Insert image)        |
 | `index.mjs`               | `imagesFor`: registers the Images column and menu entry, the preview panel, the `image` viewer and the image actions |
 
 ## Images column
@@ -46,12 +46,34 @@ External images and links to other hosts stay plain links.
 **Images** in the top menu opens the library as a workspace column beside the documents (target `{ kind: 'images', path: 'images' }`, column view `images`), so it sizes, moves and closes like any other column and is restored with the layout:
 
 - **Filter:** a text box that matches every word in labels, paths and tags, and a subtype dropdown (All, Location, Portrait, Item, Map).
-- **Details:** choosing a thumbnail opens a modal (custom-ui `Modal`) with the image and its label, subtype (a dropdown, with None) and tags (typed comma-separated, shown as pills). There is no Save button: a text field saves when it loses focus, a subtype saves as soon as it is picked, and closing the modal (Escape, the close button or a click outside) saves whatever was still being typed. Nothing is sent when the details have not changed. A caption shows Saving… then Saved., or the error. A label is required. The **Edit details** image action opens the column with the modal on that image (the `imageSelection` store in `index.mjs` holds the chosen path) and closes the full-sized preview if it is open.
+- **Details:** choosing a thumbnail opens `ImageDetailsModal` (custom-ui `Modal`) with the image, cropped to a square like the grid, and its label, subtype (a dropdown, with None) and tags (typed comma-separated), all three fields the same width. There is no Save button: a text field saves when it loses focus, a subtype saves as soon as it is picked, and closing the modal (Escape, the close button or a click outside) saves whatever was still being typed. Nothing is sent when the details have not changed. A caption shows Saving… then Saved., or the error. A label is required. The **Edit details** image action opens the column with the modal on that image (the `imageSelection` store in `index.mjs` holds the chosen path) and closes the image preview if it is open.
+- **Changes from elsewhere:** `announceLibraryChange()` (`image-library.mjs`) bumps the `libraryChanges` store, and the column loads the library again, so a kept generation shows up if the filter lets it.
+- **Drag into a document:** a thumbnail can be dragged onto a document column, which adds the image above the paragraph it is dropped on, or at the end when it is dropped under the last paragraph (see [documents.md](documents.md)).
 - **Right-click:** a thumbnail in the gallery and the image in the details modal both open the context menu with the image actions (the modal leaves out Edit details). The context menu sits above modals (z-index 15000) and below select popovers.
-- **Upload:** the Upload button, in the column's action row at the top right, shows a file picker. The label comes from the file name and the subtype is guessed from it; **Upload** sends the file with its details and opens the new image's details modal. A file whose name is taken gets a `-2`, `-3`… suffix.
+- **Upload:** the Upload button, in the column's action row at the top right, opens the browser's file picker at once. Choosing a file uploads it straight away, with the label taken from the file name and the subtype guessed from it, and opens the new image's details modal, as Keep does for a generated image. A file whose name is taken gets a `-2`, `-3`… suffix.
 
 Deleting and renaming image files is not in the column yet; do that in the campaign folder.
 
 The player display adds **Show as background**, **Show on the left** and **Show on the right** (see [player-display.md](player-display.md)).
 
 Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu, including a right-click in the Images column.
+
+## Image generation
+
+**Generate image** in the top menu opens the Image Generation column (target `{ kind: 'image-generation', path: 'image-generation' }`, column view `image-generation`). The server talks to AnyTale (see [server.md](server.md#image-generation)); the browser only talks to the server. Code is in `public/js/app-ui/image-generation/`:
+
+| File                      | What it holds                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `generation-api.mjs`      | Calls to `/api/image-generation/*`, the events stream, `workflowForSubtype`, `defaultInputs` and the remembered choices         |
+| `generation-panel.mjs`    | The column body: the form, the results list and Keep                                                                            |
+| `generation-settings.mjs` | The Image generation section of Settings: the AnyTale host select, Reconnect and `requestAnyTaleReconnect`                      |
+| `index.mjs`               | `imageGenerationFor`, `openGenerationColumn`, the `generationRequest` store, and `afterKeep` / `placeKeptImage` for kept images |
+
+- **When AnyTale is down:** the column says AnyTale isn't reachable (with the address and the error) and points to Settings, whose **Image generation** section has the AnyTale host select and **Reconnect**; both make the column connect again. Nothing else in DM Tools depends on AnyTale.
+- **Form:** a workflow dropdown (AnyTale's visible text-to-image workflows, by name), the prompt (Ctrl+Enter generates), the chosen workflow's extra inputs, each by type (select, number, checkbox, text, textarea) at its default, and **Generate** at the right. The form does not ask for a subtype: the details modal after Keep does. A helper's request can still bring one, which picks a workflow of the matching orientation when the chosen one doesn't fit (portrait and item → portrait, location and map → landscape) and becomes the kept image's subtype. The last workflow and each workflow's inputs are kept in `localStorage` (`gmtools.image-generation`).
+- **Results:** under a **Generate Results** heading, newest first, from the server's event stream, so they survive closing the column or reloading the page. Each one has its name (AnyTale's caption name, else the prompt's first words; the full prompt is its tooltip) on top. Under it, a square the size of the Images grid's previews holds the cropped picture once it is ready; beside it, from the top of the picture down, come the status as plain text, the progress bar (with AnyTale's step while running, full once ready, or the error), and at the bottom the actions, at the right: **Cancel** while running, **Keep** / **Discard** when ready, **Remove** after a failure. Clicking a picture, or **View full size** on its right-click menu, opens the image preview modal.
+- **Keep:** saves the image in the library at once, with the generation's name and subtype, and opens `ImageDetailsModal` on it to change its label, subtype and tags (each saved as it is made). The Images column loads the new image. When the modal closes, the image goes into the source document, if any, and a note says so.
+
+### Generate image helper
+
+**Generate image…** in the writing helpers opens the column with the editor's selection as the prompt and a subtype from the document type (character → portrait, location → location, item → item). The generation remembers its source (`context: { editor, path }`, stored with the job on the server). After Keep, the image markdown goes in at that editor's cursor if the editor is still open; otherwise it is added as a new last paragraph of the source document and saved.

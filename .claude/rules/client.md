@@ -2,6 +2,16 @@
 description: when working on the client facing (i.e. /public) side of the website
 ---
 
+## GM Tools editor rules (from Alex, Release 3 review)
+
+These override anything below that says otherwise.
+
+- **No pills.** `Pill` is not used anywhere in the GM Tools editor (`public/js/app-ui/`). A status is plain text, and tags are plain text or the field they are typed in. The pill rules below (status indicators, the `generated` marker) do not apply here.
+- **Modals, not floating panels.** A new panel or dialog is a modal (`kind: 'modal'` in the panel registry, or custom-ui `Modal`), never a floating panel.
+- **Clickable results look like document paragraphs.** A list of results to choose from uses `ResultList` / `ResultItem` (`public/js/app-ui/result-list.mjs`), which scrolls inside about five rows.
+- **Errors use `ErrorPanel`.** An error shown inside a panel, form or view uses `ErrorPanel` (`public/js/app-ui/error-panel.mjs`), the outlined danger panel from custom-ui's `FormStatusPanel` with `role="alert"`. Inside a form, put it directly above the action buttons. Never a bare `Caption` for an error.
+- **Drop areas look the same everywhere.** Anything that takes a drop (a column, the space after the last column, a column divider, a document paragraph, the empty space under a document) shows a 2px dashed outline in the theme's highlight colour while something droppable is over it, from `dropAreaBorder(theme, active)` in `public/js/app-ui/workspace/drop-area.mjs`. Keep a transparent border of the same width when idle so nothing moves. No solid lines, shadows or fills for drop targets.
+
 ## Frontend Architecture
 
 - **File Naming Conventions**: All source files should be lowercase with dashes (e.g., `workflow-editor.mjs`, `node-input-selector.mjs`).

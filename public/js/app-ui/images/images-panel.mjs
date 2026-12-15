@@ -1,12 +1,11 @@
 // The Images column: the whole campaign image library with a filter and a
-// subtype dropdown, an upload form, and a details modal for the chosen image
+// subtype dropdown, an Upload button, and a details modal for the chosen image
 // that saves each change as it is made.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
-import { Pill } from '../../custom-ui/io/pill.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -18,17 +17,25 @@ import {
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
+import { useStore } from '../workspace/store.mjs'
 import {
   IMAGE_SUBTYPES,
   SUBTYPE_LABELS,
+  announceLibraryChange,
   fetchImageLibrary,
   filterLibrary,
   imageSrc,
   imageTarget,
+  libraryChanges,
   parseTags,
   saveImageDetails,
   uploadImage,
 } from './image-library.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
+import { endImageDrag, startImageDrag } from './image-drag.mjs'
+
+/** The side of the square previews in the grid, and of other image thumbs. */
+export const IMAGE_THUMB_SIZE = '96px'
 
 /** Action ids the details modal leaves out of its menu (it is the editor). */
 const HIDDEN_ACTIONS = new Set(['edit-details'])
@@ -50,10 +57,11 @@ function detailsClass(theme) {
     display: flex;
     flex-wrap: wrap;
     gap: ${theme.spacing.medium.gap};
+    /* Cropped to a square, like the library's grid. */
     & > img {
       width: 180px;
       height: 180px;
-      object-fit: contain;
+      object-fit: cover;
       flex: none;
       border-radius: ${theme.border.radius.small};
       background: ${theme.colors.background.tertiary};
@@ -79,7 +87,10 @@ function panelClass(theme) {
       margin: 0;
       padding: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(${IMAGE_THUMB_SIZE}, 1fr)
+      );
       gap: ${theme.spacing.small.gap};
     }
     & .grid button {
@@ -113,20 +124,6 @@ function panelClass(theme) {
       border-radius: ${theme.border.radius.tiny};
       background: ${theme.colors.background.tertiary};
     }
-    & .form {
-      display: flex;
-      flex-wrap: wrap;
-      gap: ${theme.spacing.medium.gap};
-      padding-top: ${theme.spacing.medium.padding};
-      border-top: 1px solid ${theme.colors.border.secondary};
-    }
-    & .fields {
-      flex: 1;
-      min-width: 220px;
-      display: flex;
-      flex-direction: column;
-      gap: ${theme.spacing.small.gap};
-    }
   `
 }
 
@@ -134,12 +131,19 @@ function panelClass(theme) {
  * A dropdown of the image subtypes. `value` '' is the first option: "All" in a
  * filter, "None" in a form.
  */
-export function SubtypeSelect({ id, label, value, onChange, emptyLabel }) {
+export function SubtypeSelect({
+  id,
+  label,
+  value,
+  onChange,
+  emptyLabel,
+  widthScale = 'normal',
+}) {
   return html`<${Select}
     label=${label}
     id=${id}
     size="small"
-    widthScale="normal"
+    widthScale=${widthScale}
     options=${[
       { label: emptyLabel, value: '' },
       ...IMAGE_SUBTYPES.map((subtype) => ({
@@ -150,22 +154,6 @@ export function SubtypeSelect({ id, label, value, onChange, emptyLabel }) {
     value=${value}
     onChange=${(e) => onChange(e.target.value)}
   />`
-}
-
-function TagPills({ tags }) {
-  if (tags.length === 0) return null
-  return html`<${HorizontalLayout} gap="small" style=${{ flexWrap: 'wrap' }}>
-    ${tags.map(
-      (tag) =>
-        html`<${Pill}
-          key=${tag}
-          color="secondary"
-          variant="outlined"
-          size="small"
-          >${tag}<//
-        >`,
-    )}
-  <//>`
 }
 
 /**
@@ -188,6 +176,7 @@ function DetailFields({ idPrefix, draft, setDraft, onCommit }) {
       id=${`${idPrefix}-subtype`}
       label="Subtype"
       emptyLabel="None"
+      widthScale="full"
       value=${draft.subtype}
       onChange=${(subtype) => {
         const next = { ...draft, subtype }
@@ -205,7 +194,6 @@ function DetailFields({ idPrefix, draft, setDraft, onCommit }) {
       onInput=${(e) => setDraft({ ...draft, tags: e.target.value })}
       onFocusOut=${() => onCommit?.()}
     />
-    <${TagPills} tags=${parseTags(draft.tags)} />
   `
 }
 
@@ -235,12 +223,23 @@ function sameDetails(a, b) {
 }
 
 /**
- * The chosen image's details, in a modal. There is no Save button: a text
+ * An image's details, in a modal: the Images column's editor, and the step
+ * after Keep in the Image Generation column. There is no Save button: a text
  * field saves when it loses focus, the subtype when one is picked, and any
  * unsaved change when the modal closes. Right-clicking the image lists its
- * actions. Keyed by path so each image starts fresh.
+ * actions. Key it by path so each image starts fresh.
+ *
+ * @param {{ image: object, actions?: object[], onSaved?: (entry: object) => void,
+ *   onClose: (entry: object) => void }} props
+ *   `onClose` hears the image with the details as they stand at closing,
+ *   which may still be saving.
  */
-function ImageDetailsModal({ image, actions, onSaved, onClose }) {
+export function ImageDetailsModal({
+  image,
+  actions = [],
+  onSaved = () => {},
+  onClose,
+}) {
   const [draft, setDraftState] = useState(() => draftOf(image))
   const [status, setStatus] = useState(null)
   const saved = useRef(detailsOf(draftOf(image)))
@@ -269,7 +268,8 @@ function ImageDetailsModal({ image, actions, onSaved, onClose }) {
 
   const close = () => {
     commit()
-    onClose()
+    const details = detailsOf(latest.current)
+    onClose(details.label ? { ...image, ...details } : image)
   }
 
   return html`<${Modal}
@@ -297,7 +297,7 @@ function ImageDetailsModal({ image, actions, onSaved, onClose }) {
           onCommit=${commit}
         />
         ${status?.text && html`<${Caption} role="status">${status.text}<//>`}
-        ${status?.error && html`<${Caption} role="alert">${status.error}<//>`}
+        <${ErrorPanel} error=${status?.error} />
       </div>
     </section>
   <//>`
@@ -322,7 +322,6 @@ export function ImagesPanel({
     setSelectedState(next)
     onSelect(next)
   }
-  const [upload, setUpload] = useState(null)
 
   const reload = () =>
     fetchImageLibrary()
@@ -335,9 +334,12 @@ export function ImagesPanel({
         return null
       })
 
+  // Load at first, and again when an image arrives from elsewhere, such as
+  // a kept generation.
+  const changes = useStore(libraryChanges)
   useEffect(() => {
     reload()
-  }, [])
+  }, [changes])
 
   useEffect(() => {
     if (path) setSelectedState(path)
@@ -355,32 +357,31 @@ export function ImagesPanel({
       list.map((image) => (image.path === entry.path ? entry : image)),
     )
 
-  const chooseFile = (file) => {
-    if (!file) return setUpload(null)
-    setUpload({
-      file,
-      draft: {
-        label: imageLabelFromName(file.name.replace(/\.[^.]+$/, '')),
-        subtype: inferImageSubtype(file.name),
-        tags: '',
-      },
-      sending: false,
-    })
-  }
+  // Upload opens the file browser at once. The chosen file is uploaded
+  // straight away with a label and subtype guessed from its name, then its
+  // details modal opens, as after keeping a generated image.
+  const fileInput = useRef(null)
+  const [uploading, setUploading] = useState(false)
 
-  const send = async () => {
-    setUpload({ ...upload, sending: true })
+  const upload = async (file) => {
+    if (!file) return
+    setUploading(true)
     setError(null)
     try {
-      const entry = await uploadImage(upload.file, detailsOf(upload.draft))
-      setUpload(null)
+      const entry = await uploadImage(file, {
+        label: imageLabelFromName(file.name.replace(/\.[^.]+$/, '')),
+        subtype: inferImageSubtype(file.name),
+      })
       setText('')
       setSubtype('')
       await reload()
       setSelected(entry.path)
+      announceLibraryChange()
     } catch (err) {
       setError(err.message)
-      setUpload((u) => (u ? { ...u, sending: false } : u))
+    } finally {
+      setUploading(false)
+      if (fileInput.current) fileInput.current.value = ''
     }
   }
 
@@ -393,12 +394,21 @@ export function ImagesPanel({
   return html`
     <div class=${panelClass(theme)} data-images-panel>
       <${PanelActions} label="Image library actions">
+        <input
+          ref=${fileInput}
+          type="file"
+          accept="image/*"
+          hidden
+          data-upload-file
+          onChange=${(e) => upload(e.target.files?.[0])}
+        />
         <${Button}
+          type="button"
           size="small"
           icon="image-add"
-          color=${upload ? 'primary' : 'secondary'}
-          onClick=${() =>
-            upload ? setUpload(null) : setUpload({ file: null, draft: null })}
+          color="secondary"
+          loading=${uploading}
+          onClick=${() => fileInput.current?.click()}
           >Upload<//
         >
       <//>
@@ -420,43 +430,7 @@ export function ImagesPanel({
           onChange=${setSubtype}
         />
       <//>
-      ${error && html`<${Caption} role="alert">${error}<//>`}
-      ${
-        upload &&
-        html`<section class="form" aria-label="Upload an image">
-          <div class="fields">
-            <label>
-              <${Caption} style=${{ margin: 0 }}>Image file<//>
-              <input
-                type="file"
-                accept="image/*"
-                data-upload-file
-                onChange=${(e) => chooseFile(e.target.files?.[0])}
-              />
-            </label>
-            ${
-              upload.file &&
-              html`
-                <${DetailFields}
-                  idPrefix="images-upload"
-                  draft=${upload.draft}
-                  setDraft=${(next) => setUpload({ ...upload, draft: next })}
-                />
-                <${HorizontalLayout} gap="small">
-                  <${Button}
-                    size="small"
-                    color="primary"
-                    icon="image-add"
-                    loading=${upload.sending}
-                    onClick=${send}
-                    >Upload ${upload.file.name}<//
-                  >
-                <//>
-              `
-            }
-          </div>
-        </section>`
-      }
+      <${ErrorPanel} error=${error} />
       ${images === null && !error && html`<${Caption}>Loading images…<//>`}
       ${
         images?.length === 0 &&
@@ -475,8 +449,11 @@ export function ImagesPanel({
               html`<li key=${image.path}>
                 <button
                   type="button"
-                  title=${image.path}
+                  title=${`${image.path}\nDrag into a document to add it there`}
                   aria-pressed=${image.path === selected}
+                  draggable="true"
+                  onDragStart=${(event) => startImageDrag(event, image)}
+                  onDragEnd=${endImageDrag}
                   onClick=${() => setSelected(image.path)}
                   onContextMenu=${(event) =>
                     imageMenu(
@@ -484,7 +461,12 @@ export function ImagesPanel({
                       links.getLinkActions(imageTarget(image.path)),
                     )}
                 >
-                  <img src=${imageSrc(image.path)} alt="" loading="lazy" />
+                  <img
+                    src=${imageSrc(image.path)}
+                    alt=""
+                    loading="lazy"
+                    draggable="false"
+                  />
                   ${image.label}
                 </button>
               </li>`,

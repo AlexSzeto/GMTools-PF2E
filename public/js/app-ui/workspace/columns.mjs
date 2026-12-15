@@ -17,6 +17,7 @@ import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
 import { MIN_COLUMN_WIDTH, workspace } from './workspace-state.mjs'
+import { DROP_AREA_BORDER_WIDTH, dropAreaBorder } from './drop-area.mjs'
 
 export const FLASH_MS = 900
 
@@ -40,12 +41,15 @@ function frameClass(theme, flashing, dropping, dragging) {
     flex-direction: column;
     min-height: 0;
     background: ${theme.colors.background.card};
-    border: 2px ${dropping ? 'dashed' : 'solid'}
-      ${
-        flashing || dropping
-          ? theme.colors.border.highlight
-          : theme.colors.border.secondary
-      };
+    border: ${
+      dropping
+        ? dropAreaBorder(theme, true)
+        : `${DROP_AREA_BORDER_WIDTH} solid ${
+            flashing
+              ? theme.colors.border.highlight
+              : theme.colors.border.secondary
+          }`
+    };
     border-radius: ${theme.border.radius.medium};
     transition: border-color 0.3s ease;
   `
@@ -82,8 +86,8 @@ const Divider = styled('div')`
   cursor: col-resize;
   align-self: stretch;
   border-radius: ${() => currentTheme.value.border.radius.small};
-  background: ${(props) =>
-    props['data-drop-over'] ? currentTheme.value.colors.border.highlight : ''};
+  border: ${(props) =>
+    dropAreaBorder(currentTheme.value, Boolean(props['data-drop-over']))};
   &:hover {
     background: ${() => currentTheme.value.colors.border.focus};
   }
@@ -95,11 +99,8 @@ const OpenSpace = styled('div')`
   flex: 1 0 120px;
   align-self: stretch;
   border-radius: ${() => currentTheme.value.border.radius.medium};
-  border: 2px dashed
-    ${(props) =>
-      props['data-drop-over']
-        ? currentTheme.value.colors.border.highlight
-        : 'transparent'};
+  border: ${(props) =>
+    dropAreaBorder(currentTheme.value, Boolean(props['data-drop-over']))};
 `
 
 const Empty = styled('div')`

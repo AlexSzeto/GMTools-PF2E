@@ -8,7 +8,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption, H2 } from '../../custom-ui/themed-base.mjs'
+import { H2 } from '../../custom-ui/themed-base.mjs'
 import { sendToClipboard } from '../../custom-ui/util.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -18,6 +18,7 @@ import {
   releaseEditor,
   settleEditor,
 } from './editor-targets.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 /** Name kinds, in the order the helper menu lists them. */
 export const NAME_KINDS = [
@@ -256,7 +257,7 @@ export function NameHelperPanel({
           >Generate<//
         >
       </div>
-      ${error && html`<${Caption} role="alert">${error}<//>`}
+      <${ErrorPanel} error=${error} />
       ${
         names.length > 0 &&
         html`<${H2} id="name-helper-results" style=${{ margin: 0 }}>
@@ -296,6 +297,7 @@ export function NameHelperPanel({
                   n.description &&
                   html`<span class="copy"
                     ><${Button}
+                      type="button"
                       size="small"
                       icon="copy"
                       color="secondary"
