@@ -7,8 +7,11 @@
  * - `GET /workflows` lists the visible workflows with their options
  * - `POST /generate/silent/async` starts a generation that AnyTale does not
  *   add to its own gallery, and answers `{ taskId }`
- * - `GET /progress/:taskId` is a Server-Sent Events stream of `progress`,
- *   `complete`, `error-event` and `cancelled` events
+ * - `GET /events?channels=progress:<taskId>` is a Server-Sent Events stream
+ *   of `{ channel, event, data }` frames for the task (older AnyTale versions
+ *   used `GET /progress/:taskId`, which DM Tools still falls back to)
+ * - every generate route answers `503 { error: 'services-not-ready' }` until
+ *   AnyTale's own services are up
  * - `POST /generate/cancel` stops a task
  * - `GET /media/<file>` serves the finished file
  */
@@ -68,6 +71,64 @@ export function parseEventStream(text) {
   return { events, rest }
 }
 
+const COMPLETE_EVENTS = new Set([
+  'complete',
+  'completed',
+  'task-complete',
+  'done',
+])
+const ERROR_EVENTS = new Set(['error', 'error-event', 'task-error', 'failed'])
+const CANCELLED_EVENTS = new Set(['cancelled', 'canceled', 'task-cancelled'])
+
+/**
+ * Reads one progress frame. AnyTale's shared event stream wraps each message
+ * as `{ channel, event, data }`; the older per-task stream sent the message
+ * itself with the event name on the `event:` line. Frames for other channels
+ * and frames that are not JSON give `null`.
+ *
+ * @param {{ event: string, data: string }} frame
+ * @param {string} channel - the task's `progress:<taskId>` channel
+ * @returns {{ type: 'progress'|'complete'|'error'|'cancelled', message: object } | null}
+ */
+export function readProgressFrame(frame, channel) {
+  let body
+  try {
+    body = JSON.parse(frame.data)
+  } catch {
+    return null
+  }
+  let event = frame.event
+  let message = body
+  if (
+    body &&
+    typeof body === 'object' &&
+    typeof body.channel === 'string' &&
+    'event' in body
+  ) {
+    if (body.channel !== channel) return null
+    event = String(body.event ?? '')
+    message = body.data ?? {}
+    if (typeof message === 'string') {
+      try {
+        message = JSON.parse(message)
+      } catch {
+        message = { message }
+      }
+    }
+  }
+  const name = String(event ?? '').toLowerCase()
+  const status = String(message?.status ?? '').toLowerCase()
+  const type =
+    COMPLETE_EVENTS.has(name) || status === 'completed'
+      ? 'complete'
+      : ERROR_EVENTS.has(name) || status === 'error'
+        ? 'error'
+        : CANCELLED_EVENTS.has(name) || status === 'cancelled'
+          ? 'cancelled'
+          : 'progress'
+  return { type, message: message ?? {} }
+}
+
 /**
  * @param {{ url?: string, timeoutMs?: number, idleMs?: number, fetch?: typeof fetch }} options
  *   `timeoutMs` limits each request; `idleMs` is how long a progress stream may
@@ -105,6 +166,11 @@ export function createAnyTaleClient({
 
   async function failure(res, what) {
     const body = await res.json().catch(() => ({}))
+    if (res.status === 503 && body?.error === 'services-not-ready') {
+      return new GenerationUnavailableError(
+        'AnyTale is still starting its image and text services. Try again in a moment.',
+      )
+    }
     const detail = body?.error
       ? `: ${body.error}${body.details ? ` (${body.details})` : ''}`
       : ''
@@ -161,22 +227,31 @@ export function createAnyTaleClient({
    */
   function followTask(taskId, onEvent) {
     const controller = new AbortController()
+    const channel = `progress:${taskId}`
     let stopped = false
-    const done = (async () => {
-      let res
+
+    async function open(pathname) {
       try {
-        res = await fetchImpl(
-          `${base}/progress/${encodeURIComponent(taskId)}`,
-          {
-            headers: { Accept: 'text/event-stream' },
-            signal: controller.signal,
-          },
-        )
+        return await fetchImpl(`${base}${pathname}`, {
+          headers: { Accept: 'text/event-stream' },
+          signal: controller.signal,
+        })
       } catch (error) {
-        if (stopped) return
+        if (stopped) return null
         throw new GenerationUnavailableError(
           `Lost touch with AnyTale at ${base} while generating`,
         )
+      }
+    }
+
+    const done = (async () => {
+      // AnyTale since December 2026 sends progress on its shared event
+      // stream; older versions had a stream per task.
+      let res = await open(`/events?channels=${encodeURIComponent(channel)}`)
+      if (!res) return
+      if (res.status === 404) {
+        res = await open(`/progress/${encodeURIComponent(taskId)}`)
+        if (!res) return
       }
       if (!res.ok) throw await failure(res, 'the progress stream')
       if (!res.body) {
@@ -207,23 +282,11 @@ export function createAnyTaleClient({
           buffer += decoder.decode(chunk.value, { stream: true })
           const { events, rest } = parseEventStream(buffer)
           buffer = rest
-          for (const { event, data } of events) {
-            let message
-            try {
-              message = JSON.parse(data)
-            } catch {
-              continue
-            }
-            const type =
-              event === 'complete' || message?.status === 'completed'
-                ? 'complete'
-                : event === 'error-event' || message?.status === 'error'
-                  ? 'error'
-                  : event === 'cancelled'
-                    ? 'cancelled'
-                    : 'progress'
-            onEvent({ type, message })
-            if (type !== 'progress') return
+          for (const frame of events) {
+            const update = readProgressFrame(frame, channel)
+            if (!update) continue
+            onEvent(update)
+            if (update.type !== 'progress') return
           }
         }
       } finally {

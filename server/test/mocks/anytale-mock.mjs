@@ -2,6 +2,12 @@
  * A stand-in for AnyTale's generation API, for tests. Each task's progress
  * stream is driven by the test: `push(taskId, event, message)` and
  * `finish(taskId, result)`.
+ *
+ * By default it serves progress the way AnyTale does since December 2026, on
+ * `GET /events?channels=progress:<taskId>` with `{ channel, event, data }`
+ * frames. `legacy: true` serves the older `GET /progress/:taskId` stream
+ * instead, and `servicesReady = false` makes the generate route answer
+ * `503 services-not-ready`.
  */
 import express from 'express'
 
@@ -54,7 +60,10 @@ export const MOCK_WORKFLOWS = [
  * Starts the mock on a free port.
  * @returns {Promise<{ url: string, requests: object[], cancels: string[], push: Function, finish: Function, fail: Function, close: Function, waitForTask: Function }>}
  */
-export async function startAnyTaleMock({ workflows = MOCK_WORKFLOWS } = {}) {
+export async function startAnyTaleMock({
+  workflows = MOCK_WORKFLOWS,
+  legacy = false,
+} = {}) {
   const app = express()
   app.use(express.json())
   const requests = []
@@ -64,10 +73,33 @@ export async function startAnyTaleMock({ workflows = MOCK_WORKFLOWS } = {}) {
   let nextTask = 1
   const taskWaiters = []
   let consumed = 0
+  const state = { servicesReady: true }
+
+  /** One progress frame, in the stream format this mock serves. */
+  function frame(taskId, event, message) {
+    if (legacy) return `event: ${event}\ndata: ${JSON.stringify(message)}\n\n`
+    const envelope = { channel: `progress:${taskId}`, event, data: message }
+    return `data: ${JSON.stringify(envelope)}\n\n`
+  }
+
+  function openStream(taskId, res) {
+    if (!pending.has(taskId)) return res.status(404).json({ error: 'nope' })
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    res.write(': hello\n\n')
+    streams.set(taskId, res)
+    for (const chunk of pending.get(taskId)) res.write(chunk)
+    pending.set(taskId, [])
+  }
 
   app.get('/workflows', (req, res) => res.json(workflows))
 
   app.post('/generate/silent/async', (req, res) => {
+    if (!state.servicesReady) {
+      return res.status(503).json({
+        error: 'services-not-ready',
+        message: 'Services not ready yet. Try again in a moment.',
+      })
+    }
     const taskId = `task-${nextTask++}`
     requests.push({ taskId, body: req.body })
     pending.set(taskId, [])
@@ -75,22 +107,29 @@ export async function startAnyTaleMock({ workflows = MOCK_WORKFLOWS } = {}) {
     for (const check of taskWaiters.splice(0)) check()
   })
 
-  app.get('/progress/:taskId', (req, res) => {
-    const { taskId } = req.params
-    if (!pending.has(taskId)) return res.status(404).json({ error: 'nope' })
-    res.writeHead(200, { 'Content-Type': 'text/event-stream' })
-    res.write(': hello\n\n')
-    streams.set(taskId, res)
-    for (const chunk of pending.get(taskId)) res.write(chunk)
-    pending.set(taskId, [])
-  })
+  if (legacy) {
+    app.get('/progress/:taskId', (req, res) =>
+      openStream(req.params.taskId, res),
+    )
+  } else {
+    app.get('/events', (req, res) => {
+      const channel = String(req.query.channels ?? '').split(',')[0]
+      if (!channel.startsWith('progress:')) {
+        return res.status(400).json({ error: 'no channel' })
+      }
+      // An unknown task still gets a stream, as AnyTale's shared stream does.
+      const taskId = channel.slice('progress:'.length)
+      if (!pending.has(taskId)) pending.set(taskId, [])
+      openStream(taskId, res)
+    })
+  }
 
   app.post('/generate/cancel', (req, res) => {
     cancels.push(req.body.taskId)
     const stream = streams.get(req.body.taskId)
     if (stream) {
       stream.write(
-        `event: cancelled\ndata: ${JSON.stringify({ taskId: req.body.taskId })}\n\n`,
+        frame(req.body.taskId, 'cancelled', { taskId: req.body.taskId }),
       )
       stream.end()
     }
@@ -119,6 +158,7 @@ export async function startAnyTaleMock({ workflows = MOCK_WORKFLOWS } = {}) {
 
   return {
     url,
+    state,
     requests,
     cancels,
     /** Resolves with the id of the next task AnyTale starts that no earlier call returned. */
@@ -136,20 +176,38 @@ export async function startAnyTaleMock({ workflows = MOCK_WORKFLOWS } = {}) {
     push(taskId, percentage, currentStep) {
       write(
         taskId,
-        `event: progress\ndata: ${JSON.stringify({ taskId, status: 'in-progress', progress: { percentage, currentStep } })}\n\n`,
+        frame(taskId, 'progress', {
+          taskId,
+          status: 'in-progress',
+          progress: { percentage, currentStep },
+        }),
       )
     },
     finish(taskId, result = {}) {
       write(
         taskId,
-        `event: complete\ndata: ${JSON.stringify({ taskId, status: 'completed', progress: { percentage: 100 }, result: { imageUrl: '/media/out.png', name: 'Misty Tower', description: 'A tower in the mist.', ...result } })}\n\n`,
+        frame(taskId, 'complete', {
+          taskId,
+          status: 'completed',
+          progress: { percentage: 100 },
+          result: {
+            imageUrl: '/media/out.png',
+            name: 'Misty Tower',
+            description: 'A tower in the mist.',
+            ...result,
+          },
+        }),
         true,
       )
     },
     fail(taskId, message = 'ComfyUI ran out of memory') {
       write(
         taskId,
-        `event: error-event\ndata: ${JSON.stringify({ taskId, status: 'error', error: { message, details: 'CUDA' } })}\n\n`,
+        frame(taskId, legacy ? 'error-event' : 'error', {
+          taskId,
+          status: 'error',
+          error: { message, details: 'CUDA' },
+        }),
         true,
       )
     },

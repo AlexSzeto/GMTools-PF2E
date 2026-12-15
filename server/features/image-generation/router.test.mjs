@@ -6,7 +6,11 @@ import os from 'os'
 import path from 'path'
 import { createCampaignService } from '../campaign/service.mjs'
 import { createImageLibraryService } from '../images/service.mjs'
-import { createAnyTaleClient, parseEventStream } from './anytale-client.mjs'
+import {
+  createAnyTaleClient,
+  parseEventStream,
+  readProgressFrame,
+} from './anytale-client.mjs'
 import { createImageGenerationService, nameFromPrompt } from './service.mjs'
 import { createImageGenerationRouter } from './router.mjs'
 import { startAnyTaleMock, PNG_PIXEL } from '../../test/mocks/anytale-mock.mjs'
@@ -20,6 +24,52 @@ describe('parseEventStream', () => {
     )
     expect(events).toEqual([{ event: 'progress', data: '{"a":1}' }])
     expect(rest).toBe('event: complete\ndata: {"b"')
+  })
+})
+
+describe('readProgressFrame', () => {
+  const channel = 'progress:task-1'
+  const envelope = (event, data, ch = channel) => ({
+    event: 'message',
+    data: JSON.stringify({ channel: ch, event, data }),
+  })
+
+  test("reads AnyTale's channel envelopes", () => {
+    expect(
+      readProgressFrame(
+        envelope('progress', { progress: { percentage: 40 } }),
+        channel,
+      ),
+    ).toEqual({ type: 'progress', message: { progress: { percentage: 40 } } })
+    expect(readProgressFrame(envelope('complete', {}), channel).type).toBe(
+      'complete',
+    )
+    expect(readProgressFrame(envelope('error', {}), channel).type).toBe('error')
+    expect(readProgressFrame(envelope('cancelled', {}), channel).type).toBe(
+      'cancelled',
+    )
+    expect(
+      readProgressFrame(envelope('update', { status: 'completed' }), channel)
+        .type,
+    ).toBe('complete')
+  })
+
+  test('skips other channels and frames that are not JSON', () => {
+    expect(
+      readProgressFrame(envelope('complete', {}, 'progress:task-2'), channel),
+    ).toBeNull()
+    expect(readProgressFrame({ event: 'message', data: 'hi' }, channel)).toBe(
+      null,
+    )
+  })
+
+  test('still reads the older per-task stream', () => {
+    expect(
+      readProgressFrame(
+        { event: 'error-event', data: '{"status":"error"}' },
+        channel,
+      ),
+    ).toEqual({ type: 'error', message: { status: 'error' } })
   })
 })
 
@@ -196,6 +246,35 @@ describe('image generation routes', () => {
     mock.fail(await mock.waitForTask())
     await waitFor(() => job(body.id)?.status === 'failed')
     expect(job(body.id).error).toBe('ComfyUI ran out of memory (CUDA)')
+  })
+
+  test('marks a job failed while AnyTale is still starting its services', async () => {
+    mock.state.servicesReady = false
+    const { body } = await request(app)
+      .post('/api/image-generation/jobs')
+      .send({ workflow: PORTRAIT, prompt: 'A tower' })
+    await waitFor(() => job(body.id)?.status === 'failed')
+    expect(job(body.id).error).toMatch(/still starting/)
+  })
+
+  test('follows the older per-task progress stream too', async () => {
+    const legacy = await startAnyTaleMock({ legacy: true })
+    const older = makeService(legacy.url)
+    try {
+      const { id } = await older.start({
+        workflow: PORTRAIT,
+        prompt: 'A tower',
+      })
+      const taskId = await legacy.waitForTask()
+      legacy.push(taskId, 50, 'Sampling')
+      legacy.finish(taskId)
+      await waitFor(
+        () => older.list().find((j) => j.id === id)?.status === 'done',
+      )
+    } finally {
+      older.close()
+      await legacy.close()
+    }
   })
 
   test('marks a job failed when the finished file cannot be fetched', async () => {
