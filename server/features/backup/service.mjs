@@ -198,3 +198,15 @@ export function readStatus(config, root = PROJECT_ROOT) {
     return null
   }
 }
+
+/**
+ * What Settings shows: the backup folder and the last run (null before the
+ * first one).
+ *
+ * @param {object} config
+ * @param {string} [root]
+ * @returns {{ path: string, last: object|null }}
+ */
+export function backupStatus(config, root = PROJECT_ROOT) {
+  return { path: backupPaths(config, root).dir, last: readStatus(config, root) }
+}

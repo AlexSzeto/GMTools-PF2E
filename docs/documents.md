@@ -68,7 +68,31 @@ Every open document has one shared text in the **document session** (`document-s
 
 - `update(path, text)` replaces the text and saves one second after the last change (`AUTOSAVE_DELAY_MS`) with `PUT /api/campaign/documents/content`.
 - A document is also saved when its last column closes (and then forgotten, so the next open reads the file) and on page unload (`flushAll()`).
-- Each save shows `Saved <title>` in the footer; a failed save shows the server's error.
+- Saves of one document go one at a time, and an edit made during a save is saved right after it.
+
+## Safe saves
+
+Every save is checked and written so that nothing is lost silently (`server/core/safe-write.mjs`, `server/features/campaign/service.mjs`):
+
+- **Atomic writes.** The server writes a temporary file in the same folder, flushes it to disk and renames it over the document, so a crash mid-save leaves the old file or the new one, never half of each. Writes to one file are queued.
+- **Versions.** A document's version is the first 16 hex digits of the SHA-256 of its text. Opening a document reads it from the `ETag`, and each save sends it as `If-Match`. When the file changed since (another tab, another computer, an edit on disk), the server answers 409 with its text and the save stops.
+- **Conflicts.** A 409 opens the **Save conflict** modal (`save-conflict-panel.mjs`): **Keep the saved version** drops your edits and shows the file as it is; **Save mine as a copy** writes your text to `<name>-copy.md` beside it and opens the copy; **Overwrite with mine** saves anyway (the saved version goes into history first).
+- **Save status.** The column header shows **Saved**, **Saving…**, **Unsaved** or **Offline** as plain text (`save-status.mjs`). A save that fails on the network or a server error (5xx, 408, 429) is retried after 2, 4, 8, 16, then every 30 seconds, and at once when the browser comes back online; the error is shown once per run of failures. Other refusals are not retried.
+- **Leaving the page.** On unload, pending edits are sent (with `keepalive` when they are under 60,000 characters), and the browser asks before leaving while anything is unsaved.
+
+## History
+
+Earlier versions of each document are kept in the campaign's hidden `.history/` folder, at `.history/<document path without .md>/<time>--<reason>.md` (`server/features/campaign/history.mjs`). A version is kept:
+
+- on the first save after an hour without one (`earlier`), so a session's worth of edits can be undone;
+- before a conflict is overwritten (`before-overwrite`);
+- before a restore (`before-restore`).
+
+The newest 10 per document are kept, and a version the same as the newest kept one is skipped. The document column's menu has **History…**, a modal listing the versions (`history-panel.mjs`) with a preview of the chosen one and **Restore this version**. A restore saves pending edits first, keeps the current text as a version, and offers **Undo restore**.
+
+Nightly backups of the whole campaign are separate: see [backups.md](backups.md).
+
+## Editing views
 
 The document view has two ways to edit:
 

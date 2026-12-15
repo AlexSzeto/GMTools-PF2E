@@ -36,7 +36,7 @@ The whole campaign is backed up every night with restic to a local folder set in
 
 ### Phase 2 — Settings section and restore docs
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `server/features/backup/router.mjs`: `GET /api/backup/status` → `{ path, last }`, mounted in `server/server.mjs`. Test in `router.test.mjs`.
   - New `public/js/app-ui/workspace/backup-settings.mjs`: a **Backups** section in Settings (`SettingsPanel` in `public/js/app-ui/workspace/builtins.mjs`) saying where backups go and when the last one ran, or that none has run yet; a failed last run shows in an `ErrorPanel`. Test it renders each case.
   - New `docs/backups.md`: what is backed up, where, the schedule and retention, installing the timer, and the restore commands (a whole snapshot, one file, mounting a snapshot read-only). Link it from `docs/server.md`.
