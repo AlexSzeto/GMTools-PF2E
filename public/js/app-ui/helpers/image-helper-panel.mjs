@@ -17,6 +17,7 @@ import {
   releaseEditor,
   settleEditor,
 } from './editor-targets.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 /** Every campaign image with its library details. */
 export const fetchImages = fetchImageLibrary
@@ -177,7 +178,7 @@ export function ImageHelperPanel({ target, close }) {
         checked=${asLink}
         onChange=${(e) => setAsLink(e.target.checked)}
       />
-      ${error && html`<${Caption} role="alert">${error}<//>`}
+      <${ErrorPanel} error=${error} />
       ${images === null && !error && html`<${Caption}>Loading images…<//>`}
       ${
         images?.length === 0 &&

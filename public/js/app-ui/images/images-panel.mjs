@@ -30,6 +30,7 @@ import {
   saveImageDetails,
   uploadImage,
 } from './image-library.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 /** The side of the square previews in the grid, and of other image thumbs. */
 export const IMAGE_THUMB_SIZE = '96px'
@@ -308,7 +309,7 @@ export function ImageDetailsModal({
           onCommit=${commit}
         />
         ${status?.text && html`<${Caption} role="status">${status.text}<//>`}
-        ${status?.error && html`<${Caption} role="alert">${status.error}<//>`}
+        <${ErrorPanel} error=${status?.error} />
       </div>
     </section>
   <//>`
@@ -434,7 +435,7 @@ export function ImagesPanel({
           onChange=${setSubtype}
         />
       <//>
-      ${error && html`<${Caption} role="alert">${error}<//>`}
+      <${ErrorPanel} error=${error} />
       ${
         upload &&
         html`<section class="form" aria-label="Upload an image">

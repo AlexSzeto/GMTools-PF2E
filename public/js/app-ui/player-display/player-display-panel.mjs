@@ -18,6 +18,7 @@ import {
   updateDisplay,
   watchDisplay,
 } from './display-api.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 /** The window name the player screen opens in, so a second press reuses it. */
 export const PLAYER_WINDOW = 'gmtools-player'
@@ -139,7 +140,7 @@ export function PlayerDisplayPanel({
         >Clear all<//
       >
     <//>
-    ${error && html`<${Caption} role="alert">${error}<//>`}
+    <${ErrorPanel} error=${error} />
     <div class="slots">
       ${DISPLAY_SLOTS.map((slot) => {
         const path = display?.[slot] ?? ''

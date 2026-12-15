@@ -9,6 +9,7 @@ These override anything below that says otherwise.
 - **No pills.** `Pill` is not used anywhere in the GM Tools editor (`public/js/app-ui/`). A status is plain text, and tags are plain text or the field they are typed in. The pill rules below (status indicators, the `generated` marker) do not apply here.
 - **Modals, not floating panels.** A new panel or dialog is a modal (`kind: 'modal'` in the panel registry, or custom-ui `Modal`), never a floating panel.
 - **Clickable results look like document paragraphs.** A list of results to choose from uses `ResultList` / `ResultItem` (`public/js/app-ui/result-list.mjs`), which scrolls inside about five rows.
+- **Errors use `ErrorPanel`.** An error shown inside a panel, form or view uses `ErrorPanel` (`public/js/app-ui/error-panel.mjs`), the outlined danger panel from custom-ui's `FormStatusPanel` with `role="alert"`. Inside a form, put it directly above the action buttons. Never a bare `Caption` for an error.
 
 ## Frontend Architecture
 

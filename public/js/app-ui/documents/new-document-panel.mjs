@@ -6,9 +6,9 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption } from '../../custom-ui/themed-base.mjs'
 import { typeOptions } from '../workspace/document-types.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 /**
  * Creates a campaign document.
@@ -112,7 +112,7 @@ export function NewDocumentPanel({
         value=${type}
         onChange=${(e) => setType(e.target.value)}
       />
-      ${error && html`<${Caption} role="alert">${error}<//>`}
+      <${ErrorPanel} error=${error} />
       <div>
         <${Button}
           type="submit"

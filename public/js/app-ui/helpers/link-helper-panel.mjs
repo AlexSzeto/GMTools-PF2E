@@ -16,6 +16,7 @@ import {
   releaseEditor,
   settleEditor,
 } from './editor-targets.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 export const SEARCH_DELAY_MS = 200
 
@@ -119,7 +120,7 @@ export function LinkHelperPanel({ target, close, delay = SEARCH_DELAY_MS }) {
         autoFocus
         onInput=${(e) => setQuery(e.target.value)}
       />
-      ${error && html`<${Caption} role="alert">${error}<//>`}
+      <${ErrorPanel} error=${error} />
       ${
         results?.length === 0 &&
         html`<${Caption}>No document matches "${query.trim()}".<//>`

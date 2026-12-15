@@ -6,6 +6,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { fetchDocumentText } from './campaign-api.mjs'
 import { countWords, workspace } from './workspace-state.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 const views = new Map()
 const titles = new Map()
@@ -80,7 +81,7 @@ export function useDocumentText(column, state = workspace) {
 /** Shows a document's raw markdown. `markdown-documents` replaces it. */
 function RawDocumentView({ column, state }) {
   const { text, error } = useDocumentText(column, state)
-  if (error) return html`<${Caption}>${error.message}<//>`
+  if (error) return html`<${ErrorPanel} error=${error} />`
   if (text === null) return html`<${Caption}>Loading…<//>`
   return html`<${RawText}>${text}<//>`
 }

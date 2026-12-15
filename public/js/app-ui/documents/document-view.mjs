@@ -22,6 +22,7 @@ import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
 import { appendSnippet, replaceSnippet, splitSnippets } from './snippets.mjs'
 import { taskView } from './task-items.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 const EMPTY_STORE = createStore([])
 
@@ -265,7 +266,7 @@ export function DocumentView({ column, state, registry, links }) {
   const [whole, setWhole] = useState(false)
   const favorites = useStore(state.favorites)
   const path = column.target.path
-  if (error) return html`<${Caption}>${error.message}<//>`
+  if (error) return html`<${ErrorPanel} error=${error} />`
   if (text === null) return html`<${Caption}>Loading…<//>`
   const type = parseFrontMatter(text).data.type
   const current = typeof type === 'string' ? type.trim().toLowerCase() : ''

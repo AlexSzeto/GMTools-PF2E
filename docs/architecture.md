@@ -5,7 +5,7 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
 ## Client (`public/`)
 
 - **No build step.** Pages are static HTML in `public/` that load ES modules through an import map (`public/index.html`). Vendored libraries live in `public/lib/` and are fetched by `npm run libs` (`scripts/download-libs.mjs`, configured by `scripts/lib.config.json`): Preact, Preact hooks/compat/signals, htm, goober, and boxicons. Fonts land in `public/fonts/` with `public/css/fonts.css`.
-- **Components.** `public/js/custom-ui/` is the shared component library (see `docs/components.md`), frozen against rework — additive changes only (see `.claude/rules/client.md`). Project-specific components go in `public/js/app-ui/`; `app-ui/result-list.mjs` is the clickable result list shared by searches.
+- **Components.** `public/js/custom-ui/` is the shared component library (see `docs/components.md`), frozen against rework — additive changes only (see `.claude/rules/client.md`). Project-specific components go in `public/js/app-ui/`; `app-ui/result-list.mjs` is the clickable result list shared by searches, and `app-ui/error-panel.mjs` is how every panel, form and view shows an error (custom-ui's `FormStatusPanel`, announced as an alert).
 - **Workspace.** `public/js/app-ui/workspace/` holds the document-first shell: top menu, file browser, columns, footer, floating and full-sized panels, and the link model. See `docs/workspace.md`.
 - **Images.** `public/js/app-ui/images/` holds image links, the image preview modal and the Images panel. See `docs/images.md`.
 - **Image generation.** `public/js/app-ui/image-generation/` holds the Image Generation column and the Generate image writing helper's hand-off. See `docs/images.md`.

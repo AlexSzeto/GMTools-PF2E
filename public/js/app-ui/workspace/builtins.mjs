@@ -12,6 +12,7 @@ import { panels } from './panel-registry.mjs'
 import { registerShortcut, shortcuts } from './shortcuts.mjs'
 import { useStore } from './store.mjs'
 import { workspace } from './workspace-state.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 const Facts = styled('dl')`
   display: grid;
@@ -71,7 +72,7 @@ export function DocumentDetailsPanel({ path }) {
   const { data, error } = useJson(
     `/api/campaign/documents/info?path=${encodeURIComponent(path)}`,
   )
-  if (error) return html`<${Caption}>${error.message}<//>`
+  if (error) return html`<${ErrorPanel} error=${error} />`
   if (!data) return html`<${Caption}>Loading…<//>`
   return html`<${FactList}
     rows=${[
@@ -95,7 +96,7 @@ export function ShortcutsPanel() {
 /** Full-sized: where the campaign lives and how to change it. */
 export function SettingsPanel() {
   const { data, error } = useJson('/api/campaign/location')
-  if (error) return html`<${Caption}>${error.message}<//>`
+  if (error) return html`<${ErrorPanel} error=${error} />`
   if (!data) return html`<${Caption}>Loading…<//>`
   return html`
     <${FactList}

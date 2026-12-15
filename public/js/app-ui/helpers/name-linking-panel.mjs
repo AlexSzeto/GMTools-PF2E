@@ -15,6 +15,7 @@ import {
 import { typeInfo } from '../workspace/document-types.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 const LINE_LENGTH = 90
 
@@ -93,7 +94,7 @@ export function NameLinkingPanel({ path, state = workspace }) {
   const skip = (suggestion) =>
     setSkipped((before) => new Set([...before, suggestion.name]))
 
-  if (error) return html`<${Caption} role="alert">${error.message}<//>`
+  if (error) return html`<${ErrorPanel} error=${error} />`
   if (text === null) return html`<${Caption}>Loading…<//>`
   return html`
     <div class=${panelClass(theme)}>

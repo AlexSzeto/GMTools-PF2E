@@ -33,6 +33,7 @@ import {
   workflowForSubtype,
   writeGenerationMemory,
 } from './generation-api.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
 
 /** The status word shown beside each generation, as plain text. */
 const STATUS_TEXT = {
@@ -253,9 +254,9 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
       <div class="side">
         ${
           job.status === 'failed'
-            ? html`<${Caption} role="alert"
-                >${job.error || 'The generation failed.'}<//
-              >`
+            ? html`<${ErrorPanel}
+                error=${job.error || 'The generation failed.'}
+              />`
             : html`<${Progress} job=${job} />`
         }
         <${HorizontalLayout} gap="small" justifyContent="flex-end">
@@ -503,11 +504,10 @@ export function GenerationPanel({
       ${
         status &&
         !reachable &&
-        html`<${Caption} role="alert" data-generation-unreachable>
-          AnyTale isn't reachable${status.url ? ` at ${status.url}` : ''}, so
-          images can't be generated right now. Everything else works as usual.
-          ${status.message ? ` (${status.message})` : ''}
-        <//>`
+        html`<${ErrorPanel}
+          data-generation-unreachable
+          error=${`AnyTale isn't reachable${status.url ? ` at ${status.url}` : ''}, so images can't be generated right now. Everything else works as usual.${status.message ? ` (${status.message})` : ''}`}
+        />`
       }
       ${
         reachable &&
@@ -576,7 +576,7 @@ export function GenerationPanel({
           <//>
         </form>`
       }
-      ${error && html`<${Caption} role="alert">${error}<//>`}
+      <${ErrorPanel} error=${error} />
       ${
         jobs.length > 0 &&
         html`<${H2} id="image-generation-results" style=${{ margin: 0 }}>

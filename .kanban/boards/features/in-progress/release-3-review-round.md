@@ -7,7 +7,7 @@ priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-15T03:16:00Z'
-modified: '2026-12-15T03:16:00Z'
+modified: '2026-12-15T04:14:00Z'
 completedAt: null
 labels: ['ticket']
 attachments: []
@@ -49,3 +49,10 @@ Alex's first review of Release 3 on the live server (2026-12-15): fixes to the w
 - **Subtype from a helper:** Generate image… still passes the document type's subtype, which picks a workflow of the right orientation and becomes the kept image's subtype, but the form no longer shows it.
 - **Placing after the modal:** the kept image goes into the document when its details modal closes, so the alt text uses the label the GM settled on.
 - **Left as floating:** Details, Shortcuts, Preview and New document came before the modal rule and stay floating panels for now.
+
+### Phase 3 — Shared error panel
+
+- [x] Complete initial implementation
+  - Alex: use AnyTale's in-layout error element rather than syncing the drifted library. `FormStatusPanel` (custom-ui `msg/form-status-panel.mjs`) is already in DM Tools' copy of custom-ui, identical to AnyTale's (checked against AnyTale ddfe5870), so nothing was copied
+  - `app-ui/error-panel.mjs`: `ErrorPanel({ error })` wraps it with `role="alert"` and takes a string or an `Error`; renders nothing without one
+  - Every error caption in the editor now uses it: the helpers, link names, player display, images, new document, generation (form, per-result failure, AnyTale unreachable), and the document, details, settings and preview views
