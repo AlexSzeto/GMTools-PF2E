@@ -38,6 +38,8 @@ The GM always sees whether a document is saved. Each document column's header sa
   - `public/js/app-ui/documents/save-status.mjs`: `SaveStatus` shows an icon instead of the word: saved `check-circle`, saving `sync`, unsaved `dots-circle`, failed `exclamation-circle`, offline `unlink`. The word stays as its accessible name (`aria-label`) and the help text as its tooltip. Failed is drawn in the theme's danger colour; the others in the secondary text colour.
   - Tests in `public/js/app-ui/documents/save-status.test.mjs`: a 500 and a conflict set `failed`, a pending edit is `unsaved`, a network failure stays `offline`; the header shows the icon for each status with the word as its label, and the failed icon uses the danger colour. `public/js/app-ui/documents/document-editing.test.mjs` checks the header's `data-save-status` and label instead of its text.
   - Update `docs/documents.md`'s Save status bullet.
+- [x] Draw Offline in the danger colour too
+  - `public/js/app-ui/documents/save-status.mjs`: `saveStatusColor` returns the danger colour for `offline` as well as `failed`. Test in `public/js/app-ui/documents/save-status.test.mjs`: `failed` and `offline` are danger, `saved`, `saving` and `unsaved` are secondary text. Update `docs/documents.md`'s Save status bullet.
 
 ## Implementation Details
 

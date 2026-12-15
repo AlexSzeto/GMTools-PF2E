@@ -250,12 +250,14 @@ describe('save status icons', () => {
     })
   })
 
-  test('only a failed save is drawn in the danger colour', () => {
+  test('only failed and offline are drawn in the danger colour', () => {
     const theme = currentTheme.value
-    expect(saveStatusColor('failed', theme)).toBe(
-      theme.colors.danger.background,
-    )
-    for (const status of ['saved', 'saving', 'unsaved', 'offline']) {
+    for (const status of ['failed', 'offline']) {
+      expect(saveStatusColor(status, theme)).toBe(
+        theme.colors.danger.background,
+      )
+    }
+    for (const status of ['saved', 'saving', 'unsaved']) {
       expect(saveStatusColor(status, theme)).toBe(theme.colors.text.secondary)
     }
   })

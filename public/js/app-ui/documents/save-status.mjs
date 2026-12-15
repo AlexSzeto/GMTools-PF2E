@@ -1,7 +1,7 @@
 // A document column's save status, in its header: an icon for Saved,
 // Saving, Unsaved, Failed or Offline. The word is its accessible name and the
-// help text its tooltip. Failed is drawn in the danger colour so it is
-// noticed; the rest stay quiet in the secondary text colour.
+// help text its tooltip. Failed and Offline are drawn in the danger colour so
+// they are noticed; the rest stay quiet in the secondary text colour.
 import { html } from 'htm/preact'
 import { Icon } from '../../custom-ui/layout/icon.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -36,9 +36,12 @@ const SAVE_STATUS_HELP = {
     'The server cannot be reached. Your changes stay here and save when it answers again.',
 }
 
-/** The icon colour for a status: danger for failed, else secondary text. */
+/** Statuses that need the GM's attention, drawn in the danger colour. */
+const ALERT_STATUSES = ['failed', 'offline']
+
+/** The icon colour for a status: danger for failed or offline, else secondary text. */
 export function saveStatusColor(status, theme) {
-  return status === 'failed'
+  return ALERT_STATUSES.includes(status)
     ? theme.colors.danger.background
     : theme.colors.text.secondary
 }
