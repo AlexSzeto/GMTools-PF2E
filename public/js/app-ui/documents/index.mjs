@@ -11,6 +11,7 @@ import { documentSessionFor } from './document-session.mjs'
 import { DocumentView } from './document-view.mjs'
 import { NewDocumentPanel } from './new-document-panel.mjs'
 import { PreviewPanel, openPreview } from './preview-panel.mjs'
+import { SaveConflictPanel } from './save-conflict-panel.mjs'
 
 registerColumnView('document', DocumentView)
 
@@ -60,8 +61,32 @@ export function documentsFor({
     description: 'Finish editing a snippet (changes are kept)',
   })
   const session = documentSessionFor(state)
+  registry.registerPanel({
+    id: 'save-conflict',
+    title: 'Changed somewhere else',
+    kind: 'modal',
+    icon: 'save',
+    width: '520px',
+    component: (props) =>
+      html`<${SaveConflictPanel}
+        state=${state}
+        session=${session}
+        ...${props}
+      />`,
+  })
+  // A refused save asks the GM what to keep; editing on while the question is
+  // unanswered (the modal was closed) asks again.
+  session.onConflict((path) =>
+    registry.openPanel(
+      'save-conflict',
+      { path, title: `${state.documentTitle(path)} changed somewhere else` },
+      { key: path },
+    ),
+  )
   if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', () => session.flushAll())
+    window.addEventListener('beforeunload', () =>
+      session.flushAll({ keepalive: true }),
+    )
   }
   return session
 }

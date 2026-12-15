@@ -35,7 +35,7 @@ A document save is written safely and can never quietly overwrite newer work. Th
 
 ### Phase 2 — Conflict choice in the browser
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/campaign-api.mjs`: add `fetchDocumentVersioned(path)` returning `{ text, version }` from the body and the `ETag` header (`fetchDocumentText` stays for previews).
   - `public/js/app-ui/documents/document-session.mjs`: each entry keeps the `version` it last read or saved and sends it as `If-Match`. Saves of one document run one at a time in the tab: an edit during a save is saved right after it. A 409 puts the document in conflict: saving stops, and the session's `conflicts` store lists the path with the server's text and version. New session methods `keepServer(path)`, `overwrite(path)` (saves with `force=1`) and `saveCopy(path)` (posts the GM's text to the copy route, then loads the server's text into the document) end the conflict.
   - New `public/js/app-ui/documents/save-conflict-panel.mjs`: a modal (`kind: 'modal'`, id `save-conflict`, keyed by path) registered in `public/js/app-ui/documents/index.mjs`, opened whenever a path joins `conflicts`. It says the document was changed elsewhere and offers **Keep the saved version**, **Overwrite with mine** and **Save mine as a copy**; Save as a copy opens the copy beside the document.
@@ -49,3 +49,4 @@ A document save is written safely and can never quietly overwrite newer work. Th
 - **Old tabs**: a tab still running the previous client sends no `If-Match`, gets 428, and shows the save as failed, so a stale page cannot overwrite newer work. Reloading fixes it.
 - The 409 body carries the server's text so the browser can resolve the conflict without a second request.
 - The forced overwrite asks the history store (story `document-history`) for a backup first; until that story lands, it overwrites directly.
+- **keepalive only on unload**: saves used to be sent with `keepalive: true`, which browsers refuse for bodies over 64 KiB, so a large document could not be saved at all. Saves now use keepalive only for the unload flush, and only when the text is under 60 000 characters.
