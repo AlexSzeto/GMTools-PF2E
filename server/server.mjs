@@ -17,6 +17,8 @@ import { createCampaignRouter } from './features/campaign/router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
+import { createAnyTaleLlmClient } from './features/llm/anytale.mjs'
+import { createFallbackLlm } from './features/llm/fallback.mjs'
 import { createNameService } from './features/names/service.mjs'
 import { createNamesRouter } from './features/names/router.mjs'
 import { createAnyTaleClient } from './features/image-generation/anytale-client.mjs'
@@ -85,8 +87,15 @@ const imageGenerationService = createImageGenerationService({
   stagingDir: path.join(DATABASE_DIR, 'generated'),
 })
 
+// AnyTale's bigger model first when it is switched on, with the local Ollama
+// model as the backup when AnyTale does not answer.
+const localLlm = createOllamaClient(config.llm)
+const llm = config.textGeneration?.enabled
+  ? createFallbackLlm([createAnyTaleLlmClient(config.textGeneration), localLlm])
+  : localLlm
+
 const nameService = createNameService({
-  llm: createOllamaClient(config.llm),
+  llm,
   getCampaign: () => campaignService.getInfo(),
 })
 

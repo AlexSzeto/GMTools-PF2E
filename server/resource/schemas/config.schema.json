@@ -35,6 +35,38 @@
         }
       }
     },
+    "textGeneration": {
+      "type": "object",
+      "default": {
+        "enabled": false,
+        "url": "http://localhost:3000",
+        "model": "Gemma3 E4B Q4KM",
+        "timeoutMs": 120000,
+        "connectTimeoutMs": 5000
+      },
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "url": {
+          "type": "string",
+          "default": "http://localhost:3000"
+        },
+        "model": {
+          "type": "string",
+          "default": "Gemma3 E4B Q4KM"
+        },
+        "timeoutMs": {
+          "type": "number",
+          "default": 120000
+        },
+        "connectTimeoutMs": {
+          "type": "number",
+          "default": 5000
+        }
+      }
+    },
     "imageGeneration": {
       "type": "object",
       "default": {

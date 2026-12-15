@@ -6,6 +6,13 @@
     "model": "llama3.2",
     "timeoutMs": 300000
   },
+  "textGeneration": {
+    "enabled": false,
+    "url": "http://localhost:3000",
+    "model": "Gemma3 E4B Q4KM",
+    "timeoutMs": 120000,
+    "connectTimeoutMs": 5000
+  },
   "imageGeneration": {
     "url": "http://localhost:3000",
     "timeoutMs": 30000

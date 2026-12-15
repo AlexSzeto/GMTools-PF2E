@@ -203,7 +203,7 @@ export async function startAnyTaleMock({
     fail(taskId, message = 'ComfyUI ran out of memory') {
       write(
         taskId,
-        frame(taskId, legacy ? 'error-event' : 'error', {
+        frame(taskId, 'error-event', {
           taskId,
           status: 'error',
           error: { message, details: 'CUDA' },
