@@ -6,7 +6,7 @@
  * - `POST /api/chat` takes `{ model, messages, stream, thinking, options }`
  * - both answer `503 { error: 'services-not-ready' }` while AnyTale starts
  *
- * The model is named loosely in the config ("Gemma3 E4B Q4KM") and matched
+ * The model named in the config is matched
  * against AnyTale's model list, which is checked with a short time limit so a
  * switched-off computer is noticed quickly.
  */
@@ -21,7 +21,9 @@ const squash = (text) =>
 /**
  * Picks the model in `available` that `wanted` names: an exact match first,
  * then the shortest name that holds every word of `wanted`
- * ("Gemma3 E4B Q4KM" matches "gemma-3n-E4B-it-Q4_K_M").
+ * ("Gemma3 E4B Q4KM" matches "gemma-3n-E4B-it-Q4_K_M"). A Hugging Face name
+ * such as "owner/model-GGUF:Q4_K_M" is also tried without its owner and the
+ * word GGUF, since llama.cpp may list it either way.
  *
  * @param {string} wanted
  * @param {string[]} available
@@ -31,14 +33,21 @@ export function matchModel(wanted, available) {
   const names = available.filter((n) => typeof n === 'string' && n)
   const exact = names.find((n) => squash(n) === squash(wanted))
   if (exact) return exact
-  const words = String(wanted ?? '')
-    .split(/[^A-Za-z0-9]+/)
-    .map(squash)
-    .filter(Boolean)
-  if (words.length === 0) return null
-  const matches = names.filter((n) => words.every((w) => squash(n).includes(w)))
-  matches.sort((a, b) => a.length - b.length)
-  return matches[0] ?? null
+  const full = String(wanted ?? '')
+  const short = full.slice(full.lastIndexOf('/') + 1)
+  for (const name of [full, short]) {
+    const words = name
+      .split(/[^A-Za-z0-9]+/)
+      .map(squash)
+      .filter((w) => w && (name === full || w !== 'gguf'))
+    if (words.length === 0) continue
+    const matches = names.filter((n) =>
+      words.every((w) => squash(n).includes(w)),
+    )
+    matches.sort((a, b) => a.length - b.length)
+    if (matches[0]) return matches[0]
+  }
+  return null
 }
 
 /** The text in a chat answer, whichever shape AnyTale sends it in. */
@@ -60,7 +69,7 @@ function answerText(body) {
  */
 export function createAnyTaleLlmClient({
   url = 'http://localhost:3000',
-  model = 'Gemma3 E4B Q4KM',
+  model = 'mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M',
   timeoutMs = 120000,
   connectTimeoutMs = 5000,
   modelCheckMs = 10 * 60 * 1000,

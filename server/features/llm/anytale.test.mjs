@@ -16,6 +16,17 @@ describe('matchModel', () => {
     expect(matchModel('qwen3 8b', models)).toBe('Qwen3-8B-Q4_K_M')
   })
 
+  test('finds a Hugging Face name, with or without its owner', () => {
+    const wanted = 'mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M'
+    expect(matchModel(wanted, [wanted, 'Qwen3-8B-Q4_K_M'])).toBe(wanted)
+    expect(
+      matchModel(wanted, [
+        'gemma-4-E4B-it-heretic-Q8_0',
+        'gemma-4-E4B-it-heretic-Q4_K_M',
+      ]),
+    ).toBe('gemma-4-E4B-it-heretic-Q4_K_M')
+  })
+
   test('prefers an exact name, and finds nothing for an unknown one', () => {
     expect(matchModel('GEMMA-3N-E4B-IT-Q8_0', models)).toBe(
       'gemma-3n-E4B-it-Q8_0',
@@ -34,7 +45,11 @@ describe('AnyTale language model client', () => {
   beforeEach(async () => {
     state = {
       ready: true,
-      models: ['gemma-3n-E4B-it-Q4_K_M', 'Qwen3-8B-Q4_K_M'],
+      models: [
+        'mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M',
+        'gemma-3n-E4B-it-Q4_K_M',
+        'Qwen3-8B-Q4_K_M',
+      ],
       reply: { message: { role: 'assistant', content: '{"names":[]}' } },
       chatStatus: 200,
       listCalls: 0,

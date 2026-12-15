@@ -92,13 +92,13 @@ With `textGeneration.enabled`, name helpers ask the bigger model that AnyTale se
 "textGeneration": {
   "enabled": true,
   "url": "http://192.168.0.68:3000",
-  "model": "Gemma3 E4B Q4KM",
+  "model": "mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M",
   "timeoutMs": 120000,
   "connectTimeoutMs": 5000
 }
 ```
 
-- `server/features/llm/anytale.mjs` checks AnyTale's `GET /api/llm/models` within `connectTimeoutMs` and picks the listed model that `model` names: an exact name, or the shortest one holding every word of it, so "Gemma3 E4B Q4KM" finds `gemma-3n-E4B-it-Q4_K_M`. The matched name is reused for ten minutes. It then asks `POST /api/chat` (`stream: false`, `thinking: false`), allowing `timeoutMs` for the answer.
+- `server/features/llm/anytale.mjs` checks AnyTale's `GET /api/llm/models` within `connectTimeoutMs` and picks the listed model that `model` names: an exact name, or the shortest one holding every word of it, so `owner/model-GGUF:Q4_K_M` also finds `model-Q4_K_M`. The matched name is reused for ten minutes. It then asks `POST /api/chat` (`stream: false`, `thinking: false`), allowing `timeoutMs` for the answer.
 - `server/features/llm/fallback.mjs` tries the clients in order. A client that cannot be reached, is still starting (`503 services-not-ready`), lacks the model or fails on its side (5xx) is skipped for a minute, so a switched-off computer costs one short wait, not one per request. A refused request (4xx) or an unreadable answer is passed on as an error.
 - It is off by default, so a DM Tools without AnyTale behaves as before.
 

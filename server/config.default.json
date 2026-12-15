@@ -9,7 +9,7 @@
   "textGeneration": {
     "enabled": false,
     "url": "http://localhost:3000",
-    "model": "Gemma3 E4B Q4KM",
+    "model": "mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M",
     "timeoutMs": 120000,
     "connectTimeoutMs": 5000
   },
