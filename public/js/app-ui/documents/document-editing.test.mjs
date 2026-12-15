@@ -91,7 +91,12 @@ describe('snippet editing', () => {
       path: 'iga.md',
       text: '# Iga\n\nA dwarf priest of Torag.\n\nLives in Uruzad.\n',
     })
-    await view.findByText(/Saved Iga$/)
+    // The column header says so (the old "Saved" toast is gone).
+    await waitFor(() =>
+      expect(
+        view.container.querySelector('[data-save-status]').textContent,
+      ).toBe('Saved'),
+    )
   })
 
   test('Escape finishes editing and keeps the change', async () => {

@@ -9,6 +9,17 @@ import { wordCount } from './snippets.mjs'
 
 export const AUTOSAVE_DELAY_MS = 1000
 
+/** How long to wait before each retry of a failed save; the last repeats. */
+export const RETRY_DELAYS_MS = [2000, 4000, 8000, 16000, 30000]
+
+/**
+ * Save statuses shown in a document column's header:
+ * `saved` — the server holds the text shown; `saving` — a save is on its way;
+ * `unsaved` — the text differs from the server's (waiting to save, a failed
+ * save, or a conflict); `offline` — the last save could not reach the server.
+ */
+export const SAVE_STATUSES = ['saved', 'saving', 'unsaved', 'offline']
+
 // Browsers refuse a keepalive request whose body is over 64 KiB, so only a
 // small save can outlive the page.
 const KEEPALIVE_LIMIT = 60_000
@@ -32,6 +43,12 @@ async function failure(res) {
   const error = new Error(detail.error ?? res.statusText ?? `${res.status}`)
   error.status = res.status
   return error
+}
+
+/** Whether a failed save is worth trying again by itself. */
+function retryable(error) {
+  if (!error.status) return true // could not reach the server
+  return error.status >= 500 || error.status === 408 || error.status === 429
 }
 
 /**
@@ -97,7 +114,10 @@ export function createDocumentSession({
   state = workspace,
   delay = AUTOSAVE_DELAY_MS,
 } = {}) {
-  /** path → { store, saved, version, timer, loading, queue, conflict } */
+  /**
+   * path → { store, status, saved, version, timer, retryTimer, failures,
+   *          inFlight, loading, queue, conflict }
+   */
   const entries = new Map()
   /** Paths whose last save was refused because the document changed. */
   const conflicts = createStore([])
@@ -108,9 +128,13 @@ export function createDocumentSession({
     if (!found) {
       found = {
         store: createStore({ text: null, error: null }),
+        status: createStore({ status: 'saved', message: '' }),
         saved: null,
         version: null,
         timer: null,
+        retryTimer: null,
+        failures: 0,
+        inFlight: false,
         loading: null,
         queue: Promise.resolve(),
         conflict: null,
@@ -152,6 +176,24 @@ export function createDocumentSession({
     return entry(path).store
   }
 
+  /** Sets a document's save status (and an optional explanation). */
+  function setStatus(e, status, message = '') {
+    const current = e.status.value
+    if (current.status !== status || current.message !== message) {
+      e.status.value = { status, message }
+    }
+  }
+
+  /** `saved` or `unsaved`, from whether the shown text is the server's. */
+  function settle(e) {
+    if (e.inFlight) return
+    if (e.conflict) setStatus(e, 'unsaved', 'Changed somewhere else')
+    else if (e.store.value.text === e.saved || e.store.value.text === null)
+      setStatus(e, 'saved')
+    else if (e.status.value.status !== 'offline' || e.failures === 0)
+      setStatus(e, 'unsaved', e.failures ? e.status.value.message : '')
+  }
+
   function tellConflict(path) {
     for (const listener of conflictListeners) listener(path)
   }
@@ -159,15 +201,35 @@ export function createDocumentSession({
   function setConflict(path, conflict) {
     const e = entry(path)
     e.conflict = conflict
+    if (conflict) stopRetrying(e)
     const others = conflicts.value.filter((p) => p !== path)
     conflicts.value = conflict ? [...others, path] : others
+    settle(e)
     if (conflict) tellConflict(path)
+  }
+
+  function stopRetrying(e) {
+    clearTimeout(e.retryTimer)
+    e.retryTimer = null
+    e.failures = 0
+  }
+
+  /** Tries a failed save again after the next delay in `RETRY_DELAYS_MS`. */
+  function scheduleRetry(path, e) {
+    clearTimeout(e.retryTimer)
+    const wait =
+      RETRY_DELAYS_MS[Math.min(e.failures - 1, RETRY_DELAYS_MS.length - 1)]
+    e.retryTimer = setTimeout(() => {
+      e.retryTimer = null
+      save(path)
+    }, wait)
   }
 
   /** Replaces a document's text and schedules a save. */
   function update(path, text) {
     const e = entry(path)
     e.store.value = { text, error: null }
+    settle(e)
     clearTimeout(e.timer)
     e.timer = setTimeout(() => save(path), delay)
     // Saving waits for the GM's choice; editing on reminds them it's needed.
@@ -180,7 +242,12 @@ export function createDocumentSession({
     if (!e) return
     if (e.conflict && !force) return
     const text = e.store.value.text
-    if (text === null || (text === e.saved && !force)) return
+    if (text === null || (text === e.saved && !force)) {
+      settle(e)
+      return
+    }
+    e.inFlight = true
+    setStatus(e, 'saving')
     try {
       const details = await saveDocumentText(path, text, {
         version: e.version,
@@ -189,19 +256,36 @@ export function createDocumentSession({
       })
       e.saved = text
       if (details?.version) e.version = details.version
+      stopRetrying(e)
       // The title, type and aliases may have changed with the text.
       if (details?.path) state.upsertDocument(details)
-      state.notify(`Saved ${state.documentTitle(path)}`, { level: 'success' })
     } catch (error) {
       if (error.conflict) {
+        e.inFlight = false
         setConflict(path, { text: error.text, version: error.version })
         return
       }
-      state.notify(
-        `Could not save ${state.documentTitle(path)}: ${error.message}`,
-        { level: 'error' },
-      )
+      e.failures += 1
+      const offline =
+        !error.status ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false)
+      // Say so once per run of failures; the header keeps showing it.
+      if (e.failures === 1) {
+        state.notify(
+          offline
+            ? `Could not reach the server to save ${state.documentTitle(path)}. It will try again by itself.`
+            : `Could not save ${state.documentTitle(path)}: ${error.message}`,
+          { level: 'error' },
+        )
+      }
+      e.inFlight = false
+      setStatus(e, offline ? 'offline' : 'unsaved', error.message)
+      if (retryable(error)) scheduleRetry(path, e)
+      return
+    } finally {
+      e.inFlight = false
     }
+    settle(e)
   }
 
   /**
@@ -234,6 +318,36 @@ export function createDocumentSession({
     )
   }
 
+  /** The store `{ status, message }` of a document's save status. */
+  function statusFor(path) {
+    return entry(path).status
+  }
+
+  /** Whether any open document has edits the server does not hold yet. */
+  function hasUnsaved() {
+    for (const e of entries.values()) {
+      if (e.timer || e.inFlight || e.conflict) return true
+      if (e.store.value.text !== null && e.store.value.text !== e.saved)
+        return true
+    }
+    return false
+  }
+
+  /** Retries every failed save now (the browser came back online). */
+  function retryNow() {
+    for (const [path, e] of entries) {
+      if (e.retryTimer) {
+        clearTimeout(e.retryTimer)
+        e.retryTimer = null
+        save(path)
+      }
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', retryNow)
+  }
+
   /** The server's text and version for a document in conflict, or null. */
   function conflictFor(path) {
     return entries.get(path)?.conflict ?? null
@@ -260,6 +374,7 @@ export function createDocumentSession({
     e.version = version
     e.store.value = { text, error: null }
     setConflict(path, null)
+    settle(e)
   }
 
   /** Conflict choice: write this tab's text over the server's. */
@@ -300,6 +415,7 @@ export function createDocumentSession({
         if (
           e &&
           !e.conflict &&
+          !e.retryTimer &&
           !state.columns.value.some((c) => c.target.path === path)
         ) {
           entries.delete(path)
@@ -315,6 +431,9 @@ export function createDocumentSession({
     save,
     flushAll,
     isPending,
+    statusFor,
+    hasUnsaved,
+    retryNow,
     conflicts,
     conflictFor,
     onConflict,

@@ -12,8 +12,9 @@ import { DocumentView } from './document-view.mjs'
 import { NewDocumentPanel } from './new-document-panel.mjs'
 import { PreviewPanel, openPreview } from './preview-panel.mjs'
 import { SaveConflictPanel } from './save-conflict-panel.mjs'
+import { SaveStatus } from './save-status.mjs'
 
-registerColumnView('document', DocumentView)
+registerColumnView('document', DocumentView, { status: SaveStatus })
 
 /**
  * Registers the document panels for a workspace and saves pending edits when
@@ -84,9 +85,16 @@ export function documentsFor({
     ),
   )
   if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', () =>
-      session.flushAll({ keepalive: true }),
-    )
+    // Pending edits are sent as the page goes; while anything is not saved
+    // yet, the browser asks before closing the tab.
+    window.addEventListener('beforeunload', (event) => {
+      const unsaved = session.hasUnsaved()
+      session.flushAll({ keepalive: true })
+      if (unsaved) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+    })
   }
   return session
 }

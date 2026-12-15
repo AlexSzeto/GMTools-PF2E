@@ -10,20 +10,30 @@ import { ErrorPanel } from '../error-panel.mjs'
 
 const views = new Map()
 const titles = new Map()
+const statuses = new Map()
 
 /**
  * Sets the component that renders columns of `kind`. It receives
  * `{ column, state, registry, links }`. `title` names a column of that kind
  * when the layout is restored; without it the column is named like a document.
+ * `status`, when given, is a component drawn in the column's header before
+ * the Close button, with the same props (a document's save status).
  *
  * @param {string} kind
  * @param {Function} component
- * @param {{ title?: string }} [options]
+ * @param {{ title?: string, status?: Function }} [options]
  */
-export function registerColumnView(kind, component, { title } = {}) {
+export function registerColumnView(kind, component, { title, status } = {}) {
   views.set(kind, component)
   if (title) titles.set(kind, title)
   else titles.delete(kind)
+  if (status) statuses.set(kind, status)
+  else statuses.delete(kind)
+}
+
+/** The header status component registered for `kind`, or null. */
+export function getColumnStatus(kind) {
+  return statuses.get(kind) ?? null
 }
 
 /** The title of a column showing `target`. */

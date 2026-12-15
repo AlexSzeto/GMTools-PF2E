@@ -5,7 +5,7 @@ import { css, styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
-import { getColumnView } from './column-views.mjs'
+import { getColumnStatus, getColumnView } from './column-views.mjs'
 import { showContextMenu } from './context-menu.mjs'
 import { panelMenu } from './panel-menu.mjs'
 import {
@@ -184,6 +184,7 @@ function Column({ column, state, registry, links }) {
   }, [request])
 
   const View = getColumnView(column.target.kind)
+  const Status = getColumnStatus(column.target.kind)
   return html`
     <section
       class=${frameClass(currentTheme.value, flashing, drop.over, dragging)}
@@ -221,6 +222,15 @@ function Column({ column, state, registry, links }) {
         }}
       >
         <${Title} title=${column.target.path}>${column.title}<//>
+        ${
+          Status &&
+          html`<${Status}
+            column=${column}
+            state=${state}
+            registry=${registry}
+            links=${links}
+          />`
+        }
         <${Button}
           size="small"
           icon="x"

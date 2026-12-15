@@ -26,7 +26,7 @@ The GM always sees whether a document is saved. Each document column's header sa
 
 ### Phase 1 — Status, retry and unload warning
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/documents/document-session.mjs`: each entry gets a status store with one of `saved`, `saving`, `unsaved`, `offline` (defined below); `statusFor(path)` returns it and `hasUnsaved()` says whether any open document is not `saved`. A failed save keeps the edit and retries after 2 s, 4 s, 8 s, 16 s, then every 30 s; a network failure sets `offline`, and the browser's `online` event retries at once. A 409 conflict does not retry. The success toast "Saved …" is dropped (the header shows it); failures still notify once per failure streak.
   - `public/js/app-ui/workspace/column-views.mjs`: `registerColumnView(kind, component, { title, status })` takes an optional `status` component rendered in the column header; `getColumnStatus(kind)` returns it. `public/js/app-ui/workspace/columns.mjs` renders it before the Close button.
   - New `SaveStatus` in `public/js/app-ui/documents/save-status.mjs`: plain `Caption` text (`Saved`, `Saving…`, `Unsaved`, `Offline`) with `role="status"`, registered for `document` columns in `public/js/app-ui/documents/index.mjs`.
