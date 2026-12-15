@@ -7,6 +7,7 @@ import { createStore } from '../workspace/store.mjs'
  * @property {string} id
  * @property {string} label - Menu text, ending in … when it opens a panel
  * @property {string} [icon]
+ * @property {boolean} [dividerBefore] - Starts a new group in the menu
  * @property {(context: { editor: string, state: object, registry: object }) => void} run
  */
 

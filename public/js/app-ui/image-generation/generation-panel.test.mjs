@@ -116,11 +116,18 @@ beforeEach(() => {
       if (u.pathname.endsWith('/keep'))
         return Response.json(
           {
-            image: { path: 'misty-tower.png', label: body.label },
-            context: null,
+            image: {
+              path: 'misty-tower.png',
+              label: 'Misty Tower',
+              subtype: 'portrait',
+              tags: [],
+            },
+            context: { path: 'tower.md' },
           },
           { status: 201 },
         )
+      if (u.pathname === '/api/campaign/images/details')
+        return Response.json({ path: u.searchParams.get('path'), ...body })
       if (u.pathname.endsWith('/cancel')) return Response.json({})
       if (method === 'DELETE') return new Response(null, { status: 204 })
       return Response.json({}, { status: 404 })
@@ -194,20 +201,18 @@ describe('Image Generation panel', () => {
     expect(view.queryByRole('alert')).toBe(null)
   })
 
-  test('a subtype picks a matching workflow and is remembered', async () => {
+  test('the form asks for a workflow by name, with no subtype, and remembers it', async () => {
     const storage = memoryStorage()
     const view = render(
       html`<${GenerationPanel} watch=${watch} storage=${storage} />`,
     )
     await view.findByLabelText('Prompt')
+    expect(view.container.querySelector('#image-generation-subtype')).toBe(null)
     expect(view.getByText('Steps')).toBeTruthy()
-    pick(view.container, 'image-generation-subtype', 'Location')
+    pick(view.container, 'image-generation-workflow', 'Fantasy Landscape')
     await waitFor(() => expect(view.queryByText('Steps')).toBe(null))
     expect(JSON.parse(storage.data.get('gmtools.image-generation'))).toEqual(
-      expect.objectContaining({
-        workflow: 'Fantasy Landscape',
-        subtype: 'location',
-      }),
+      expect.objectContaining({ workflow: 'Fantasy Landscape' }),
     )
 
     cleanup()
@@ -216,6 +221,9 @@ describe('Image Generation panel', () => {
     )
     await again.findByLabelText('Prompt')
     expect(again.queryByText('Steps')).toBe(null)
+    // Generate sits at the right end of the form.
+    const generate = again.getByText('Generate').closest('button')
+    expect(generate.getAttribute('type')).toBe('submit')
   })
 
   test('generates, shows the progress, then the result', async () => {
@@ -235,6 +243,11 @@ describe('Image Generation panel', () => {
       inputs: { steps: 20, usePostProcessing: false },
     })
     await view.findByText('starting')
+    view.getByRole('heading', { name: 'Generate Results' })
+    // The status is plain text, and the name shows once.
+    const status = view.container.querySelector('[data-generation-status]')
+    expect(status.textContent).toBe('starting')
+    expect(view.getAllByText('a misty tower')).toHaveLength(1)
 
     act(() => push([job()]))
     const bar = view.getByRole('progressbar')
@@ -251,11 +264,16 @@ describe('Image Generation panel', () => {
         }),
       ]),
     )
-    expect(view.getByAltText('Misty Tower').getAttribute('src')).toBe(
+    const picture = view.getByAltText('Misty Tower')
+    expect(picture.getAttribute('src')).toBe(
       '/api/image-generation/jobs/job-1/image',
     )
-    expect(view.getByText('A tower in mist.')).toBeTruthy()
-    expect(view.queryByRole('progressbar')).toBe(null)
+    expect(picture.closest('.thumb')).toBeTruthy()
+    expect(picture.getAttribute('title')).toBe('A tower in mist.')
+    expect(view.getByRole('progressbar').getAttribute('aria-valuenow')).toBe(
+      '100',
+    )
+    expect(status.textContent).toBe('ready')
   })
 
   test('Generate waits for a prompt', async () => {
@@ -266,7 +284,7 @@ describe('Image Generation panel', () => {
     expect(view.getByText('Generate').closest('button').disabled).toBe(true)
   })
 
-  test('Keep sends the details and reports the kept image', async () => {
+  test('Keep saves the image at once, then its details modal edits it', async () => {
     jobs = [
       job({
         status: 'done',
@@ -283,28 +301,43 @@ describe('Image Generation panel', () => {
         onKept=${(result) => kept.push(result)}
       />`,
     )
-    fireEvent.click(await view.findByText('Keep'))
+    fireEvent.click((await view.findByText('Keep')).closest('button'))
     const modal = await waitFor(() => {
-      const el = document.querySelector('[data-keep-generation="job-1"]')
+      const el = document.querySelector(
+        '[data-image-details="misty-tower.png"]',
+      )
       expect(el).toBeTruthy()
       return el
     })
-    expect(modal.querySelector('#image-generation-keep-label').value).toBe(
-      'Misty Tower',
-    )
-    fireEvent.input(modal.querySelector('#image-generation-keep-tags'), {
-      target: { value: 'Tower, mist' },
-    })
-    fireEvent.click(within(modal).getByText('Keep in library'))
-    await waitFor(() => expect(kept).toHaveLength(1))
-    expect(requests.find((r) => r.path.endsWith('/keep')).body).toEqual({
-      label: 'Misty Tower',
-      subtype: 'portrait',
-      tags: ['tower', 'mist'],
-    })
-    expect(kept[0].image.path).toBe('misty-tower.png')
+    expect(requests.find((r) => r.path.endsWith('/keep')).body).toEqual({})
     await waitFor(() =>
       expect(document.querySelector('[data-generation]')).toBe(null),
+    )
+    expect(kept).toHaveLength(0)
+    expect(modal.querySelector('#images-edit-label').value).toBe('Misty Tower')
+    const tags = modal.querySelector('#images-edit-tags')
+    fireEvent.input(tags, { target: { value: 'Tower, mist' } })
+    fireEvent.click(
+      modal.closest('[role="dialog"]').querySelector('[aria-label="Close"]'),
+    )
+    await waitFor(() => expect(kept).toHaveLength(1))
+    expect(kept[0]).toEqual({
+      image: {
+        path: 'misty-tower.png',
+        label: 'Misty Tower',
+        subtype: 'portrait',
+        tags: ['tower', 'mist'],
+      },
+      context: { path: 'tower.md' },
+    })
+    await waitFor(() =>
+      expect(
+        requests.find((r) => r.path === '/api/campaign/images/details')?.body,
+      ).toEqual({
+        label: 'Misty Tower',
+        subtype: 'portrait',
+        tags: ['tower', 'mist'],
+      }),
     )
   })
 
@@ -338,15 +371,21 @@ describe('Image Generation panel', () => {
     )
   })
 
-  test('right-clicking a result offers the full-sized view', async () => {
+  test('right-clicking a result offers the image preview modal', async () => {
     jobs = [
       job({
         status: 'done',
         imageUrl: '/api/image-generation/jobs/job-1/image',
+        caption: { description: 'A tower in mist.' },
       }),
     ]
+    const registry = { openPanel: vi.fn() }
     const view = render(
-      html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
+      html`<${GenerationPanel}
+        watch=${watch}
+        storage=${memoryStorage()}
+        registry=${registry}
+      />`,
     )
     fireEvent.contextMenu(await view.findByAltText('a misty tower'))
     expect(contextMenu.value.items.map((i) => i.label)).toEqual([
@@ -355,8 +394,14 @@ describe('Image Generation panel', () => {
       'Discard',
     ])
     act(() => contextMenu.value.items[0].run())
-    await waitFor(() =>
-      expect(document.querySelectorAll('[role="dialog"] img')).toHaveLength(1),
+    expect(registry.openPanel).toHaveBeenCalledWith(
+      'image-preview',
+      {
+        src: '/api/image-generation/jobs/job-1/image',
+        title: 'a misty tower',
+        caption: 'A tower in mist.',
+      },
+      { key: '/api/image-generation/jobs/job-1/image' },
     )
   })
 
@@ -376,7 +421,7 @@ describe('Image Generation panel', () => {
     await waitFor(() => expect(view.queryByText('Steps')).toBe(null))
     expect(prompt.value).toBe('the old mill')
     expect(view.getByText('A kept image goes into mill.md.')).toBeTruthy()
-    fireEvent.click(view.getByText('Generate'))
+    fireEvent.click(view.getByText('Generate').closest('button'))
     await waitFor(() =>
       expect(requests.find((r) => r.method === 'POST')?.body).toEqual({
         workflow: 'Fantasy Landscape',

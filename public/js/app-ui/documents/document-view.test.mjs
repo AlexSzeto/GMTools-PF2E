@@ -115,7 +115,7 @@ describe('document view', () => {
     expect(document.querySelectorAll('img')).toHaveLength(1)
   })
 
-  test('clicking a campaign image opens its full-sized preview', async () => {
+  test('clicking a campaign image opens the image preview modal', async () => {
     const { registry, view } = await open()
     fireEvent.click(view.getByAltText('Second floor'))
     await waitFor(() =>
@@ -125,7 +125,9 @@ describe('document view', () => {
       path: 'temple-second-floor.jpeg',
       title: 'Second floor',
     })
-    const preview = document.querySelector('[data-full-panel="image-preview"]')
+    const preview = document
+      .querySelector('[data-modal-panel="image-preview"]')
+      .closest('[role="dialog"]')
     expect(preview.textContent).toContain('Second floor')
     expect(preview.querySelector('img').getAttribute('src')).toBe(
       '/campaign-media/temple-second-floor.jpeg',

@@ -42,19 +42,19 @@ The generator is not in the top menu. Opened with no editor (`panels.openPanel('
 
 ## Insert image
 
-**Insert image…** opens a floating panel with the campaign's image library (`GET /api/campaign/images`) as thumbnails, with a filter box that matches labels, paths and tags, and a subtype dropdown (see [images.md](images.md)). Choosing one inserts `![Label](path)` at the cursor, where the label is the image's library label (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. With **Insert as a link** on, it inserts `[Label](path)` instead: an image link that opens the image full-sized.
+**Insert image…** opens a modal with the campaign's image library (`GET /api/campaign/images`) as thumbnails, with a filter box that matches labels, paths and tags, and a subtype dropdown (see [images.md](images.md)). Choosing one inserts `![Label](path)` at the cursor, where the label is the image's library label (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. With **Insert as a link** on, it inserts `[Label](path)` instead: an image link that opens the image full-sized.
 
 ## Link to document
 
-**Link to document…** opens a floating panel with a search box. Typing searches the campaign (`GET /api/campaign/documents/search?q=`): every word must appear in the label, an alias or the text, and label matches come first, then aliases, then text. Each result shows its label, type and a short excerpt; the document being edited is left out. Choosing one inserts `[Label](path)` at the cursor, relative to the edited document (`relativeDocumentLink` in `documents/document-links.mjs`), so the link opens beside in the formatted view.
+**Link to document…** opens a modal with a search box. Typing searches the campaign (`GET /api/campaign/documents/search?q=`): every word must appear in the label, an alias or the text, and label matches come first, then aliases, then text. Each result shows its label, type and a one-line excerpt, in the shared `ResultList` (`app-ui/result-list.mjs`): rows drawn like a document's clickable paragraphs, five tall, with the rest scrolling inside. The document being edited is left out. Choosing one inserts `[Label](path)` at the cursor, relative to the edited document (`relativeDocumentLink` in `documents/document-links.mjs`), so the link opens beside in the formatted view.
 
 ## Link known names
 
-**Link known names…** lists the names of typed documents (labels and aliases) that appear in the edited text without a link (`findLinkSuggestions` in `documents/link-suggestions.mjs`):
+**Link names**, in a document's action row beside Edit, opens a modal for the whole document, editing or not. It lists the names of typed documents (labels and aliases) that appear in the text without a link (`findLinkSuggestions` in `documents/link-suggestions.mjs`):
 
 - Matches are whole words and case-sensitive, so "brisa" or "Igathon" never match "Brisa" or "Iga".
 - A longer name wins over a name inside it ("Ash Keep" before "Keep" and "Ash").
 - Front matter, headings, fenced and inline code, links, images and URLs are skipped.
 - The edited document's own names, untyped documents and names shared by two documents are left out.
 
-Each suggestion shows the name (and the document it points to when that is an alias), its type, how many places it occurs and the first line it is on. **Link** links the first place, **Link all** every place, and **Skip** hides it for this panel. Links are relative to the edited document, and the rest of the text stays as it was. Nothing is linked without a press.
+Each suggestion shows the name (and the document it points to when that is an alias), its type, how many places it occurs and the first line it is on. **Link** links the first place, **Link all** every place, and **Skip** hides it while the modal is open. The three buttons sit at the right of each suggestion, each with an icon, and **Link all** is greyed out rather than hidden when the name is in one place only, so the buttons line up from one suggestion to the next. Changes go through the document session (`documentSessionFor`), so an open editor shows them and they save as usual. Links are relative to the document, and the rest of the text stays as it was. Nothing is linked without a press.

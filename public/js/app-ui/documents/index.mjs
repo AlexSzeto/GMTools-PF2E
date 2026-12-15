@@ -1,5 +1,5 @@
-// Documents: the formatted, editable document view, the image, preview and
-// New document panels.
+// Documents: the formatted, editable document view, the preview and New
+// document panels.
 import { html } from 'htm/preact'
 import { imagesFor } from '../images/index.mjs'
 import { registerColumnView } from '../workspace/column-views.mjs'
@@ -9,7 +9,6 @@ import { registerShortcut } from '../workspace/shortcuts.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { documentSessionFor } from './document-session.mjs'
 import { DocumentView } from './document-view.mjs'
-import { ImagePanel } from './image-panel.mjs'
 import { NewDocumentPanel } from './new-document-panel.mjs'
 import { PreviewPanel, openPreview } from './preview-panel.mjs'
 
@@ -26,15 +25,6 @@ export function documentsFor({
   registry = panels,
   links = linkActions,
 } = {}) {
-  registry.registerPanel({
-    id: 'image',
-    title: 'Image',
-    kind: 'floating',
-    icon: 'image',
-    width: '520px',
-    position: 'center',
-    component: ImagePanel,
-  })
   imagesFor({ state, registry, links })
   registry.registerPanel({
     id: 'preview',

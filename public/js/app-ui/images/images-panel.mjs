@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
-import { Pill } from '../../custom-ui/io/pill.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -18,6 +17,7 @@ import {
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
+import { useStore } from '../workspace/store.mjs'
 import {
   IMAGE_SUBTYPES,
   SUBTYPE_LABELS,
@@ -25,10 +25,14 @@ import {
   filterLibrary,
   imageSrc,
   imageTarget,
+  libraryChanges,
   parseTags,
   saveImageDetails,
   uploadImage,
 } from './image-library.mjs'
+
+/** The side of the square previews in the grid, and of other image thumbs. */
+export const IMAGE_THUMB_SIZE = '96px'
 
 /** Action ids the details modal leaves out of its menu (it is the editor). */
 const HIDDEN_ACTIONS = new Set(['edit-details'])
@@ -50,10 +54,11 @@ function detailsClass(theme) {
     display: flex;
     flex-wrap: wrap;
     gap: ${theme.spacing.medium.gap};
+    /* Cropped to a square, like the library's grid. */
     & > img {
       width: 180px;
       height: 180px;
-      object-fit: contain;
+      object-fit: cover;
       flex: none;
       border-radius: ${theme.border.radius.small};
       background: ${theme.colors.background.tertiary};
@@ -79,7 +84,10 @@ function panelClass(theme) {
       margin: 0;
       padding: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(${IMAGE_THUMB_SIZE}, 1fr)
+      );
       gap: ${theme.spacing.small.gap};
     }
     & .grid button {
@@ -134,12 +142,19 @@ function panelClass(theme) {
  * A dropdown of the image subtypes. `value` '' is the first option: "All" in a
  * filter, "None" in a form.
  */
-export function SubtypeSelect({ id, label, value, onChange, emptyLabel }) {
+export function SubtypeSelect({
+  id,
+  label,
+  value,
+  onChange,
+  emptyLabel,
+  widthScale = 'normal',
+}) {
   return html`<${Select}
     label=${label}
     id=${id}
     size="small"
-    widthScale="normal"
+    widthScale=${widthScale}
     options=${[
       { label: emptyLabel, value: '' },
       ...IMAGE_SUBTYPES.map((subtype) => ({
@@ -150,22 +165,6 @@ export function SubtypeSelect({ id, label, value, onChange, emptyLabel }) {
     value=${value}
     onChange=${(e) => onChange(e.target.value)}
   />`
-}
-
-function TagPills({ tags }) {
-  if (tags.length === 0) return null
-  return html`<${HorizontalLayout} gap="small" style=${{ flexWrap: 'wrap' }}>
-    ${tags.map(
-      (tag) =>
-        html`<${Pill}
-          key=${tag}
-          color="secondary"
-          variant="outlined"
-          size="small"
-          >${tag}<//
-        >`,
-    )}
-  <//>`
 }
 
 /**
@@ -188,6 +187,7 @@ function DetailFields({ idPrefix, draft, setDraft, onCommit }) {
       id=${`${idPrefix}-subtype`}
       label="Subtype"
       emptyLabel="None"
+      widthScale="full"
       value=${draft.subtype}
       onChange=${(subtype) => {
         const next = { ...draft, subtype }
@@ -205,7 +205,6 @@ function DetailFields({ idPrefix, draft, setDraft, onCommit }) {
       onInput=${(e) => setDraft({ ...draft, tags: e.target.value })}
       onFocusOut=${() => onCommit?.()}
     />
-    <${TagPills} tags=${parseTags(draft.tags)} />
   `
 }
 
@@ -235,12 +234,23 @@ function sameDetails(a, b) {
 }
 
 /**
- * The chosen image's details, in a modal. There is no Save button: a text
+ * An image's details, in a modal: the Images column's editor, and the step
+ * after Keep in the Image Generation column. There is no Save button: a text
  * field saves when it loses focus, the subtype when one is picked, and any
  * unsaved change when the modal closes. Right-clicking the image lists its
- * actions. Keyed by path so each image starts fresh.
+ * actions. Key it by path so each image starts fresh.
+ *
+ * @param {{ image: object, actions?: object[], onSaved?: (entry: object) => void,
+ *   onClose: (entry: object) => void }} props
+ *   `onClose` hears the image with the details as they stand at closing,
+ *   which may still be saving.
  */
-function ImageDetailsModal({ image, actions, onSaved, onClose }) {
+export function ImageDetailsModal({
+  image,
+  actions = [],
+  onSaved = () => {},
+  onClose,
+}) {
   const [draft, setDraftState] = useState(() => draftOf(image))
   const [status, setStatus] = useState(null)
   const saved = useRef(detailsOf(draftOf(image)))
@@ -269,7 +279,8 @@ function ImageDetailsModal({ image, actions, onSaved, onClose }) {
 
   const close = () => {
     commit()
-    onClose()
+    const details = detailsOf(latest.current)
+    onClose(details.label ? { ...image, ...details } : image)
   }
 
   return html`<${Modal}
@@ -335,9 +346,12 @@ export function ImagesPanel({
         return null
       })
 
+  // Load at first, and again when an image arrives from elsewhere, such as
+  // a kept generation.
+  const changes = useStore(libraryChanges)
   useEffect(() => {
     reload()
-  }, [])
+  }, [changes])
 
   useEffect(() => {
     if (path) setSelectedState(path)

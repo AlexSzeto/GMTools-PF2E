@@ -296,6 +296,7 @@ export function NameHelperPanel({
                   n.description &&
                   html`<span class="copy"
                     ><${Button}
+                      type="button"
                       size="small"
                       icon="copy"
                       color="secondary"

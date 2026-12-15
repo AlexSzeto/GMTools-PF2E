@@ -29,6 +29,8 @@ The GM generates images for the campaign without leaving DM Tools. An Image Gene
 
 ## Tickets
 
+- [ ] `release-3-review-round.md` — Release 3 Review Round
+
 ## Notes
 
 - Release 3, feature 7 of the release plan. Alex asked for the release to be built the same way as Releases 1 and 2 (2026-12-14), so open questions take the recommended option.

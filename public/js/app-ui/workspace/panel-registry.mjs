@@ -14,6 +14,8 @@ import { workspace } from './workspace-state.mjs'
  * @property {string} [width] - Floating panel CSS width (default 360px), or
  *   the modal's width
  * @property {string} [position] - Floating panel initial position (default top-right)
+ * @property {'small'|'medium'|'large'|'full'} [size] - Modal size when no
+ *   width is given (default medium)
  */
 
 /**

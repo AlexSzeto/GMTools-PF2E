@@ -90,7 +90,7 @@ describe('send to the player display', () => {
     expect(note.message).toBe('Could not show the image on the left: Nope.')
   })
 
-  test('the full-sized preview has no send buttons; sending is a right-click', async () => {
+  test('the image preview has no send buttons; sending is a right-click', async () => {
     const { view } = await open()
     fireEvent.click(view.getByAltText('Iga'))
     const preview = await waitFor(() => {

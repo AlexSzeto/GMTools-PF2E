@@ -292,6 +292,19 @@ export function DocumentView({ column, state, registry, links }) {
       >
       <${Button}
         size="small"
+        icon="link"
+        color="secondary"
+        title="Link names of characters, places and other typed documents"
+        onClick=${() =>
+          registry.openPanel(
+            'name-linking',
+            { path, title: `Link known names in ${state.documentTitle(path)}` },
+            { key: path },
+          )}
+        >Link names<//
+      >
+      <${Button}
+        size="small"
         icon=${whole ? 'check' : 'edit'}
         color=${whole ? 'primary' : 'secondary'}
         onClick=${() => setWhole(!whole)}

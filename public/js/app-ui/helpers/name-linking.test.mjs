@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from '../documents/index.mjs'
+import { documentSessionFor } from '../documents/document-session.mjs'
 import {
   WorkspaceShell,
   createWorkspace,
@@ -60,11 +61,7 @@ describe('link known names helper', () => {
       { title: 'One', placement: 'document' },
     )
     fireEvent.click(await view.findByText('Edit'))
-    const editor = view.getByLabelText('Document markdown')
-    fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })
-    fireEvent.click(
-      await view.findByRole('menuitem', { name: /Link known names…$/ }),
-    )
+    fireEvent.click(view.getByRole('button', { name: /Link names$/ }))
 
     const list = await view.findByRole('list', { name: 'Link suggestions' })
     expect(list.querySelectorAll('li')).toHaveLength(3)
@@ -88,5 +85,55 @@ describe('link known names helper', () => {
       ),
     )
     await view.findByText(/No unlinked names/)
+  })
+
+  test('works on the document without editing; Link all waits for two places', async () => {
+    const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
+    app.state.documents.value = [
+      { path: 'npcs/brisa.md', label: 'Brisa', type: 'character', aliases: [] },
+    ]
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openColumn(
+      { kind: 'document', path: 'sessions/one.md' },
+      { title: 'One', placement: 'document' },
+    )
+    fireEvent.click(await view.findByRole('button', { name: /Link names$/ }))
+    const dialog = await view.findByRole('dialog')
+    const linkAll = await view.findByRole('button', { name: /Link all Brisa$/ })
+    expect(linkAll.disabled).toBe(true)
+    // Every action has an icon, in the same order on every row.
+    const actions = [...linkAll.parentElement.querySelectorAll('button')]
+    expect(actions.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Link Brisa',
+      'Link all Brisa',
+      'Skip Brisa',
+    ])
+    for (const button of actions)
+      expect(button.textContent.length).toBeGreaterThan(4)
+    fireEvent.click(view.getByRole('button', { name: /^(.*\s)?Link Brisa$/ }))
+    await view.findByText(/No unlinked names/)
+    expect(dialog.isConnected).toBe(true)
+    expect(
+      documentSessionFor(app.state).storeFor('sessions/one.md').value.text,
+    ).toBe(
+      '# One\n\n[Brisa](../npcs/brisa.md) met Iga at the Keep. Iga waved.\n',
+    )
+  })
+
+  test('is not in the editor helper menu', async () => {
+    const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openColumn(
+      { kind: 'document', path: 'sessions/one.md' },
+      { title: 'One', placement: 'document' },
+    )
+    fireEvent.click(await view.findByText('Edit'))
+    fireEvent.contextMenu(view.getByLabelText('Document markdown'), {
+      clientX: 5,
+      clientY: 5,
+    })
+    const labels = contextMenu.value.items.map((item) => item.label)
+    expect(labels).not.toContain('Link known names…')
+    expect(labels).toContain('Link to document…')
   })
 })

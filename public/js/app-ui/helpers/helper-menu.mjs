@@ -33,8 +33,9 @@ export function caretPoint(textarea) {
 }
 
 /**
- * Opens the helper menu for an editor: the helpers, then Cut, Copy, Paste and
- * Select all after a divider. The editor is held while the menu is
+ * Opens the helper menu for an editor: the helpers (a helper with
+ * `dividerBefore` starts a new group), then Cut, Copy, Paste and Select all
+ * after a divider. The editor keeps focus and is held while the menu is
  * open; if no helper takes over, focus goes back to it.
  *
  * @param {{ editor: string, x: number, y: number, state: object, registry: object }} options
@@ -46,11 +47,14 @@ export function openHelperMenu({ editor, x, y, state, registry }) {
   showContextMenu({
     x,
     y,
+    // The editor keeps focus, so its selected text stays highlighted.
+    keepFocus: true,
     items: [
       ...list.map((helper) => ({
         id: helper.id,
         label: helper.label,
         icon: helper.icon,
+        dividerBefore: helper.dividerBefore,
         run: () => helper.run({ editor, state, registry }),
       })),
       ...clipboardItems(editor, state),

@@ -47,7 +47,7 @@ A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 panels.registerPanel({
   id: 'notes',
   title: 'Notes',
-  kind: 'floating', // or 'full' or 'modal'
+  kind: 'modal', // or 'floating' or 'full'
   icon: 'edit',
   menu: true, // adds a top menu button
   component: NotesPanel, // receives open props + { close, panel }
@@ -55,15 +55,16 @@ panels.registerPanel({
 panels.openPanel('document-details', { path }, { key: path })
 ```
 
+- New panels are **modals** (Alex's rule from the Release 3 review); the floating kind stays for the panels built before it (Details, Shortcuts, Preview, New document).
 - **Floating** panels render through custom-ui `FloatingPanel` (`floating-panel-host.mjs`). A mousedown outside every floating panel closes the unpinned ones; elements marked `data-keep-panels` (the context menu, the footer tray) do not count as outside. The pin action keeps a panel open and adds minimize; minimized panels stay mounted and show as chips in the footer tray (`panel-tray.mjs`).
 - **Full-sized** panels cover the columns area (`full-panel-host.mjs`), one at a time; Escape or the close button returns to the columns.
-- **Modal** panels open as a custom-ui `Modal` dialog over the whole page (`modal-panel-host.mjs`), titled with the `title` open prop or the definition's title, at the definition's `width`. An outside mousedown does not close them; Escape, the overlay or the close button does. The name generator is one.
+- **Modal** panels open as a custom-ui `Modal` dialog over the whole page (`modal-panel-host.mjs`), titled with the `title` open prop or the definition's title, at the definition's `width` (or its `size`: small, medium, large or full). The content sits in a `data-modal-panel` element named after the panel id. An outside mousedown does not close them; Escape, the overlay or the close button does. The writing helpers' panels, Link names and the image preview are modals.
 - Right-clicking the open area of any column, floating panel or full-sized panel shows **Close panel**, which closes just that one (`panelMenu` in `panel-menu.mjs`). Something inside the panel with its own right-click menu (a link, a picture, a paragraph) keeps it, and fields keep the browser's menu.
 - Opening a panel whose id and key are already open brings that instance back instead of opening a second.
 
 ## Links
 
-A `WorkspaceLink` (`workspace-link.mjs`) renders a target. Left-click views it (`viewTarget`: by default opens a column, `placement` `document` or `beside`); right-click opens the context menu (`context-menu.mjs`) with the actions registered for its kind in `link-actions.mjs`. While the menu is open it takes the keyboard: Up and Down (and Home and End) move the highlight, wrapping at the ends, Enter runs the highlighted item and Escape closes it.
+A `WorkspaceLink` (`workspace-link.mjs`) renders a target. Left-click views it (`viewTarget`: by default opens a column, `placement` `document` or `beside`); right-click opens the context menu (`context-menu.mjs`) with the actions registered for its kind in `link-actions.mjs`. While the menu is open it takes the keyboard: Up and Down (and Home and End) move the highlight, wrapping at the ends, Enter runs the highlighted item and Escape closes it. An item with `dividerBefore` has a rule above it. `showContextMenu({ ..., keepFocus: true })` (the editor's helper menu) leaves focus where it was, so an editor keeps its selection highlighted: pressing an item does not take focus, the keys above still work, and any other key closes the menu and goes on to the editor.
 
 ```javascript
 linkActions.registerLinkAction('document', {

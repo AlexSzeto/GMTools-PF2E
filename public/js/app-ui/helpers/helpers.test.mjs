@@ -90,21 +90,26 @@ describe('helper menu', () => {
     registerHelper({ id: 'b', label: 'Second', run: () => ran.push('b') })
     registerHelper({ id: 'c', label: 'Third', run: () => ran.push('c') })
     const { view, editor } = await editSnippet()
+    editor.focus()
     fireEvent.keyDown(editor, { key: ' ', code: 'Space', ctrlKey: true })
     const items = await view.findAllByRole('menuitem')
-    await waitFor(() => expect(document.activeElement).toBe(items[0]))
-    fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
-    await waitFor(() => expect(document.activeElement).toBe(items[1]))
-    fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' })
-    fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' })
+    const active = () =>
+      items.findIndex((item) => item.hasAttribute('data-active'))
+    // The editor keeps focus, so its selected text stays highlighted.
+    await waitFor(() => expect(active()).toBe(0))
+    expect(document.activeElement).toBe(editor)
+    fireEvent.keyDown(editor, { key: 'ArrowDown' })
+    await waitFor(() => expect(active()).toBe(1))
+    fireEvent.keyDown(editor, { key: 'ArrowUp' })
+    fireEvent.keyDown(editor, { key: 'ArrowUp' })
     // Up from the first item wraps to the last (Select all).
-    await waitFor(() => expect(document.activeElement).toBe(items.at(-1)))
+    await waitFor(() => expect(active()).toBe(items.length - 1))
     for (let i = 0; i < 4; i++) {
-      fireEvent.keyDown(document.activeElement, { key: 'ArrowUp' })
+      fireEvent.keyDown(editor, { key: 'ArrowUp' })
     }
-    await waitFor(() => expect(document.activeElement).toBe(items[2]))
-    expect(items[2].hasAttribute('data-active')).toBe(true)
-    fireEvent.keyDown(document.activeElement, { key: 'Enter' })
+    await waitFor(() => expect(active()).toBe(2))
+    expect(document.activeElement).toBe(editor)
+    fireEvent.keyDown(editor, { key: 'Enter' })
     expect(contextMenu.value).toBe(null)
     expect(ran).toEqual(['c'])
   })
@@ -308,5 +313,32 @@ describe('editor clipboard items', () => {
       expect(textarea.selectionStart).toBe(0)
       expect(textarea.selectionEnd).toBe('A dwarf priest.'.length)
     })
+  })
+
+  test('another key closes the menu and goes on to the editor', async () => {
+    registerHelper({ id: 'a', label: 'First', run: () => {} })
+    const { view, editor } = await editSnippet()
+    editor.focus()
+    fireEvent.keyDown(editor, { key: ' ', code: 'Space', ctrlKey: true })
+    await view.findAllByRole('menuitem')
+    fireEvent.keyDown(editor, { key: 'Shift' })
+    expect(contextMenu.value).not.toBe(null)
+    fireEvent.keyDown(editor, { key: 'x' })
+    expect(contextMenu.value).toBe(null)
+  })
+
+  test('pressing on a menu item does not take focus from the editor', async () => {
+    registerHelper({ id: 'a', label: 'First', run: () => {} })
+    const { view, editor } = await editSnippet()
+    editor.focus()
+    fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })
+    const [first] = await view.findAllByRole('menuitem')
+    const press = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    })
+    first.dispatchEvent(press)
+    expect(press.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(editor)
   })
 })

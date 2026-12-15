@@ -2,6 +2,14 @@
 description: when working on the client facing (i.e. /public) side of the website
 ---
 
+## GM Tools editor rules (from Alex, Release 3 review)
+
+These override anything below that says otherwise.
+
+- **No pills.** `Pill` is not used anywhere in the GM Tools editor (`public/js/app-ui/`). A status is plain text, and tags are plain text or the field they are typed in. The pill rules below (status indicators, the `generated` marker) do not apply here.
+- **Modals, not floating panels.** A new panel or dialog is a modal (`kind: 'modal'` in the panel registry, or custom-ui `Modal`), never a floating panel.
+- **Clickable results look like document paragraphs.** A list of results to choose from uses `ResultList` / `ResultItem` (`public/js/app-ui/result-list.mjs`), which scrolls inside about five rows.
+
 ## Frontend Architecture
 
 - **File Naming Conventions**: All source files should be lowercase with dashes (e.g., `workflow-editor.mjs`, `node-input-selector.mjs`).

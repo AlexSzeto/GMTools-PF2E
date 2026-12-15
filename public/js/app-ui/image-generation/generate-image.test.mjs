@@ -115,10 +115,10 @@ describe('a kept image', () => {
     ])
   })
 
-  test('shows in the Images column, selected, with a note', async () => {
+  test('leaves the columns as they are and gives a note', async () => {
     const app = createWorkspace({ extensions: [documentsFor] })
     await afterKeep(app.state, { image: IMAGE, context: null })
-    expect(app.state.columns.value.map((c) => c.target.kind)).toContain(
+    expect(app.state.columns.value.map((c) => c.target.kind)).not.toContain(
       'images',
     )
     expect(app.state.notifications.value.at(-1).message).toBe(

@@ -2,6 +2,7 @@
 // an image's details and uploading images.
 import { IMAGE_SUBTYPES } from '../../shared/image-subtypes.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
+import { createStore } from '../workspace/store.mjs'
 
 export { IMAGE_SUBTYPES }
 
@@ -125,4 +126,15 @@ export function imageSrc(path) {
 /** The link target of an image under `images/`. */
 export function imageTarget(path) {
   return { kind: 'image', path }
+}
+
+/**
+ * Counts changes made to the library outside the Images column, so the
+ * column loads it again.
+ */
+export const libraryChanges = createStore(0)
+
+/** Tells the Images column that the library changed. */
+export function announceLibraryChange() {
+  libraryChanges.value += 1
 }

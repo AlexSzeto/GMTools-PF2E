@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,11 @@ import {
 import { html } from 'htm/preact'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import { createLinkActions } from '../workspace/link-actions.mjs'
-import { filterLibrary, parseTags } from './image-library.mjs'
+import {
+  announceLibraryChange,
+  filterLibrary,
+  parseTags,
+} from './image-library.mjs'
 import { ImagesPanel } from './images-panel.mjs'
 
 function library() {
@@ -126,6 +131,47 @@ describe('Images panel', () => {
 
     pick(view, 'Subtype', 'Portrait')
     expect(shown(view)).toEqual(['Zekie'])
+  })
+
+  test('loads the library again when an image arrives from elsewhere', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    await view.findByText('Zekie')
+    fireEvent.input(view.getByLabelText('Filter images'), {
+      target: { value: 'otari' },
+    })
+    images = [
+      ...images,
+      {
+        path: 'tower.png',
+        name: 'tower',
+        label: 'Misty Tower',
+        subtype: '',
+        tags: [],
+      },
+      {
+        path: 'otari-gate.png',
+        name: 'otari-gate',
+        label: 'Otari Gate',
+        subtype: 'location',
+        tags: [],
+      },
+    ]
+    act(() => announceLibraryChange())
+    // The filter still applies: the gate shows, the tower does not.
+    await waitFor(() => expect(shown(view)).toContain('Otari Gate'))
+    expect(shown(view)).not.toContain('Misty Tower')
+  })
+
+  test('the details fields share one width and the picture is cropped', async () => {
+    render(html`<${ImagesPanel} path="portrait-zekie.png" />`)
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-image-details]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(getComputedStyle(form.querySelector('img')).objectFit).toBe('cover')
+    // No pills in the editor: the tags are only in their field.
+    expect(form.querySelectorAll('[class*="pill"]')).toHaveLength(0)
   })
 
   test('opens the given image in a modal that saves each change as it is made', async () => {

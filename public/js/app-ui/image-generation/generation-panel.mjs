@@ -1,22 +1,24 @@
 // The Image Generation column: a form that sends a prompt to AnyTale through
 // the server, and the list of generations with their progress, results and
-// Keep / Discard / Cancel.
+// Keep / Discard / Cancel. Keep saves the image at once and opens the image
+// details modal to name and tag it.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
-import { Pill } from '../../custom-ui/io/pill.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
-import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
-import { SubtypeSelect } from '../images/images-panel.mjs'
-import { parseTags } from '../images/image-library.mjs'
+import { Caption, H2, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
+import { IMAGE_THUMB_SIZE, ImageDetailsModal } from '../images/images-panel.mjs'
+import { openImageSourcePreview } from '../images/image-preview-panel.mjs'
+import { announceLibraryChange, imageTarget } from '../images/image-library.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
+import { linkActions } from '../workspace/link-actions.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
+import { panels } from '../workspace/panel-registry.mjs'
 import {
   cancelGeneration,
   defaultInputs,
@@ -32,12 +34,13 @@ import {
   writeGenerationMemory,
 } from './generation-api.mjs'
 
-const STATUS_PILLS = {
-  starting: { text: 'starting', color: 'secondary' },
-  running: { text: 'running', color: 'warning' },
-  done: { text: 'ready', color: 'success' },
-  failed: { text: 'failed', color: 'danger' },
-  cancelled: { text: 'cancelled', color: 'secondary' },
+/** The status word shown beside each generation, as plain text. */
+const STATUS_TEXT = {
+  starting: 'starting',
+  running: 'running',
+  done: 'ready',
+  failed: 'failed',
+  cancelled: 'cancelled',
 }
 
 function panelClass(theme) {
@@ -51,6 +54,9 @@ function panelClass(theme) {
       display: flex;
       flex-direction: column;
       gap: ${theme.spacing.small.gap};
+    }
+    & .form .submit {
+      margin-top: ${theme.spacing.small.gap};
     }
     & .results {
       list-style: none;
@@ -68,19 +74,38 @@ function panelClass(theme) {
       border-radius: ${theme.border.radius.small};
       background: ${theme.colors.background.secondary};
     }
-    & .result img {
-      width: 100%;
-      max-height: 420px;
-      object-fit: contain;
+    & .result .name {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    & .result .body {
+      display: flex;
+      gap: ${theme.spacing.medium.gap};
+    }
+    /* The same square as the Images column's grid; the picture is cropped. */
+    & .result .thumb {
+      flex: none;
+      width: ${IMAGE_THUMB_SIZE};
+      height: ${IMAGE_THUMB_SIZE};
       border-radius: ${theme.border.radius.tiny};
       background: ${theme.colors.background.tertiary};
+      overflow: hidden;
+    }
+    & .result .thumb img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
       cursor: zoom-in;
     }
-    & .result .prompt {
-      margin: 0;
-      color: ${theme.colors.text.secondary};
-      font-size: ${theme.typography.fontSize.small};
-      overflow-wrap: anywhere;
+    & .result .side {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: ${theme.spacing.small.gap};
     }
     & .bar {
       height: 6px;
@@ -92,18 +117,6 @@ function panelClass(theme) {
       height: 100%;
       background: ${theme.colors.primary.background};
       transition: width 0.3s;
-    }
-  `
-}
-
-function fullClass() {
-  return css`
-    display: flex;
-    justify-content: center;
-    & img {
-      max-width: 100%;
-      max-height: 80vh;
-      object-fit: contain;
     }
   `
 }
@@ -161,85 +174,13 @@ function ExtraInput({ input, value, onChange }) {
   }
 }
 
-/** Label, subtype and tags for a generated image, then Keep. */
-function KeepModal({ job, onKeep, onClose }) {
-  const [draft, setDraft] = useState({
-    label: job.caption?.name || job.name || '',
-    subtype: job.subtype ?? '',
-    tags: '',
-  })
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(null)
-
-  const keep = async () => {
-    if (!draft.label.trim()) return setError('A label is needed.')
-    setBusy(true)
-    setError(null)
-    try {
-      await onKeep({
-        label: draft.label.trim(),
-        subtype: draft.subtype,
-        tags: parseTags(draft.tags),
-      })
-    } catch (err) {
-      setError(err.message)
-      setBusy(false)
-    }
-  }
-
-  return html`<${Modal}
-    isOpen=${true}
-    onClose=${onClose}
-    title="Keep image"
-    size="medium"
-  >
-    <div class=${panelClass(currentTheme.value)} data-keep-generation=${job.id}>
-      <img
-        src=${job.imageUrl}
-        alt=${draft.label}
-        style=${{ maxHeight: '240px', objectFit: 'contain' }}
-      />
-      <${Input}
-        label="Label"
-        id="image-generation-keep-label"
-        size="small"
-        widthScale="full"
-        value=${draft.label}
-        onInput=${(e) => setDraft({ ...draft, label: e.target.value })}
-      />
-      <${SubtypeSelect}
-        id="image-generation-keep-subtype"
-        label="Subtype"
-        emptyLabel="None"
-        value=${draft.subtype}
-        onChange=${(subtype) => setDraft({ ...draft, subtype })}
-      />
-      <${Input}
-        label="Tags (comma-separated)"
-        id="image-generation-keep-tags"
-        size="small"
-        widthScale="full"
-        placeholder="ally, temple"
-        value=${draft.tags}
-        onInput=${(e) => setDraft({ ...draft, tags: e.target.value })}
-      />
-      ${error && html`<${Caption} role="alert">${error}<//>`}
-      <${HorizontalLayout} gap="small">
-        <${Button}
-          size="small"
-          color="primary"
-          icon="image-add"
-          loading=${busy}
-          onClick=${keep}
-          >Keep in library<//
-        >
-      <//>
-    </div>
-  <//>`
-}
-
+/** The progress bar with the step it is on; full once the image is ready. */
 function Progress({ job }) {
-  const pct = Math.max(0, Math.min(100, Math.round(job.progress ?? 0)))
+  const pct =
+    job.status === 'done'
+      ? 100
+      : Math.max(0, Math.min(100, Math.round(job.progress ?? 0)))
+  const live = job.status === 'starting' || job.status === 'running'
   return html`<div>
     <div
       class="bar"
@@ -251,116 +192,138 @@ function Progress({ job }) {
     >
       <div style=${{ width: `${pct}%` }}></div>
     </div>
-    <${Caption}>${job.step || 'Working'} · ${pct}%<//>
+    ${live && html`<${Caption}>${job.step || 'Working'} · ${pct}%<//>`}
   </div>`
 }
 
-function Result({ job, onKeep, onDiscard, onCancel, onView }) {
-  const pill = STATUS_PILLS[job.status] ?? STATUS_PILLS.starting
+/**
+ * One generation: its name and status on top; under them the cropped
+ * picture once it is ready, and beside it the progress bar over the actions.
+ */
+function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
   const live = job.status === 'starting' || job.status === 'running'
+  const name = job.caption?.name || job.name
   return html`<li class="result" data-generation=${job.id}>
-    <${HorizontalLayout} gap="small" alignItems="center">
-      <strong style=${{ flex: 1 }}>${job.caption?.name || job.name}</strong>
-      <${Pill} size="small" color=${pill.color}>${pill.text}<//>
+    <${HorizontalLayout} gap="small" alignItems="baseline">
+      <strong class="name" title=${job.prompt}>${name}</strong>
+      <${Caption} style=${{ margin: 0 }} data-generation-status
+        >${STATUS_TEXT[job.status] ?? STATUS_TEXT.starting}<//
+      >
     <//>
-    <p class="prompt">${job.prompt}</p>
-    ${live && html`<${Progress} job=${job} />`}
-    ${
-      job.status === 'done' &&
-      html`<img
-        src=${job.imageUrl}
-        alt=${job.caption?.name || job.name}
-        title="Click or right-click to view full size"
-        onClick=${() => onView(job)}
-        onContextMenu=${(event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          showContextMenu({
-            x: event.clientX,
-            y: event.clientY,
-            items: [
-              {
-                id: 'view',
-                label: 'View full size',
-                icon: 'image',
-                run: () => onView(job),
-              },
-              {
-                id: 'keep',
-                label: 'Keep in library',
-                icon: 'image-add',
-                run: () => onKeep(job),
-              },
-              {
-                id: 'discard',
-                label: 'Discard',
-                icon: 'trash',
-                run: () => onDiscard(job),
-              },
-            ],
-          })
-        }}
-      />`
-    }
-    ${
-      job.status === 'done' &&
-      job.caption?.description &&
-      html`<${Caption}>${job.caption.description}<//>`
-    }
-    ${job.status === 'failed' && html`<${Caption} role="alert">${job.error || 'The generation failed.'}<//>`}
-    <${HorizontalLayout} gap="small">
-      ${
-        live &&
-        html`<${Button}
-          size="small"
-          color="secondary"
-          icon="stop"
-          onClick=${() => onCancel(job)}
-          >Cancel<//
-        >`
-      }
-      ${
-        job.status === 'done' &&
-        html`<${Button}
-          size="small"
-          color="primary"
-          icon="image-add"
-          onClick=${() => onKeep(job)}
-          >Keep<//
-        >`
-      }
-      ${
-        !live &&
-        html`<${Button}
-          size="small"
-          color="secondary"
-          icon="trash"
-          onClick=${() => onDiscard(job)}
-          >${job.status === 'done' ? 'Discard' : 'Remove'}<//
-        >`
-      }
-    <//>
+    <div class="body">
+      <div class="thumb">
+        ${
+          job.status === 'done' &&
+          html`<img
+            src=${job.imageUrl}
+            alt=${name}
+            title=${job.caption?.description || 'Click to view full size'}
+            onClick=${() => onView(job)}
+            onContextMenu=${(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              showContextMenu({
+                x: event.clientX,
+                y: event.clientY,
+                items: [
+                  {
+                    id: 'view',
+                    label: 'View full size',
+                    icon: 'image',
+                    run: () => onView(job),
+                  },
+                  {
+                    id: 'keep',
+                    label: 'Keep in library',
+                    icon: 'image-add',
+                    run: () => onKeep(job),
+                  },
+                  {
+                    id: 'discard',
+                    label: 'Discard',
+                    icon: 'trash',
+                    run: () => onDiscard(job),
+                  },
+                ],
+              })
+            }}
+          />`
+        }
+      </div>
+      <div class="side">
+        ${
+          job.status === 'failed'
+            ? html`<${Caption} role="alert"
+                >${job.error || 'The generation failed.'}<//
+              >`
+            : html`<${Progress} job=${job} />`
+        }
+        <${HorizontalLayout} gap="small" justifyContent="flex-end">
+          ${
+            live &&
+            html`<${Button}
+              type="button"
+              size="small"
+              color="secondary"
+              icon="stop"
+              onClick=${() => onCancel(job)}
+              >Cancel<//
+            >`
+          }
+          ${
+            job.status === 'done' &&
+            html`<${Button}
+              type="button"
+              size="small"
+              color="primary"
+              icon="image-add"
+              loading=${keeping}
+              onClick=${() => onKeep(job)}
+              >Keep<//
+            >`
+          }
+          ${
+            !live &&
+            html`<${Button}
+              type="button"
+              size="small"
+              color="secondary"
+              icon="trash"
+              onClick=${() => onDiscard(job)}
+              >${job.status === 'done' ? 'Discard' : 'Remove'}<//
+            >`
+          }
+        <//>
+      </div>
+    </div>
   </li>`
 }
 
 /**
  * @param {{ request?: object, onKept?: (result: object) => void,
- *   watch?: typeof watchGenerations, storage?: Storage }} props
- *   `request` fills the form when it changes: `{ prompt, subtype, context }`.
- *   `onKept` hears `{ image, context }` after each Keep.
+ *   watch?: typeof watchGenerations, storage?: Storage, registry?: object,
+ *   links?: object }} props
+ *   `request` fills the form when it changes: `{ prompt, subtype, context }`;
+ *   its subtype picks a workflow that suits it and becomes the kept image's
+ *   subtype. `onKept` hears `{ image, context }` once the details modal
+ *   after a Keep closes, with the image's details as they stand then.
  */
 export function GenerationPanel({
   request = null,
   onKept = () => {},
   watch = watchGenerations,
   storage = globalThis.localStorage,
+  registry = panels,
+  links = linkActions,
 }) {
   const theme = currentTheme.value
   const memory = useRef(readGenerationMemory(storage))
   const [status, setStatus] = useState(null)
   const [workflows, setWorkflows] = useState(null)
   const [workflow, setWorkflowState] = useState(memory.current.workflow)
-  const [subtype, setSubtypeState] = useState(memory.current.subtype)
+  // Only a helper's request sets the subtype; the form does not ask for it,
+  // since the details modal after Keep does.
+  const [subtype, setSubtypeState] = useState('')
   const [inputs, setInputs] = useState({})
   const [prompt, setPrompt] = useState('')
   const [context, setContext] = useState(null)
@@ -368,7 +331,7 @@ export function GenerationPanel({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [keeping, setKeeping] = useState(null)
-  const [viewing, setViewing] = useState(null)
+  const [editing, setEditing] = useState(null)
 
   const remember = (next) => {
     memory.current = { ...memory.current, ...next }
@@ -387,13 +350,6 @@ export function GenerationPanel({
     setWorkflowState(name)
     setInputs(inputsFor(name, list))
     remember({ workflow: name })
-  }
-
-  const setSubtype = (next, list = workflows ?? []) => {
-    setSubtypeState(next)
-    remember({ subtype: next })
-    const name = workflowForSubtype(list, next, workflow)
-    if (name !== workflow) setWorkflow(name, list)
   }
 
   const setInput = (id, value) => {
@@ -435,9 +391,8 @@ export function GenerationPanel({
     if (!request) return
     if (typeof request.prompt === 'string') setPrompt(request.prompt)
     setContext(request.context ?? null)
+    setSubtypeState(request.subtype ?? '')
     if (request.subtype) {
-      setSubtypeState(request.subtype)
-      remember({ subtype: request.subtype })
       if (workflows) {
         const name = workflowForSubtype(workflows, request.subtype, workflow)
         if (name !== workflow) setWorkflow(name)
@@ -498,12 +453,36 @@ export function GenerationPanel({
     }
   }
 
-  const keep = async (details) => {
-    const result = await keepGeneration(keeping.id, details)
-    setJobs((list) => list.filter((j) => j.id !== keeping.id))
-    setKeeping(null)
+  // Keep saves the image in the library at once, with the generation's
+  // name and subtype; the details modal then names and tags it.
+  const keep = async (job) => {
+    if (keeping) return
+    setKeeping(job.id)
+    setError(null)
+    try {
+      const result = await keepGeneration(job.id, {})
+      setJobs((list) => list.filter((j) => j.id !== job.id))
+      announceLibraryChange()
+      setEditing(result)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setKeeping(null)
+    }
+  }
+
+  const finishEditing = (image) => {
+    const result = { ...editing, image }
+    setEditing(null)
     onKept(result)
   }
+
+  const view = (job) =>
+    openImageSourcePreview(registry, {
+      src: job.imageUrl,
+      title: job.caption?.name || job.name,
+      caption: job.caption?.description,
+    })
 
   const reachable = status?.reachable === true
 
@@ -511,6 +490,7 @@ export function GenerationPanel({
     <div class=${panelClass(theme)} data-image-generation-panel>
       <${PanelActions} label="Image generation actions">
         <${Button}
+          type="button"
           size="small"
           color="secondary"
           icon="refresh"
@@ -542,27 +522,15 @@ export function GenerationPanel({
           onSubmit=${generate}
           aria-label="Generate an image"
         >
-          <${HorizontalLayout} gap="small" alignItems="end">
-            <${SubtypeSelect}
-              id="image-generation-subtype"
-              label="Subtype"
-              emptyLabel="None"
-              value=${subtype}
-              onChange=${(next) => setSubtype(next)}
-            />
-            <${Select}
-              id="image-generation-workflow"
-              label="Workflow"
-              size="small"
-              widthScale="full"
-              options=${workflows.map((w) => ({
-                label: `${w.name} (${w.orientation})`,
-                value: w.name,
-              }))}
-              value=${workflow}
-              onChange=${(e) => setWorkflow(e.target.value)}
-            />
-          <//>
+          <${Select}
+            id="image-generation-workflow"
+            label="Workflow"
+            size="small"
+            widthScale="full"
+            options=${workflows.map((w) => ({ label: w.name, value: w.name }))}
+            value=${workflow}
+            onChange=${(e) => setWorkflow(e.target.value)}
+          />
           <${Textarea}
             label="Prompt"
             id="image-generation-prompt"
@@ -591,11 +559,15 @@ export function GenerationPanel({
             context?.path &&
             html`<${Caption}>A kept image goes into ${context.path}.<//>`
           }
-          <${HorizontalLayout} gap="small">
+          <${HorizontalLayout}
+            class="submit"
+            gap="small"
+            justifyContent="flex-end"
+          >
             <${Button}
+              type="submit"
               color="primary"
               icon="sparkles"
-              onClick=${generate}
               disabled=${!canGenerate}
               loading=${busy}
               title="Generate (Ctrl+Enter)"
@@ -607,44 +579,35 @@ export function GenerationPanel({
       ${error && html`<${Caption} role="alert">${error}<//>`}
       ${
         jobs.length > 0 &&
-        html`<ul class="results" aria-label="Generations">
-          ${jobs.map(
-            (job) =>
-              html`<${Result}
-                key=${job.id}
-                job=${job}
-                onKeep=${setKeeping}
-                onDiscard=${act(discardGeneration)}
-                onCancel=${act(cancelGeneration)}
-                onView=${setViewing}
-              />`,
-          )}
-        </ul>`
+        html`<${H2} id="image-generation-results" style=${{ margin: 0 }}>
+            Generate Results
+          <//>
+          <ul class="results" aria-labelledby="image-generation-results">
+            ${jobs.map(
+              (job) =>
+                html`<${Result}
+                  key=${job.id}
+                  job=${job}
+                  keeping=${keeping === job.id}
+                  onKeep=${keep}
+                  onDiscard=${act(discardGeneration)}
+                  onCancel=${act(cancelGeneration)}
+                  onView=${view}
+                />`,
+            )}
+          </ul>`
       }
       ${
-        keeping &&
-        html`<${KeepModal}
-          key=${keeping.id}
-          job=${keeping}
-          onKeep=${keep}
-          onClose=${() => setKeeping(null)}
+        editing &&
+        html`<${ImageDetailsModal}
+          key=${editing.image.path}
+          image=${editing.image}
+          actions=${links
+            .getLinkActions(imageTarget(editing.image.path))
+            .filter((action) => action.id !== 'edit-details')}
+          onSaved=${announceLibraryChange}
+          onClose=${finishEditing}
         />`
-      }
-      ${
-        viewing &&
-        html`<${Modal}
-          isOpen=${true}
-          onClose=${() => setViewing(null)}
-          title=${viewing.caption?.name || viewing.name}
-          size="large"
-        >
-          <div class=${fullClass()}>
-            <img
-              src=${viewing.imageUrl}
-              alt=${viewing.caption?.name || viewing.name}
-            />
-          </div>
-        <//>`
       }
     </div>
   `

@@ -39,27 +39,27 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
   registry.registerPanel({
     id: 'image-helper',
     title: 'Insert image',
-    kind: 'floating',
+    kind: 'modal',
     icon: 'image',
-    position: 'center',
+    width: '560px',
     component: ImageHelperPanel,
   })
 
   registry.registerPanel({
     id: 'link-helper',
     title: 'Link to document',
-    kind: 'floating',
+    kind: 'modal',
     icon: 'link',
-    position: 'center',
+    width: '480px',
     component: LinkHelperPanel,
   })
 
   registry.registerPanel({
     id: 'name-linking',
     title: 'Link known names',
-    kind: 'floating',
+    kind: 'modal',
     icon: 'link',
-    position: 'center',
+    width: '560px',
     component: (props) =>
       html`<${NameLinkingPanel} state=${state} ...${props} />`,
   })
@@ -84,6 +84,8 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     id: 'insert-image',
     label: 'Insert image…',
     icon: 'image',
+    // The name helpers above, the image and link helpers below.
+    dividerBefore: true,
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('image-helper', { target: editor }),
   })
@@ -110,14 +112,6 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     icon: 'link',
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('link-helper', { target: editor }),
-  })
-
-  registerHelper({
-    id: 'link-names',
-    label: 'Link known names…',
-    icon: 'link',
-    run: ({ editor, registry: panelRegistry = registry }) =>
-      panelRegistry.openPanel('name-linking', { target: editor }),
   })
 
   registerShortcut({

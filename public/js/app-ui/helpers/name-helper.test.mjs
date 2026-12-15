@@ -82,7 +82,6 @@ describe('name helper', () => {
       'Insert image…',
       'Generate image…',
       'Link to document…',
-      'Link known names…',
       'Cut',
       'Copy',
       'Paste',
@@ -91,6 +90,11 @@ describe('name helper', () => {
     expect(items).toHaveLength(labels.length)
     items.forEach((item, i) =>
       expect(item.textContent.trim().endsWith(labels[i])).toBe(true),
+    )
+    // A rule between the name helpers and Insert image.
+    const insertImage = items[labels.indexOf('Insert image…')].closest('li')
+    expect(insertImage.previousElementSibling.getAttribute('role')).toBe(
+      'separator',
     )
   })
 
@@ -243,6 +247,8 @@ describe('name helper', () => {
       expect(writeText).toHaveBeenCalledWith('Keeps the bellows.'),
     )
     await view.findByText(/Copied the description of Grenna$/)
+    // Copying is not a submit of the form: no second request for names.
+    expect(nameRequests).toHaveLength(1)
   })
 
   test('a server error shows in the panel', async () => {

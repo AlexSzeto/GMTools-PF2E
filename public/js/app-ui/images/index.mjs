@@ -1,5 +1,5 @@
-// Images: the full-sized preview, the Images column and the actions of image
-// links.
+// Images: the image preview modal, the Images column and the actions of
+// image links.
 import { html } from 'htm/preact'
 import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
@@ -42,7 +42,7 @@ function ImagesColumn({ links }) {
 }
 
 /**
- * Registers the image preview, the Images column with its menu entry, what
+ * Registers the image preview modal, the Images column with its menu entry, what
  * viewing an image does, and the actions of image links for a workspace.
  *
  * @param {{ state?: object, registry?: object, links?: object }} [deps]
@@ -55,7 +55,8 @@ export function imagesFor({
   registry.registerPanel({
     id: 'image-preview',
     title: 'Image',
-    kind: 'full',
+    kind: 'modal',
+    size: 'large',
     icon: 'image',
     component: (props) =>
       html`<${ImagePreviewPanel} registry=${registry} ...${props} />`,
@@ -85,9 +86,9 @@ export function imagesFor({
     label: 'Edit details',
     icon: 'edit',
     run: (target) => {
-      // From the full-sized preview: close it so the column shows.
+      // From the preview: close it so the column shows.
       for (const panel of registry.open.value) {
-        if (panel.kind === 'full') registry.closePanel(panel.instanceId)
+        if (panel.id === 'image-preview') registry.closePanel(panel.instanceId)
       }
       openImagesColumn(state, target.path)
     },

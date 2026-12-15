@@ -4,7 +4,6 @@ import { html } from 'htm/preact'
 import { documentSessionFor } from '../documents/document-session.mjs'
 import { hasEditor, insertIntoEditor } from '../helpers/editor-targets.mjs'
 import { imageMarkdown } from '../helpers/image-helper-panel.mjs'
-import { openImagesColumn } from '../images/index.mjs'
 import { registerColumnView } from '../workspace/column-views.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
@@ -62,11 +61,11 @@ export async function placeKeptImage(state, image, context) {
 }
 
 /**
- * After Keep: the image shows in the Images column, selected, and goes into
- * the document it was made for, if any.
+ * After Keep, once the image's details modal closes: the image goes into the
+ * document it was made for, if any. (The Images column already shows it, if
+ * its filter allows.)
  */
 export async function afterKeep(state, { image, context }) {
-  openImagesColumn(state, image.path)
   try {
     const placed = await placeKeptImage(state, image, context)
     const where = context?.path ? state.documentTitle(context.path) : ''

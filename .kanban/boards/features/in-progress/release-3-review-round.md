@@ -1,0 +1,51 @@
+---
+version: 1
+id: 'release-3-review-round'
+boardId: 'features'
+status: 'in-progress'
+priority: 'high'
+assignee: null
+dueDate: null
+created: '2026-12-15T03:16:00Z'
+modified: '2026-12-15T03:16:00Z'
+completedAt: null
+labels: ['ticket']
+attachments: []
+order: 'c5'
+metadata:
+  feature: 'image-generation'
+---
+
+# Release 3 Review Round
+
+## Goal
+
+Alex's first review of Release 3 on the live server (2026-12-15): fixes to the writing helpers and Release 2 features, two lasting UI rules, and a reworked Image Generation column.
+
+## Tasks
+
+### Phase 1 — Fixes and rules
+
+- [x] Complete initial implementation
+  - Copy description in the name helper is `type="button"`, so it no longer submits the form and starts a generate
+  - The editor's helper menu keeps focus in the editor (`showContextMenu({ keepFocus })`), so the selected text stays highlighted while the menu is open
+  - A divider between the name helpers and Insert image
+  - Rule (Alex): every new floating panel is a modal. Insert image, Link to document and Link names are modals; the document image panel is gone
+  - Rule (Alex): no pills anywhere in the GM Tools editor. Status is plain text; tags are plain text or their field. Both rules are in `.claude/rules/client.md`
+  - `app-ui/result-list.mjs`: clickable results drawn like a document's clickable paragraphs, five rows tall with internal scroll, used by Link to document
+  - Link names moves from the helper menu to the document's action row and works on the whole document; Link, Link all and Skip at the right, each with an icon, Link all disabled (not hidden) with one place
+
+### Phase 2 — Image Generation column
+
+- [x] Complete initial implementation
+  - Form: no subtype (asked after Keep), workflows by name only, Generate at the right with space above it
+  - Results: a Generate Results heading; each result has its name once with the status as plain text opposite; a square preview (the Images grid's size, cropped) on the left, the progress bar over right-aligned actions on the right
+  - Keep saves the image at once and opens the Images column's details modal (cropped picture, fields of one width); the image goes into the source document when the modal closes
+  - The Images column loads the library again when an image is kept, so it shows if the filter allows
+  - Clicking a document image or a generated image opens the same image preview modal
+
+## Implementation Details
+
+- **Subtype from a helper:** Generate image… still passes the document type's subtype, which picks a workflow of the right orientation and becomes the kept image's subtype, but the form no longer shows it.
+- **Placing after the modal:** the kept image goes into the document when its details modal closes, so the alt text uses the label the GM settled on.
+- **Left as floating:** Details, Shortcuts, Preview and New document came before the modal rule and stay floating panels for now.

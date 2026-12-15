@@ -84,7 +84,7 @@ describe('image links in documents', () => {
     return { ...app, view }
   }
 
-  test('a link to an image opens its full-sized preview', async () => {
+  test('a link to an image opens the image preview modal', async () => {
     const { registry, view } = await open()
     const link = view.getByText('her portrait')
     expect(link.closest('[data-target]').dataset.target).toBe(
@@ -92,14 +92,16 @@ describe('image links in documents', () => {
     )
     fireEvent.click(link)
     await waitFor(() =>
-      expect(registry.fullPanel()?.props.path).toBe('portrait-zekie.png'),
+      expect(
+        registry.open.value.find((p) => p.id === 'image-preview')?.props.path,
+      ).toBe('portrait-zekie.png'),
     )
     // Titled with the image's label; only the picture and its tags inside.
-    const full = document.querySelector('[data-full-panel="image-preview"]')
+    const dialog = await view.findByRole('dialog')
     await waitFor(() =>
-      expect(full.querySelector('h2').textContent).toBe('Zekie'),
+      expect(dialog.querySelector('h2').textContent).toBe('Zekie'),
     )
-    const preview = full.querySelector('[data-image-preview]')
+    const preview = dialog.querySelector('[data-image-preview]')
     expect(preview.textContent).toContain('ally')
     expect(preview.textContent).not.toContain('Portrait')
     expect(preview.textContent).not.toContain('portrait-zekie.png')
@@ -144,7 +146,9 @@ describe('image links in documents', () => {
     const { registry, view } = await open()
     fireEvent.click(view.getByAltText('Zekie'))
     await waitFor(() =>
-      expect(registry.fullPanel()?.props).toEqual({
+      expect(
+        registry.open.value.find((p) => p.id === 'image-preview')?.props,
+      ).toEqual({
         path: 'portrait-zekie.png',
         title: 'Zekie',
       }),
