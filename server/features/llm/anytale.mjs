@@ -69,7 +69,7 @@ function answerText(body) {
  */
 export function createAnyTaleLlmClient({
   url = 'http://localhost:3000',
-  model = 'mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M',
+  model = 'mradermacher/Huihui-gemma-4-E4B-it-abliterated-GGUF:Q4_K_M',
   timeoutMs = 120000,
   connectTimeoutMs = 5000,
   modelCheckMs = 10 * 60 * 1000,

@@ -27,7 +27,7 @@ Name helpers use the bigger language model AnyTale serves on another computer, a
 ### Phase 1 — Client, fallback and config
 
 - [x] Complete initial implementation
-  - Add `textGeneration: { enabled, url, model, timeoutMs, connectTimeoutMs }` to `server/resource/schemas/config.schema.json` and `server/config.default.json` (off by default; model `mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M`, Alex 2026-12-15, 120 s per answer, 5 s for the model list check)
+  - Add `textGeneration: { enabled, url, model, timeoutMs, connectTimeoutMs }` to `server/resource/schemas/config.schema.json` and `server/config.default.json` (off by default; model `mradermacher/Huihui-gemma-4-E4B-it-abliterated-GGUF:Q4_K_M`, Alex 2026-12-15 (first the heretic gemma-4-E4B, which Ultron doesn't have), 120 s per answer, 5 s for the model list check)
   - `server/features/llm/anytale.mjs`: match the configured model name against `GET /api/llm/models`, ask `POST /api/chat`; unreachable, still starting, missing model or a 5xx answer throw `LlmUnavailableError`
   - `server/features/llm/fallback.mjs`: try clients in order, skip one that did not answer for a minute
   - `server/server.mjs`: AnyTale first and Ollama second when `textGeneration.enabled`, Ollama alone otherwise

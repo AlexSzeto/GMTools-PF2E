@@ -46,7 +46,7 @@ describe('AnyTale language model client', () => {
     state = {
       ready: true,
       models: [
-        'mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M',
+        'mradermacher/Huihui-gemma-4-E4B-it-abliterated-GGUF:Q4_K_M',
         'gemma-3n-E4B-it-Q4_K_M',
         'Qwen3-8B-Q4_K_M',
       ],

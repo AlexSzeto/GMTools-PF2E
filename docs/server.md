@@ -91,8 +91,8 @@ With `textGeneration.enabled`, name helpers ask the bigger model that AnyTale se
 ```json
 "textGeneration": {
   "enabled": true,
-  "url": "http://192.168.0.68:3000",
-  "model": "mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M",
+  "url": "http://192.168.0.69:3000",
+  "model": "mradermacher/Huihui-gemma-4-E4B-it-abliterated-GGUF:Q4_K_M",
   "timeoutMs": 120000,
   "connectTimeoutMs": 5000
 }
