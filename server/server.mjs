@@ -19,6 +19,9 @@ import { createImagesRouter } from './features/images/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
 import { createNameService } from './features/names/service.mjs'
 import { createNamesRouter } from './features/names/router.mjs'
+import { createAnyTaleClient } from './features/image-generation/anytale-client.mjs'
+import { createImageGenerationService } from './features/image-generation/service.mjs'
+import { createImageGenerationRouter } from './features/image-generation/router.mjs'
 
 const app = express()
 
@@ -76,6 +79,12 @@ const imageLibraryService = createImageLibraryService({
   campaign: campaignService,
 })
 
+const imageGenerationService = createImageGenerationService({
+  client: createAnyTaleClient(config.imageGeneration),
+  images: imageLibraryService,
+  stagingDir: path.join(DATABASE_DIR, 'generated'),
+})
+
 const nameService = createNameService({
   llm: createOllamaClient(config.llm),
   getCampaign: () => campaignService.getInfo(),
@@ -108,6 +117,7 @@ app.use(createPlayerDisplayRouter({ service: playerDisplayService }))
 app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(createNamesRouter({ service: nameService }))
+app.use(createImageGenerationRouter({ service: imageGenerationService }))
 
 // ---------------------------------------------------------------------------
 // Routes that remain in server.mjs (not yet migrated to a feature domain)

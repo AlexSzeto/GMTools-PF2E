@@ -23,6 +23,15 @@
 | PUT    | `/api/campaign/images/details?path=`    | Set an image's `{ label, subtype, tags }` in `data.json`; returns the image's entry; 400 on bad details, 404 for a missing image, 500 when `data.json` cannot be read                                                      |
 | POST   | `/api/campaign/images?name=`            | Upload an image (`image/*` body, 25 MB at most) with optional `label`, `subtype` and `tags` (comma-separated) in the query; returns the new entry with 201; the file name is slugged and never replaces a file             |
 | GET    | `/campaign-media/<path>`                | A file from the campaign's `images/` folder                                                                                                                                                                                |
+| GET    | `/api/image-generation/status`          | `{ reachable, url, message? }`: whether AnyTale answers at `imageGeneration.url`                                                                                                                                           |
+| GET    | `/api/image-generation/workflows`       | `[{ name, orientation, optionalPrompt, extraInputs }]`: AnyTale's visible text-to-image workflows; 503 when AnyTale is unreachable                                                                                         |
+| GET    | `/api/image-generation/jobs`            | The generation jobs, newest first (see Image generation)                                                                                                                                                                   |
+| POST   | `/api/image-generation/jobs`            | Start a generation from `{ workflow, prompt, name?, seed?, inputs?, subtype?, context? }`; returns the job with 201; 400 on an unknown workflow, an empty prompt or an unknown input                                       |
+| GET    | `/api/image-generation/events`          | A Server-Sent Events stream of the whole job list: on connect and after every change, with a `: ping` comment every 25 seconds                                                                                             |
+| GET    | `/api/image-generation/jobs/:id/image`  | A finished job's image, from the staging folder; 409 before it is done                                                                                                                                                     |
+| POST   | `/api/image-generation/jobs/:id/cancel` | Stop a starting or running job (AnyTale is told too); 409 once it has ended                                                                                                                                                |
+| POST   | `/api/image-generation/jobs/:id/keep`   | Import a finished image into the image library with `{ label, subtype, tags, fileName? }`; returns `{ image, context }` with 201 and clears the job                                                                        |
+| DELETE | `/api/image-generation/jobs/:id`        | Discard a result, or clear a failed or cancelled job; 409 while it runs                                                                                                                                                    |
 | POST   | `/api/helpers/names`                    | `{ names: [{ name, meaning, description }] }` for `{ kind, prompt, count? }`; 400 on an unknown kind or empty prompt, 502 when the model's answers are unusable after two retries, 503 when the model is unreachable       |
 
 Feature domains add their endpoints here as they land.
@@ -48,6 +57,22 @@ The `images` domain (`server/features/images/`) keeps each image's details in th
 - Subtypes are location, portrait, item and map (`public/js/shared/image-subtypes.mjs`). An image with no stored subtype gets one from a tag that names one, else from the first word of its file name (`npc-`, `character-` and `pc-` mean portrait, `battlemap-` means map).
 - An image with no entry is still listed, with a label from its file name.
 - Uploads take the raw image as the request body, so no multipart library is needed. The file name is the slug of the uploaded name, with `-2`, `-3`… added when it is taken.
+
+## Image generation
+
+Images are made by [AnyTale](https://codeberg.org/sylvancircle/anytale) (formerly YAAIIC), which runs ComfyUI on a machine with a graphics card. DM Tools never generates an image itself; the server relays requests, so the browser never talks to AnyTale and the Raspberry Pi review server does no image work. Its address is in `config.json`:
+
+```json
+"imageGeneration": { "url": "http://localhost:3000", "timeoutMs": 30000 }
+```
+
+`timeoutMs` limits each AnyTale request; a generation itself may take as long as it needs, as long as AnyTale keeps sending progress (10 minutes of silence counts as lost).
+
+- **Calls** (`server/features/image-generation/anytale-client.mjs`): `GET /workflows`, `POST /generate/silent/async` (silent: AnyTale keeps the file but does not add it to its own gallery), `GET /progress/:taskId` (Server-Sent Events: `progress`, `complete`, `error-event`, `cancelled`), `POST /generate/cancel` and `GET /media/<file>`. They follow the GitHub copy of YAAIIC (June 2026); a change in AnyTale's API is fixed in that one file.
+- **Workflows offered** are AnyTale's visible `image` workflows that need no input image. Their `imageFormat` input is always `png`, so the browser can show the result; other extra inputs (select, number, checkbox, text) are passed on after a check against the workflow.
+- **Jobs** have a `status` (`starting`, `running`, `done`, `failed`, `cancelled`), `progress` (0 to 100) and `step` from AnyTale, the request (`workflow`, `prompt`, `name`, `inputs`, `subtype`), an optional `context` the client attaches (the Generate image helper's source document), and for a finished job `imageUrl` and AnyTale's `caption` (`name`, `description`) when its workflow writes them.
+- **Staging:** a finished image is saved as `server/database/generated/<id>.<ext>` with `<id>.json` beside it, outside the campaign, so the campaign only holds images the GM kept, and results come back after a restart. Running jobs are not kept over a restart.
+- **Keep** imports through the image library's upload, so the file name is the slug of the label (or `fileName`), never replaces a file, and the details are written to `data.json`.
 
 ## Language model
 

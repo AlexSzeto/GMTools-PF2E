@@ -26,7 +26,7 @@ The server lists AnyTale's image workflows, starts a generation, reports its pro
 
 ### Phase 1 — AnyTale client, jobs and routes
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Add `imageGeneration: { url, timeoutMs }` to `server/resource/schemas/config.schema.json` and `server/config.default.json` (defaults `http://localhost:3000`, 30000 ms for each AnyTale request, not for the generation itself)
   - `server/features/image-generation/anytale-client.mjs`: `listWorkflows()`, `startGeneration(request)`, `followTask(taskId, onEvent)` (parses AnyTale's event stream), `cancel(taskId)`, `download(imageUrl)`; unreachable AnyTale throws `GenerationUnavailableError` (503)
   - `server/features/image-generation/service.mjs`: jobs (`id`, `status` queued/running/done/failed/cancelled, `progress`, `step`, `request`, `result`), one listener stream for all jobs, finished image saved as `server/database/generated/<id>.<ext>` with `<id>.json` beside it, results reloaded at start, `cancel`, `discard`, `keep(id, details)` through the image library's `upload`

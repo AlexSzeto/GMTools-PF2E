@@ -34,6 +34,23 @@
           "default": 300000
         }
       }
+    },
+    "imageGeneration": {
+      "type": "object",
+      "default": {
+        "url": "http://localhost:3000",
+        "timeoutMs": 30000
+      },
+      "properties": {
+        "url": {
+          "type": "string",
+          "default": "http://localhost:3000"
+        },
+        "timeoutMs": {
+          "type": "number",
+          "default": 30000
+        }
+      }
     }
   }
 }
