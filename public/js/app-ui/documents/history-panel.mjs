@@ -1,0 +1,199 @@
+// The History modal of a document: the versions DM Tools kept of it, the
+// text of the one chosen, and Restore. A restore keeps the text it replaces,
+// so it can be undone straight away.
+import { html } from 'htm/preact'
+import { useEffect, useState } from 'preact/hooks'
+import { css } from '../../custom-ui/goober-setup.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import { Caption } from '../../custom-ui/themed-base.mjs'
+import { formatFileSize } from '../../custom-ui/util.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
+import { ResultItem, ResultList } from '../result-list.mjs'
+import { documentSessionFor } from './document-session.mjs'
+
+/** How each reason for keeping a version reads in the list. */
+export const HISTORY_REASON_TEXT = {
+  earlier: 'Earlier version',
+  'before-overwrite': 'Before an overwrite',
+  'before-restore': 'Before a restore',
+}
+
+async function getOk(url, as) {
+  const res = await fetch(url, { cache: 'no-store' })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.error ?? `${res.status} ${res.statusText}`)
+  }
+  return as === 'text' ? res.text() : res.json()
+}
+
+/** A document's kept versions, newest first. */
+export function fetchDocumentHistory(path) {
+  return getOk(
+    `/api/campaign/documents/history?path=${encodeURIComponent(path)}`,
+  )
+}
+
+/** The text of one kept version. */
+export function fetchHistoryVersion(path, id) {
+  return getOk(
+    `/api/campaign/documents/history/content?path=${encodeURIComponent(
+      path,
+    )}&id=${encodeURIComponent(id)}`,
+    'text',
+  )
+}
+
+function panelClass(theme) {
+  return css`
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing.medium.gap};
+    p {
+      margin: 0;
+    }
+  `
+}
+
+function previewClass(theme) {
+  return css`
+    max-height: 40vh;
+    overflow: auto;
+    margin: 0;
+    padding: ${theme.spacing.medium.padding};
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ${theme.monotype.fontFamily};
+    font-size: ${theme.monotype.fontSize.medium};
+    color: ${theme.colors.text.primary};
+    background: ${theme.colors.background.secondary};
+    border: 1px solid ${theme.colors.border.secondary};
+    border-radius: ${theme.border.radius.small};
+  `
+}
+
+function actionsClass(theme) {
+  return css`
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: ${theme.spacing.small.gap};
+  `
+}
+
+const when = (iso) => new Date(iso).toLocaleString()
+
+/**
+ * @param {{ path: string, state: object }} props
+ */
+export function HistoryPanel({ path, state }) {
+  const session = documentSessionFor(state)
+  const [entries, setEntries] = useState(null)
+  const [chosen, setChosen] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [restored, setRestored] = useState(null) // { entry, undo }
+  const [error, setError] = useState(null)
+  const theme = currentTheme.value
+
+  const reload = () =>
+    fetchDocumentHistory(path)
+      .then(setEntries)
+      .catch((err) => setError(`Could not read the history: ${err.message}`))
+
+  useEffect(() => {
+    reload()
+  }, [path])
+
+  useEffect(() => {
+    if (!chosen) return
+    let live = true
+    setPreview(null)
+    fetchHistoryVersion(path, chosen.id)
+      .then((text) => live && setPreview(text))
+      .catch((err) => live && setError(err.message))
+    return () => {
+      live = false
+    }
+  }, [chosen?.id])
+
+  const restore = async (entry, { undoing = false } = {}) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const { undo } = await session.restore(path, entry.id)
+      setRestored(undoing ? null : { entry, undo })
+      setChosen(null)
+      await reload()
+    } catch (err) {
+      setError(`Could not restore: ${err.message}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return html`<div class=${panelClass(theme)} data-document-history>
+    <${Caption}>
+      DM Tools keeps a version of this document when you save it after an hour
+      away, and before an overwrite or a restore. The newest 10 are kept.
+    <//>
+    ${
+      restored &&
+      html`<div class=${actionsClass(theme)} data-history-restored>
+        <p style=${{ flex: 1 }}>
+          Restored the version from ${when(restored.entry.savedAt)}.
+        </p>
+        <${Button}
+          size="small"
+          icon="undo"
+          color="secondary"
+          disabled=${busy}
+          onClick=${() => restore({ id: restored.undo }, { undoing: true })}
+          >Undo restore<//
+        >
+      </div>`
+    }
+    ${entries === null && !error && html`<${Caption}>Loading…<//>`}
+    ${
+      entries?.length === 0 &&
+      html`<p>No earlier versions of this document have been kept yet.</p>`
+    }
+    ${
+      entries?.length > 0 &&
+      html`<${ResultList} label="Kept versions">
+        ${entries.map(
+          (entry) =>
+            html`<${ResultItem}
+              key=${entry.id}
+              aria-pressed=${chosen?.id === entry.id}
+              detail=${`${HISTORY_REASON_TEXT[entry.reason] ?? entry.reason} · ${formatFileSize(entry.size)}`}
+              onClick=${() => setChosen(entry)}
+              >${when(entry.savedAt)}<//
+            >`,
+        )}
+      <//>`
+    }
+    ${
+      chosen &&
+      html`<pre
+          class=${previewClass(theme)}
+          aria-label=${`Version from ${when(chosen.savedAt)}`}
+          data-history-preview
+        >
+${preview ?? 'Loading…'}</pre>
+        <div class=${actionsClass(theme)}>
+          <${Button}
+            size="small"
+            icon="undo"
+            color="primary"
+            disabled=${busy || preview === null}
+            loading=${busy}
+            onClick=${() => restore(chosen)}
+            >Restore this version<//
+          >
+        </div>`
+    }
+    <${ErrorPanel} error=${error} />
+  </div>`
+}

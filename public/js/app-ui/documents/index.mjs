@@ -13,8 +13,28 @@ import { NewDocumentPanel } from './new-document-panel.mjs'
 import { PreviewPanel, openPreview } from './preview-panel.mjs'
 import { SaveConflictPanel } from './save-conflict-panel.mjs'
 import { SaveStatus } from './save-status.mjs'
+import { HistoryPanel } from './history-panel.mjs'
 
-registerColumnView('document', DocumentView, { status: SaveStatus })
+registerColumnView('document', DocumentView, {
+  status: SaveStatus,
+  menu: (column, { registry }) => [
+    {
+      id: 'document-history',
+      label: 'History…',
+      icon: 'time',
+      run: () => openHistory(registry, column),
+    },
+  ],
+})
+
+/** Opens the History modal of the document a column shows. */
+function openHistory(registry, column) {
+  return registry.openPanel(
+    'document-history',
+    { path: column.target.path, title: `History of ${column.title}` },
+    { key: column.target.path },
+  )
+}
 
 /**
  * Registers the document panels for a workspace and saves pending edits when
@@ -62,6 +82,14 @@ export function documentsFor({
     description: 'Finish editing a snippet (changes are kept)',
   })
   const session = documentSessionFor(state)
+  registry.registerPanel({
+    id: 'document-history',
+    title: 'History',
+    kind: 'modal',
+    icon: 'time',
+    width: '640px',
+    component: (props) => html`<${HistoryPanel} state=${state} ...${props} />`,
+  })
   registry.registerPanel({
     id: 'save-conflict',
     title: 'Changed somewhere else',

@@ -34,7 +34,7 @@ Each document keeps its own recent history, which the GM can look through and re
 
 ### Phase 2 — History modal
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/documents/history-panel.mjs`: a modal (`kind: 'modal'`, id `document-history`, keyed by path) listing the versions with `ResultList` (time and reason), showing the chosen version's text, and a **Restore this version** button. After a restore the modal offers **Undo restore**.
   - `public/js/app-ui/workspace/column-views.mjs`: `registerColumnView` also takes `menu: (column) => items`; `public/js/app-ui/workspace/panel-menu.mjs` `panelMenu(event, close, items)` shows those items above **Close panel**. Document columns add **History…**, which opens the modal.
   - `public/js/app-ui/documents/document-session.mjs`: `restore(path, id)` saves pending edits first, posts the restore, and loads the restored text and version into the document.

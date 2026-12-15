@@ -399,6 +399,36 @@ export function createDocumentSession({
     return copy
   }
 
+  /**
+   * Puts a kept version of a document back. Pending edits are saved first,
+   * so they are in the history too and the restore can be undone.
+   *
+   * @param {string} path
+   * @param {string} id - The version's id
+   * @returns {Promise<{ undo: string }>} `undo` restores the text replaced
+   */
+  async function restore(path, id) {
+    const e = entry(path)
+    if (!e.conflict) await save(path)
+    const res = await fetch('/api/campaign/documents/history/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, id }),
+    })
+    if (!res.ok) throw await failure(res)
+    const { text, undo, ...details } = await res.json()
+    clearTimeout(e.timer)
+    e.timer = null
+    stopRetrying(e)
+    e.saved = text
+    e.version = details.version ?? null
+    e.store.value = { text, error: null }
+    if (e.conflict) setConflict(path, null)
+    settle(e)
+    if (details.path) state.upsertDocument(details)
+    return { undo }
+  }
+
   // A document whose last column closed is saved now and forgotten, so the
   // next open reads the file again. One still waiting for the GM's choice
   // after a conflict is kept, so their edits are not lost.
@@ -440,6 +470,7 @@ export function createDocumentSession({
     keepServer,
     overwrite,
     saveCopy,
+    restore,
   }
 }
 

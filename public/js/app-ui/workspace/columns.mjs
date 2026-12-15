@@ -5,7 +5,11 @@ import { css, styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
-import { getColumnStatus, getColumnView } from './column-views.mjs'
+import {
+  columnMenuItems,
+  getColumnStatus,
+  getColumnView,
+} from './column-views.mjs'
 import { showContextMenu } from './context-menu.mjs'
 import { panelMenu } from './panel-menu.mjs'
 import {
@@ -196,7 +200,11 @@ function Column({ column, state, registry, links }) {
       ...${drop.props}
       style=${{ width: `${column.width}px` }}
       onContextMenu=${(event) =>
-        panelMenu(event, () => state.closeColumn(column.id))}
+        panelMenu(
+          event,
+          () => state.closeColumn(column.id),
+          columnMenuItems(column, { state, registry }),
+        )}
     >
       <${Header}
         draggable="true"
