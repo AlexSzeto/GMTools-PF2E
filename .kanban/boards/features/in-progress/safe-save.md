@@ -2,16 +2,16 @@
 version: 1
 id: 'safe-save'
 boardId: 'features'
-status: 'backlog'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-15T08:35:00Z'
-modified: '2026-12-15T08:35:00Z'
+modified: '2026-12-15T21:01:24.455Z'
 completedAt: null
 labels: ['feature']
 attachments: []
-order: 'd0'
+order: 'c5V'
 ---
 
 # Safe Save and Backups
@@ -21,6 +21,11 @@ order: 'd0'
 Campaign documents can no longer be lost. Every save is written safely and confirmed by the server, a stale tab or second device can never quietly overwrite newer work, the GM always sees whether a document is saved, each document keeps its own recent history that can be restored from inside DM Tools, and the whole campaign is backed up every night to a local folder. Campaign data is paramount and must be kept safe above all other data types.
 
 ## Stories
+
+- [ ] `document-history.md` — Document History
+- [ ] `nightly-restic-backups.md` — Nightly Restic Backups
+- [ ] `save-status-and-retry.md` — Save Status and Retry
+- [ ] `versioned-document-saves.md` — Versioned Document Saves
 
 ## Tickets
 

@@ -4,7 +4,7 @@ import request from 'supertest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { createCampaignService } from './service.mjs'
+import { createCampaignService, documentVersion } from './service.mjs'
 import { createCampaignRouter } from './router.mjs'
 
 describe('campaign router', () => {
@@ -150,24 +150,133 @@ describe('campaign router', () => {
     expect(res.status).toBe(400)
   })
 
-  test('writes an existing document', async () => {
+  /** The version tag the GET of a document sends, without quotes. */
+  async function versionOf(docPath) {
+    const res = await request(app)
+      .get('/api/campaign/documents/content')
+      .query({ path: docPath })
+    return res.headers.etag.replace(/"/g, '')
+  }
+
+  test('reading a document sends its version tag', async () => {
+    const res = await request(app)
+      .get('/api/campaign/documents/content')
+      .query({ path: 'overview.md' })
+    expect(res.headers.etag).toBe(
+      `"${documentVersion('# Campaign Overview\n\nText')}"`,
+    )
+    expect(res.headers['cache-control']).toBe('no-store')
+  })
+
+  test('writes an existing document saved from its current version', async () => {
     const put = await request(app)
       .put('/api/campaign/documents/content')
       .query({ path: 'npcs/iga.md' })
       .set('Content-Type', 'text/markdown')
+      .set('If-Match', `"${await versionOf('npcs/iga.md')}"`)
       .send('# Iga\n\nA loyal guard.\n')
     expect(put.status).toBe(200)
     expect(put.body.size).toBe(22)
+    expect(put.body.version).toBe(documentVersion('# Iga\n\nA loyal guard.\n'))
+    expect(put.headers.etag).toBe(`"${put.body.version}"`)
     const res = await request(app)
       .get('/api/campaign/documents/content')
       .query({ path: 'npcs/iga.md' })
     expect(res.text).toBe('# Iga\n\nA loyal guard.\n')
   })
 
+  test('refuses a save made from an older version and sends the current text', async () => {
+    const old = await versionOf('overview.md')
+    fs.writeFileSync(
+      path.join(service.folderFor('docs'), 'overview.md'),
+      'Changed in another tab',
+    )
+    const put = await request(app)
+      .put('/api/campaign/documents/content')
+      .query({ path: 'overview.md' })
+      .set('Content-Type', 'text/markdown')
+      .set('If-Match', `"${old}"`)
+      .send('My edit')
+    expect(put.status).toBe(409)
+    expect(put.body).toMatchObject({
+      conflict: true,
+      text: 'Changed in another tab',
+      version: documentVersion('Changed in another tab'),
+    })
+    expect(
+      fs.readFileSync(
+        path.join(service.folderFor('docs'), 'overview.md'),
+        'utf8',
+      ),
+    ).toBe('Changed in another tab')
+  })
+
+  test('force=1 overwrites whatever version is on disk', async () => {
+    fs.writeFileSync(
+      path.join(service.folderFor('docs'), 'overview.md'),
+      'Changed in another tab',
+    )
+    const put = await request(app)
+      .put('/api/campaign/documents/content')
+      .query({ path: 'overview.md', force: '1' })
+      .set('Content-Type', 'text/markdown')
+      .set('If-Match', '"0000000000000000"')
+      .send('Mine wins')
+    expect(put.status).toBe(200)
+    expect(
+      fs.readFileSync(
+        path.join(service.folderFor('docs'), 'overview.md'),
+        'utf8',
+      ),
+    ).toBe('Mine wins')
+  })
+
+  test('refuses a save that names no version (a page from before versions)', async () => {
+    const put = await request(app)
+      .put('/api/campaign/documents/content')
+      .query({ path: 'overview.md' })
+      .set('Content-Type', 'text/markdown')
+      .send('Stale page')
+    expect(put.status).toBe(428)
+    expect(
+      fs.readFileSync(
+        path.join(service.folderFor('docs'), 'overview.md'),
+        'utf8',
+      ),
+    ).toBe('# Campaign Overview\n\nText')
+  })
+
+  test('saves text as a copy beside the document', async () => {
+    const first = await request(app)
+      .post('/api/campaign/documents/copy')
+      .query({ path: 'npcs/iga.md' })
+      .set('Content-Type', 'text/markdown')
+      .send('---\ntype: character\n---\n# Iga\n\nMy version\n')
+    expect(first.status).toBe(201)
+    expect(first.body).toMatchObject({
+      path: 'npcs/iga-copy.md',
+      label: 'Iga (copy)',
+      type: 'character',
+    })
+    const second = await request(app)
+      .post('/api/campaign/documents/copy')
+      .query({ path: 'npcs/iga.md' })
+      .set('Content-Type', 'text/markdown')
+      .send('# Iga\n')
+    expect(second.body.path).toBe('npcs/iga-copy-2.md')
+    expect(
+      fs.readFileSync(
+        path.join(service.folderFor('docs'), 'npcs', 'iga.md'),
+        'utf8',
+      ),
+    ).toBe('---\ntype: character\n---\n# Iga\n')
+  })
+
   test('writing also accepts a JSON body', async () => {
     const put = await request(app)
       .put('/api/campaign/documents/content')
       .query({ path: 'overview.md' })
+      .set('If-Match', `"${await versionOf('overview.md')}"`)
       .send({ text: 'Replaced' })
     expect(put.status).toBe(200)
     expect(
@@ -184,6 +293,7 @@ describe('campaign router', () => {
         .put('/api/campaign/documents/content')
         .query({ path: p })
         .set('Content-Type', 'text/markdown')
+        .set('If-Match', '"0000000000000000"')
         .send('x')
     expect((await send('../secret.md')).status).toBe(400)
     expect((await send('notes.txt')).status).toBe(400)
