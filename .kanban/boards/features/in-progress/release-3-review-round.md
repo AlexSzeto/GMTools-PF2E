@@ -75,3 +75,8 @@ Alex's first review of Release 3 on the live server (2026-12-15): fixes to the w
   - Alex (2026-12-15): an image from the Images column can be dragged into a document. Every paragraph of the document view is a landing zone and the image is added directly above it; the empty area at the bottom adds it at the end
   - `images/image-drag.mjs` carries the image; `insertSnippetBefore` in `snippets.mjs` adds the new paragraph; the document saves at once
   - Alex: the drop outline is the column drop zone's 2px dashed highlight border on every paragraph and on the empty space, and that is now the one style for drop areas in DM Tools (`workspace/drop-area.mjs`, used by columns, the open space, dividers and documents)
+
+### Phase 7 — Plain code blocks
+
+- [x] Complete initial implementation
+  - Alex (2026-12-15): simplify fenced blocks in the document view; no header bar and no copy-to-clipboard button. A plain boxed `pre` that wraps long lines

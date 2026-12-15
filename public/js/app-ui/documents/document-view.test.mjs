@@ -136,7 +136,7 @@ describe('document view', () => {
 })
 
 describe('fenced blocks in documents', () => {
-  test('keep their block but wrap long lines', async () => {
+  test('are a plain block, with no header or copy button, that wraps long lines', async () => {
     const { Markdown } =
       await import('../../custom-ui/layout/markdown/markdown.mjs')
     const { documentRenderers } = await import('./document-renderers.mjs')
@@ -151,8 +151,11 @@ describe('fenced blocks in documents', () => {
     )
     const wrapper = document.querySelector('[data-wrapped-code]')
     expect(wrapper).toBeTruthy()
-    const code = wrapper.querySelector('pre code')
+    expect(wrapper.tagName).toBe('PRE')
+    const code = wrapper.querySelector('code')
     expect(code.textContent).toContain('ancient woodland')
     expect(getComputedStyle(code).whiteSpace).toBe('pre-wrap')
+    expect(document.querySelector('.markdown-code-lang')).toBeNull()
+    expect(document.querySelector('button')).toBeNull()
   })
 })

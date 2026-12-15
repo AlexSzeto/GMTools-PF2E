@@ -107,17 +107,27 @@ function imageClass(theme) {
 }
 
 // Fenced blocks in campaign documents hold read-aloud and description prose,
-// not code: keep custom-ui's block styling but wrap long lines like the rest
-// of the document instead of scrolling sideways.
-const wrappedCodeClass = css`
-  & pre {
-    overflow-x: visible;
-  }
-  & pre code {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-`
+// not code: a plain boxed block with no header or copy button, whose long
+// lines wrap like the rest of the document instead of scrolling sideways.
+function codeBlockClass(theme) {
+  return css`
+    margin: ${theme.spacing.medium.gap} 0 0 0;
+    padding: ${theme.spacing.medium.padding};
+    background-color: ${theme.colors.background.tertiary};
+    border: ${theme.border.width} ${theme.border.style}
+      ${theme.colors.border.secondary};
+    border-radius: ${theme.border.radius.small};
+    &:first-child {
+      margin-top: 0;
+    }
+    & code {
+      font-family: ${theme.monotype.fontFamily};
+      font-size: ${theme.monotype.fontSize.medium};
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  `
+}
 
 function missingClass(theme) {
   return css`
@@ -196,9 +206,11 @@ export function documentRenderers({
       >`
     },
     code: (token) =>
-      html`<div key=${token.key} class=${wrappedCodeClass} data-wrapped-code>
-        ${defaultRenderers.code({ ...token, key: undefined })}
-      </div>`,
+      html`<pre
+        key=${token.key}
+        class=${codeBlockClass(currentTheme.value)}
+        data-wrapped-code
+      ><code>${token.text ?? ''}</code></pre>`,
     image: (token) => {
       const src = campaignImageSrc(token.href)
       if (!src) return defaultRenderers.image(token)
