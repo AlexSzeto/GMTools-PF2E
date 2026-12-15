@@ -68,3 +68,9 @@ Alex's first review of Release 3 on the live server (2026-12-15): fixes to the w
   - Settings has two sections: Campaign (what it showed before) and Image generation (the AnyTale host select and Reconnect, moved out of the column)
   - A generated result's status caption now starts at the top of its picture, with the progress bar and the actions under it
   - Images column Upload opens the file picker at once; the chosen file is uploaded and its details modal opens, as with Keep. The upload form is gone
+
+### Phase 6 — Drag images into documents
+
+- [x] Complete initial implementation
+  - Alex (2026-12-15): an image from the Images column can be dragged into a document. Every paragraph of the document view is a landing zone and the image is added directly above it; the empty area at the bottom adds it at the end
+  - `images/image-drag.mjs` carries the image; `insertSnippetBefore` in `snippets.mjs` adds the new paragraph; the document saves at once

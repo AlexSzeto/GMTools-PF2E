@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   appendSnippet,
+  insertSnippetBefore,
   replaceSnippet,
   splitFrontMatter,
   splitSnippets,
@@ -132,5 +133,21 @@ describe('appendSnippet', () => {
 
   test('an empty document gets just the snippet', () => {
     expect(appendSnippet('', 'First line.')).toBe('First line.\n')
+  })
+})
+
+describe('insertSnippetBefore', () => {
+  test('puts the new snippet above the given one, with a blank line', () => {
+    const text = '---\ntype: npc\n---\n# Iga\n\nA dwarf.\n'
+    const [, second] = splitSnippets(text)
+    expect(insertSnippetBefore(text, second, '![Iga](images/iga.png)')).toBe(
+      '---\ntype: npc\n---\n# Iga\n\n![Iga](images/iga.png)\n\nA dwarf.\n',
+    )
+  })
+
+  test('a blank snippet changes nothing', () => {
+    const text = '# Iga\n'
+    const [first] = splitSnippets(text)
+    expect(insertSnippetBefore(text, first, '  \n')).toBe(text)
   })
 })

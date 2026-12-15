@@ -32,6 +32,7 @@ import {
   uploadImage,
 } from './image-library.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { endImageDrag, startImageDrag } from './image-drag.mjs'
 
 /** The side of the square previews in the grid, and of other image thumbs. */
 export const IMAGE_THUMB_SIZE = '96px'
@@ -448,8 +449,11 @@ export function ImagesPanel({
               html`<li key=${image.path}>
                 <button
                   type="button"
-                  title=${image.path}
+                  title=${`${image.path}\nDrag into a document to add it there`}
                   aria-pressed=${image.path === selected}
+                  draggable="true"
+                  onDragStart=${(event) => startImageDrag(event, image)}
+                  onDragEnd=${endImageDrag}
                   onClick=${() => setSelected(image.path)}
                   onContextMenu=${(event) =>
                     imageMenu(
@@ -457,7 +461,12 @@ export function ImagesPanel({
                       links.getLinkActions(imageTarget(image.path)),
                     )}
                 >
-                  <img src=${imageSrc(image.path)} alt="" loading="lazy" />
+                  <img
+                    src=${imageSrc(image.path)}
+                    alt=""
+                    loading="lazy"
+                    draggable="false"
+                  />
                   ${image.label}
                 </button>
               </li>`,

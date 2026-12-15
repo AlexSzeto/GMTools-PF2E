@@ -20,7 +20,18 @@ import { createStore, useStore } from '../workspace/store.mjs'
 import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
-import { appendSnippet, replaceSnippet, splitSnippets } from './snippets.mjs'
+import {
+  appendSnippet,
+  insertSnippetBefore,
+  replaceSnippet,
+  splitSnippets,
+} from './snippets.mjs'
+import { imageMarkdown } from '../helpers/image-helper-panel.mjs'
+import {
+  endImageDrag,
+  isImageDrag,
+  readImageDrag,
+} from '../images/image-drag.mjs'
 import { taskView } from './task-items.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 
@@ -37,6 +48,30 @@ function snippetClass(theme) {
     &[data-editable]:hover {
       background: ${theme.colors.background.hover};
     }
+    &[data-drop-before] {
+      box-shadow: inset 0 3px 0 0 ${theme.colors.border.highlight};
+    }
+  `
+}
+
+// The formatted document fills the rest of the column, so the empty space
+// under the last paragraph takes dropped images too.
+function bodyClass() {
+  return css`
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    & > [data-add-snippet] {
+      flex: 1 0 auto;
+    }
+  `
+}
+
+function viewClass() {
+  return css`
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
   `
 }
 
@@ -58,7 +93,8 @@ function addSlotClass(theme) {
     padding: ${theme.spacing.medium.padding};
     opacity: 0.6;
     &:hover,
-    &:focus-visible {
+    &:focus-visible,
+    &[data-drop-over] {
       opacity: 1;
       border-color: ${theme.colors.border.secondary};
       background: ${theme.colors.background.hover};
@@ -195,6 +231,54 @@ export function FormattedDocument({
     [snippets, text, onChange, onSave],
   )
 
+  // Dropping an image from the Images column: on a paragraph it goes just
+  // above that paragraph, in the gap between two it goes above the lower one,
+  // and under the last one it goes at the end.
+  const [dropAt, setDropAt] = useState(null)
+  const canDrop = Boolean(onChange) && !editing
+  const dropTarget = (event) => {
+    const hit = event.target?.closest?.('[data-snippet]')
+    if (hit && event.currentTarget.contains(hit)) {
+      return Number(hit.getAttribute('data-snippet'))
+    }
+    for (const node of event.currentTarget.querySelectorAll(
+      ':scope > [data-snippet]',
+    )) {
+      const rect = node.getBoundingClientRect()
+      if (rect.height > 0 && event.clientY < rect.top) {
+        return Number(node.getAttribute('data-snippet'))
+      }
+    }
+    return 'end'
+  }
+  const dragOver = (event) => {
+    if (!canDrop || !isImageDrag(event)) return
+    event.preventDefault()
+    const at = dropTarget(event)
+    if (at !== dropAt) setDropAt(at)
+    event.dataTransfer.dropEffect = 'copy'
+  }
+  const dragLeave = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null)
+  }
+  const drop = (event) => {
+    if (!canDrop || !isImageDrag(event)) return
+    event.preventDefault()
+    const image = readImageDrag(event)
+    const at = dropTarget(event)
+    setDropAt(null)
+    endImageDrag()
+    if (!image) return
+    const markdown = imageMarkdown(image)
+    const snippet = at === 'end' ? null : snippets[at]
+    onChange(
+      snippet
+        ? insertSnippetBefore(text, snippet, markdown)
+        : appendSnippet(text, markdown),
+    )
+    onSave?.()
+  }
+
   const theme = currentTheme.value
   const addSlot = !onChange
     ? null
@@ -216,48 +300,66 @@ export function FormattedDocument({
           type="button"
           class=${addSlotClass(theme)}
           data-add-snippet
+          data-drop-over=${dropAt === 'end' ? '' : undefined}
           aria-label="Add a paragraph"
           title="Add a paragraph"
           onClick=${startNew}
         ></button>`
 
+  // Lower-case event props, so the listeners are for the standard event names
+  // in every DOM.
+  const body = (content) =>
+    html`<div
+      class=${bodyClass()}
+      data-document-body
+      ondragover=${dragOver}
+      ondragleave=${dragLeave}
+      ondrop=${drop}
+    >
+      ${content}
+    </div>`
   if (snippets.length === 0) {
-    return html`<${Caption}
-        >This document is
-        empty.${onChange ? ' Write below, or use Edit.' : ''}<//
-      >${addSlot}`
+    return body(
+      html`<${Caption}
+          >This document is
+          empty.${onChange ? ' Write below, or use Edit.' : ''}<//
+        >${addSlot}`,
+    )
   }
-  return html`${snippets.map((snippet, index) =>
-    editing?.index === index
-      ? html`<div
-          class=${snippetClass(currentTheme.value)}
-          data-snippet=${index}
-          key=${`edit:${snippet.start}`}
-        >
-          <${MarkdownEditor}
-            value=${editing.draft}
-            onInput=${input}
-            onFinish=${finish}
-            onAccept=${accept}
-            state=${state}
-            registry=${registry}
-            path=${path}
-            autoFocus
-            aria-label="Snippet markdown"
-          />
-        </div>`
-      : html`<${Snippet}
-          key=${`${index}:${snippet.start}`}
-          snippet=${snippet}
-          index=${index}
-          renderers=${renderers}
-          onToggleTask=${toggles[index]}
-          data-editable=${onChange ? '' : undefined}
-          title=${onChange ? 'Double-click to edit, right-click for more' : undefined}
-          onDblClick=${() => start(index)}
-          onContextMenu=${(event) => menu(event, index)}
-        />`,
-  )}${addSlot}`
+  return body(
+    html`${snippets.map((snippet, index) =>
+      editing?.index === index
+        ? html`<div
+            class=${snippetClass(currentTheme.value)}
+            data-snippet=${index}
+            key=${`edit:${snippet.start}`}
+          >
+            <${MarkdownEditor}
+              value=${editing.draft}
+              onInput=${input}
+              onFinish=${finish}
+              onAccept=${accept}
+              state=${state}
+              registry=${registry}
+              path=${path}
+              autoFocus
+              aria-label="Snippet markdown"
+            />
+          </div>`
+        : html`<${Snippet}
+            key=${`${index}:${snippet.start}`}
+            snippet=${snippet}
+            index=${index}
+            renderers=${renderers}
+            onToggleTask=${toggles[index]}
+            data-editable=${onChange ? '' : undefined}
+            data-drop-before=${dropAt === index ? '' : undefined}
+            title=${onChange ? 'Double-click to edit, right-click for more' : undefined}
+            onDblClick=${() => start(index)}
+            onContextMenu=${(event) => menu(event, index)}
+          />`,
+    )}${addSlot}`,
+  )
 }
 
 /** Column view for `document` targets. */
@@ -277,79 +379,84 @@ export function DocumentView({ column, state, registry, links }) {
     documentSessionFor(state).save(path)
   }
   return html`
-    <${PanelActions}
-      label="Document actions"
-      data-document-actions
-      style=${{ marginBottom: currentTheme.value.spacing.small.gap }}
-    >
-      <${Button}
-        size="small"
-        icon="heart"
-        color=${favorite ? 'primary' : 'secondary'}
-        aria-pressed=${favorite}
-        title=${favorite ? 'Remove from favorites' : 'Add to favorites'}
-        onClick=${() => toggleFavorite(state, path)}
-        >Favorite<//
+    <div class=${viewClass()} data-document-view>
+      <${PanelActions}
+        label="Document actions"
+        data-document-actions
+        style=${{ marginBottom: currentTheme.value.spacing.small.gap }}
       >
-      <${Button}
-        size="small"
-        icon="link"
-        color="secondary"
-        title="Link names of characters, places and other typed documents"
-        onClick=${() =>
-          registry.openPanel(
-            'name-linking',
-            { path, title: `Link known names in ${state.documentTitle(path)}` },
-            { key: path },
-          )}
-        >Link names<//
-      >
-      <${Button}
-        size="small"
-        icon=${whole ? 'check' : 'edit'}
-        color=${whole ? 'primary' : 'secondary'}
-        onClick=${() => setWhole(!whole)}
-        >${whole ? 'Done' : 'Edit'}<//
-      >
-    <//>
-    ${
-      whole &&
-      html`<div class=${typeRowClass(currentTheme.value)} data-document-type>
-        <${Select}
-          id=${`document-type-${path}`}
-          label="Document type"
+        <${Button}
           size="small"
-          widthScale="normal"
-          options=${typeOptions(current || null).map((o) =>
-            o.value ? o : { ...o, label: 'No type' },
-          )}
-          value=${current}
-          onChange=${(e) => changeType(e.target.value)}
-        />
-      </div>`
-    }
-    ${
-      whole
-        ? html`<${MarkdownEditor}
-            value=${text}
-            onInput=${update}
-            onFinish=${() => setWhole(false)}
-            state=${state}
-            registry=${registry}
-            path=${path}
-            whole
-            autoFocus
-            aria-label="Document markdown"
-          />`
-        : html`<${FormattedDocument}
-            text=${text}
-            path=${path}
-            state=${state}
-            registry=${registry}
-            links=${links}
-            onChange=${update}
-            onSave=${() => documentSessionFor(state).save(path)}
-          />`
-    }
+          icon="heart"
+          color=${favorite ? 'primary' : 'secondary'}
+          aria-pressed=${favorite}
+          title=${favorite ? 'Remove from favorites' : 'Add to favorites'}
+          onClick=${() => toggleFavorite(state, path)}
+          >Favorite<//
+        >
+        <${Button}
+          size="small"
+          icon="link"
+          color="secondary"
+          title="Link names of characters, places and other typed documents"
+          onClick=${() =>
+            registry.openPanel(
+              'name-linking',
+              {
+                path,
+                title: `Link known names in ${state.documentTitle(path)}`,
+              },
+              { key: path },
+            )}
+          >Link names<//
+        >
+        <${Button}
+          size="small"
+          icon=${whole ? 'check' : 'edit'}
+          color=${whole ? 'primary' : 'secondary'}
+          onClick=${() => setWhole(!whole)}
+          >${whole ? 'Done' : 'Edit'}<//
+        >
+      <//>
+      ${
+        whole &&
+        html`<div class=${typeRowClass(currentTheme.value)} data-document-type>
+          <${Select}
+            id=${`document-type-${path}`}
+            label="Document type"
+            size="small"
+            widthScale="normal"
+            options=${typeOptions(current || null).map((o) =>
+              o.value ? o : { ...o, label: 'No type' },
+            )}
+            value=${current}
+            onChange=${(e) => changeType(e.target.value)}
+          />
+        </div>`
+      }
+      ${
+        whole
+          ? html`<${MarkdownEditor}
+              value=${text}
+              onInput=${update}
+              onFinish=${() => setWhole(false)}
+              state=${state}
+              registry=${registry}
+              path=${path}
+              whole
+              autoFocus
+              aria-label="Document markdown"
+            />`
+          : html`<${FormattedDocument}
+              text=${text}
+              path=${path}
+              state=${state}
+              registry=${registry}
+              links=${links}
+              onChange=${update}
+              onSave=${() => documentSessionFor(state).save(path)}
+            />`
+      }
+    </div>
   `
 }

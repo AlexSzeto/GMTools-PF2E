@@ -347,4 +347,17 @@ describe('Images panel', () => {
     expect(document.querySelector('#images-edit-label').value).toBe('Npc Borel')
     expect(shown(view)).toContain('Npc Borel')
   })
+
+  test('a thumbnail can be dragged into a document', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    const zekie = (await view.findByText('Zekie')).closest('button')
+    expect(zekie.getAttribute('draggable')).toBe('true')
+    const data = new Map()
+    const dataTransfer = { setData: (type, value) => data.set(type, value) }
+    fireEvent.dragStart(zekie, { dataTransfer })
+    expect(JSON.parse(data.get('application/x-gmtools-image'))).toMatchObject({
+      path: 'portrait-zekie.png',
+      label: 'Zekie',
+    })
+  })
 })
