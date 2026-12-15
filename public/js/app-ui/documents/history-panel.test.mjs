@@ -9,6 +9,12 @@ import {
 } from '../workspace/workspace-shell.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 
+/** Picks an item from a document column's actions menu. */
+async function chooseAction(view, name) {
+  fireEvent.click(await view.findByRole('button', { name: 'Document actions' }))
+  fireEvent.click(await view.findByRole('menuitem', { name }))
+}
+
 // History kept on the "server": newest first.
 let files
 let history
@@ -106,18 +112,12 @@ async function open() {
 }
 
 async function openHistory(view) {
-  fireEvent.contextMenu(
-    view.container.querySelector('[data-column-handle="document:iga.md"]'),
-  )
-  const labels = contextMenu.value.items.map((item) => item.label)
-  expect(labels).toEqual(['History…', 'Close panel'])
-  contextMenu.value.items[0].run()
-  contextMenu.value = null
+  await chooseAction(view, /History…$/)
   return view.findByText(/keeps a version of this document/)
 }
 
 describe('document history', () => {
-  test("a document column's menu opens its history, newest first", async () => {
+  test("a document's actions menu opens its history, newest first", async () => {
     const { view } = await open()
     await openHistory(view)
     const list = await view.findByRole('list', { name: 'Kept versions' })

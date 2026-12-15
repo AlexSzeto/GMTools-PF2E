@@ -87,6 +87,20 @@ const when = (iso) => new Date(iso).toLocaleString()
 /**
  * @param {{ path: string, state: object }} props
  */
+/**
+ * Opens the History modal of the document a column shows.
+ *
+ * @param {object} registry - The panel registry
+ * @param {{ target: { path: string }, title: string }} column
+ */
+export function openHistory(registry, column) {
+  return registry.openPanel(
+    'document-history',
+    { path: column.target.path, title: `History of ${column.title}` },
+    { key: column.target.path },
+  )
+}
+
 export function HistoryPanel({ path, state }) {
   const session = documentSessionFor(state)
   const [entries, setEntries] = useState(null)

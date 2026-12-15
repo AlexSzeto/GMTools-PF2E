@@ -33,6 +33,7 @@ import {
   readImageDrag,
 } from '../images/image-drag.mjs'
 import { taskView } from './task-items.mjs'
+import { openHistory } from './history-panel.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { dropAreaBorder } from '../workspace/drop-area.mjs'
 
@@ -367,6 +368,22 @@ export function FormattedDocument({
   )
 }
 
+/**
+ * The items of a document's actions menu, in order. New document actions go
+ * here rather than into the button row.
+ *
+ * @param {{ editing: boolean, toggleEdit: () => void, linkNames: () => void, history: () => void }} actions
+ */
+export function documentMenuItems({ editing, toggleEdit, linkNames, history }) {
+  return [
+    editing
+      ? { id: 'edit', label: 'Done editing', icon: 'check', run: toggleEdit }
+      : { id: 'edit', label: 'Edit', icon: 'edit', run: toggleEdit },
+    { id: 'link-names', label: 'Link names', icon: 'link', run: linkNames },
+    { id: 'history', label: 'History…', icon: 'time', run: history },
+  ]
+}
+
 /** Column view for `document` targets. */
 export function DocumentView({ column, state, registry, links }) {
   const { text, error, update } = useDocument(column, state)
@@ -378,6 +395,25 @@ export function DocumentView({ column, state, registry, links }) {
   const type = parseFrontMatter(text).data.type
   const current = typeof type === 'string' ? type.trim().toLowerCase() : ''
   const favorite = favorites.includes(path)
+  const linkNames = () =>
+    registry.openPanel(
+      'name-linking',
+      { path, title: `Link known names in ${state.documentTitle(path)}` },
+      { key: path },
+    )
+  const openMenu = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    showContextMenu({
+      x: rect.left,
+      y: rect.bottom,
+      items: documentMenuItems({
+        editing: whole,
+        toggleEdit: () => setWhole(!whole),
+        linkNames,
+        history: () => openHistory(registry, column),
+      }),
+    })
+  }
   const changeType = (value) => {
     update(setFrontMatterField(text, 'type', value || null))
     // Save now so the file browser regroups the document.
@@ -401,27 +437,14 @@ export function DocumentView({ column, state, registry, links }) {
         >
         <${Button}
           size="small"
-          icon="link"
+          icon="menu"
           color="secondary"
-          title="Link names of characters, places and other typed documents"
-          onClick=${() =>
-            registry.openPanel(
-              'name-linking',
-              {
-                path,
-                title: `Link known names in ${state.documentTitle(path)}`,
-              },
-              { key: path },
-            )}
-          >Link names<//
-        >
-        <${Button}
-          size="small"
-          icon=${whole ? 'check' : 'edit'}
-          color=${whole ? 'primary' : 'secondary'}
-          onClick=${() => setWhole(!whole)}
-          >${whole ? 'Done' : 'Edit'}<//
-        >
+          aria-label="Document actions"
+          aria-haspopup="menu"
+          title="Document actions"
+          data-document-menu
+          onClick=${openMenu}
+        />
       <//>
       ${
         whole &&

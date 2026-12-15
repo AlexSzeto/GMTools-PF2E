@@ -15,26 +15,9 @@ import { SaveConflictPanel } from './save-conflict-panel.mjs'
 import { SaveStatus } from './save-status.mjs'
 import { HistoryPanel } from './history-panel.mjs'
 
-registerColumnView('document', DocumentView, {
-  status: SaveStatus,
-  menu: (column, { registry }) => [
-    {
-      id: 'document-history',
-      label: 'History…',
-      icon: 'time',
-      run: () => openHistory(registry, column),
-    },
-  ],
-})
-
-/** Opens the History modal of the document a column shows. */
-function openHistory(registry, column) {
-  return registry.openPanel(
-    'document-history',
-    { path: column.target.path, title: `History of ${column.title}` },
-    { key: column.target.path },
-  )
-}
+// The document's own actions live in its actions menu (`DocumentView`), so
+// right-clicking the column body shows only Close panel.
+registerColumnView('document', DocumentView, { status: SaveStatus })
 
 /**
  * Registers the document panels for a workspace and saves pending edits when

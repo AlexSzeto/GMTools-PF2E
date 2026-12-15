@@ -2,7 +2,7 @@
 
 Two things protect campaign data:
 
-- **Document history**, inside the app: earlier versions of each document, kept in the campaign's hidden `.history/` folder and restored from a document's **History…** menu item (see [documents.md](documents.md#history)).
+- **Document history**, inside the app: earlier versions of each document, kept in the campaign's hidden `.history/` folder and restored from **History…** in a document's actions menu (see [documents.md](documents.md#history)).
 - **Nightly backups** with [restic](https://restic.net), outside the app: an encrypted, deduplicated copy of everything, taken once a night. This page covers these.
 
 ## What is backed up

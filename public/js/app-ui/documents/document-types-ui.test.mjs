@@ -15,6 +15,12 @@ import {
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
 
+/** Picks an item from a document column's actions menu. */
+async function chooseAction(view, name) {
+  fireEvent.click(await view.findByRole('button', { name: 'Document actions' }))
+  fireEvent.click(await view.findByRole('menuitem', { name }))
+}
+
 let files
 let puts
 let posts
@@ -81,7 +87,7 @@ async function open(path, title) {
   app.state.documents.value = ['iga.md', 'keep.md'].map(details)
   const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
   app.state.openColumn({ kind: 'document', path }, { title })
-  fireEvent.click(await view.findByRole('button', { name: /Edit$/ }))
+  await chooseAction(view, /Edit$/)
   await view.findByLabelText('Document type')
   return { ...app, view }
 }
@@ -101,9 +107,9 @@ describe('document type picker', () => {
       { kind: 'document', path: 'keep.md' },
       { title: 'Keep' },
     )
-    const edit = await view.findByRole('button', { name: /Edit$/ })
+    await view.findByRole('button', { name: 'Document actions' })
     expect(view.queryByLabelText('Document type')).toBeNull()
-    fireEvent.click(edit)
+    await chooseAction(view, /Edit$/)
     const row = (await view.findByLabelText('Document type')).closest(
       '[data-document-type]',
     )
@@ -112,7 +118,7 @@ describe('document type picker', () => {
     expect(row.nextElementSibling.getAttribute('aria-label')).toBe(
       'Document markdown',
     )
-    fireEvent.click(view.getByRole('button', { name: /Done$/ }))
+    await chooseAction(view, /Done editing$/)
     await waitFor(() =>
       expect(view.queryByLabelText('Document type')).toBeNull(),
     )

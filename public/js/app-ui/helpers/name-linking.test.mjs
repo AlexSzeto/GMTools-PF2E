@@ -11,6 +11,12 @@ import { contextMenu } from '../workspace/context-menu.mjs'
 import { helpers } from './helper-registry.mjs'
 import { helpersFor } from './index.mjs'
 
+/** Picks an item from a document column's actions menu. */
+async function chooseAction(view, name) {
+  fireEvent.click(await view.findByRole('button', { name: 'Document actions' }))
+  fireEvent.click(await view.findByRole('menuitem', { name }))
+}
+
 let files
 
 beforeEach(() => {
@@ -60,8 +66,8 @@ describe('link known names helper', () => {
       { kind: 'document', path: 'sessions/one.md' },
       { title: 'One', placement: 'document' },
     )
-    fireEvent.click(await view.findByText('Edit'))
-    fireEvent.click(view.getByRole('button', { name: /Link names$/ }))
+    await chooseAction(view, /Edit$/)
+    await chooseAction(view, /Link names$/)
 
     const list = await view.findByRole('list', { name: 'Link suggestions' })
     expect(list.querySelectorAll('li')).toHaveLength(3)
@@ -97,7 +103,7 @@ describe('link known names helper', () => {
       { kind: 'document', path: 'sessions/one.md' },
       { title: 'One', placement: 'document' },
     )
-    fireEvent.click(await view.findByRole('button', { name: /Link names$/ }))
+    await chooseAction(view, /Link names$/)
     const dialog = await view.findByRole('dialog')
     const linkAll = await view.findByRole('button', { name: /Link all Brisa$/ })
     expect(linkAll.disabled).toBe(true)
@@ -127,7 +133,7 @@ describe('link known names helper', () => {
       { kind: 'document', path: 'sessions/one.md' },
       { title: 'One', placement: 'document' },
     )
-    fireEvent.click(await view.findByText('Edit'))
+    await chooseAction(view, /Edit$/)
     fireEvent.contextMenu(view.getByLabelText('Document markdown'), {
       clientX: 5,
       clientY: 5,

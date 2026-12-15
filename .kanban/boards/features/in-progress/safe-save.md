@@ -22,6 +22,7 @@ Campaign documents can no longer be lost. Every save is written safely and confi
 
 ## Stories
 
+- [ ] `document-actions-menu.md` — Document Actions Menu
 - [ ] `document-history.md` — Document History
 - [ ] `nightly-restic-backups.md` — Nightly Restic Backups
 - [ ] `save-status-and-retry.md` — Save Status and Retry
