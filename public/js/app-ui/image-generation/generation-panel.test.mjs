@@ -15,6 +15,10 @@ import {
   workflowForSubtype,
 } from './generation-api.mjs'
 import { GenerationPanel } from './generation-panel.mjs'
+import {
+  ImageGenerationSettings,
+  requestAnyTaleReconnect,
+} from './generation-settings.mjs'
 
 const WORKFLOWS = [
   {
@@ -210,33 +214,14 @@ describe('Image Generation panel', () => {
     expect(notice.textContent).toContain('http://vision:3000')
     expect(view.queryByText('Generate')).toBe(null)
 
+    expect(notice.textContent).toContain('in Settings')
+    expect(view.queryByText('Reconnect')).toBe(null)
+
+    // Reconnect in Settings asks again.
     reachable = true
-    fireEvent.click(view.getByText('Reconnect'))
+    act(() => requestAnyTaleReconnect())
     await view.findByLabelText('Prompt')
     expect(view.queryByRole('alert')).toBe(null)
-  })
-
-  test('switches AnyTale to another computer and reconnects', async () => {
-    const view = render(
-      html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
-    )
-    await view.findByText('AnyTale on Vision')
-    const before = requests.filter(
-      (r) => r.path === '/api/image-generation/status',
-    ).length
-    pick(view.container, 'image-generation-host', 'AnyTale on Ultron')
-    await view.findByText('AnyTale on Ultron')
-    expect(requests).toContainEqual({
-      method: 'PUT',
-      path: '/api/anytale/host',
-      body: { name: 'Ultron' },
-    })
-    await waitFor(() =>
-      expect(
-        requests.filter((r) => r.path === '/api/image-generation/status')
-          .length,
-      ).toBe(before + 1),
-    )
   })
 
   test('the form asks for a workflow by name, with no subtype, and remembers it', async () => {
@@ -284,6 +269,11 @@ describe('Image Generation panel', () => {
     view.getByRole('heading', { name: 'Generate Results' })
     // The status is plain text, and the name shows once.
     const status = view.container.querySelector('[data-generation-status]')
+    // The status sits beside the picture, above the progress bar.
+    expect(status.parentElement.classList.contains('side')).toBe(true)
+    expect(
+      status.nextElementSibling.querySelector('[role="progressbar"], div'),
+    ).toBeTruthy()
     expect(status.textContent).toBe('starting')
     expect(view.getAllByText('a misty tower')).toHaveLength(1)
 
@@ -469,5 +459,50 @@ describe('Image Generation panel', () => {
         context: { path: 'mill.md' },
       }),
     )
+  })
+})
+
+describe('Image generation settings', () => {
+  test('switches AnyTale to another computer and the column asks again', async () => {
+    const column = render(
+      html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
+    )
+    await column.findByLabelText('Prompt')
+    const settings = render(html`<${ImageGenerationSettings} />`)
+    const section = settings.container.querySelector(
+      '[data-image-generation-settings]',
+    )
+    await within(section).findByText('AnyTale answers at http://vision:3000.')
+    expect(
+      within(section).getByText('Vision (http://vision:3000)'),
+    ).toBeTruthy()
+    const before = requests.filter(
+      (r) => r.path === '/api/image-generation/status',
+    ).length
+    pick(section, 'settings-anytale-host', 'Ultron (http://ultron:3000)')
+    await within(section).findByText('Ultron (http://ultron:3000)')
+    expect(requests).toContainEqual({
+      method: 'PUT',
+      path: '/api/anytale/host',
+      body: { name: 'Ultron' },
+    })
+    // Settings checks again, and so does the column.
+    await waitFor(() =>
+      expect(
+        requests.filter((r) => r.path === '/api/image-generation/status')
+          .length,
+      ).toBe(before + 2),
+    )
+  })
+
+  test('Reconnect checks again and says when AnyTale does not answer', async () => {
+    reachable = false
+    const settings = render(html`<${ImageGenerationSettings} />`)
+    const alert = await settings.findByRole('alert')
+    expect(alert.textContent).toContain("AnyTale isn't reachable")
+    reachable = true
+    fireEvent.click(settings.getByText('Reconnect'))
+    await settings.findByText('AnyTale answers at http://vision:3000.')
+    expect(settings.queryByRole('alert')).toBe(null)
   })
 })

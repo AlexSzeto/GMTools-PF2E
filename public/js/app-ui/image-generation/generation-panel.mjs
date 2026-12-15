@@ -17,7 +17,6 @@ import { openImageSourcePreview } from '../images/image-preview-panel.mjs'
 import { announceLibraryChange, imageTarget } from '../images/image-library.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { PanelActions } from '../workspace/panel-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import {
   cancelGeneration,
@@ -32,10 +31,10 @@ import {
   watchGenerations,
   workflowForSubtype,
   writeGenerationMemory,
-  fetchAnyTaleHosts,
-  chooseAnyTaleHost,
 } from './generation-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { anytaleReconnects, unreachableText } from './generation-settings.mjs'
+import { useStore } from '../workspace/store.mjs'
 
 /** The status word shown beside each generation, as plain text. */
 const STATUS_TEXT = {
@@ -107,8 +106,10 @@ function panelClass(theme) {
       min-width: 0;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
       gap: ${theme.spacing.small.gap};
+    }
+    & .result .side > .actions {
+      margin-top: auto;
     }
     & .bar {
       height: 6px;
@@ -200,19 +201,15 @@ function Progress({ job }) {
 }
 
 /**
- * One generation: its name and status on top; under them the cropped
- * picture once it is ready, and beside it the progress bar over the actions.
+ * One generation: its name on top; under it the cropped picture once it is
+ * ready, and beside the picture its status, the progress bar and the
+ * actions, the status lined up with the picture's top.
  */
 function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
   const live = job.status === 'starting' || job.status === 'running'
   const name = job.caption?.name || job.name
   return html`<li class="result" data-generation=${job.id}>
-    <${HorizontalLayout} gap="small" alignItems="baseline">
-      <strong class="name" title=${job.prompt}>${name}</strong>
-      <${Caption} style=${{ margin: 0 }} data-generation-status
-        >${STATUS_TEXT[job.status] ?? STATUS_TEXT.starting}<//
-      >
-    <//>
+    <strong class="name" title=${job.prompt}>${name}</strong>
     <div class="body">
       <div class="thumb">
         ${
@@ -254,6 +251,9 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
         }
       </div>
       <div class="side">
+        <${Caption} style=${{ margin: 0 }} data-generation-status
+          >${STATUS_TEXT[job.status] ?? STATUS_TEXT.starting}<//
+        >
         ${
           job.status === 'failed'
             ? html`<${ErrorPanel}
@@ -261,7 +261,11 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
               />`
             : html`<${Progress} job=${job} />`
         }
-        <${HorizontalLayout} gap="small" justifyContent="flex-end">
+        <${HorizontalLayout}
+          className="actions"
+          gap="small"
+          justifyContent="flex-end"
+        >
           ${
             live &&
             html`<${Button}
@@ -335,7 +339,6 @@ export function GenerationPanel({
   const [error, setError] = useState(null)
   const [keeping, setKeeping] = useState(null)
   const [editing, setEditing] = useState(null)
-  const [hosts, setHosts] = useState(null)
 
   const remember = (next) => {
     memory.current = { ...memory.current, ...next }
@@ -384,12 +387,18 @@ export function GenerationPanel({
 
   useEffect(() => {
     connect()
-    loadHosts()
     fetchGenerations()
       .then(setJobs)
       .catch(() => {})
     return watch(setJobs)
   }, [])
+
+  // Reconnect and a host switch in Settings ask AnyTale again.
+  const reconnects = useStore(anytaleReconnects)
+  const firstReconnect = useRef(reconnects)
+  useEffect(() => {
+    if (reconnects !== firstReconnect.current) connect()
+  }, [reconnects])
 
   // A request from a helper fills the form.
   useEffect(() => {
@@ -482,22 +491,6 @@ export function GenerationPanel({
     onKept(result)
   }
 
-  const loadHosts = () =>
-    fetchAnyTaleHosts()
-      .then(setHosts)
-      .catch(() => setHosts(null))
-
-  const switchHost = async (name) => {
-    if (!hosts || name === hosts.current) return
-    setError(null)
-    try {
-      setHosts(await chooseAnyTaleHost(name))
-      await connect()
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
   const view = (job) =>
     openImageSourcePreview(registry, {
       src: job.imageUrl,
@@ -509,40 +502,13 @@ export function GenerationPanel({
 
   return html`
     <div class=${panelClass(theme)} data-image-generation-panel>
-      <${PanelActions} label="Image generation actions">
-        ${
-          hosts?.hosts?.length > 1 &&
-          html`<${Select}
-            id="image-generation-host"
-            size="small"
-            widthScale="auto"
-            tooltip="Which computer runs AnyTale, for images and names"
-            options=${hosts.hosts.map((h) => ({
-              label: `AnyTale on ${h.name}`,
-              value: h.name,
-              tooltip: h.url,
-            }))}
-            value=${hosts.current}
-            onChange=${(e) => switchHost(e.target.value)}
-          />`
-        }
-        <${Button}
-          type="button"
-          size="small"
-          color="secondary"
-          icon="refresh"
-          onClick=${connect}
-          title="Ask AnyTale again for its workflows"
-          >Reconnect<//
-        >
-      <//>
       ${status === null && html`<${Caption}>Asking AnyTale for its workflows…<//>`}
       ${
         status &&
         !reachable &&
         html`<${ErrorPanel}
           data-generation-unreachable
-          error=${`AnyTale isn't reachable${status.url ? ` at ${status.url}` : ''}, so images can't be generated right now. Everything else works as usual.${status.message ? ` (${status.message})` : ''}`}
+          error=${`${unreachableText(status)} Reconnect or pick another AnyTale host in Settings.`}
         />`
       }
       ${

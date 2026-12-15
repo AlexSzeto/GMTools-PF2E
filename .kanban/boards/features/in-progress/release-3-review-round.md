@@ -61,3 +61,10 @@ Alex's first review of Release 3 on the live server (2026-12-15): fixes to the w
 
 - [x] Complete initial implementation
   - Alex (2026-12-15): "a quick and dirty setting to toggle between making requests to Ultron vs Vision". `anytale.host` and `anytale.hosts` in `server/config.json`; `server/features/anytale/` switches image generation and the language model together and saves the choice; the Image Generation column has an "AnyTale on …" select beside Reconnect
+
+### Phase 5 — Settings sections, one-step upload, result layout
+
+- [x] Complete initial implementation
+  - Settings has two sections: Campaign (what it showed before) and Image generation (the AnyTale host select and Reconnect, moved out of the column)
+  - A generated result's status caption now starts at the top of its picture, with the progress bar and the actions under it
+  - Images column Upload opens the file picker at once; the chosen file is uploaded and its details modal opens, as with Keep. The upload form is gone

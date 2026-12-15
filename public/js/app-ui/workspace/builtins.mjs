@@ -4,7 +4,7 @@ import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption } from '../../custom-ui/themed-base.mjs'
+import { Caption, H2 } from '../../custom-ui/themed-base.mjs'
 import { formatFileSize } from '../../custom-ui/util.mjs'
 import { isFavorite, toggleFavorite } from './favorites.mjs'
 import { linkActions } from './link-actions.mjs'
@@ -13,6 +13,7 @@ import { registerShortcut, shortcuts } from './shortcuts.mjs'
 import { useStore } from './store.mjs'
 import { workspace } from './workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { ImageGenerationSettings } from '../image-generation/generation-settings.mjs'
 
 const Facts = styled('dl')`
   display: grid;
@@ -96,22 +97,32 @@ export function ShortcutsPanel() {
 /** Full-sized: where the campaign lives and how to change it. */
 export function SettingsPanel() {
   const { data, error } = useJson('/api/campaign/location')
-  if (error) return html`<${ErrorPanel} error=${error} />`
-  if (!data) return html`<${Caption}>Loading…<//>`
   return html`
-    <${FactList}
-      rows=${[
-        ['Campaign', data.id],
-        ['Campaign folder', data.folder],
-        ['Campaigns root', data.campaignsRoot],
-      ]}
-    />
-    <${Caption} style=${{ marginTop: '16px' }}>
-      To load another campaign, change <code>campaign</code> in
-      <code>server/database/gm-data.json</code>. To keep campaigns elsewhere,
-      set <code>campaignsRoot</code> in <code>server/config.json</code> and
-      restart the server.
-    <//>
+    <section aria-labelledby="settings-campaign">
+      <${H2} id="settings-campaign" style=${{ marginTop: 0 }}>Campaign<//>
+      ${error && html`<${ErrorPanel} error=${error} />`}
+      ${!error && !data && html`<${Caption}>Loading…<//>`}
+      ${
+        data &&
+        html`<${FactList}
+            rows=${[
+              ['Campaign', data.id],
+              ['Campaign folder', data.folder],
+              ['Campaigns root', data.campaignsRoot],
+            ]}
+          />
+          <${Caption} style=${{ marginTop: '16px' }}>
+            To load another campaign, change <code>campaign</code> in
+            <code>server/database/gm-data.json</code>. To keep campaigns
+            elsewhere, set <code>campaignsRoot</code> in
+            <code>server/config.json</code> and restart the server.
+          <//>`
+      }
+    </section>
+    <section aria-labelledby="settings-image-generation">
+      <${H2} id="settings-image-generation">Image generation<//>
+      <${ImageGenerationSettings} />
+    </section>
   `
 }
 

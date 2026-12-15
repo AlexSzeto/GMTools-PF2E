@@ -126,13 +126,13 @@ Empty groups are left out. Each group header collapses its list. Headers are lar
 
 `builtins.mjs` registers, for a workspace (`builtinsFor({ state, registry, links })`):
 
-| Name                                     | Kind              | What it does                                                             |
-| ---------------------------------------- | ----------------- | ------------------------------------------------------------------------ |
-| Open beside                              | document action   | Opens the document in a new resource column                              |
-| Details                                  | document action   | Floating panel with the file's title, path, size and modified time       |
-| Add to favorites / Remove from favorites | document action   | Toggles the document in Favorites                                        |
-| Shortcuts                                | floating, in menu | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`) |
-| Settings                                 | full, in menu     | Shows the campaign id, its folder and the campaigns root                 |
+| Name                                     | Kind              | What it does                                                                                                   |
+| ---------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| Open beside                              | document action   | Opens the document in a new resource column                                                                    |
+| Details                                  | document action   | Floating panel with the file's title, path, size and modified time                                             |
+| Add to favorites / Remove from favorites | document action   | Toggles the document in Favorites                                                                              |
+| Shortcuts                                | floating, in menu | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`)                                       |
+| Settings                                 | full, in menu     | Campaign: the campaign id, its folder and the campaigns root. Image generation: the AnyTale host and Reconnect |
 
 `createWorkspace()` in `workspace-shell.mjs` builds a separate state, registry and link model with the built-ins, for tests.
 

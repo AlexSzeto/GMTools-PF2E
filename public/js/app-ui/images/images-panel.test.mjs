@@ -317,30 +317,22 @@ describe('Images panel', () => {
     expect(shownTo).toEqual(['portrait-zekie.png', 'maps/keep.png'])
   })
 
-  test('uploads a file with details guessed from its name', async () => {
+  test('Upload opens the file browser, uploads the file at once and opens its details', async () => {
     const view = render(html`<${ImagesPanel} />`)
     await view.findByText('Zekie')
     const actions = view.getByRole('toolbar', { name: 'Image library actions' })
-    expect(actions.textContent).toContain('Upload')
-    fireEvent.click(view.getByText('Upload'))
-    const file = new File(['png'], 'npc-borel.png', { type: 'image/png' })
     const input = view.container.querySelector('[data-upload-file]')
+    expect(input.hidden).toBe(true)
+    const opened = vi.fn()
+    input.click = opened
+    fireEvent.click(within(actions).getByText('Upload'))
+    expect(opened).toHaveBeenCalled()
+    // No upload form.
+    expect(view.container.querySelector('#images-upload-label')).toBe(null)
+
+    const file = new File(['png'], 'npc-borel.png', { type: 'image/png' })
     Object.defineProperty(input, 'files', { value: [file] })
     fireEvent.change(input)
-
-    const label = await waitFor(() =>
-      view.container.querySelector('#images-upload-label'),
-    )
-    expect(label.value).toBe('Npc Borel')
-    expect(
-      view.container.querySelector('#images-upload-subtype').textContent,
-    ).toContain('Portrait')
-
-    fireEvent.input(label, { target: { value: 'Borel' } })
-    fireEvent.input(view.container.querySelector('#images-upload-tags'), {
-      target: { value: 'otari' },
-    })
-    fireEvent.click(view.getByText('Upload npc-borel.png'))
 
     await waitFor(() =>
       expect(
@@ -349,10 +341,10 @@ describe('Images panel', () => {
     )
     const post = requests.find((r) => r.method === 'POST')
     expect(post.url.searchParams.get('name')).toBe('npc-borel.png')
-    expect(post.url.searchParams.get('label')).toBe('Borel')
+    expect(post.url.searchParams.get('label')).toBe('Npc Borel')
     expect(post.url.searchParams.get('subtype')).toBe('portrait')
-    expect(post.url.searchParams.get('tags')).toBe('otari')
     expect(post.init.headers['Content-Type']).toBe('image/png')
-    expect(shown(view)).toContain('Borel')
+    expect(document.querySelector('#images-edit-label').value).toBe('Npc Borel')
+    expect(shown(view)).toContain('Npc Borel')
   })
 })

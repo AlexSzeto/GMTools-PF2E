@@ -100,7 +100,7 @@ AnyTale can run on more than one computer. Name them in `anytale.hosts`, and `an
 
 - Image generation and AnyTale's language model both go to the chosen host, so its address replaces `imageGeneration.url` and `textGeneration.url`. Their other settings (model, time limits) still apply. With no `hosts`, those two addresses are used as before.
 - `server/features/anytale/hosts.mjs` holds one pair of clients per host and passes each call to the chosen one. `GET /api/anytale/hosts` lists them with the one in use; `PUT /api/anytale/host` `{ name }` switches, writes the choice back into `config.json` (only `anytale.host` changes) and lets the language model fallback try AnyTale again at once. A switch while an image is generating is refused (409), since that generation would be lost.
-- The Image Generation column shows the choice as "AnyTale on …" beside Reconnect when there are two or more hosts; switching reconnects the column.
+- Settings has an **Image generation** section with the host select ("AnyTale host (images and names)") and Reconnect; switching reconnects the Image Generation column.
 
 ### AnyTale's language model first
 

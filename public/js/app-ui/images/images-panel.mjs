@@ -1,5 +1,5 @@
 // The Images column: the whole campaign image library with a filter and a
-// subtype dropdown, an upload form, and a details modal for the chosen image
+// subtype dropdown, an Upload button, and a details modal for the chosen image
 // that saves each change as it is made.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -21,6 +21,7 @@ import { useStore } from '../workspace/store.mjs'
 import {
   IMAGE_SUBTYPES,
   SUBTYPE_LABELS,
+  announceLibraryChange,
   fetchImageLibrary,
   filterLibrary,
   imageSrc,
@@ -121,20 +122,6 @@ function panelClass(theme) {
       object-fit: cover;
       border-radius: ${theme.border.radius.tiny};
       background: ${theme.colors.background.tertiary};
-    }
-    & .form {
-      display: flex;
-      flex-wrap: wrap;
-      gap: ${theme.spacing.medium.gap};
-      padding-top: ${theme.spacing.medium.padding};
-      border-top: 1px solid ${theme.colors.border.secondary};
-    }
-    & .fields {
-      flex: 1;
-      min-width: 220px;
-      display: flex;
-      flex-direction: column;
-      gap: ${theme.spacing.small.gap};
     }
   `
 }
@@ -334,7 +321,6 @@ export function ImagesPanel({
     setSelectedState(next)
     onSelect(next)
   }
-  const [upload, setUpload] = useState(null)
 
   const reload = () =>
     fetchImageLibrary()
@@ -370,32 +356,31 @@ export function ImagesPanel({
       list.map((image) => (image.path === entry.path ? entry : image)),
     )
 
-  const chooseFile = (file) => {
-    if (!file) return setUpload(null)
-    setUpload({
-      file,
-      draft: {
-        label: imageLabelFromName(file.name.replace(/\.[^.]+$/, '')),
-        subtype: inferImageSubtype(file.name),
-        tags: '',
-      },
-      sending: false,
-    })
-  }
+  // Upload opens the file browser at once. The chosen file is uploaded
+  // straight away with a label and subtype guessed from its name, then its
+  // details modal opens, as after keeping a generated image.
+  const fileInput = useRef(null)
+  const [uploading, setUploading] = useState(false)
 
-  const send = async () => {
-    setUpload({ ...upload, sending: true })
+  const upload = async (file) => {
+    if (!file) return
+    setUploading(true)
     setError(null)
     try {
-      const entry = await uploadImage(upload.file, detailsOf(upload.draft))
-      setUpload(null)
+      const entry = await uploadImage(file, {
+        label: imageLabelFromName(file.name.replace(/\.[^.]+$/, '')),
+        subtype: inferImageSubtype(file.name),
+      })
       setText('')
       setSubtype('')
       await reload()
       setSelected(entry.path)
+      announceLibraryChange()
     } catch (err) {
       setError(err.message)
-      setUpload((u) => (u ? { ...u, sending: false } : u))
+    } finally {
+      setUploading(false)
+      if (fileInput.current) fileInput.current.value = ''
     }
   }
 
@@ -408,12 +393,21 @@ export function ImagesPanel({
   return html`
     <div class=${panelClass(theme)} data-images-panel>
       <${PanelActions} label="Image library actions">
+        <input
+          ref=${fileInput}
+          type="file"
+          accept="image/*"
+          hidden
+          data-upload-file
+          onChange=${(e) => upload(e.target.files?.[0])}
+        />
         <${Button}
+          type="button"
           size="small"
           icon="image-add"
-          color=${upload ? 'primary' : 'secondary'}
-          onClick=${() =>
-            upload ? setUpload(null) : setUpload({ file: null, draft: null })}
+          color="secondary"
+          loading=${uploading}
+          onClick=${() => fileInput.current?.click()}
           >Upload<//
         >
       <//>
@@ -436,42 +430,6 @@ export function ImagesPanel({
         />
       <//>
       <${ErrorPanel} error=${error} />
-      ${
-        upload &&
-        html`<section class="form" aria-label="Upload an image">
-          <div class="fields">
-            <label>
-              <${Caption} style=${{ margin: 0 }}>Image file<//>
-              <input
-                type="file"
-                accept="image/*"
-                data-upload-file
-                onChange=${(e) => chooseFile(e.target.files?.[0])}
-              />
-            </label>
-            ${
-              upload.file &&
-              html`
-                <${DetailFields}
-                  idPrefix="images-upload"
-                  draft=${upload.draft}
-                  setDraft=${(next) => setUpload({ ...upload, draft: next })}
-                />
-                <${HorizontalLayout} gap="small">
-                  <${Button}
-                    size="small"
-                    color="primary"
-                    icon="image-add"
-                    loading=${upload.sending}
-                    onClick=${send}
-                    >Upload ${upload.file.name}<//
-                  >
-                <//>
-              `
-            }
-          </div>
-        </section>`
-      }
       ${images === null && !error && html`<${Caption}>Loading images…<//>`}
       ${
         images?.length === 0 &&
