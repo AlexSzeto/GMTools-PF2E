@@ -25,6 +25,8 @@ const DefaultLink = styled('button')`
  * @param {{ kind: string, path: string }} props.target
  * @param {'document'|'beside'} [props.placement='beside'] - Where viewing opens it
  * @param {string} [props.title] - Column title when viewed
+ * @param {string} [props.after] - Id of the column the link is in; a new
+ *   column opens right after it
  * @param {any} [props.as] - Element or component to render (default: a link-styled button)
  * @param {object} [props.links] - Link model (defaults to the app's)
  */
@@ -32,6 +34,7 @@ export function WorkspaceLink({
   target,
   placement = 'beside',
   title,
+  after,
   as = DefaultLink,
   links = linkActions,
   children,
@@ -39,7 +42,7 @@ export function WorkspaceLink({
 }) {
   const onClick = (event) => {
     event.preventDefault()
-    links.viewTarget(target, { placement, title })
+    links.viewTarget(target, { placement, title, after })
   }
   const onContextMenu = (event) => {
     event.preventDefault()

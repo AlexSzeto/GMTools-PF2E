@@ -26,7 +26,7 @@ A document link opened from a document always opens as a full-height column righ
 
 ### Phase 1 — Placement
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/workspace-state.mjs` `openColumn`: new option `after` (a column id). When that column is open, the new panel is a full-height resource column inserted right after its column, and empty bottom rows are not filled.
   - `public/js/app-ui/workspace/link-actions.mjs` `viewTarget` and `workspace-link.mjs` `WorkspaceLink` pass `after` through; `documents/document-renderers.mjs` document links pass the rendering document's column id.
   - Tests in `workspace-state.test.mjs` (after skips the empty row and lands next to its column) and a document link test.

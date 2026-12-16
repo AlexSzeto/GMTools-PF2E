@@ -371,6 +371,37 @@ describe('split rows', () => {
     expect(shape(state).at(-1)).toEqual(['document:more.md'])
   })
 
+  test('a panel opened after a column goes right after it, full height, leaving empty rows alone', () => {
+    const state = twoColumns()
+    state.splitColumn('document:iga.md')
+    state.openColumn(doc('ruk.md'), {
+      placement: 'beside',
+      after: 'document:world.md',
+    })
+    expect(shape(state)).toEqual([
+      ['document:world.md'],
+      ['document:ruk.md'],
+      ['document:iga.md', null],
+    ])
+    expect(state.columns.value[1]).toMatchObject({ role: 'resource' })
+    expect(state.columns.value[1]).not.toHaveProperty('row')
+    expect(state.focusRequest.value.id).toBe('document:ruk.md')
+    // After a column in a bottom row, it follows that row's column.
+    state.openColumn(doc('notes.md'))
+    expect(shape(state).at(-1)).toEqual([
+      'document:iga.md',
+      'document:notes.md',
+    ])
+    state.openColumn(doc('zed.md'), {
+      placement: 'beside',
+      after: 'document:notes.md',
+    })
+    expect(shape(state).at(-1)).toEqual(['document:zed.md'])
+    // A column that is not open places it as before.
+    state.openColumn(doc('far.md'), { placement: 'beside', after: 'nope' })
+    expect(shape(state).at(-1)).toEqual(['document:far.md'])
+  })
+
   test('opening an open target only focuses it, even with an empty row', () => {
     const state = twoColumns()
     state.splitColumn('document:world.md')
