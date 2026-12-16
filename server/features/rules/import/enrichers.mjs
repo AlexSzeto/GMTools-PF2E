@@ -20,7 +20,14 @@ import { rollText } from '../../../../public/js/shared/rules-format.mjs'
 function relativeTarget(uuid, journal) {
   const pageId = uuid.slice(1).split('#')[0].split('.').pop()
   const page = journal?.pages?.find((item) => item._id === pageId)
-  return page ? { pack: 'journals', type: 'JournalEntry', doc: journal, page: { ...page, journal } } : null
+  return page
+    ? {
+        pack: 'journals',
+        type: 'JournalEntry',
+        doc: journal,
+        page: { ...page, journal },
+      }
+    : null
 }
 
 /** Finds the index just past the bracket that closes the one at `start`. */
@@ -108,7 +115,8 @@ function nextKey(rolls, prefix) {
 
 /** Adds a roll to the entry and returns its markdown link. */
 function rollLink(ctx, roll, label) {
-  const prefix = roll.type === 'damage' ? 'd' : roll.type === 'check' ? 'c' : 'r'
+  const prefix =
+    roll.type === 'damage' ? 'd' : roll.type === 'check' ? 'c' : 'r'
   const key = nextKey(ctx.rolls, prefix)
   ctx.rolls[key] = roll
   const text = linkText(label || rollText(roll, ctx.vars)) || key
@@ -220,7 +228,9 @@ export function enrich(text, ctx) {
         const stat = rest
           .map((word) => word.match(/^statistic=(.+)$/)?.[1])
           .find(Boolean)
-        const dc = rest.map((word) => word.match(/^dc=(\d+)$/)?.[1]).find(Boolean)
+        const dc = rest
+          .map((word) => word.match(/^dc=(\d+)$/)?.[1])
+          .find(Boolean)
         const roll = { type: 'check', action: slug }
         if (stat) roll.stat = stat
         if (dc) roll.dc = Number(dc)
@@ -333,5 +343,9 @@ function actionWords(slug) {
 
 /** Leftover Foundry codes in converted text, for the import's checks. */
 export function leftovers(text) {
-  return String(text ?? '').match(/@(UUID|Check|Damage|Template|Localize|Embed|Compendium)\[|\[\[\//g) ?? []
+  return (
+    String(text ?? '').match(
+      /@(UUID|Check|Damage|Template|Localize|Embed|Compendium)\[|\[\[\//g,
+    ) ?? []
+  )
 }

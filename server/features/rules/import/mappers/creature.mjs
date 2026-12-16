@@ -47,7 +47,10 @@ function amounts(list) {
       const exceptions = (item.exceptions ?? []).map(words).filter(Boolean)
       if (exceptions.length) out.note = `except ${exceptions.join(', ')}`
       if (item.doubleVs?.length) {
-        out.note = [out.note, `double vs. ${item.doubleVs.map(words).join(', ')}`]
+        out.note = [
+          out.note,
+          `double vs. ${item.doubleVs.map(words).join(', ')}`,
+        ]
           .filter(Boolean)
           .join('; ')
       }
@@ -96,14 +99,17 @@ function spellcastingOf(doc, ctx) {
       tradition: system.tradition?.value ?? '',
       type,
     }
-    if (Number.isFinite(Number(system.spelldc?.dc))) out.dc = Number(system.spelldc.dc)
+    if (Number.isFinite(Number(system.spelldc?.dc)))
+      out.dc = Number(system.spelldc.dc)
     if (Number.isFinite(Number(system.spelldc?.value))) {
       out.attack = Number(system.spelldc.value)
     }
     if (type === 'focus' && doc.system?.resources?.focus?.max) {
       out.focusPoints = Number(doc.system.resources.focus.max)
     }
-    const own = spells.filter((spell) => spell.system?.location?.value === item._id)
+    const own = spells.filter(
+      (spell) => spell.system?.location?.value === item._id,
+    )
     const byId = new Map(own.map((spell) => [spell._id, spell]))
     /** rank → Map(key → spell line) */
     const ranks = new Map()
@@ -126,8 +132,8 @@ function spellcastingOf(doc, ctx) {
         1
       )
     }
-    const prepared = Object.entries(system.slots ?? {}).filter(
-      ([, slot]) => (slot?.prepared ?? []).some((p) => p?.id),
+    const prepared = Object.entries(system.slots ?? {}).filter(([, slot]) =>
+      (slot?.prepared ?? []).some((p) => p?.id),
     )
     if (type === 'prepared' && prepared.length) {
       for (const [slotKey, slot] of prepared) {
@@ -231,7 +237,8 @@ export function mapCreature(doc, pack, ctx) {
     perception: Number(system.perception?.mod) || 0,
     senses: (system.perception?.senses ?? []).map(senseText).filter(Boolean),
   }
-  if (system.perception?.details) entry.perceptionNote = system.perception.details
+  if (system.perception?.details)
+    entry.perceptionNote = system.perception.details
   entry.languages = (system.details?.languages?.value ?? []).map((language) =>
     capitalize(words(language)),
   )
@@ -245,7 +252,10 @@ export function mapCreature(doc, pack, ctx) {
     }
   }
   for (const item of doc.items ?? []) {
-    if (item.type === 'lore' && Number.isFinite(Number(item.system?.mod?.value))) {
+    if (
+      item.type === 'lore' &&
+      Number.isFinite(Number(item.system?.mod?.value))
+    ) {
       skills[item.name] = Number(item.system.mod.value)
     }
   }
@@ -289,7 +299,8 @@ export function mapCreature(doc, pack, ctx) {
   const speeds = {}
   if (Number(speed.value) > 0) speeds.land = Number(speed.value)
   for (const other of speed.otherSpeeds ?? []) {
-    if (other?.type && Number(other.value) > 0) speeds[other.type] = Number(other.value)
+    if (other?.type && Number(other.value) > 0)
+      speeds[other.type] = Number(other.value)
   }
   entry.speeds = speeds
   if (speed.details) entry.speedNote = speed.details

@@ -4,7 +4,13 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { entryText, writeLibrary } from './library-writer.mjs'
 
-const report = { byKind: {}, blocked: [], errors: [], warnings: [], unbound: [] }
+const report = {
+  byKind: {},
+  blocked: [],
+  errors: [],
+  warnings: [],
+  unbound: [],
+}
 const spell = (id, name, extra = {}) => ({
   id,
   kind: 'spell',
@@ -34,28 +40,42 @@ describe('writeLibrary', () => {
     expect(JSON.parse(read('spell/fireball.json')).name).toBe('Fireball')
     const manifest = JSON.parse(read('_import/manifest.json'))
     expect(manifest.ref).toBe('abc')
-    expect(manifest.files['spell/fireball.json'].foundry).toBe('spells-srd/F-Fireball')
-    expect(read('_import/report.md')).toContain('1 new, 0 updated, 0 unchanged.')
+    expect(manifest.files['spell/fireball.json'].foundry).toBe(
+      'spells-srd/F-Fireball',
+    )
+    expect(read('_import/report.md')).toContain(
+      '1 new, 0 updated, 0 unchanged.',
+    )
   })
 
   it('replaces a file nobody edited', () => {
     write([spell('spell/fireball', 'Fireball')])
-    const result = write([spell('spell/fireball', 'Fireball', { body: 'New text' })])
+    const result = write([
+      spell('spell/fireball', 'Fireball', { body: 'New text' }),
+    ])
     expect(result.changes.updated).toEqual(['spell/fireball'])
     expect(JSON.parse(read('spell/fireball.json')).body).toBe('New text')
   })
 
   it('keeps a hand edit and writes Foundry’s version beside it', () => {
     write([spell('spell/fireball', 'Fireball')])
-    fs.writeFileSync(file('spell/fireball.json'), read('spell/fireball.json').replace('Fireball text', 'Mine'))
-    const result = write([spell('spell/fireball', 'Fireball', { body: 'New text' })])
+    fs.writeFileSync(
+      file('spell/fireball.json'),
+      read('spell/fireball.json').replace('Fireball text', 'Mine'),
+    )
+    const result = write([
+      spell('spell/fireball', 'Fireball', { body: 'New text' }),
+    ])
     expect(result.changes.keptEdits).toEqual(['spell/fireball'])
     expect(JSON.parse(read('spell/fireball.json')).body).toBe('Mine')
-    expect(JSON.parse(read('spell/fireball.foundry.json')).body).toBe('New text')
+    expect(JSON.parse(read('spell/fireball.foundry.json')).body).toBe(
+      'New text',
+    )
     // Still an edit on the next import, even though the manifest changed.
-    expect(write([spell('spell/fireball', 'Fireball', { body: 'Newer' })]).changes.keptEdits).toEqual([
-      'spell/fireball',
-    ])
+    expect(
+      write([spell('spell/fireball', 'Fireball', { body: 'Newer' })]).changes
+        .keptEdits,
+    ).toEqual(['spell/fireball'])
     expect(read('_import/report.md')).toContain('- spell/fireball')
   })
 
@@ -64,7 +84,10 @@ describe('writeLibrary', () => {
     fs.writeFileSync(file('spell/fireball.json'), 'edited')
     write([spell('spell/fireball', 'Fireball')])
     expect(exists('spell/fireball.foundry.json')).toBe(true)
-    fs.writeFileSync(file('spell/fireball.json'), entryText(spell('spell/fireball', 'Fireball')))
+    fs.writeFileSync(
+      file('spell/fireball.json'),
+      entryText(spell('spell/fireball', 'Fireball')),
+    )
     write([spell('spell/fireball', 'Fireball')])
     expect(exists('spell/fireball.foundry.json')).toBe(false)
   })
@@ -83,26 +106,46 @@ describe('writeLibrary', () => {
     expect(result.changes.removed).toEqual(['spell/gone'])
     expect(exists('spell/gone.json')).toBe(true)
     // Reported once, and still remembered afterwards.
-    expect(write([spell('spell/fireball', 'Fireball')]).changes.removed).toEqual([])
-    expect(JSON.parse(read('_import/manifest.json')).files['spell/gone.json'].removed).toBe(true)
+    expect(
+      write([spell('spell/fireball', 'Fireball')]).changes.removed,
+    ).toEqual([])
+    expect(
+      JSON.parse(read('_import/manifest.json')).files['spell/gone.json']
+        .removed,
+    ).toBe(true)
   })
 
   it('follows a rename with an alias and removes the old unedited file', () => {
-    write([spell('spell/old-name', 'Old Name', { source: { foundry: { pack: 'spells-srd', id: 'X' } } })])
-    const result = write([
-      spell('spell/new-name', 'New Name', { source: { foundry: { pack: 'spells-srd', id: 'X' } } }),
+    write([
+      spell('spell/old-name', 'Old Name', {
+        source: { foundry: { pack: 'spells-srd', id: 'X' } },
+      }),
     ])
-    expect(result.changes.renamed).toEqual([{ from: 'spell/old-name', to: 'spell/new-name' }])
+    const result = write([
+      spell('spell/new-name', 'New Name', {
+        source: { foundry: { pack: 'spells-srd', id: 'X' } },
+      }),
+    ])
+    expect(result.changes.renamed).toEqual([
+      { from: 'spell/old-name', to: 'spell/new-name' },
+    ])
     expect(exists('spell/old-name.json')).toBe(false)
-    expect(JSON.parse(read('_import/aliases.json'))).toEqual({ 'spell/old-name': 'spell/new-name' })
+    expect(JSON.parse(read('_import/aliases.json'))).toEqual({
+      'spell/old-name': 'spell/new-name',
+    })
   })
 
   it('writes nothing on a dry run or when the import is blocked', () => {
-    expect(write([spell('spell/fireball', 'Fireball')], { dryRun: true }).written).toBe(false)
+    expect(
+      write([spell('spell/fireball', 'Fireball')], { dryRun: true }).written,
+    ).toBe(false)
     const blocked = writeLibrary({
       rulesRoot: root,
       entries: [spell('spell/fireball', 'Fireball')],
-      report: { ...report, blocked: [{ id: 'spell/fireball', problem: 'x', detail: 'y' }] },
+      report: {
+        ...report,
+        blocked: [{ id: 'spell/fireball', problem: 'x', detail: 'y' }],
+      },
       ref: 'abc',
     })
     expect(blocked.written).toBe(false)

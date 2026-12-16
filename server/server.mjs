@@ -3,8 +3,17 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 
-import { DATABASE_DIR, LOGS_DIR, PUBLIC_DIR } from './core/paths.mjs'
-import { loadConfig, resolveCampaignsRoot } from './core/config.mjs'
+import {
+  DATABASE_DIR,
+  LOGS_DIR,
+  PUBLIC_DIR,
+  SERVER_DIR,
+} from './core/paths.mjs'
+import {
+  loadConfig,
+  resolveCampaignsRoot,
+  resolveRulesRoot,
+} from './core/config.mjs'
 import { log } from './core/logger.mjs'
 import { migrateAll } from './core/migrator.mjs'
 import { createGmDataRepository } from './features/gm-data/repository.mjs'
@@ -22,6 +31,8 @@ import { createSoundLibraryService } from './features/sound/service.mjs'
 import { createSoundRouter } from './features/sound/router.mjs'
 import { createCardLibraryService } from './features/cards/service.mjs'
 import { createCardRouter } from './features/cards/router.mjs'
+import { openRulesLibrary } from './features/rules/library.mjs'
+import { createRulesRouter } from './features/rules/router.mjs'
 import { createPartyService } from './features/party/service.mjs'
 import { createPartyRouter } from './features/party/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
@@ -103,6 +114,15 @@ const cardLibraryService = createCardLibraryService({
 
 const partyService = createPartyService({ campaign: campaignService })
 
+// The rules library loads in the background and follows changes on disk; its
+// search index is cached in server/temp (rebuilt when missing).
+const rulesLibrary = openRulesLibrary({
+  rulesRoot: resolveRulesRoot(config),
+  cacheFile: path.join(SERVER_DIR, 'temp', 'rules-index.json'),
+  watch: true,
+  log: (level, message) => log('rules', level, message),
+})
+
 // Image generation and AnyTale's language model both go to the AnyTale host
 // chosen in `anytale.host` (switchable from the Image Generation column).
 const anytaleHosts = createAnyTaleHosts({
@@ -161,6 +181,7 @@ app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(createSoundRouter({ service: soundLibraryService }))
 app.use(createCardRouter({ service: cardLibraryService }))
+app.use(createRulesRouter({ library: rulesLibrary }))
 app.use(createPartyRouter({ service: partyService }))
 app.use(createNamesRouter({ service: nameService }))
 app.use(createImageGenerationRouter({ service: imageGenerationService }))

@@ -43,7 +43,8 @@ export function BackupSettings({ load = fetchBackupStatus }) {
   const { path, last } = data
   return html`<${VerticalLayout} gap="small" data-backup-settings>
     <${Caption}>
-      Campaigns, GM data and the config are backed up every night to
+      Campaigns, the rules library, GM data and the config are backed up every
+      night to
       <code>${path}</code>.
     <//>
     ${!last && html`<${Caption} data-backup-last>No backup has run yet.<//>`}

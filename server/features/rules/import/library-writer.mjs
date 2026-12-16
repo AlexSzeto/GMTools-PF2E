@@ -102,7 +102,8 @@ export function writeLibrary({
   /** Foundry document → the path it was last written to */
   const previousPathByKey = new Map()
   for (const [relative, record] of Object.entries(previousFiles)) {
-    if (record.foundry && !record.removed) previousPathByKey.set(record.foundry, relative)
+    if (record.foundry && !record.removed)
+      previousPathByKey.set(record.foundry, relative)
   }
 
   const changes = {
@@ -166,7 +167,8 @@ export function writeLibrary({
       files[relative] = record
       continue
     }
-    if (changes.renamed.some((item) => `${item.from}.json` === relative)) continue
+    if (changes.renamed.some((item) => `${item.from}.json` === relative))
+      continue
     files[relative] = { ...record, removed: true }
     changes.removed.push(relative.replace(/\.json$/, ''))
   }
@@ -181,7 +183,8 @@ export function writeLibrary({
   for (const relative of live) delete aliases[relative.replace(/\.json$/, '')]
   for (const [from, to] of Object.entries(aliases)) {
     let target = to
-    for (let hops = 0; aliases[target] && hops < 20; hops++) target = aliases[target]
+    for (let hops = 0; aliases[target] && hops < 20; hops++)
+      target = aliases[target]
     aliases[from] = target
   }
 
@@ -192,7 +195,13 @@ export function writeLibrary({
       Object.entries(files).sort(([a], [b]) => a.localeCompare(b)),
     ),
   }
-  const reportText = reportMarkdown({ report, changes, ref, at: manifest.importedAt, dryRun })
+  const reportText = reportMarkdown({
+    report,
+    changes,
+    ref,
+    at: manifest.importedAt,
+    dryRun,
+  })
 
   if (report.blocked?.length || dryRun) {
     return { written: false, changes, reportText }
@@ -233,7 +242,11 @@ export function reportMarkdown({ report, changes, ref, at, dryRun }) {
     lines.push('## Not written: problems to fix first')
     lines.push('')
     lines.push(
-      list(report.blocked.map((item) => `${item.id}: ${item.problem} (${item.detail})`)),
+      list(
+        report.blocked.map(
+          (item) => `${item.id}: ${item.problem} (${item.detail})`,
+        ),
+      ),
     )
   }
   lines.push('## Entries')
@@ -251,7 +264,7 @@ export function reportMarkdown({ report, changes, ref, at, dryRun }) {
   lines.push('## Hand edits kept')
   lines.push('')
   lines.push(
-    'These files were changed by hand, or are your own. They were left alone, and Foundry\'s version is beside each one as `<name>.foundry.json`.',
+    "These files were changed by hand, or are your own. They were left alone, and Foundry's version is beside each one as `<name>.foundry.json`.",
   )
   lines.push('')
   lines.push(list(changes.keptEdits))
@@ -264,12 +277,14 @@ export function reportMarkdown({ report, changes, ref, at, dryRun }) {
   if (report.errors?.length) {
     lines.push('## Documents that could not be read')
     lines.push('')
-    lines.push(list(report.errors.map((item) => `${item.document}: ${item.message}`)))
+    lines.push(
+      list(report.errors.map((item) => `${item.document}: ${item.message}`)),
+    )
   }
   lines.push('## Damage text not linked to its roll')
   lines.push('')
   lines.push(
-    'The prose of these spells doesn\'t contain their damage formula as written, so the text stays as it is and the rank picker changes only the roll.',
+    "The prose of these spells doesn't contain their damage formula as written, so the text stays as it is and the rank picker changes only the roll.",
   )
   lines.push('')
   lines.push(list([...new Set(report.unbound ?? [])].sort()))
@@ -278,7 +293,9 @@ export function reportMarkdown({ report, changes, ref, at, dryRun }) {
   lines.push('| What | Count | Examples |')
   lines.push('| --- | --- | --- |')
   for (const item of report.warnings ?? []) {
-    const examples = item.examples.map((text) => `\`${text.replace(/[|`]/g, ' ')}\``).join(', ')
+    const examples = item.examples
+      .map((text) => `\`${text.replace(/[|`]/g, ' ')}\``)
+      .join(', ')
     lines.push(`| ${item.name} | ${item.count} | ${examples} |`)
   }
   if (report.unknownTags?.length) {

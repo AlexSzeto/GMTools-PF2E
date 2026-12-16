@@ -127,9 +127,10 @@ export function mapTraits(ctx) {
     if (!match || typeof description !== 'string' || !description.trim()) {
       continue
     }
-    const name = typeof pf2e[`Trait${match[1]}`] === 'string'
-      ? pf2e[`Trait${match[1]}`]
-      : match[1].replace(/([a-z])([A-Z])/g, '$1 $2')
+    const name =
+      typeof pf2e[`Trait${match[1]}`] === 'string'
+        ? pf2e[`Trait${match[1]}`]
+        : match[1].replace(/([a-z])([A-Z])/g, '$1 $2')
     const slug = slugify(name)
     if (!slug || seen.has(slug)) continue
     seen.add(slug)
@@ -137,7 +138,10 @@ export function mapTraits(ctx) {
     const entry = { id: `trait/${slug}`, kind: 'trait', name }
     entry.body = describe(description, ctx, { kind: 'trait', vars: {}, rolls })
     if (Object.keys(rolls).length) entry.rolls = rolls
-    entry.source = { book: 'Pathfinder 2e system for Foundry VTT', foundry: { key: `PF2E.${key}` } }
+    entry.source = {
+      book: 'Pathfinder 2e system for Foundry VTT',
+      foundry: { key: `PF2E.${key}` },
+    }
     entries.push(entry)
   }
   return entries

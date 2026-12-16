@@ -136,7 +136,10 @@ export function runImport({ root, ref = '', log = () => {} }) {
     for (const doc of chosen) {
       const slug = slugify(doc.name)
       if (!slug) {
-        counter.count('document with no usable name', `${source.pack} ${doc._id}`)
+        counter.count(
+          'document with no usable name',
+          `${source.pack} ${doc._id}`,
+        )
         continue
       }
       const id = allocate(`${source.kind}/${slug}`)
@@ -204,7 +207,8 @@ export function runImport({ root, ref = '', log = () => {} }) {
     })
     if (++done % 1000 === 0) log(`Mapped ${done} of ${jobs.length} documents`)
   }
-  for (const entry of mapTraits(ctx)) entries.push({ ...entry, id: allocate(entry.id) })
+  for (const entry of mapTraits(ctx))
+    entries.push({ ...entry, id: allocate(entry.id) })
 
   // 3. Journal pages, including pages linked while mapping pages.
   while (pageQueue.length) {
@@ -220,16 +224,25 @@ export function runImport({ root, ref = '', log = () => {} }) {
   for (const entry of entries) {
     const found = strings(entry).flatMap((text) => leftovers(text))
     if (found.length) {
-      blocked.push({ id: entry.id, problem: 'Foundry code left in the text', detail: found.slice(0, 3).join(' ') })
+      blocked.push({
+        id: entry.id,
+        problem: 'Foundry code left in the text',
+        detail: found.slice(0, 3).join(' '),
+      })
     }
     const problems = validateEntry(entry)
     if (problems.length) {
-      blocked.push({ id: entry.id, problem: 'Not a valid entry', detail: problems.slice(0, 3).join('; ') })
+      blocked.push({
+        id: entry.id,
+        problem: 'Not a valid entry',
+        detail: problems.slice(0, 3).join('; '),
+      })
     }
   }
 
   const byKind = {}
-  for (const entry of entries) byKind[entry.kind] = (byKind[entry.kind] ?? 0) + 1
+  for (const entry of entries)
+    byKind[entry.kind] = (byKind[entry.kind] ?? 0) + 1
   entries.sort((a, b) => a.id.localeCompare(b.id))
 
   return {

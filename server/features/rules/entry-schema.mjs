@@ -21,7 +21,9 @@ const check = ajv.compile(ENTRY_SCHEMA)
 export function validateEntry(entry) {
   if (check(entry)) return []
   return (check.errors ?? []).map((error) => {
-    const at = error.instancePath ? error.instancePath.slice(1).replace(/\//g, '.') : 'entry'
+    const at = error.instancePath
+      ? error.instancePath.slice(1).replace(/\//g, '.')
+      : 'entry'
     return `${at} ${error.message}`
   })
 }

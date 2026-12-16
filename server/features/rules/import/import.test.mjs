@@ -6,7 +6,11 @@ import { htmlToMarkdown } from './html-to-markdown.mjs'
 import { convertFormula, enrich } from './enrichers.mjs'
 import { splitSpellName } from './mappers/creature.mjs'
 
-const FIXTURE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'foundry')
+const FIXTURE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  'fixtures',
+  'foundry',
+)
 
 // Real Foundry pf2e files (commit 312d70f), trimmed to a few documents.
 const { entries, report } = runImport({ root: FIXTURE, ref: 'test' })
@@ -32,17 +36,32 @@ describe('runImport on real Foundry files', () => {
       rank: 3,
       actions: '2',
       traditions: ['arcane', 'primal'],
-      stats: { range: '500 feet', area: '20-foot burst', defense: 'basic Reflex' },
+      stats: {
+        range: '500 feet',
+        area: '20-foot burst',
+        defense: 'basic Reflex',
+      },
       scaling: { by: 'rank', base: 3, interval: 1, add: { d0: '2d6' } },
-      rolls: { d0: { type: 'damage', parts: [{ formula: '6d6', types: ['fire'] }] } },
-      source: { book: 'Pathfinder Player Core', license: 'ORC', remaster: true },
+      rolls: {
+        d0: { type: 'damage', parts: [{ formula: '6d6', types: ['fire'] }] },
+      },
+      source: {
+        book: 'Pathfinder Player Core',
+        license: 'ORC',
+        remaster: true,
+      },
     })
     expect(fireball.body).toContain('dealing [6d6 fire](roll:d0) damage')
-    expect(fireball.body).toContain('**Heightened (+1)** The damage increases by 2d6.')
+    expect(fireball.body).toContain(
+      '**Heightened (+1)** The damage increases by 2d6.',
+    )
   })
 
   it('keeps a cantrip apart and marks healing rolls', () => {
-    expect(byId.get('spell/electric-arc')).toMatchObject({ subkind: 'cantrip', rank: 1 })
+    expect(byId.get('spell/electric-arc')).toMatchObject({
+      subkind: 'cantrip',
+      rank: 1,
+    })
     expect(byId.get('spell/heal').rolls.d0).toMatchObject({ healing: true })
   })
 
@@ -51,7 +70,9 @@ describe('runImport on real Foundry files', () => {
       valued: true,
       modifiers: [{ type: 'status', selector: 'all', value: '-value' }],
     })
-    expect(byId.get('condition/blinded').body).toContain('[Dazzled](rules:condition/dazzled)')
+    expect(byId.get('condition/blinded').body).toContain(
+      '[Dazzled](rules:condition/dazzled)',
+    )
   })
 
   it('maps a creature’s stat block, strikes, abilities and spells', () => {
@@ -68,15 +89,25 @@ describe('runImport on real Foundry files', () => {
     expect(bow).toMatchObject({ range: 'ranged', bonus: 7 })
     expect(bow.traits).toContain('range-increment-60')
     const scamp = byId.get('creature/air-scamp')
-    expect(scamp.spellcasting[0]).toMatchObject({ type: 'innate', dc: 17, attack: 9 })
-    const breath = scamp.abilities.find((ability) => ability.name === 'Sirocco Breath')
+    expect(scamp.spellcasting[0]).toMatchObject({
+      type: 'innate',
+      dc: 17,
+      attack: 9,
+    })
+    const breath = scamp.abilities.find(
+      (ability) => ability.name === 'Sirocco Breath',
+    )
     expect(breath.body).toContain('[DC 17 basic Reflex](roll:c0) save')
   })
 
   it('imports the GM Screen pages with a header row on their tables', () => {
     const page = byId.get('rule/gm-screen/conditions')
     expect(page.group).toBe('GM Screen')
-    expect(page.body.startsWith('| | |\n| --- | --- |\n| [Blinded](rules:condition/blinded) |')).toBe(true)
+    expect(
+      page.body.startsWith(
+        '| | |\n| --- | --- |\n| [Blinded](rules:condition/blinded) |',
+      ),
+    ).toBe(true)
   })
 
   it('turns trait descriptions into entries', () => {
@@ -118,21 +149,36 @@ describe('enrichers', () => {
   })
 
   it('converts Foundry formula variables', () => {
-    expect(convertFormula('(floor(@item.rank/2))d8', ctx())).toBe('(floor(rank/2))d8')
+    expect(convertFormula('(floor(@item.rank/2))d8', ctx())).toBe(
+      '(floor(rank/2))d8',
+    )
     expect(convertFormula('@item.level', ctx({ kind: 'action' }))).toBe('level')
   })
 
   it('turns @Damage and @Check into roll links', () => {
     const c = ctx()
-    const text = enrich('takes @Damage[2d6[fire]] damage (@Check[reflex|dc:20|basic] save)', c)
-    expect(text).toBe('takes [2d6 fire](roll:d0) damage ([DC 20 basic Reflex](roll:c0) save)')
-    expect(c.rolls.c0).toMatchObject({ type: 'check', stat: 'reflex', dc: 20, basic: true })
+    const text = enrich(
+      'takes @Damage[2d6[fire]] damage (@Check[reflex|dc:20|basic] save)',
+      c,
+    )
+    expect(text).toBe(
+      'takes [2d6 fire](roll:d0) damage ([DC 20 basic Reflex](roll:c0) save)',
+    )
+    expect(c.rolls.c0).toMatchObject({
+      type: 'check',
+      stat: 'reflex',
+      dc: 20,
+      basic: true,
+    })
   })
 
   it('keeps a link label as text when the target is outside the library', () => {
-    expect(enrich('a @UUID[Compendium.pf2e.equipment-srd.Item.abc]{Longsword}', ctx())).toBe(
-      'a Longsword',
-    )
+    expect(
+      enrich(
+        'a @UUID[Compendium.pf2e.equipment-srd.Item.abc]{Longsword}',
+        ctx(),
+      ),
+    ).toBe('a Longsword')
   })
 })
 

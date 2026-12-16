@@ -52,7 +52,9 @@ function documentFiles(dir) {
 export function createFoundryIndex(root) {
   const systemFile = path.join(root, 'system.pf2e.json')
   if (!fs.existsSync(systemFile)) {
-    throw new Error(`No Foundry pf2e checkout at ${root} (system.pf2e.json is missing)`)
+    throw new Error(
+      `No Foundry pf2e checkout at ${root} (system.pf2e.json is missing)`,
+    )
   }
   const system = readJson(systemFile)
   /** pack name → absolute folder */
@@ -122,7 +124,9 @@ export function createFoundryIndex(root) {
    * @returns {{ pack: string, type: string, doc: object, page?: object }|null}
    */
   function resolveUuid(uuid) {
-    const plain = String(uuid ?? '').split('#')[0].trim()
+    const plain = String(uuid ?? '')
+      .split('#')[0]
+      .trim()
     const match = plain.match(
       /^Compendium\.pf2e\.([^.]+)\.(Item|Actor|JournalEntry|RollTable|Macro)\.(.+)$/,
     )
@@ -133,9 +137,7 @@ export function createFoundryIndex(root) {
       const pageMatch = rest.match(/^([^.]+)\.JournalEntryPage\.(.+)$/)
       if (pageMatch) {
         const page = docs.byId.get(`${pageMatch[1]}.${pageMatch[2]}`)
-        return page
-          ? { pack: packName, type, doc: page.journal, page }
-          : null
+        return page ? { pack: packName, type, doc: page.journal, page } : null
       }
     }
     const doc = docs.byId.get(rest) ?? docs.byName.get(rest)
