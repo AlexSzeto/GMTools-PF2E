@@ -2,6 +2,7 @@
  * Campaign routes: campaign info, the document list, document text and media.
  */
 import express from 'express'
+import { newDocumentProblems } from './sanitizer.mjs'
 import { CampaignPathError, DocumentConflictError } from './service.mjs'
 
 /**
@@ -135,6 +136,8 @@ export function createCampaignRouter({ service }) {
   )
 
   router.post('/api/campaign/documents', (req, res) => {
+    const problems = newDocumentProblems(req.body)
+    if (problems) return res.status(400).json(problems)
     withPathErrors(res, () => {
       res.status(201).json(service.createDocument(req.body ?? {}))
     })

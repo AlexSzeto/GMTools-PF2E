@@ -57,10 +57,10 @@ beforeEach(() => {
         return new Response(files[path], { status: 200 })
       }
       if (u.pathname === '/api/campaign/documents' && init.method === 'POST') {
-        const { title, folder } = JSON.parse(init.body)
+        const { title } = JSON.parse(init.body)
         const slug = title.toLowerCase().replace(/\s+/g, '-')
         const doc = {
-          path: folder ? `${folder}/${slug}.md` : `${slug}.md`,
+          path: `${slug}.md`,
           label: title,
         }
         if (doc.path in files)
@@ -443,13 +443,11 @@ describe('new document', () => {
     fireEvent.input(await view.findByLabelText('Title'), {
       target: { value: 'Old Ruk' },
     })
-    fireEvent.input(view.getByLabelText('Folder (optional)'), {
-      target: { value: 'npcs' },
-    })
+    expect(view.queryByLabelText('Folder (optional)')).toBe(null)
     fireEvent.click(view.getByText('Create').closest('button'))
     await waitFor(() =>
       expect(app.state.columns.value.map((c) => c.target.path)).toEqual([
-        'npcs/old-ruk.md',
+        'old-ruk.md',
       ]),
     )
     expect(app.state.documents.value.map((d) => d.label)).toEqual([

@@ -26,7 +26,7 @@ Documents are organised by session favorites and type, not folders: New document
 
 ### Phase 1 — Types and folders
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/documents/new-document-panel.mjs`: remove the Folder input and the `folder` argument of `createCampaignDocument`; the Type field becomes custom-ui `AutocompleteInput` (single string) whose suggestions are `knownTypes(state.documents.value)`.
   - `server/features/campaign/service.mjs` `createDocument` and `router.mjs`: drop `folder`; a new document is always `docs/<slug>.md`. Tests in `service.test.mjs` / `router.test.mjs` updated.
   - `public/js/app-ui/workspace/document-types.mjs`: new `knownTypes(documents)` returns the suggested types then every other type in use, lower-case, unique. Test.

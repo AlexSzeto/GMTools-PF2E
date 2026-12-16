@@ -139,7 +139,7 @@ Favorites belong to a campaign session, kept in the campaign's `data.json` under
 
 | Name                                     | Kind              | What it does                                                                                                                      |
 | ---------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Open beside                              | document action   | Opens the document in a new resource column                                                                                       |
+| Open                                     | document action   | Opens the document in a new resource column                                                                                       |
 | Edit details                             | document action   | Modal (`documents/document-details.mjs`): **Name** renames the document, **Delete** removes it (see [documents.md](documents.md)) |
 | Add to favorites / Remove from favorites | document action   | Toggles the document in Favorites                                                                                                 |
 | Shortcuts                                | floating, in menu | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`)                                                          |

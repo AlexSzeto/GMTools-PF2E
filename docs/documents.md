@@ -30,7 +30,7 @@ The document's action buttons sit at the top right of its column (`PanelActions`
 
 New document actions go in this menu, not in the button row, so the row stays two buttons wide. Right-clicking the column's open area shows only **Close panel**.
 
-While the whole-document editor is open, a row between the action buttons and the editor holds the **Document type** dropdown: No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document. Outside the editor the type is not shown.
+While the whole-document editor is open, a row between the action buttons and the editor holds the **Document type** field: free text (custom-ui `AutocompleteInput`) suggesting the known types, which are the suggested types and then every other type the campaign's documents use (`knownTypes` in `workspace/document-types.mjs`). On Enter or when the field loses focus, the type, lower-cased, is written to `type:` (an empty field removes it, and an emptied block is removed) and saved at once, so the file browser regroups the document. Outside the editor the type is not shown.
 
 Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
 
@@ -111,4 +111,4 @@ The document view has two ways to edit:
 
 ## New documents
 
-The **New document** menu panel (`new-document-panel.mjs`) takes a title, an optional folder under `docs/` and an optional type. It calls `POST /api/campaign/documents`, adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label, in its type's group) and opens it in the document column. A name that already exists shows the server's error in the panel.
+The **New document** menu panel (`new-document-panel.mjs`) takes a title and an optional type (free text suggesting the known types, like the edit-mode Document type). Documents have no folder: session favorites and types organise them, so a new document is always `docs/<slug>.md`. It calls `POST /api/campaign/documents` (`{ title, type? }`; any other field, such as `folder`, is refused with 400), adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label, in its type's group) and opens it in the document column. A name that already exists shows the server's error in the panel.

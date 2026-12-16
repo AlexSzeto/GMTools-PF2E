@@ -492,20 +492,17 @@ export function createCampaignService({
   }
 
   /**
-   * Create `docs/<folder>/<slug>.md` holding `# <title>`.
+   * Create `docs/<slug>.md` holding `# <title>`. Documents are organised by
+   * session favorites and type, not folders, so a new one has no folder.
    *
-   * @param {{ title: string, folder?: string }} options
+   * @param {{ title: string, type?: string }} options
    * @returns {{ path: string, label: string }}
    */
-  function createDocument({ title, folder = '', type = '' } = {}) {
+  function createDocument({ title, type = '' } = {}) {
     const cleanTitle = String(title ?? '').trim()
     const slug = slugify(cleanTitle)
     if (!slug) throw new CampaignPathError('A new document needs a title')
-    const cleanFolder = String(folder ?? '')
-      .trim()
-      .replace(/\\/g, '/')
-      .replace(/^\/+|\/+$/g, '')
-    const docPath = cleanFolder ? `${cleanFolder}/${slug}.md` : `${slug}.md`
+    const docPath = `${slug}.md`
     const file = resolveInside(folderFor('docs'), docPath)
     if (fs.existsSync(file)) {
       throw new CampaignPathError(`${docPath} already exists`, 409)

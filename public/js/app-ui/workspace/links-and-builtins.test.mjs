@@ -175,12 +175,12 @@ describe('workspace links and built-in panels', () => {
     return { ...app, view }
   }
 
-  test('right-clicking a file lists its actions; Open beside adds a resource column', async () => {
+  test('right-clicking a file lists its actions; Open adds a resource column', async () => {
     const { state, view } = await shell()
     fireEvent.click(view.getByText('The World'))
     fireEvent.contextMenu(view.getByText('Iga'), { clientX: 30, clientY: 40 })
     const menu = await view.findByRole('menu')
-    fireEvent.click(within(menu).getByText('Open beside'))
+    fireEvent.click(within(menu).getByText('Open'))
     expect(view.queryByRole('menu')).toBe(null)
     expect(state.columns.value.map((c) => [c.title, c.role])).toEqual([
       ['The World', 'document'],

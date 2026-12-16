@@ -77,6 +77,25 @@ export function typeOptions(current) {
 }
 
 /**
+ * The types to suggest in a type field: the suggested types, then every
+ * other type the campaign's documents use, alphabetically; lower-case and
+ * each once.
+ *
+ * @param {{ type?: string|null }[]} [documents]
+ * @returns {string[]}
+ */
+export function knownTypes(documents = []) {
+  const suggested = DOCUMENT_TYPES.map((t) => t.value)
+  const used = new Set()
+  for (const doc of documents) {
+    const type =
+      typeof doc?.type === 'string' ? doc.type.trim().toLowerCase() : ''
+    if (type && !suggested.includes(type)) used.add(type)
+  }
+  return [...suggested, ...[...used].sort()]
+}
+
+/**
  * @typedef {object} DocumentGroup
  * @property {string} id
  * @property {string} label

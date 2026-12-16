@@ -1,5 +1,5 @@
 // Built-in panels and link actions: Shortcuts, Settings, document Edit details,
-// Open beside and the favorite toggle.
+// Open and the favorite toggle.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
@@ -157,7 +157,7 @@ export function builtinsFor({
 
   links.registerLinkAction('document', {
     id: 'open-beside',
-    label: 'Open beside',
+    label: 'Open',
     icon: 'link',
     run: (target) =>
       state.openColumn(target, {

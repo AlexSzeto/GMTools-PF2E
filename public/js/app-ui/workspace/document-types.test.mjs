@@ -8,7 +8,12 @@ import {
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { hideContextMenu } from './context-menu.mjs'
-import { groupDocuments, typeInfo, typeOptions } from './document-types.mjs'
+import {
+  groupDocuments,
+  knownTypes,
+  typeInfo,
+  typeOptions,
+} from './document-types.mjs'
 import { toggleFavorite } from './favorites.mjs'
 import { FileBrowser } from './file-browser.mjs'
 import { createLinkActions } from './link-actions.mjs'
@@ -251,5 +256,28 @@ describe('favorites', () => {
     expect(state.latestNotification()?.message).toMatch(
       /Could not add Keep to favorites: disk full/,
     )
+  })
+})
+
+describe('knownTypes', () => {
+  test('the suggested types, then other types in use, each once', () => {
+    expect(
+      knownTypes([
+        { type: 'Deity' },
+        { type: 'character' },
+        { type: 'deity' },
+        { type: 'Ancestry' },
+        { type: null },
+      ]),
+    ).toEqual([
+      'character',
+      'location',
+      'faction',
+      'session',
+      'world',
+      'item',
+      'ancestry',
+      'deity',
+    ])
   })
 })

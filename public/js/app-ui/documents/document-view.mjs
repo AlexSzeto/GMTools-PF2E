@@ -1,10 +1,10 @@
 // The formatted document view: snippets rendered as markdown, each editable
 // on double-click, and a whole-document editor.
 import { html } from 'htm/preact'
-import { useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Select } from '../../custom-ui/io/select.mjs'
+import { AutocompleteInput } from '../../custom-ui/io/autocomplete-input.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
@@ -13,7 +13,7 @@ import {
   setFrontMatterField,
 } from '../../shared/front-matter.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
-import { typeOptions } from '../workspace/document-types.mjs'
+import { knownTypes } from '../workspace/document-types.mjs'
 import { toggleFavorite } from '../workspace/favorites.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
@@ -384,11 +384,53 @@ export function documentMenuItems({ editing, toggleEdit, linkNames, history }) {
   ]
 }
 
+/**
+ * The edit-mode Document type: a free-text field suggesting the known types.
+ * The type is written on Enter, or when the field loses focus.
+ *
+ * @param {{ id: string, current: string, documents: object[],
+ *   onCommit: (type: string) => void }} props
+ */
+function DocumentTypeField({ id, current, documents, onCommit }) {
+  const [value, setValueState] = useState(current)
+  const latest = useRef(current)
+  const setValue = (next) => {
+    latest.current = next
+    setValueState(next)
+  }
+  useEffect(() => setValue(current), [current])
+  const commit = () => {
+    const next = latest.current.trim().toLowerCase()
+    if (next !== current) onCommit(next)
+  }
+  return html`<div
+    onKeyDown=${(event) => {
+      if (event.key === 'Enter') commit()
+    }}
+    onFocusOut=${(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) commit()
+    }}
+  >
+    <${AutocompleteInput}
+      id=${id}
+      label="Document type"
+      size="small"
+      widthScale="normal"
+      placeholder="No type"
+      suggestions=${knownTypes(documents)}
+      showSearch=${false}
+      value=${value}
+      onValueChange=${setValue}
+    />
+  </div>`
+}
+
 /** Column view for `document` targets. */
 export function DocumentView({ column, state, registry, links }) {
   const { text, error, update } = useDocument(column, state)
   const [whole, setWhole] = useState(false)
   const favorites = useStore(state.favorites)
+  const documents = useStore(state.documents)
   const path = column.target.path
   if (error) return html`<${ErrorPanel} error=${error} />`
   if (text === null) return html`<${Caption}>Loading…<//>`
@@ -452,16 +494,11 @@ export function DocumentView({ column, state, registry, links }) {
       ${
         whole &&
         html`<div class=${typeRowClass(currentTheme.value)} data-document-type>
-          <${Select}
+          <${DocumentTypeField}
             id=${`document-type-${path}`}
-            label="Document type"
-            size="small"
-            widthScale="normal"
-            options=${typeOptions(current || null).map((o) =>
-              o.value ? o : { ...o, label: 'No type' },
-            )}
-            value=${current}
-            onChange=${(e) => changeType(e.target.value)}
+            current=${current}
+            documents=${documents}
+            onCommit=${changeType}
           />
         </div>`
       }

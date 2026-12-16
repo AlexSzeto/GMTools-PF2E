@@ -95,10 +95,11 @@ async function open(path, title) {
   return { ...app, view }
 }
 
-function pickType(view, label) {
-  fireEvent.click(view.getByLabelText('Document type'))
-  const popover = document.querySelector('[data-select-popover]')
-  fireEvent.click(within(popover).getByRole('option', { name: label }))
+/** Types a type into the edit-mode field, then leaves it. */
+function typeType(view, value) {
+  const field = view.getByLabelText('Document type')
+  fireEvent.input(field, { target: { value } })
+  fireEvent.focusOut(field)
 }
 
 describe('document type picker', () => {
@@ -129,13 +130,13 @@ describe('document type picker', () => {
 
   test('shows the type from the front matter', async () => {
     const { view } = await open('keep.md', 'Keep')
-    expect(view.getByLabelText('Document type').textContent).toMatch(/Location/)
+    expect(view.getByLabelText('Document type').value).toBe('location')
   })
 
-  test('picking a type writes front matter, saves at once and regroups the document', async () => {
+  test('typing a type writes front matter on leaving the field, saves at once and regroups the document', async () => {
     const { state, view } = await open('iga.md', 'Iga')
-    expect(view.getByLabelText('Document type').textContent).toMatch(/No type/)
-    pickType(view, 'Character')
+    expect(view.getByLabelText('Document type').value).toBe('')
+    typeType(view, 'Character')
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].text).toBe(
       '---\ntype: character\n---\n# Iga\n\nA dwarf priest.\n',
@@ -148,9 +149,9 @@ describe('document type picker', () => {
     )
   })
 
-  test('picking No type removes the front matter', async () => {
+  test('emptying the type removes the front matter', async () => {
     const { view } = await open('keep.md', 'Keep')
-    pickType(view, 'No type')
+    typeType(view, '')
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].text).toBe('# Keep\n\nA ruin.\n')
   })
@@ -181,12 +182,12 @@ describe('new document type', () => {
     fireEvent.input(await screen.findByLabelText('Title'), {
       target: { value: 'Odra' },
     })
-    fireEvent.click(screen.getByLabelText('Type (optional)'))
-    const popover = document.querySelector('[data-select-popover]')
-    fireEvent.click(within(popover).getByRole('option', { name: 'Character' }))
+    fireEvent.input(screen.getByLabelText('Type (optional)'), {
+      target: { value: 'Character' },
+    })
     fireEvent.click(screen.getByText('Create').closest('button'))
     await waitFor(() => expect(posts).toHaveLength(1))
-    expect(posts[0]).toEqual({ title: 'Odra', folder: '', type: 'character' })
+    expect(posts[0]).toEqual({ title: 'Odra', type: 'character' })
     await waitFor(() =>
       within(view.getByRole('list', { name: 'Characters' })).getByText('Odra'),
     )
