@@ -26,7 +26,7 @@ Any other ad-hoc UI adjustment that is not about the Sound panel or the Player d
 
 ### Phase 1 — Documents and names
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/document-types.mjs` `groupDocuments`: within each group, favorites come before other documents.
   - `public/js/app-ui/documents/document-view.mjs`: the Favorite button is an icon button with no label.
   - Every input label or placeholder that says "Label" for a data label says "Name" (data keys stay `label`).
