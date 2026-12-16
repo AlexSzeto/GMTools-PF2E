@@ -83,7 +83,9 @@ export async function afterKeep(state, { image, context }) {
 }
 
 /**
- * Registers the Image Generation column and its menu entry for a workspace.
+ * Registers the Generate Media column for a workspace. It opens from the
+ * Images and Sound panels' menus and the Generate image helper, not the top
+ * menu.
  *
  * @param {{ state?: object }} [deps]
  */
@@ -98,12 +100,6 @@ export function imageGenerationFor({ state = workspace } = {}) {
 
   registerColumnView('image-generation', GenerationColumn, {
     title: 'Image Generation',
-  })
-  state.registerMenuEntry({
-    id: 'image-generation',
-    label: 'Generate image',
-    icon: 'sparkles',
-    onClick: () => openGenerationColumn(state),
   })
   return { state }
 }

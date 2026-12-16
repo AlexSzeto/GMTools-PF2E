@@ -1,12 +1,15 @@
-// The Images column: the whole campaign image library with a filter and a
-// subtype dropdown, an Upload button, and a details modal for the chosen image
-// that saves each change as it is made.
+// The Images column: the whole campaign image library with one filter line,
+// Upload and Generate in the panel menu, a favorite heart on each image
+// (favorites first), and a properties modal for the chosen image that saves
+// each change as it is made. It is also the template for picking a resource:
+// with `onPick`, clicking an image chooses it instead.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
+import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
@@ -15,15 +18,19 @@ import {
   inferImageSubtype,
 } from '../../shared/image-subtypes.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
-import { PanelActions } from '../workspace/panel-actions.mjs'
+import { FavoriteButton } from '../workspace/favorite-button.mjs'
+import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { workspace } from '../workspace/workspace-state.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import {
   IMAGE_SUBTYPES,
   SUBTYPE_LABELS,
   announceLibraryChange,
+  deleteImageDetails,
   fetchImageLibrary,
   filterLibrary,
+  imageFavoriteKey,
   imageSrc,
   imageTarget,
   libraryChanges,
@@ -93,7 +100,15 @@ function panelClass(theme) {
       );
       gap: ${theme.spacing.small.gap};
     }
-    & .grid button {
+    & .grid li {
+      position: relative;
+    }
+    & .grid .favorite {
+      position: absolute;
+      top: ${theme.spacing.small.padding};
+      right: ${theme.spacing.small.padding};
+    }
+    & .grid .pick {
       display: flex;
       flex-direction: column;
       gap: ${theme.spacing.tiny.gap};
@@ -109,12 +124,12 @@ function panelClass(theme) {
       text-align: center;
       overflow-wrap: anywhere;
     }
-    & .grid button:hover,
-    & .grid button:focus {
+    & .grid .pick:hover,
+    & .grid .pick:focus {
       border-color: ${theme.colors.border.focus};
       outline: none;
     }
-    & .grid button[aria-pressed='true'] {
+    & .grid .pick[aria-pressed='true'] {
       border-color: ${theme.colors.primary.background};
     }
     & .grid img {
@@ -157,14 +172,14 @@ export function SubtypeSelect({
 }
 
 /**
- * Label, subtype and tags fields shared by the details modal and the upload
- * form. `onCommit(next)`, when given, hears each finished change: a text
- * field losing focus, or a subtype being picked.
+ * The Name, Category and Tags fields of the properties modal. `onCommit(next)`,
+ * when given, hears each finished change: a text field losing focus, or a
+ * category being picked.
  */
 function DetailFields({ idPrefix, draft, setDraft, onCommit }) {
   return html`
     <${Input}
-      label="Label"
+      label="Name"
       id=${`${idPrefix}-label`}
       widthScale="full"
       size="small"
@@ -174,7 +189,7 @@ function DetailFields({ idPrefix, draft, setDraft, onCommit }) {
     />
     <${SubtypeSelect}
       id=${`${idPrefix}-subtype`}
-      label="Subtype"
+      label="Category"
       emptyLabel="None"
       widthScale="full"
       value=${draft.subtype}
@@ -223,21 +238,24 @@ function sameDetails(a, b) {
 }
 
 /**
- * An image's details, in a modal: the Images column's editor, and the step
- * after Keep in the Image Generation column. There is no Save button: a text
- * field saves when it loses focus, the subtype when one is picked, and any
- * unsaved change when the modal closes. Right-clicking the image lists its
- * actions. Key it by path so each image starts fresh.
+ * An image's properties, in a modal: the Images column's editor, and the
+ * step after Keep in Generate Media. There is no Save button: a text field
+ * saves when it loses focus, the category when one is picked, and any
+ * unsaved change when the modal closes. Delete removes the image's details
+ * from the library after a confirmation, and leaves the file. Right-clicking
+ * the image lists its actions. Key it by path so each image starts fresh.
  *
  * @param {{ image: object, actions?: object[], onSaved?: (entry: object) => void,
- *   onClose: (entry: object) => void }} props
+ *   onDeleted?: (entry: object) => void, onClose: (entry: object) => void }} props
  *   `onClose` hears the image with the details as they stand at closing,
- *   which may still be saving.
+ *   which may still be saving. `onDeleted` hears the image as it is after a
+ *   delete; the modal closes without calling `onClose`.
  */
 export function ImageDetailsModal({
   image,
   actions = [],
   onSaved = () => {},
+  onDeleted = () => {},
   onClose,
 }) {
   const [draft, setDraftState] = useState(() => draftOf(image))
@@ -253,7 +271,7 @@ export function ImageDetailsModal({
 
   const commit = async (next = latest.current) => {
     const details = detailsOf(next)
-    if (!details.label) return setStatus({ error: 'A label is needed.' })
+    if (!details.label) return setStatus({ error: 'A name is needed.' })
     if (sameDetails(details, saved.current)) return
     saved.current = details
     setStatus({ text: 'Saving…' })
@@ -270,6 +288,23 @@ export function ImageDetailsModal({
     commit()
     const details = detailsOf(latest.current)
     onClose(details.label ? { ...image, ...details } : image)
+  }
+
+  const [deleting, setDeleting] = useState(false)
+  const remove = async () => {
+    const choice = await showDialog(
+      `Delete the details of ${image.label || image.path}? The image file stays in the campaign folder.`,
+      'Delete image details',
+      ['Delete', 'Cancel'],
+    )
+    if (choice !== 'Delete') return
+    setDeleting(true)
+    try {
+      onDeleted(await deleteImageDetails(image.path))
+    } catch (err) {
+      setStatus({ error: err.message })
+      setDeleting(false)
+    }
   }
 
   return html`<${Modal}
@@ -300,24 +335,48 @@ export function ImageDetailsModal({
         <${ErrorPanel} error=${status?.error} />
       </div>
     </section>
+    <${HorizontalLayout}
+      gap="small"
+      justifyContent="flex-end"
+      style=${{ marginTop: currentTheme.value.spacing.medium.gap }}
+    >
+      <${Button}
+        type="button"
+        size="small"
+        icon="trash"
+        color="danger"
+        loading=${deleting}
+        onClick=${remove}
+        >Delete<//
+      >
+    <//>
   <//>`
 }
 
 /**
- * @param {{ path?: string, onSelect?: (path: string) => void, links?: object }} props
- *   `path` is the image to show first; `onSelect` hears each image chosen
+ * @param {{ path?: string, onSelect?: (path: string|null) => void,
+ *   onPick?: (image: object) => void, onGenerate?: () => void,
+ *   links?: object, state?: object, autoFocus?: boolean }} props
+ *   `path` is the image whose properties show first; `onSelect` hears each
+ *   change of it. With `onPick` the panel picks a resource: clicking an image
+ *   hands it to `onPick` instead of opening its properties. `onGenerate` is
+ *   the menu's Generate.
  */
 export function ImagesPanel({
   path,
   onSelect = () => {},
+  onPick = null,
+  onGenerate = () => {},
   links = linkActions,
+  state = workspace,
+  autoFocus = false,
 }) {
   const theme = currentTheme.value
   const [images, setImages] = useState(null)
   const [error, setError] = useState(null)
   const [text, setText] = useState('')
-  const [subtype, setSubtype] = useState('')
   const [selected, setSelectedState] = useState(path ?? null)
+  const favorites = useStore(state.favorites)
   const setSelected = (next) => {
     setSelectedState(next)
     onSelect(next)
@@ -348,8 +407,8 @@ export function ImagesPanel({
   const current = images?.find((image) => image.path === selected) ?? null
 
   const shown = useMemo(
-    () => filterLibrary(images ?? [], { text, subtype }),
-    [images, text, subtype],
+    () => filterLibrary(images ?? [], { text, favorites }),
+    [images, text, favorites],
   )
 
   const saved = (entry) =>
@@ -358,8 +417,8 @@ export function ImagesPanel({
     )
 
   // Upload opens the file browser at once. The chosen file is uploaded
-  // straight away with a label and subtype guessed from its name, then its
-  // details modal opens, as after keeping a generated image.
+  // straight away with a name and category guessed from its file name, then
+  // its properties open, as after keeping a generated image.
   const fileInput = useRef(null)
   const [uploading, setUploading] = useState(false)
 
@@ -373,7 +432,6 @@ export function ImagesPanel({
         subtype: inferImageSubtype(file.name),
       })
       setText('')
-      setSubtype('')
       await reload()
       setSelected(entry.path)
       announceLibraryChange()
@@ -385,50 +443,57 @@ export function ImagesPanel({
     }
   }
 
+  const deleted = (entry) => {
+    setSelected(null)
+    if (entry) saved(entry)
+    announceLibraryChange()
+  }
+
   const actions = current
     ? links
         .getLinkActions(imageTarget(current.path))
         .filter((action) => !HIDDEN_ACTIONS.has(action.id))
     : []
 
+  const menuItems = [
+    {
+      id: 'upload',
+      label: 'Upload',
+      icon: 'image-add',
+      run: () => fileInput.current?.click(),
+    },
+    { id: 'generate', label: 'Generate', icon: 'sparkles', run: onGenerate },
+  ]
+
   return html`
     <div class=${panelClass(theme)} data-images-panel>
-      <${PanelActions} label="Image library actions">
-        <input
-          ref=${fileInput}
-          type="file"
-          accept="image/*"
-          hidden
-          data-upload-file
-          onChange=${(e) => upload(e.target.files?.[0])}
-        />
-        <${Button}
-          type="button"
-          size="small"
-          icon="image-add"
-          color="secondary"
-          loading=${uploading}
-          onClick=${() => fileInput.current?.click()}
-          >Upload<//
-        >
-      <//>
+      <input
+        ref=${fileInput}
+        type="file"
+        accept="image/*"
+        hidden
+        data-upload-file
+        onChange=${(e) => upload(e.target.files?.[0])}
+      />
       <${HorizontalLayout} gap="small" alignItems="end">
         <${Input}
-          label="Filter images"
-          id="images-panel-filter"
+          label="Filter"
+          id=${onPick ? 'images-pick-filter' : 'images-panel-filter'}
           widthScale="full"
           size="small"
-          placeholder="label, path or tag"
+          placeholder="name, category, path or tag"
           value=${text}
+          autoFocus=${autoFocus}
           onInput=${(e) => setText(e.target.value)}
         />
-        <${SubtypeSelect}
-          id="images-panel-subtype"
-          label="Subtype"
-          emptyLabel="All"
-          value=${subtype}
-          onChange=${setSubtype}
-        />
+        <${PanelActions} label="Image library actions">
+          <${PanelMenuButton}
+            label="Image library actions"
+            items=${menuItems}
+            loading=${uploading}
+            data-images-menu
+          />
+        <//>
       <//>
       <${ErrorPanel} error=${error} />
       ${images === null && !error && html`<${Caption}>Loading images…<//>`}
@@ -449,12 +514,19 @@ export function ImagesPanel({
               html`<li key=${image.path}>
                 <button
                   type="button"
-                  title=${`${image.path}\nDrag into a document to add it there`}
-                  aria-pressed=${image.path === selected}
-                  draggable="true"
-                  onDragStart=${(event) => startImageDrag(event, image)}
-                  onDragEnd=${endImageDrag}
-                  onClick=${() => setSelected(image.path)}
+                  class="pick"
+                  title=${
+                    onPick
+                      ? image.path
+                      : `${image.path}\nDrag into a document to add it there`
+                  }
+                  aria-pressed=${onPick ? undefined : image.path === selected}
+                  draggable=${onPick ? 'false' : 'true'}
+                  onDragStart=${(event) =>
+                    onPick ? undefined : startImageDrag(event, image)}
+                  onDragEnd=${onPick ? undefined : endImageDrag}
+                  onClick=${() =>
+                    onPick ? onPick(image) : setSelected(image.path)}
                   onContextMenu=${(event) =>
                     imageMenu(
                       event,
@@ -469,6 +541,13 @@ export function ImagesPanel({
                   />
                   ${image.label}
                 </button>
+                <div class="favorite">
+                  <${FavoriteButton}
+                    state=${state}
+                    path=${imageFavoriteKey(image.path)}
+                    name=${image.label}
+                  />
+                </div>
               </li>`,
           )}
         </ul>`
@@ -480,6 +559,7 @@ export function ImagesPanel({
           image=${current}
           actions=${actions}
           onSaved=${saved}
+          onDeleted=${deleted}
           onClose=${() => setSelected(null)}
         />`
       }

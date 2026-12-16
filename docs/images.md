@@ -38,19 +38,23 @@ External images and links to other hosts stay plain links.
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `image-library.mjs`       | Fetch, save and upload calls, `filterLibrary`, `imageSrc`, subtype labels                                            |
 | `image-preview-panel.mjs` | The image preview modal, for library images and generated ones                                                       |
-| `images-panel.mjs`        | The Images column body, `ImageDetailsModal` (shared with Keep) and `SubtypeSelect` (shared with Insert image)        |
+| `images-panel.mjs`        | The Images column body (also Insert image's picker), `ImageDetailsModal` (shared with Keep) and `SubtypeSelect`      |
 | `index.mjs`               | `imagesFor`: registers the Images column and menu entry, the preview panel, the `image` viewer and the image actions |
 
 ## Images column
 
 **Images** in the top menu opens the library as a floating panel over the columns (target `{ kind: 'images', path: 'images' }`, column view `images`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout:
 
-- **Filter:** a text box that matches every word in labels, paths and tags, and a subtype dropdown (All, Location, Portrait, Item, Map).
-- **Details:** choosing a thumbnail opens `ImageDetailsModal` (custom-ui `Modal`) with the image, cropped to a square like the grid, and its label, subtype (a dropdown, with None) and tags (typed comma-separated), all three fields the same width. There is no Save button: a text field saves when it loses focus, a subtype saves as soon as it is picked, and closing the modal (Escape, the close button or a click outside) saves whatever was still being typed. Nothing is sent when the details have not changed. A caption shows Saving… then Saved., or the error. A label is required. The **Edit details** image action opens the column with the modal on that image (the `imageSelection` store in `index.mjs` holds the chosen path) and closes the image preview if it is open.
+The Images panel is the template for panels that list one kind of resource: one filter line, the results under it, and Upload and Generate in the panel menu. It doubles as the picker for that resource (`onPick`), as in Insert image.
+
+- **Filter:** one text box. A word that names a category (location, portrait, item, map) keeps images of that category; every other word must appear in the name, path or tags. "item health potion" finds an item named Health Potion.
+- **Menu:** the menu button at the top right (as on documents) holds **Upload** and **Generate**, which opens Generate Media set to images. Generate is not in the top menu.
+- **Favorites:** a heart button over each thumbnail's top right adds the image to the current session's favorites (`images/<path>`; primary background while on). Favorites come first in the grid, so favoriting moves an image at once.
+- **Properties:** choosing a thumbnail opens `ImageDetailsModal` (custom-ui `Modal`) with the image, cropped to a square like the grid, and its Name, Category (a dropdown, with None) and Tags (typed comma-separated), all three fields the same width. **Delete** at the bottom right asks to confirm, then removes the image's entry from `data.json` and leaves the file, so the image stays in the grid under a name made from its file name. There is no Save button: a text field saves when it loses focus, a subtype saves as soon as it is picked, and closing the modal (Escape, the close button or a click outside) saves whatever was still being typed. Nothing is sent when the details have not changed. A caption shows Saving… then Saved., or the error. A name is required. The **Edit details** image action opens the column with the modal on that image (the `imageSelection` store in `index.mjs` holds the chosen path) and closes the image preview if it is open.
 - **Changes from elsewhere:** `announceLibraryChange()` (`image-library.mjs`) bumps the `libraryChanges` store, and the column loads the library again, so a kept generation shows up if the filter lets it.
 - **Drag into a document:** a thumbnail can be dragged onto a document column, which adds the image above the paragraph it is dropped on, or at the end when it is dropped under the last paragraph (see [documents.md](documents.md)).
 - **Right-click:** a thumbnail in the gallery and the image in the details modal both open the context menu with the image actions (the modal leaves out Edit details). The context menu sits above modals (z-index 15000) and below select popovers.
-- **Upload:** the Upload button, in the column's action row at the top right, opens the browser's file picker at once. Choosing a file uploads it straight away, with the label taken from the file name and the subtype guessed from it, and opens the new image's details modal, as Keep does for a generated image. A file whose name is taken gets a `-2`, `-3`… suffix.
+- **Upload:** **Upload** in the menu opens the browser's file picker at once. Choosing a file uploads it straight away, with the label taken from the file name and the subtype guessed from it, and opens the new image's details modal, as Keep does for a generated image. A file whose name is taken gets a `-2`, `-3`… suffix.
 
 Deleting and renaming image files is not in the column yet; do that in the campaign folder.
 
@@ -60,7 +64,7 @@ Other features add image actions with `links.registerLinkAction('image', …)`; 
 
 ## Image generation
 
-**Generate image** in the top menu opens the Image Generation panel, floating over the columns (target `{ kind: 'image-generation', path: 'image-generation' }`, column view `image-generation`). The server talks to AnyTale (see [server.md](server.md#image-generation)); the browser only talks to the server. Code is in `public/js/app-ui/image-generation/`:
+**Generate** in the Images or Sound panel menu opens the Generate Media panel, floating over the columns (target `{ kind: 'image-generation', path: 'image-generation' }`, column view `image-generation`). The server talks to AnyTale (see [server.md](server.md#image-generation)); the browser only talks to the server. Code is in `public/js/app-ui/image-generation/`:
 
 | File                      | What it holds                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |

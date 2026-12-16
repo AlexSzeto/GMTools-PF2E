@@ -41,8 +41,17 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     title: 'Insert image',
     kind: 'modal',
     icon: 'image',
-    width: '560px',
-    component: ImageHelperPanel,
+    width: '640px',
+    component: (props) =>
+      html`<${ImageHelperPanel}
+        state=${state}
+        onGenerate=${(editor) =>
+          openGenerationColumn(state, {
+            subtype: '',
+            context: { editor, path: editorPath(editor) },
+          })}
+        ...${props}
+      />`,
   })
 
   registry.registerPanel({

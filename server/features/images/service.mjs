@@ -177,5 +177,29 @@ export function createImageLibraryService({ campaign }) {
     })
   }
 
-  return { list, get, setDetails, upload }
+  /**
+   * Remove an image's entry from data.json, leaving the file: the library
+   * then lists the image with details made from its file name.
+   *
+   * @param {string} imagePath - Path under images/
+   * @returns {object} The image's library entry as it is now
+   */
+  function deleteDetails(imagePath) {
+    campaign.mediaFile(imagePath)
+    const key = normalizeEntryPath(imagePath)
+    const file = readData({ forWrite: true })
+    if (Array.isArray(file.data.images)) {
+      const before = file.data.images.length
+      file.data.images = file.data.images.filter(
+        (entry) =>
+          !entry ||
+          typeof entry !== 'object' ||
+          normalizeEntryPath(entry.path) !== key,
+      )
+      if (file.data.images.length !== before) writeData(file)
+    }
+    return get(key)
+  }
+
+  return { list, get, setDetails, deleteDetails, upload }
 }

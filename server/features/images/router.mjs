@@ -53,6 +53,12 @@ export function createImagesRouter({ service }) {
     })
   })
 
+  router.delete('/api/campaign/images/details', (req, res) => {
+    withImageErrors(res, () => {
+      res.json(service.deleteDetails(req.query.path))
+    })
+  })
+
   router.post(
     '/api/campaign/images',
     express.raw({ type: 'image/*', limit: MAX_UPLOAD_BYTES }),

@@ -42,7 +42,7 @@ The generator is not in the top menu. Opened with no editor (`panels.openPanel('
 
 ## Insert image
 
-**Insert image…** opens a modal with the campaign's image library (`GET /api/campaign/images`) as thumbnails, with a filter box that matches labels, paths and tags, and a subtype dropdown (see [images.md](images.md)). Choosing one inserts `![Label](path)` at the cursor, where the label is the image's library label (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. With **Insert as a link** on, it inserts `[Label](path)` instead: an image link that opens the image full-sized.
+**Insert image…** opens a modal holding the Images panel in its picking mode (see [images.md](images.md)): the same filter line, menu and favorites. Choosing an image inserts `![Name](path)` at the cursor, where the name is the image's library name (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. **Generate** in its menu closes it and opens Generate Media for the editor, so a kept image goes in at the cursor.
 
 ## Link to document
 

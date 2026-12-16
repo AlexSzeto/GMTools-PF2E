@@ -152,6 +152,34 @@ describe('image library routes', () => {
     expect(data.images[3].label).toBe('Gone')
   })
 
+  test('deleting details removes only that entry and keeps the file', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/images/details')
+      .query({ path: 'portrait-zekie.png' })
+    expect(res.status).toBe(200)
+    // The file stays, so the image is listed with a name from its file.
+    expect(res.body).toMatchObject({
+      path: 'portrait-zekie.png',
+      label: 'Portrait Zekie',
+      tags: [],
+    })
+    const data = readData()
+    expect(data.images.map((entry) => entry.label)).toEqual([
+      'NPC merchant',
+      'Bazaar',
+      'Gone',
+    ])
+    expect(data.cards).toEqual([{ name: 'Dagon' }])
+    expect(fs.existsSync(path.join(images, 'portrait-zekie.png'))).toBe(true)
+  })
+
+  test('deleting details of a missing image is a 404', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/images/details')
+      .query({ path: 'nowhere.png' })
+    expect(res.status).toBe(404)
+  })
+
   test('saving details of an image with no entry adds one', async () => {
     const res = await request(app)
       .put('/api/campaign/images/details')
