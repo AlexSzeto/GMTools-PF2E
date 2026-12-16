@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Reference card",
+  "description": "One entry of the campaign data.json cards list, as the old DM tools wrote it: the body of PUT /api/campaign/cards. Other fields are kept as they are.",
+  "type": "object",
+  "required": ["name"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "type": {
+      "type": "string",
+      "maxLength": 200,
+      "default": ""
+    },
+    "traits": {
+      "type": "array",
+      "maxItems": 50,
+      "default": [],
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      }
+    },
+    "stats": {
+      "type": "array",
+      "maxItems": 500,
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "default": ""
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "",
+              "single",
+              "double",
+              "triple",
+              "turn",
+              "free",
+              "reaction"
+            ]
+          },
+          "newline": {
+            "type": "boolean"
+          },
+          "hr": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 50000
+    },
+    "illustration": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "fullFrameImage": {
+      "type": "string",
+      "maxLength": 500
+    }
+  }
+}

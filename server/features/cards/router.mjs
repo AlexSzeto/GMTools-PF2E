@@ -1,0 +1,60 @@
+/**
+ * Reference card routes: list the campaign's cards, read one, save one (new,
+ * changed or renamed) and delete one.
+ */
+import express from 'express'
+import { withPathErrors } from '../campaign/router.mjs'
+import { CardError } from './sanitizer.mjs'
+
+/**
+ * Answer a CardError with 400 and its details; anything else goes through
+ * the campaign path error handling.
+ */
+function withCardErrors(res, fn) {
+  return withPathErrors(res, () => {
+    try {
+      return fn()
+    } catch (error) {
+      if (error instanceof CardError) {
+        return res
+          .status(400)
+          .json({ error: error.message, details: error.details })
+      }
+      throw error
+    }
+  })
+}
+
+/**
+ * @param {{ service: ReturnType<import('./service.mjs').createCardLibraryService> }} deps
+ */
+export function createCardRouter({ service }) {
+  const router = express.Router()
+
+  router.get('/api/campaign/cards', (req, res) => {
+    withCardErrors(res, () => res.json(service.list()))
+  })
+
+  router.get('/api/campaign/cards/one', (req, res) => {
+    withCardErrors(res, () => res.json(service.get(req.query.name)))
+  })
+
+  // `name` is the card being replaced (its old name when renaming); leave it
+  // out for a new card.
+  router.put('/api/campaign/cards', (req, res) => {
+    withCardErrors(res, () => {
+      const originalName =
+        typeof req.query.name === 'string' ? req.query.name : undefined
+      res.json(service.save(req.body, { originalName }))
+    })
+  })
+
+  router.delete('/api/campaign/cards', (req, res) => {
+    withCardErrors(res, () => {
+      service.remove(req.query.name)
+      res.status(204).end()
+    })
+  })
+
+  return router
+}

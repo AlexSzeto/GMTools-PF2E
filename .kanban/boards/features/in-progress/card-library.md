@@ -26,7 +26,7 @@ The server knows the campaign's reference cards: it lists them from `data.json`,
 
 ### Phase 1 — Cards on the server
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - New `server/resource/schemas/card.schema.json`: `name` (non-empty string), `type` string, `traits` string array, `stats` array of `{ name: string, text: string, action?: one of ACTION_COSTS, newline?: boolean, hr?: boolean }`, `description`, `illustration`, `fullFrameImage` strings; extra properties allowed (kept).
   - New `public/js/shared/card-format.mjs` (runs on both sides): `ACTION_COSTS` (`single`, `double`, `triple`, `free`, `reaction`, and the old `turn` read as `triple`), `cardHp(card)`, `cardStat(card, name)` (the text of the first stat line with that name, case-insensitive), `cardLevel(card)` (the number at the end of `type`, e.g. `Cleric 2` → 2), `cardSlug(name)`.
   - New `server/features/cards/sanitizer.mjs`: `sanitizeCard(body)` validates with the schema, trims `name`, drops empty traits, keeps extra fields; `CardError` (400).
