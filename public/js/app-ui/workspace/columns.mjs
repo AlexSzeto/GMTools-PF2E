@@ -1,5 +1,8 @@
 // Columns area: the document column first, resource columns to its right.
+// A column can be split into a top and a bottom row. Floating panels sit
+// above the columns at a fixed size.
 import { html } from 'htm/preact'
+import { createPortal } from 'preact/compat'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css, styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
@@ -20,7 +23,12 @@ import {
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
-import { MIN_COLUMN_WIDTH, workspace } from './workspace-state.mjs'
+import {
+  DEFAULT_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  columnGroups,
+  workspace,
+} from './workspace-state.mjs'
 import { DROP_AREA_BORDER_WIDTH, dropAreaBorder } from './drop-area.mjs'
 
 export const FLASH_MS = 900
@@ -97,6 +105,32 @@ const Divider = styled('div')`
   }
 `
 
+// The bar between the two rows of a split column: drag to resize the rows.
+const RowDivider = styled('div')`
+  flex: 0 0 8px;
+  cursor: row-resize;
+  align-self: stretch;
+  border-radius: ${() => currentTheme.value.border.radius.small};
+  border: ${() => dropAreaBorder(currentTheme.value, false)};
+  &:hover {
+    background: ${() => currentTheme.value.colors.border.focus};
+  }
+`
+
+// A split column: its two rows stacked, at the column's width.
+const Stack = styled('div')`
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+`
+
+const EmptyRowText = styled('div')`
+  margin: auto;
+  padding: ${() => currentTheme.value.spacing.large.padding};
+  text-align: center;
+`
+
 // Open space to the right of the last column: dropping a document there opens
 // it in a new column at the end, and dropping a column moves it to the end.
 const OpenSpace = styled('div')`
@@ -162,8 +196,42 @@ export function setColumnDragImage(event, frame, column, theme) {
   return ghost
 }
 
-/** One column: header with title and close button, then its view. */
-function Column({ column, state, registry, links }) {
+/**
+ * The header button that splits a full column into two rows. Only a full
+ * column shows it: once a column has two rows, empty or not, it is hidden.
+ */
+function SplitButton({ column, group, state }) {
+  if (column.row === 'bottom' || group.split) return null
+  return html`<${Button}
+    size="small"
+    icon="rows"
+    color="transparent"
+    data-split-button
+    aria-label="Split into two rows"
+    tooltip="Split into two rows"
+    onClick=${() => state.splitColumn(column.id)}
+  />`
+}
+
+/** The header button that takes a docked panel out of the columns and floats it. */
+function FloatButton({ column, state }) {
+  return html`<${Button}
+    size="small"
+    icon="window-mini"
+    color="transparent"
+    data-float-button
+    aria-label="Float"
+    tooltip="Float"
+    onClick=${() => state.floatColumn(column.id)}
+  />`
+}
+
+/**
+ * One panel: header with status, title, float, split and close buttons, then its
+ * view. It fills the share of its column's height in `rowStyle` (all of it
+ * for a full column); its column sets the width.
+ */
+function Column({ column, group, state, registry, links, rowStyle }) {
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -198,7 +266,8 @@ function Column({ column, state, registry, links }) {
       data-dragging=${dragging ? '' : undefined}
       data-drop-over=${drop.over ? '' : undefined}
       ...${drop.props}
-      style=${{ width: `${column.width}px` }}
+      data-row=${column.row === 'bottom' ? 'bottom' : group.split ? 'top' : undefined}
+      style=${rowStyle}
       onContextMenu=${(event) =>
         panelMenu(
           event,
@@ -229,7 +298,6 @@ function Column({ column, state, registry, links }) {
           setDragging(false)
         }}
       >
-        <${Title} title=${column.target.path}>${column.title}<//>
         ${
           Status &&
           html`<${Status}
@@ -239,6 +307,9 @@ function Column({ column, state, registry, links }) {
             links=${links}
           />`
         }
+        <${Title} title=${column.target.path}>${column.title}<//>
+        <${FloatButton} column=${column} state=${state} />
+        <${SplitButton} column=${column} group=${group} state=${state} />
         <${Button}
           size="small"
           icon="x"
@@ -259,8 +330,123 @@ function Column({ column, state, registry, links }) {
 }
 
 /**
- * Drag handle that resizes the column to its left. A document dropped on it
- * opens in a new column at `index`; a column dropped on it moves there.
+ * The empty bottom row of a split column. The next panel opened goes here; a
+ * document or a panel dropped here fills it. Its Close button joins the rows,
+ * so the top panel fills the column again.
+ */
+function EmptyRow({ group, state, rowStyle }) {
+  const topId = group.top.id
+  const drop = useDocumentDrop(
+    (doc) =>
+      state.openInRow(
+        topId,
+        { kind: 'document', path: doc.path },
+        { title: doc.label },
+      ),
+    (id) => state.moveToRow(id, topId),
+    { self: topId },
+  )
+  return html`
+    <section
+      class=${frameClass(currentTheme.value, false, drop.over, false)}
+      data-empty-row=${topId}
+      data-drop-over=${drop.over ? '' : undefined}
+      style=${rowStyle}
+      ...${drop.props}
+    >
+      <${Header} style=${{ cursor: 'default' }}>
+        <${Title}>Empty row<//>
+        <${Button}
+          size="small"
+          icon="x"
+          color="transparent"
+          tooltip="Close"
+          aria-label="Close empty row"
+          data-empty-row-close
+          onClick=${() => state.joinColumn(topId)}
+        />
+      <//>
+      <${EmptyRowText}>
+        <${Caption}>The next panel you open goes here, or drag one in.<//>
+      <//>
+    </section>
+  `
+}
+
+/** The bar between a split column's rows; dragging it sets the row heights. */
+function RowResizer({ group, state }) {
+  function start(event) {
+    event.preventDefault()
+    const stack = event.currentTarget.parentElement
+    const rect = stack?.getBoundingClientRect?.()
+    if (!rect?.height) return
+    const move = (e) =>
+      state.setRowHeight(group.top.id, (e.clientY - rect.top) / rect.height)
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+  return html`<${RowDivider}
+    role="separator"
+    aria-orientation="horizontal"
+    title="Drag to resize the rows"
+    data-row-divider=${group.top.id}
+    onPointerDown=${start}
+  />`
+}
+
+/**
+ * A column at its width: its panel, or when split the top row, the row
+ * divider and the bottom row. Every column renders through this, so the top
+ * panel stays mounted when its column splits or joins.
+ */
+function ColumnStack({ group, state, registry, links }) {
+  const share = group.split ? (group.top.rowHeight ?? 0.5) : 1
+  const row = (grow) => ({ flex: `${grow} 1 0px`, minHeight: 0 })
+  return html`
+    <${Stack}
+      data-column-stack=${group.top.id}
+      style=${{ width: `${group.top.width}px` }}
+    >
+      <${Column}
+        key=${group.top.id}
+        column=${group.top}
+        group=${group}
+        state=${state}
+        registry=${registry}
+        links=${links}
+        rowStyle=${row(share)}
+      />
+      ${group.split && html`<${RowResizer} group=${group} state=${state} />`}
+      ${
+        group.split &&
+        (group.bottom
+          ? html`<${Column}
+              key=${group.bottom.id}
+              column=${group.bottom}
+              group=${group}
+              state=${state}
+              registry=${registry}
+              links=${links}
+              rowStyle=${row(1 - share)}
+            />`
+          : html`<${EmptyRow}
+              group=${group}
+              state=${state}
+              rowStyle=${row(1 - share)}
+            />`)
+      }
+    <//>
+  `
+}
+
+/**
+ * Drag handle that resizes the column to its left (both rows of a split
+ * column). A document dropped on it opens in a new column at `index`, which
+ * counts columns; a panel dropped on it moves there as a new column.
  */
 function ColumnDivider({ column, state, index }) {
   const drop = useDocumentDrop(
@@ -293,6 +479,164 @@ function ColumnDivider({ column, state, index }) {
     data-drop-over=${drop.over ? '' : undefined}
     ...${drop.props}
   />`
+}
+
+/** Size of every floating panel: the default column width, 3/4 as tall. */
+export const FLOATING_WIDTH = DEFAULT_COLUMN_WIDTH
+export const FLOATING_HEIGHT = Math.round(DEFAULT_COLUMN_WIDTH * 0.75)
+
+/** Where the `index`th floating panel first appears: a cascade from the top left. */
+function startPosition(index) {
+  const step = 32 * (index % 8)
+  return { left: 120 + step, top: 96 + step }
+}
+
+/** Keeps a floating panel's header on screen. */
+function clampPosition({ left, top }) {
+  const maxLeft = Math.max(0, (window.innerWidth || 0) - 120)
+  const maxTop = Math.max(0, (window.innerHeight || 0) - 48)
+  return {
+    left: Math.min(Math.max(0, left), maxLeft || left),
+    top: Math.min(Math.max(0, top), maxTop || top),
+  }
+}
+
+/**
+ * One floating panel: a fixed-size window over the columns. Drag its header
+ * to move it. The header has its status, title, Dock (into the columns,
+ * where a newly opened panel goes) and Close.
+ */
+function FloatingColumn({ panel, index, state, registry, links }) {
+  const ref = useRef(null)
+  const [position, setPosition] = useState(() => startPosition(index))
+  const [flashing, setFlashing] = useState(false)
+  const request = useStore(state.focusRequest)
+
+  useEffect(() => {
+    if (!request || request.id !== panel.id) return
+    setFlashing(true)
+    const timer = setTimeout(() => setFlashing(false), FLASH_MS)
+    return () => clearTimeout(timer)
+  }, [request])
+
+  function startMove(event) {
+    if (event.button !== undefined && event.button !== 0) return
+    if (event.target.closest?.('button')) return
+    event.preventDefault()
+    const startX = event.clientX
+    const startY = event.clientY
+    const from = position
+    const move = (e) =>
+      setPosition(
+        clampPosition({
+          left: from.left + e.clientX - startX,
+          top: from.top + e.clientY - startY,
+        }),
+      )
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+
+  const View = getColumnView(panel.target.kind)
+  const Status = getColumnStatus(panel.target.kind)
+  const column = { ...panel, width: FLOATING_WIDTH }
+  return html`
+    <section
+      class=${frameClass(currentTheme.value, flashing, false, false)}
+      ref=${ref}
+      data-floating-column=${panel.id}
+      data-flash=${flashing}
+      style=${{
+        position: 'fixed',
+        left: `${position.left}px`,
+        top: `${position.top}px`,
+        width: `${FLOATING_WIDTH}px`,
+        height: `${FLOATING_HEIGHT}px`,
+        zIndex: 900 + index,
+        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+      }}
+      onPointerDown=${() => state.raiseFloating(panel.id)}
+      onContextMenu=${(event) =>
+        panelMenu(
+          event,
+          () => state.closeFloating(panel.id),
+          columnMenuItems(column, { state, registry }),
+        )}
+    >
+      <${Header}
+        style=${{ cursor: 'move' }}
+        title="Drag to move"
+        data-floating-handle=${panel.id}
+        onPointerDown=${startMove}
+      >
+        ${
+          Status &&
+          html`<${Status}
+            column=${column}
+            state=${state}
+            registry=${registry}
+            links=${links}
+          />`
+        }
+        <${Title} title=${panel.target.path}>${panel.title}<//>
+        <${Button}
+          size="small"
+          icon="dock-bottom-1"
+          color="transparent"
+          data-dock-button
+          aria-label="Dock"
+          tooltip="Dock"
+          onClick=${() => state.dockFloating(panel.id)}
+        />
+        <${Button}
+          size="small"
+          icon="x"
+          color="transparent"
+          tooltip="Close"
+          aria-label="Close"
+          onClick=${() => state.closeFloating(panel.id)}
+        />
+      <//>
+      <${Body}
+        ><${View}
+          column=${column}
+          state=${state}
+          registry=${registry}
+          links=${links}
+      /><//>
+    </section>
+  `
+}
+
+/** Every floating panel, drawn over the page; the last in the list on top. */
+export function FloatingColumns({
+  state = workspace,
+  registry = panels,
+  links = linkActions,
+}) {
+  const floating = useStore(state.floating)
+  if (floating.length === 0) return null
+  // Drawn in a steady order, so raising a panel never moves it in the page
+  // (a click on it still lands); its place in the list sets how high it is.
+  const steady = [...floating].sort((a, b) => (a.id < b.id ? -1 : 1))
+  return createPortal(
+    html`${steady.map(
+      (panel) =>
+        html`<${FloatingColumn}
+          key=${panel.id}
+          panel=${panel}
+          index=${floating.indexOf(panel)}
+          state=${state}
+          registry=${registry}
+          links=${links}
+        />`,
+    )}`,
+    document.body,
+  )
 }
 
 /** The right-click menu of the open space after the last column. */
@@ -329,7 +673,7 @@ export function Columns({
         { kind: 'document', path: doc.path },
         { title: doc.label },
       ),
-    (id) => state.moveColumn(id, state.columns.value.length),
+    (id) => state.moveColumn(id, columnGroups(state.columns.value).length),
   )
   if (columns.length === 0) {
     return html`
@@ -342,18 +686,18 @@ export function Columns({
   }
   return html`
     <${Area}>
-      ${columns.map(
-        (column, index) => html`
-          <${Column}
-            key=${column.id}
-            column=${column}
+      ${columnGroups(columns).map(
+        (group, index) => html`
+          <${ColumnStack}
+            key=${group.top.id}
+            group=${group}
             state=${state}
             registry=${registry}
             links=${links}
           />
           <${ColumnDivider}
-            key=${`${column.id}-divider`}
-            column=${column}
+            key=${`${group.top.id}-divider`}
+            column=${group.top}
             state=${state}
             index=${index + 1}
           />

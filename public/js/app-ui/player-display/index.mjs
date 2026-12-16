@@ -15,13 +15,13 @@ export const PLAYER_DISPLAY_TARGET = Object.freeze({
 })
 
 /**
- * Opens the Player display column beside the documents, or focuses it.
+ * Opens the Player display panel floating over the columns, or focuses it
+ * where it is.
  *
  * @param {object} state - Workspace state
  */
 export function openPlayerDisplayColumn(state) {
-  return state.openColumn(PLAYER_DISPLAY_TARGET, {
-    placement: 'beside',
+  return state.openFloating(PLAYER_DISPLAY_TARGET, {
     title: 'Player Display',
   })
 }

@@ -16,16 +16,15 @@ export const IMAGES_TARGET = Object.freeze({ kind: 'images', path: 'images' })
 export const imageSelection = createStore(null)
 
 /**
- * Opens the Images column beside the documents, or focuses it, showing `path`
- * when one is given.
+ * Opens the Images panel floating over the columns, or focuses it where it
+ * is, showing `path` when one is given.
  *
  * @param {object} state - Workspace state
  * @param {string} [path] - Path under `images/`
  */
 export function openImagesColumn(state, path) {
   if (path) imageSelection.value = path
-  return state.openColumn(IMAGES_TARGET, {
-    placement: 'beside',
+  return state.openFloating(IMAGES_TARGET, {
     title: 'Images',
   })
 }
