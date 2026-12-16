@@ -1,0 +1,708 @@
+// A rules entry drawn as a stat block: library spells, conditions, actions,
+// effects, traits and rules pages, and creatures, which reference cards are
+// too. Rolls in the text show their numbers at the chosen rank, and `rules:`
+// links open the entry they name (struck through when the library has no
+// such entry). See docs/rules.md.
+import { html } from 'htm/preact'
+import { useMemo } from 'preact/hooks'
+import { css } from '../../custom-ui/goober-setup.mjs'
+import { Select } from '../../custom-ui/io/select.mjs'
+import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import {
+  ACTIONS,
+  ATTRIBUTES,
+  KIND_LABELS,
+  RANK_LABELS,
+  SAVES,
+  SIZES,
+  atRank,
+  creatureType,
+  heightenRanks,
+  rollText,
+  signed,
+  slugify,
+} from '../../shared/rules-format.mjs'
+import { documentRenderers } from '../documents/document-renderers.mjs'
+import { linkActions } from '../workspace/link-actions.mjs'
+import { useStore } from '../workspace/store.mjs'
+import { WorkspaceLink } from '../workspace/workspace-link.mjs'
+import {
+  hrefId,
+  libraryMissing,
+  rulesTarget,
+  summaryCache,
+  summaryOf,
+} from './rules-api.mjs'
+
+/**
+ * An action cost as glyphs, with its name for screen readers and on hover.
+ * Ranges such as `1 to 3` show both ends.
+ */
+export function ActionGlyph({ actions }) {
+  const text = String(actions ?? '').trim()
+  if (!text) return null
+  const range = text.match(/^(\S+)\s+(to|or)\s+(\S+)$/)
+  if (range && ACTIONS[range[1]] && ACTIONS[range[3]]) {
+    const label = `${ACTIONS[range[1]].label} ${range[2]} ${ACTIONS[range[3]].label.toLowerCase()}`
+    return html`<span
+      class="action"
+      title=${label}
+      aria-label=${label}
+      data-actions=${text}
+      >${ACTIONS[range[1]].glyph} ${range[2]} ${ACTIONS[range[3]].glyph}</span
+    >`
+  }
+  const cost = ACTIONS[text]
+  if (!cost)
+    return html`<span class="action" data-actions=${text}>(${text})</span>`
+  return html`<span
+    class="action"
+    title=${cost.label}
+    aria-label=${cost.label}
+    data-actions=${text}
+    >${cost.glyph}</span
+  >`
+}
+
+function missingClass(theme) {
+  return css`
+    color: ${theme.colors.text.secondary};
+    text-decoration: line-through;
+    cursor: help;
+  `
+}
+
+/**
+ * A link to a rules entry. While the library is imported, a link to an entry
+ * it does not have is struck through.
+ *
+ * @param {{ href: string, title?: string, links?: object, children?: any }} props
+ */
+export function RulesLink({ href, title, links = linkActions, children }) {
+  useStore(summaryCache)
+  const missingLibrary = useStore(libraryMissing)
+  const id = hrefId(href)
+  const summary = id ? summaryOf(id) : null
+  if (!id || (summary === null && !missingLibrary)) {
+    return html`<span
+      class=${missingClass(currentTheme.value)}
+      title=${`The rules library has no ${id ?? href}`}
+      data-missing-rules=${id ?? href}
+      >${children}</span
+    >`
+  }
+  return html`<${WorkspaceLink}
+    target=${rulesTarget(href)}
+    placement="beside"
+    title=${title ?? summary?.name ?? id}
+    links=${links}
+    data-rules-link=${href}
+    >${children}<//
+  >`
+}
+
+/**
+ * A roll in entry text. Damage and plain rolls show their dice at the chosen
+ * rank; checks keep their words. Hovering shows the roll in full.
+ */
+export function RollText({ roll, vars, label }) {
+  if (!roll) return html`<span data-roll>${label}</span>`
+  const full = rollText(roll, vars)
+  const shown = roll.type === 'check' ? label : full || label
+  return html`<span class="roll" title=${full} data-roll=${roll.type}
+    >${shown}</span
+  >`
+}
+
+/**
+ * Markdown renderers for entry text: document renderers, with `roll:` links
+ * drawn as rolls and `rules:` links as links to entries.
+ */
+export function entryRenderers({ rolls = {}, vars = {}, links = linkActions }) {
+  const base = documentRenderers({ links })
+  return {
+    ...base,
+    link: (token) => {
+      const href = String(token.href ?? '')
+      const content = token.children ?? token.text
+      if (href.startsWith('roll:')) {
+        return html`<${RollText}
+          key=${token.key}
+          roll=${rolls[href.slice(5)]}
+          vars=${vars}
+          label=${content}
+        />`
+      }
+      if (href.startsWith('rules:')) {
+        return html`<${RulesLink}
+          key=${token.key}
+          href=${href.slice(6)}
+          links=${links}
+          >${content}<//
+        >`
+      }
+      return base.link(token)
+    },
+  }
+}
+
+/** Entry markdown text with its rolls and links. */
+export function EntryText({ text, rolls, vars, links }) {
+  const renderers = useMemo(
+    () => entryRenderers({ rolls, vars, links }),
+    [rolls, vars, links],
+  )
+  if (!String(text ?? '').trim()) return null
+  return html`<div class="text">
+    <${Markdown} content=${text} renderers=${renderers} />
+  </div>`
+}
+
+/** A trait's entry: `deadly-d10` → `trait/deadly`, `Undead` → `trait/undead`. */
+export function traitHref(trait) {
+  const slug = slugify(trait).replace(/-(?:d?\d+|[bps])$/, '')
+  return slug ? `trait/${slug}` : null
+}
+
+/** A list of traits, each a link to its entry. */
+export function TraitLinks({ traits, links }) {
+  const list = (traits ?? []).filter((trait) => String(trait).trim())
+  if (!list.length) return null
+  return list.map((trait, i) => {
+    const href = traitHref(trait)
+    const label = String(trait).replace(/-/g, ' ')
+    return html`${i > 0 ? ', ' : ''}${
+      href
+        ? html`<${RulesLink} key=${trait} href=${href} links=${links}
+            >${label}<//
+          >`
+        : label
+    }`
+  })
+}
+
+function blockClass(theme) {
+  return css`
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing.small.gap};
+    color: ${theme.colors.text.primary};
+    font-size: ${theme.typography.fontSize.medium};
+    line-height: 1.45;
+    & .heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: ${theme.spacing.medium.gap};
+      font-weight: ${theme.typography.fontWeight.bold};
+      font-size: ${theme.typography.fontSize.large};
+      border-bottom: ${theme.border.width} ${theme.border.style}
+        ${theme.colors.border.secondary};
+      padding-bottom: ${theme.spacing.small.padding};
+    }
+    & .traits {
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: ${theme.typography.fontSize.small};
+      font-weight: ${theme.typography.fontWeight.medium};
+      color: ${theme.colors.text.secondary};
+    }
+    & .illustration {
+      display: block;
+      max-width: 100%;
+      max-height: 200px;
+      object-fit: contain;
+      align-self: center;
+      border-radius: ${theme.border.radius.small};
+    }
+    & .frame {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      opacity: 0.18;
+      pointer-events: none;
+      border-radius: ${theme.border.radius.small};
+    }
+    & p,
+    & .line {
+      margin: 0;
+    }
+    & hr {
+      border: none;
+      border-top: 1px ${theme.border.style} ${theme.colors.border.secondary};
+      margin: ${theme.spacing.small.gap} 0;
+      width: 100%;
+    }
+    & .label {
+      font-weight: ${theme.typography.fontWeight.bold};
+    }
+    & .action {
+      margin: 0 0.2em;
+      font-size: 0.85em;
+    }
+    & .roll {
+      font-weight: ${theme.typography.fontWeight.medium};
+      border-bottom: 1px dotted ${theme.colors.text.secondary};
+      cursor: help;
+    }
+    & .ability .text,
+    & .ability .text p {
+      display: inline;
+    }
+    & .rank {
+      display: flex;
+      align-items: end;
+      gap: ${theme.spacing.small.gap};
+    }
+  `
+}
+
+/** `Label value` on one line; nothing when there is no value. */
+function Line({ label: name, children, ...rest }) {
+  return html`<p class="line" ...${rest}>${[label(name), ' ', children]}</p>`
+}
+
+/** `cold iron 5 (except magical)` for weaknesses and resistances. */
+function amountText(amount) {
+  return [amount.type, amount.value, amount.note ? `(${amount.note})` : '']
+    .filter((part) => part !== undefined && part !== null && part !== '')
+    .join(' ')
+}
+
+/** A name linked to its entry when it has a library id. */
+function MaybeLinked({ id, children, links }) {
+  return id
+    ? html`<${RulesLink} href=${id} links=${links}>${children}<//>`
+    : children
+}
+
+/** A bold label (`AC`, `Melee`), for building lines from parts. */
+function label(text) {
+  return html`<span class="label">${text}</span>`
+}
+
+/** Parts joined with `separator`, empty parts left out. */
+function list(parts, separator = '; ') {
+  const shown = parts.filter(
+    (part) =>
+      part !== null && part !== undefined && part !== '' && part !== false,
+  )
+  return shown.flatMap((part, i) => (i > 0 ? [separator, part] : [part]))
+}
+
+/** One ability: name, actions, traits and text. */
+function Ability({ ability, rolls, vars, links }) {
+  const traits = ability.traits?.length
+    ? [
+        ' (',
+        html`<${TraitLinks} traits=${ability.traits} links=${links} />`,
+        ')',
+      ]
+    : []
+  const glyph = ability.actions
+    ? [' ', html`<${ActionGlyph} actions=${ability.actions} />`]
+    : []
+  const text = html`<${EntryText}
+    text=${ability.body}
+    rolls=${rolls}
+    vars=${vars}
+    links=${links}
+  />`
+  return html`<p class="line ability" data-ability=${ability.name}>
+    ${[label(ability.name), ...glyph, ...traits, ' ', text]}
+  </p>`
+}
+
+/** One spell of a spellcasting group, linked when it has a library id. */
+function spellPart(spell, rank, links) {
+  const name = html`<em>${spell.name}</em>`
+  const notes = [
+    spell.count > 1 ? `×${spell.count}` : '',
+    spell.frequency ?? '',
+    spell.note ?? '',
+  ].filter(Boolean)
+  return [
+    spell.id
+      ? html`<${RulesLink} href=${`${spell.id}?rank=${rank}`} links=${links}
+          >${name}<//
+        >`
+      : name,
+    ...notes.map((note) => ` (${note})`),
+  ]
+}
+
+/** One spellcasting group: DC, attack and spells by rank. */
+function Spellcasting({ group, links }) {
+  const level = (group.ranks ?? []).reduce(
+    (top, rank) => Math.max(top, rank.rank),
+    1,
+  )
+  const head = list([
+    Number.isFinite(group.dc) ? `DC ${group.dc}` : null,
+    Number.isFinite(group.attack) ? `attack ${signed(group.attack)}` : null,
+    Number.isFinite(group.focusPoints)
+      ? `${group.focusPoints} Focus Points`
+      : null,
+  ])
+  const ranks = (group.ranks ?? []).map((rank) => {
+    const name =
+      rank.rank === 0
+        ? `Cantrips (${RANK_LABELS[level] ?? level})`
+        : (RANK_LABELS[rank.rank] ?? String(rank.rank))
+    const spells = (rank.spells ?? []).map((spell) =>
+      spellPart(spell, rank.rank || level, links),
+    )
+    return [label(name), ' ', ...list(spells, ', ').flat()]
+  })
+  return html`<p class="line" data-spellcasting=${group.name}>
+    ${[label(group.name), ' ', ...list([head.length ? head : null, ...ranks]).flat()]}
+  </p>`
+}
+
+/** A strike's line: `Melee ◆ jaws +9 (finesse), Damage 1d6+1 piercing`. */
+function strikeParts(strike, links) {
+  return [
+    label(strike.range === 'ranged' ? 'Ranged' : 'Melee'),
+    ' ',
+    html`<${ActionGlyph} actions=${strike.actions ?? '1'} />`,
+    ' ',
+    strike.name,
+    Number.isFinite(strike.bonus) ? ` ${signed(strike.bonus)}` : '',
+    ...(strike.traits?.length
+      ? [
+          ' (',
+          html`<${TraitLinks} traits=${strike.traits} links=${links} />`,
+          ')',
+        ]
+      : []),
+    ...(strike.damage ? [', ', label('Damage'), ' ', strike.damage] : []),
+    strike.effects?.length ? ` plus ${strike.effects.join(' and ')}` : '',
+  ]
+}
+
+/**
+ * A creature: a library creature or a reference card.
+ *
+ * @param {{ entry: object, links?: object, imageSrc?: (path: string) => string|null }} props
+ */
+export function CreatureBlock({ entry, links = linkActions, imageSrc }) {
+  const theme = currentTheme.value
+  const rolls = entry.rolls ?? {}
+  const vars = { level: entry.level, actorLevel: entry.level }
+  const illustration = imageSrc?.(entry.illustration)
+  const frame = imageSrc?.(entry.fullFrameImage)
+  const abilities = (category) =>
+    (entry.abilities ?? [])
+      .filter((ability) => (ability.category ?? 'offensive') === category)
+      .map(
+        (ability) =>
+          html`<${Ability}
+            key=${ability.name}
+            ability=${ability}
+            rolls=${rolls}
+            vars=${vars}
+            links=${links}
+          />`,
+      )
+  const traits = [
+    entry.rarity && entry.rarity !== 'common' ? entry.rarity : null,
+    entry.size ? (SIZES[entry.size] ?? entry.size) : null,
+    ...(entry.traits ?? []),
+  ].filter(Boolean)
+  const skills = Object.entries(entry.skills ?? {})
+  const attributes = ATTRIBUTES.filter((key) =>
+    Number.isFinite(entry.attributes?.[key]),
+  )
+  const saves = Object.keys(SAVES).filter((key) =>
+    Number.isFinite(entry.saves?.[key]),
+  )
+  const speeds = Object.entries(entry.speeds ?? {})
+  const has = (list) => Array.isArray(list) && list.length > 0
+  return html`<article
+    class=${blockClass(theme)}
+    data-stat-block
+    data-entry=${entry.id}
+    aria-label=${entry.name}
+  >
+    ${frame && html`<div class="frame" data-full-frame style=${{ backgroundImage: `url("${frame}")` }}></div>`}
+    <div class="heading">
+      <span>${entry.name}</span>
+      <span>${creatureType(entry)}</span>
+    </div>
+    ${traits.length > 0 && html`<div class="traits" data-traits><${TraitLinks} traits=${traits} links=${links} /></div>`}
+    ${illustration && html`<img class="illustration" src=${illustration} alt="" loading="lazy" />`}
+    ${
+      (Number.isFinite(entry.perception) || has(entry.senses)) &&
+      html`<${Line} label="Perception" data-stat="Perception"
+        >${list([
+          Number.isFinite(entry.perception) ? signed(entry.perception) : null,
+          has(entry.senses) ? entry.senses.join(', ') : null,
+          entry.perceptionNote,
+        ])}<//
+      >`
+    }
+    ${
+      (has(entry.languages) || entry.languageNote) &&
+      html`<${Line} label="Languages" data-stat="Languages"
+        >${list([(entry.languages ?? []).join(', '), entry.languageNote])}<//
+      >`
+    }
+    ${
+      skills.length > 0 &&
+      html`<${Line} label="Skills" data-stat="Skills"
+        >${skills.map(([name, value]) => `${name} ${signed(value)}`).join(', ')}<//
+      >`
+    }
+    ${
+      attributes.length > 0 &&
+      html`<p class="line" data-stat="Attributes">
+        ${list(
+          attributes.map((key) => [
+            label(key[0].toUpperCase() + key.slice(1)),
+            ' ',
+            signed(entry.attributes[key]),
+          ]),
+          ', ',
+        ).flat()}
+      </p>`
+    }
+    ${
+      has(entry.items) &&
+      html`<${Line} label="Items" data-stat="Items"
+        >${list(
+          entry.items.map((item) => [
+            item.id
+              ? html`<${RulesLink} href=${item.id} links=${links}
+                  >${item.name}<//
+                >`
+              : item.name,
+            item.count > 1 ? ` (${item.count})` : '',
+          ]),
+          ', ',
+        ).flat()}<//
+      >`
+    }
+    ${abilities('interaction')}
+    <hr />
+    ${
+      (Number.isFinite(entry.ac) || saves.length > 0) &&
+      html`<p class="line" data-stat="Defenses">
+        ${list([
+          Number.isFinite(entry.ac)
+            ? [
+                label('AC'),
+                ' ',
+                entry.ac,
+                entry.acNote ? ` (${entry.acNote})` : '',
+              ]
+            : null,
+          ...saves.map((key) => [
+            label(SAVES[key]),
+            ' ',
+            signed(entry.saves[key]),
+          ]),
+          entry.saveNote,
+        ]).flat()}
+      </p>`
+    }
+    ${
+      Number.isFinite(entry.hp) &&
+      html`<p class="line" data-stat="HP">
+        ${list([
+          [label('HP'), ' ', entry.hp, entry.hpNote ? `, ${entry.hpNote}` : ''],
+          has(entry.immunities)
+            ? [label('Immunities'), ' ', entry.immunities.join(', ')]
+            : null,
+          has(entry.weaknesses)
+            ? [
+                label('Weaknesses'),
+                ' ',
+                entry.weaknesses.map(amountText).join(', '),
+              ]
+            : null,
+          has(entry.resistances)
+            ? [
+                label('Resistances'),
+                ' ',
+                entry.resistances.map(amountText).join(', '),
+              ]
+            : null,
+        ]).flat()}
+      </p>`
+    }
+    ${abilities('defensive')}
+    <hr />
+    ${
+      speeds.length > 0 &&
+      html`<${Line} label="Speed" data-stat="Speed"
+        >${list([
+          speeds
+            .map(([type, feet]) =>
+              type === 'land' ? `${feet} feet` : `${type} ${feet} feet`,
+            )
+            .join(', '),
+          entry.speedNote,
+        ])}<//
+      >`
+    }
+    ${(entry.strikes ?? []).map(
+      (strike) =>
+        html`<p class="line" key=${strike.name} data-strike=${strike.name}>
+          ${strikeParts(strike, links)}
+        </p>`,
+    )}
+    ${(entry.spellcasting ?? []).map(
+      (group) =>
+        html`<${Spellcasting}
+          key=${group.name}
+          group=${group}
+          links=${links}
+        />`,
+    )}
+    ${abilities('offensive')}
+    ${has(entry.feats) && html`<${Line} label="Feats" data-stat="Feats">${entry.feats.join(', ')}<//>`}
+    ${
+      entry.body &&
+      html`<hr />
+        <${EntryText}
+          text=${entry.body}
+          rolls=${rolls}
+          vars=${vars}
+          links=${links}
+        />`
+    }
+  </article>`
+}
+
+/** Stats a spell or effect shows, in order, with their labels. */
+const STAT_LABELS = [
+  ['traditions', 'Traditions'],
+  ['cast', 'Cast'],
+  ['trigger', 'Trigger'],
+  ['requirements', 'Requirements'],
+  ['range', 'Range'],
+  ['area', 'Area'],
+  ['targets', 'Targets'],
+  ['defense', 'Defense'],
+  ['duration', 'Duration'],
+  ['frequency', 'Frequency'],
+]
+
+/** What a header says after the name: `Spell 3`, `Cantrip 1`, `Condition 2`. */
+export function entryType(entry, { rank, value } = {}) {
+  if (entry.kind === 'spell') {
+    const label =
+      entry.subkind === 'cantrip'
+        ? 'Cantrip'
+        : entry.subkind === 'focus'
+          ? 'Focus'
+          : entry.subkind === 'ritual'
+            ? 'Ritual'
+            : 'Spell'
+    return `${label} ${rank ?? entry.rank ?? ''}`.trim()
+  }
+  if (entry.kind === 'condition' && entry.valued) {
+    return Number.isFinite(value) ? `Condition ${value}` : 'Condition'
+  }
+  const label = KIND_LABELS[entry.kind] ?? entry.kind
+  return Number.isFinite(entry.level) ? `${label} ${entry.level}` : label
+}
+
+/**
+ * Any rules entry as a stat block. Spells that heighten get a rank picker.
+ *
+ * @param {{ entry: object, rank?: number, value?: number,
+ *   onRank?: (rank: number) => void, links?: object,
+ *   imageSrc?: (path: string) => string|null }} props
+ */
+export function EntryBlock({
+  entry,
+  rank,
+  value,
+  onRank,
+  links = linkActions,
+  imageSrc,
+}) {
+  const theme = currentTheme.value
+  if (entry.kind === 'creature') {
+    return html`<${CreatureBlock}
+      entry=${entry}
+      links=${links}
+      imageSrc=${imageSrc}
+    />`
+  }
+  const ranks = heightenRanks(entry)
+  const shownRank = ranks.includes(Number(rank)) ? Number(rank) : entry.rank
+  const scaled = atRank(entry, shownRank)
+  const vars = { ...scaled.vars, value: Number.isFinite(value) ? value : 1 }
+  const stats = { ...scaled.stats }
+  if (entry.traditions?.length) stats.traditions = entry.traditions.join(', ')
+  const lines = STAT_LABELS.filter(([key]) => stats[key])
+  const known = new Set(STAT_LABELS.map(([key]) => key))
+  const extra = Object.entries(stats).filter(
+    ([key, text]) => !known.has(key) && typeof text === 'string' && text,
+  )
+  return html`<article
+    class=${blockClass(theme)}
+    data-stat-block
+    data-entry=${entry.id}
+    aria-label=${entry.name}
+  >
+    <div class="heading">
+      <span
+        >${entry.name}${entry.actions && html` <${ActionGlyph} actions=${entry.actions} />`}</span
+      >
+      <span>${entryType(entry, { rank: shownRank, value })}</span>
+    </div>
+    ${
+      (entry.traits?.length > 0 ||
+        (entry.rarity && entry.rarity !== 'common')) &&
+      html`<div class="traits" data-traits>
+        <${TraitLinks}
+          traits=${[...(entry.rarity && entry.rarity !== 'common' ? [entry.rarity] : []), ...(entry.traits ?? [])]}
+          links=${links}
+        />
+      </div>`
+    }
+    ${
+      ranks.length > 1 &&
+      onRank &&
+      html`<div class="rank">
+        <${Select}
+          label="Rank"
+          id=${`rank-${entry.id}`}
+          size="small"
+          widthScale="compact"
+          options=${ranks.map((r) => ({ label: RANK_LABELS[r] ?? String(r), value: String(r) }))}
+          value=${String(shownRank)}
+          onChange=${(e) => onRank(Number(e.target.value))}
+        />
+      </div>`
+    }
+    ${lines.map(
+      ([key, label]) =>
+        html`<${Line} key=${key} label=${label} data-stat=${key}
+          >${stats[key]}<//
+        >`,
+    )}
+    ${extra.map(
+      ([key, text]) =>
+        html`<${Line}
+          key=${key}
+          label=${key[0].toUpperCase() + key.slice(1)}
+          data-stat=${key}
+          >${text}<//
+        >`,
+    )}
+    ${(lines.length > 0 || extra.length > 0) && html`<hr />`}
+    <${EntryText}
+      text=${entry.body}
+      rolls=${scaled.rolls}
+      vars=${vars}
+      links=${links}
+    />
+  </article>`
+}

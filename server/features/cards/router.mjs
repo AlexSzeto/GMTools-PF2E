@@ -11,16 +11,22 @@ import { CardError } from './sanitizer.mjs'
  * the campaign path error handling.
  */
 function withCardErrors(res, fn) {
+  const answer = (error) => {
+    if (error instanceof CardError) {
+      return res
+        .status(400)
+        .json({ error: error.message, details: error.details })
+    }
+    throw error
+  }
   return withPathErrors(res, () => {
     try {
-      return fn()
+      const result = fn()
+      return result && typeof result.then === 'function'
+        ? result.catch(answer)
+        : result
     } catch (error) {
-      if (error instanceof CardError) {
-        return res
-          .status(400)
-          .json({ error: error.message, details: error.details })
-      }
-      throw error
+      return answer(error)
     }
   })
 }
@@ -56,14 +62,15 @@ export function createCardRouter({ service }) {
     withCardErrors(res, () => {
       const originalName =
         typeof req.query.name === 'string' ? req.query.name : undefined
-      res.json(service.save(req.body, { originalName }))
+      return service
+        .save(req.body, { originalName })
+        .then((card) => res.json(card))
     })
   })
 
   router.delete('/api/campaign/cards', (req, res) => {
     withCardErrors(res, () => {
-      service.remove(req.query.name)
-      res.status(204).end()
+      return service.remove(req.query.name).then(() => res.status(204).end())
     })
   })
 

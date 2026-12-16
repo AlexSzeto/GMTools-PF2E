@@ -1,5 +1,6 @@
 // Reference cards on the client: loading, saving and deleting them, where a
 // card's art is served from, and the store open card views watch.
+import { creatureType } from '../../shared/rules-format.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { createStore } from '../workspace/store.mjs'
 
@@ -106,7 +107,8 @@ export function cardImageSrc(path) {
 }
 
 /**
- * Cards whose name, type or traits hold every word of `text`.
+ * Cards whose name, type (`Creature 3`, `Cleric 2`) or traits hold every
+ * word of `text`.
  * @param {object[]} cards
  * @param {string} text
  */
@@ -117,7 +119,7 @@ export function filterCards(cards, text) {
     .filter(Boolean)
   if (!words.length) return cards
   return cards.filter((card) => {
-    const haystack = [card.name, card.type, ...(card.traits ?? [])]
+    const haystack = [card.name, creatureType(card), ...(card.traits ?? [])]
       .join(' ')
       .toLowerCase()
     return words.every((word) => haystack.includes(word))

@@ -11,7 +11,7 @@ import { Textarea } from '../../custom-ui/io/textarea.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H3, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
-import { cardLevel } from '../../shared/card-format.mjs'
+import { parseList } from '../../shared/card-format.mjs'
 import {
   applyRoadMap,
   buildCreature,
@@ -28,7 +28,7 @@ import {
 } from '../../shared/gm-core-tables.mjs'
 import { pathbuilderToCard } from '../../shared/pathbuilder.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
-import { draftFromCard } from './card-editor.mjs'
+import { cardFromDraft, draftFromCard, numberFrom } from './card-draft.mjs'
 import { StatBlock } from './stat-block.mjs'
 
 const options = (labels) =>
@@ -91,21 +91,20 @@ function builderClass(theme) {
   `
 }
 
+/** Size codes in the builder's size order (Tiny … Gargantuan). */
+const SIZE_CODES = ['tiny', 'sm', 'med', 'lg', 'huge', 'grg']
+
 /** A creature to start the builder from: the draft's name, traits and level. */
 function startFrom(draft) {
   const creature = defaultCreature()
   creature.name = draft?.name ?? ''
-  const level = cardLevel(draft)
+  const level = numberFrom(draft?.level)
   if (level !== null && level >= MIN_LEVEL && level <= MAX_LEVEL) {
     creature.level = level
   }
-  const traits = String(draft?.traitText ?? '')
-    .split(',')
-    .map((t) => t.trim())
-    .filter(Boolean)
-  const size = traits.findIndex((t) => SIZES.includes(t))
-  if (size >= 0) creature.size = SIZES.indexOf(traits[size])
-  creature.traits = traits.filter((t) => !SIZES.includes(t))
+  const size = SIZE_CODES.indexOf(draft?.size)
+  if (size >= 0) creature.size = size
+  creature.traits = parseList(draft?.traits)
   return creature
 }
 
@@ -415,7 +414,7 @@ export function CreatureBuilder({ draft, onUse, onClose }) {
           >
         </div>
         <${Textarea}
-          label="Spells (after the DC, e.g. **1st** Bless; **Cantrips** Daze)"
+          label="Spells, one rank a line (1: bless, heal (x2); 0 is cantrips)"
           id="builder-spells"
           size="small"
           rows=${2}
@@ -491,22 +490,26 @@ export function PathbuilderImport({ onUse, onClose }) {
 
 /**
  * The card editor's Build and Import buttons and their modals. Using either
- * replaces the draft's type, traits and stat lines (an import also takes the
- * character's name); description and illustration stay, and the GM still
- * presses Save.
+ * replaces the draft's numbers, lists, strikes, abilities and spells (an
+ * import also takes the character's name); the description and pictures
+ * stay, and the GM still presses Save.
  */
 export function CardBuilderTools({ draft, setDraft }) {
   const [open, setOpen] = useState(null)
   const use = (card, { keepName }) => {
     setOpen(null)
-    const next = draftFromCard(card)
-    setDraft({
-      ...draft,
-      name: (keepName && draft.name) || next.name || draft.name,
-      type: next.type,
-      traitText: next.traitText,
-      stats: next.stats,
-    })
+    const current = cardFromDraft(draft)
+    const kept = {}
+    for (const key of ['body', 'illustration', 'fullFrameImage', 'basedOn']) {
+      if (current[key]) kept[key] = current[key]
+    }
+    setDraft(
+      draftFromCard({
+        ...card,
+        ...kept,
+        name: (keepName && current.name) || card.name || current.name,
+      }),
+    )
   }
   return html`
     <${Button}

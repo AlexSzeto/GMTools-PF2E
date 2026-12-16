@@ -8,6 +8,7 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
+import { creatureType } from '../../shared/rules-format.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
@@ -32,7 +33,9 @@ function panelClass(theme) {
 
 /** The second line of a card's result: its type and traits. */
 export function cardDetail(card) {
-  return [card.type, (card.traits ?? []).join(', ')].filter(Boolean).join(' · ')
+  return [creatureType(card), (card.traits ?? []).join(', ')]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /**

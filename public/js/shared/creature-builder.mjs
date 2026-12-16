@@ -2,6 +2,8 @@
 // turned into a reference card in the old creature creator's stat order.
 // Where a table gives a range (skills, hit points, resistances), the
 // builder takes the top of it, so the same choices always give the same card.
+import { parseRanks } from './card-format.mjs'
+import { signed } from './rules-format.mjs'
 import {
   ARMOR_CLASS,
   ATTACK_BONUS,
@@ -32,20 +34,23 @@ export const MAX_LEVEL = 24
 /** Attributes in stat block order. */
 export const ATTRIBUTES = ['str', 'dex', 'con', 'int', 'wis', 'cha']
 
-/** A strike's action count as the old app numbered it → card action. */
+/** A strike's action count as the old app numbered it → entry action cost. */
 const STRIKE_ACTIONS = {
   0: undefined,
   1: 'free',
   2: 'reaction',
-  3: 'single',
-  4: 'double',
-  5: 'triple',
+  3: '1',
+  4: '2',
+  5: '3',
 }
 
-/** `+3`, `-1`, `+0`. */
-export function signed(value) {
-  return value < 0 ? `${value}` : `+${value}`
-}
+/** The old app's damage letters → damage types. */
+const DAMAGE_TYPES = { B: 'bludgeoning', P: 'piercing', S: 'slashing' }
+
+/** Size codes by the builder's size index (Tiny … Gargantuan). */
+const SIZE_CODES = ['tiny', 'sm', 'med', 'lg', 'huge', 'grg']
+
+export { signed }
 
 function rowFor(table, level) {
   const clamped = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, Number(level) || 0))
@@ -150,106 +155,113 @@ const list = (text) =>
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean)
-    .join(', ')
+
+/** `25 feet, fly 40 feet` → `{ land: 25, fly: 40 }`. */
+function speeds(text) {
+  const out = {}
+  for (const part of list(text)) {
+    const match = part.match(/^(?:([a-z][a-z -]*?)\s+)?(\d+)/i)
+    if (match) out[(match[1] ?? 'land').trim().toLowerCase()] = Number(match[2])
+  }
+  return out
+}
 
 /**
- * A reference card for a creature. Resistances and weaknesses are written as
- * comma-separated damage types and get the table's value.
+ * A reference card for a creature (a creature entry, docs/cards.md).
+ * Resistances and weaknesses are written as comma-separated damage types and
+ * get the table's value. Spells are written as rank lines (`3: fireball`) and
+ * get the table's spell DC and attack.
  *
  * @param {ReturnType<typeof defaultCreature>} creature
- * @returns {object} A card (see docs/cards.md)
+ * @returns {object} A card
  */
 export function buildCreature(creature) {
   const level = Number(creature.level)
   const t = creature.tiers
-  const attribute = (key) =>
-    signed(tableValue(ATTRIBUTE_MODIFIERS, level, t[key]))
   const resistValue = rangeTop(RESISTANCES_AND_WEAKNESSES, level, 0)
-  const withValue = (text) =>
-    list(text)
-      .split(', ')
-      .filter(Boolean)
-      .map((name) => `${name} ${resistValue}`)
-      .join(', ')
-  const abilities = (type) =>
+  const amounts = (text) =>
+    list(text).map((type) => ({ type, value: resistValue }))
+  const abilities = (type, category) =>
     (creature.abilities ?? [])
       .filter((ability) => Number(ability.type) === type && ability.name)
       .map((ability) => ({
         name: ability.name,
-        text: ability.description ?? '',
-        newline: true,
-        keep: true,
+        category,
+        ...(String(ability.description ?? '').trim()
+          ? { body: String(ability.description).trim() }
+          : {}),
       }))
-  const senses = list(creature.senses)
-  const spells = String(creature.spells ?? '').trim()
   const spellDc = tableValue(SPELL_DC, level, Number(t.spellDC) * 2)
-  const stats = [
-    {
-      name: 'Perception',
-      text: `${signed(tableValue(PERCEPTION, level, t.per))}${senses ? `; ${senses}` : ''}`,
+  const spellAttack = tableValue(SPELL_DC, level, Number(t.spellDC) * 2 + 1)
+  const ranks = parseRanks(creature.spells)
+  const skills = {}
+  for (const skill of creature.skills ?? []) {
+    if (skill.name) skills[skill.name] = rangeTop(SKILLS, level, skill.tier)
+  }
+  const card = {
+    name: String(creature.name ?? '').trim(),
+    level,
+    size: SIZE_CODES[creature.size] ?? 'med',
+    traits: (creature.traits ?? []).map((trait) => String(trait).trim()),
+    perception: tableValue(PERCEPTION, level, t.per),
+    senses: list(creature.senses),
+    languages: list(creature.languages),
+    skills,
+    attributes: Object.fromEntries(
+      ATTRIBUTES.map((key) => [
+        key,
+        tableValue(ATTRIBUTE_MODIFIERS, level, t[key]),
+      ]),
+    ),
+    items: list(creature.items).map((name) => ({ name })),
+    ac: tableValue(ARMOR_CLASS, level, t.ac),
+    saves: {
+      fort: tableValue(SAVING_THROWS, level, t.fort),
+      ref: tableValue(SAVING_THROWS, level, t.ref),
+      will: tableValue(SAVING_THROWS, level, t.will),
     },
-    { name: 'Languages', text: list(creature.languages), newline: true },
-    {
-      name: 'Skills',
-      text: (creature.skills ?? [])
-        .filter((skill) => skill.name)
-        .map(
-          (skill) =>
-            `${skill.name} ${signed(rangeTop(SKILLS, level, skill.tier))}`,
-        )
-        .join(', '),
-      newline: true,
-    },
-    ...ATTRIBUTES.map((key, i) => ({
-      name: key[0].toUpperCase() + key.slice(1),
-      text: attribute(key),
-      ...(i === 0 ? { newline: true } : {}),
-    })),
-    { name: 'Items', text: list(creature.items), newline: true },
-    ...abilities(0),
-    { name: 'AC', text: `${tableValue(ARMOR_CLASS, level, t.ac)}`, hr: true },
-    { name: 'Fort', text: signed(tableValue(SAVING_THROWS, level, t.fort)) },
-    { name: 'Ref', text: signed(tableValue(SAVING_THROWS, level, t.ref)) },
-    { name: 'Will', text: signed(tableValue(SAVING_THROWS, level, t.will)) },
-    { name: 'HP', text: `${rangeTop(HIT_POINTS, level, t.hp)}`, newline: true },
-    { name: 'Immunities', text: list(creature.immunities) },
-    { name: 'Resistances', text: withValue(creature.resistances) },
-    { name: 'Weaknesses', text: withValue(creature.weaknesses) },
-    { name: 'Speed', text: String(creature.speed ?? '').trim(), hr: true },
-    ...(creature.strikes ?? [])
+    hp: rangeTop(HIT_POINTS, level, t.hp),
+    immunities: list(creature.immunities),
+    resistances: amounts(creature.resistances),
+    weaknesses: amounts(creature.weaknesses),
+    speeds: speeds(creature.speed),
+    strikes: (creature.strikes ?? [])
       .filter((strike) => strike.name)
       .map((strike) => {
-        const line = {
-          name: strike.name,
-          text: [
-            strike.description,
-            signed(tableValue(ATTACK_BONUS, level, strike.bonus)),
-            strikeDamage(level, strike.damage),
-            strike.type,
-          ]
+        const damageType = DAMAGE_TYPES[strike.type] ?? strike.type ?? ''
+        const out = {
+          name: String(strike.description || strike.name).trim(),
+          range: /ranged/i.test(strike.name) ? 'ranged' : 'melee',
+          bonus: tableValue(ATTACK_BONUS, level, strike.bonus),
+          damage: [strikeDamage(level, strike.damage), damageType]
             .filter(Boolean)
             .join(' '),
-          newline: true,
         }
         const action = STRIKE_ACTIONS[Number(strike.actions)]
-        if (action) line.action = action
-        return line
+        if (action) out.actions = action
+        return out
       }),
-    {
-      name: 'Spells',
-      text: spells ? `DC ${spellDc}; ${spells}` : '',
-      newline: true,
-    },
-    ...abilities(1),
-  ]
-  return {
-    name: String(creature.name ?? '').trim(),
-    type: `Creature ${level}`,
-    traits: [SIZES[creature.size] ?? 'Medium', ...(creature.traits ?? [])],
-    stats: stats
-      .filter((stat) => stat.keep || String(stat.text).trim())
-      .map(({ keep, ...stat }) => stat),
+    abilities: [...abilities(0, 'interaction'), ...abilities(1, 'offensive')],
+    spellcasting: ranks.length
+      ? [
+          {
+            name: 'Spells',
+            type: 'innate',
+            dc: spellDc,
+            attack: spellAttack,
+            ranks,
+          },
+        ]
+      : [],
   }
+  // Empty lists and objects are left out, as a hand-made card leaves them.
+  for (const [key, value] of Object.entries(card)) {
+    const empty = Array.isArray(value)
+      ? value.length === 0
+      : value && typeof value === 'object' && Object.keys(value).length === 0
+    if (empty) delete card[key]
+  }
+  return card
 }
 
 /** Spell rank labels for the Spells line (`Cantrips`, `1st` … `10th`). */

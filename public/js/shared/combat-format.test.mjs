@@ -19,14 +19,31 @@ import {
 
 const HOUND = {
   name: 'Abyssal Hound',
-  type: 'Creature 1',
-  stats: [
-    { name: 'Perception', text: '+7; darkvision' },
-    { name: 'Items', text: 'collar, healing potion (2)' },
-    { name: 'HP', text: '18; Immunities fire' },
+  level: 1,
+  perception: 7,
+  hp: 18,
+  items: [{ name: 'collar' }, { name: 'healing potion', count: 2 }],
+  spellcasting: [
     {
-      name: 'Spells',
-      text: 'DC 17; **2nd** heal (2), *invisibility*; **1st** bless; **Cantrips** daze, shield; **Constant** see invisibility',
+      name: 'Divine Innate Spells',
+      type: 'innate',
+      ranks: [
+        {
+          rank: 2,
+          spells: [
+            { name: 'heal', id: 'spell/heal', count: 2 },
+            { name: 'invisibility' },
+            { name: 'see invisibility', frequency: 'constant' },
+          ],
+        },
+        { rank: 1, spells: [{ name: 'bless' }] },
+        { rank: 0, spells: [{ name: 'daze' }, { name: 'shield' }] },
+      ],
+    },
+    {
+      name: 'Rituals',
+      type: 'ritual',
+      ranks: [{ rank: 3, spells: [{ name: 'call spirit' }] }],
     },
   ],
 }
@@ -44,7 +61,12 @@ describe('uses from a card', () => {
       'invisibility',
       'bless',
     ])
-    expect(usesFromCard({ stats: [] })).toEqual([])
+    expect(usesFromCard(HOUND)[3]).toEqual({
+      label: 'heal',
+      id: 'spell/heal?rank=2',
+      used: false,
+    })
+    expect(usesFromCard({})).toEqual([])
   })
 })
 

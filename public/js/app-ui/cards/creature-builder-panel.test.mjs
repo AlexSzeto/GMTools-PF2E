@@ -12,14 +12,17 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
+import { clearSummaries } from '../rules/rules-api.mjs'
 import { cardsFor } from './index.mjs'
 
 const DAGON = {
   name: 'Dagon',
-  type: 'Cleric 2',
-  traits: ['Medium'],
-  description: 'Keeps the shrine.',
-  stats: [{ name: 'HP', text: '28' }],
+  class: 'Cleric',
+  level: 2,
+  size: 'med',
+  traits: ['dwarf'],
+  hp: 28,
+  body: 'Keeps the shrine.',
 }
 
 const PATHBUILDER = {
@@ -45,6 +48,8 @@ beforeEach(() => {
       const u = new URL(url, 'http://localhost')
       if (u.pathname === '/api/campaign/cards/one') return Response.json(DAGON)
       if (u.pathname === '/api/campaign/cards') return Response.json([DAGON])
+      if (u.pathname === '/api/rules/summaries')
+        return Response.json({ summaries: {} })
       return new Response('{}', { status: 404 })
     }),
   )
@@ -52,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clearSummaries()
   contextMenu.value = null
   vi.unstubAllGlobals()
 })
@@ -78,8 +84,8 @@ function pick(id, option) {
   fireEvent.click(within(popover).getByRole('option', { name: option }))
 }
 
-const lineNames = (editor) =>
-  [...editor.querySelectorAll('[data-stat-line] input[id$="-name"]')].map(
+const strikeNames = (editor) =>
+  [...editor.querySelectorAll('[data-rows="strikes"] input[id$="-name"]')].map(
     (input) => input.value,
   )
 
@@ -95,20 +101,24 @@ describe('creature builder', () => {
     pick('builder-level', '3')
     pick('builder-road-map', 'Brute')
     const preview = builder.querySelector('[data-stat-block]')
-    expect(preview.textContent).toContain('HP 59')
-    expect(preview.textContent).toContain('club +14 1d10+6 B')
+    expect(preview.querySelector('[data-strike]').textContent).toContain(
+      'club +14, Damage 1d10+6 bludgeoning',
+    )
+    expect(preview.querySelector('[data-stat="HP"]').textContent).toContain(
+      '59',
+    )
 
     fireEvent.click(document.querySelector('[data-use-numbers]'))
     await waitFor(() =>
       expect(document.querySelector('[data-creature-builder]')).toBeNull(),
     )
     expect(editor.querySelector('#card-editor-name').value).toBe('Dagon')
-    expect(editor.querySelector('#card-editor-type').value).toBe('Creature 3')
+    expect(editor.querySelector('#card-editor-level').value).toBe('3')
+    expect(editor.querySelector('#card-editor-hp').value).toBe('59')
     expect(editor.querySelector('#card-editor-description').value).toBe(
       'Keeps the shrine.',
     )
-    expect(lineNames(editor)).toContain('Perception')
-    expect(lineNames(editor)).toContain('Melee')
+    expect(strikeNames(editor).length).toBeGreaterThan(0)
     expect(view.container.textContent).not.toContain('HP 28')
   })
 })
@@ -144,10 +154,9 @@ describe('Pathbuilder import', () => {
     await waitFor(() =>
       expect(editor.querySelector('#card-editor-name').value).toBe('Valeros'),
     )
-    expect(editor.querySelector('#card-editor-type').value).toBe('Fighter 1')
-    expect(editor.querySelector('#card-editor-traits').value).toBe(
-      'Medium, Human',
-    )
-    expect(lineNames(editor)).toContain('AC')
+    expect(editor.querySelector('#card-editor-class').value).toBe('Fighter')
+    expect(editor.querySelector('#card-editor-level').value).toBe('1')
+    expect(editor.querySelector('#card-editor-traits').value).toBe('human')
+    expect(editor.querySelector('#card-editor-ac').value).toBe('18')
   })
 })

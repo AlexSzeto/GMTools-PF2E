@@ -1,6 +1,8 @@
-// Pathbuilder 2e JSON export → reference card, after the old DM tools'
-// conversion (rule-to-card.js). Proficiency ranks get the character's level
-// added, as the rules have it (the old conversion left the level out).
+// Pathbuilder 2e JSON export → reference card (a creature entry with the
+// character's class), after the old DM tools' conversion (rule-to-card.js).
+// Proficiency ranks get the character's level added, as the rules have it
+// (the old conversion left the level out).
+import { SIZES } from './rules-format.mjs'
 
 const PROFICIENCY_ATTRIBUTES = {
   perception: 'wis',
@@ -27,7 +29,7 @@ const PROFICIENCY_ATTRIBUTES = {
 
 const SAVES = new Set(['perception', 'fortitude', 'reflex', 'will'])
 
-const DAMAGE_TYPES = { B: 'Bludgeoning', P: 'Piercing', S: 'Slashing' }
+const DAMAGE_TYPES = { B: 'bludgeoning', P: 'piercing', S: 'slashing' }
 
 /** Damage dice by striking rune. */
 const STRIKING_DICE = { striking: 2, greaterStriking: 3, majorStriking: 4 }
@@ -71,6 +73,19 @@ function readBuild(json) {
   return build
 }
 
+/** Pathbuilder's size name (`Medium`) → size code (`med`). */
+function sizeCode(name) {
+  const wanted = String(name ?? '').toLowerCase()
+  return (
+    Object.entries(SIZES).find(
+      ([, word]) => word.toLowerCase() === wanted,
+    )?.[0] ?? 'med'
+  )
+}
+
+/** Pathbuilder's spellcasting types → entry spellcasting types. */
+const CASTING_TYPES = { prepared: 'prepared', spontaneous: 'spontaneous' }
+
 /**
  * A reference card for a Pathbuilder 2e character.
  *
@@ -85,39 +100,32 @@ export function pathbuilderToCard(json) {
   for (const key of ['str', 'dex', 'con', 'int', 'wis', 'cha']) {
     mods[key] = modifier(build.abilities[key])
   }
-  const prof = (key) => {
-    const rank = number(build.proficiencies[key])
-    return rank > 0 ? rank + level : 0
-  }
+  const rankBonus = (rank) => (number(rank) > 0 ? number(rank) + level : 0)
+  const prof = (key) => rankBonus(build.proficiencies[key])
   const total = (key) => prof(key) + mods[PROFICIENCY_ATTRIBUTES[key]]
 
   const specials = Array.isArray(build.specials) ? build.specials : []
-  const perception =
-    signed(total('perception')) +
-    (specials.some((s) => /darkvision/i.test(s)) ? '; darkvision' : '')
-
   const languages = (build.languages ?? []).filter(
     (language) => language && !/none selected/i.test(language),
   )
 
-  const skills = Object.keys(PROFICIENCY_ATTRIBUTES)
-    .filter((key) => !SAVES.has(key) && number(build.proficiencies[key]) > 0)
-    .map(
-      (key) => `${key[0].toUpperCase()}${key.slice(1)} ${signed(total(key))}`,
-    )
-  for (const lore of build.lores ?? []) {
-    const rank = number(lore?.[1])
-    skills.push(
-      `Lore: ${lore?.[0]} ${signed((rank > 0 ? rank + level : 0) + mods.int)}`,
-    )
+  const skills = {}
+  for (const key of Object.keys(PROFICIENCY_ATTRIBUTES)) {
+    if (SAVES.has(key) || number(build.proficiencies[key]) <= 0) continue
+    skills[`${key[0].toUpperCase()}${key.slice(1)}`] = total(key)
   }
-  skills.sort((a, b) => a.localeCompare(b))
+  for (const lore of build.lores ?? []) {
+    if (!lore?.[0]) continue
+    skills[`${lore[0]} Lore`] = rankBonus(lore[1]) + mods.int
+  }
 
   const weapons = Array.isArray(build.weapons) ? build.weapons : []
   const items = [
     ...(build.armor ?? []).map((armor) => armor?.name),
     ...weapons.map((weapon) => weapon?.name),
-  ].filter(Boolean)
+  ]
+    .filter(Boolean)
+    .map((name) => ({ name }))
 
   const attributes = build.attributes ?? {}
   const hp =
@@ -129,68 +137,80 @@ export function pathbuilderToCard(json) {
     number(attributes.bonushp)
   const speed = number(attributes.speed) + number(attributes.speedBonus)
 
-  const stats = [{ name: 'Perception', text: perception }]
-  if (languages.length) {
-    stats.push({ name: 'Languages', newline: true, text: languages.join(', ') })
-  }
-  if (skills.length) {
-    stats.push({ name: 'Skills', newline: true, text: skills.join(', ') })
-  }
-  ;['str', 'dex', 'con', 'int', 'wis', 'cha'].forEach((key, i) => {
-    stats.push({
-      name: key[0].toUpperCase() + key.slice(1),
-      text: signed(mods[key]),
-      ...(i === 0 ? { newline: true } : {}),
+  const strikes = weapons
+    .filter((weapon) => weapon?.attack !== null && weapon?.attack !== undefined)
+    .map((weapon) => {
+      const bonus = number(weapon.damageBonus)
+      return {
+        name: weapon.name,
+        range: number(weapon.range) > 0 ? 'ranged' : 'melee',
+        actions: '1',
+        bonus: number(weapon.attack),
+        damage: [
+          `${damageDice(weapon)}${bonus ? signed(bonus) : ''}`,
+          DAMAGE_TYPES[weapon.damageType] ?? weapon.damageType ?? '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      }
     })
-  })
-  if (items.length) {
-    stats.push({ name: 'Items', newline: true, text: items.join(', ') })
-  }
-  stats.push({
-    hr: true,
-    name: 'AC',
-    text: `${number(build.acTotal?.acTotal)}`,
-  })
-  stats.push({ name: 'Fort', text: signed(total('fortitude')) })
-  stats.push({ name: 'Ref', text: signed(total('reflex')) })
-  stats.push({ name: 'Will', text: signed(total('will')) })
-  stats.push({ name: 'HP', newline: true, text: `${hp}` })
-  const feats = (build.feats ?? []).map((feat) => feat?.[0]).filter(Boolean)
-  if (feats.length) {
-    stats.push({ name: 'Feats', newline: true, text: feats.join(', ') })
-  }
-  stats.push({ hr: true, name: 'Speed', text: `${speed} feet` })
-  for (const weapon of weapons) {
-    if (weapon?.attack === null || weapon?.attack === undefined) continue
-    const bonus = number(weapon.damageBonus)
-    stats.push({
-      action: 'single',
-      name: 'Strike',
-      newline: true,
-      text: [
-        weapon.name,
-        signed(number(weapon.attack)),
-        `${damageDice(weapon)}${bonus ? signed(bonus) : ''}`,
-        DAMAGE_TYPES[weapon.damageType] ?? weapon.damageType ?? '',
-      ]
-        .filter(Boolean)
-        .join(' '),
-    })
-  }
 
-  return {
+  const spellcasting = (build.spellCasters ?? [])
+    .filter((caster) => caster?.name)
+    .map((caster) => {
+      const dc =
+        10 + rankBonus(caster.proficiency) + (mods[caster.ability] ?? 0)
+      const group = { name: caster.name }
+      if (caster.magicTradition) group.tradition = caster.magicTradition
+      const type = CASTING_TYPES[caster.spellcastingType]
+      if (type) group.type = type
+      if (number(caster.focusPoints) > 0) {
+        group.focusPoints = number(caster.focusPoints)
+      }
+      group.dc = dc
+      group.attack = dc - 10
+      group.ranks = (caster.spells ?? [])
+        .filter((rank) => (rank?.list ?? []).length)
+        .map((rank) => ({
+          rank: number(rank.spellLevel),
+          spells: rank.list.map((name) => ({ name })),
+        }))
+        .sort((a, b) => b.rank - a.rank)
+      return group
+    })
+
+  const card = {
     name: build.name,
-    type: `${build.class ?? 'Character'} ${level}`,
-    traits: [build.sizeName, build.ancestry].filter(Boolean),
-    stats,
+    level,
+    size: sizeCode(build.sizeName),
+    traits: [build.ancestry, build.heritage]
+      .filter(Boolean)
+      .map((trait) => String(trait).toLowerCase()),
+    class: build.class ?? 'Character',
+    perception: total('perception'),
+    senses: specials.some((special) => /darkvision/i.test(special))
+      ? ['darkvision']
+      : [],
+    languages,
+    skills,
+    attributes: mods,
+    items,
+    ac: number(build.acTotal?.acTotal),
+    saves: {
+      fort: total('fortitude'),
+      ref: total('reflex'),
+      will: total('will'),
+    },
+    hp,
+    speeds: { land: speed },
+    strikes,
+    spellcasting,
+    feats: (build.feats ?? []).map((feat) => feat?.[0]).filter(Boolean),
   }
-}
-
-/** The whole number at the start of a stat line's text (`+8; darkvision` → 8). */
-function leadingNumber(card, name) {
-  const line = card.stats.find((stat) => stat.name === name)
-  const match = String(line?.text ?? '').match(/^[+-]?\d+/)
-  return match ? Number(match[0]) : null
+  for (const [key, value] of Object.entries(card)) {
+    if (Array.isArray(value) && value.length === 0) delete card[key]
+  }
+  return card
 }
 
 /** A Pathbuilder character's level. */
@@ -213,11 +233,11 @@ export function pathbuilderToMember(json) {
   return {
     name: card.name,
     class: build.class ?? '',
-    maxHp: leadingNumber(card, 'HP'),
-    ac: leadingNumber(card, 'AC'),
-    perception: leadingNumber(card, 'Perception'),
-    fort: leadingNumber(card, 'Fort'),
-    ref: leadingNumber(card, 'Ref'),
-    will: leadingNumber(card, 'Will'),
+    maxHp: card.hp,
+    ac: card.ac,
+    perception: card.perception,
+    fort: card.saves.fort,
+    ref: card.saves.ref,
+    will: card.saves.will,
   }
 }

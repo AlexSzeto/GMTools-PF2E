@@ -54,41 +54,86 @@ function sample() {
   }
 }
 
-const line = (card, name) => card.stats.find((stat) => stat.name === name)
-
 describe('pathbuilderToCard', () => {
   test('makes a card with level added to proficient ranks', () => {
     const card = pathbuilderToCard(JSON.stringify(sample()))
-    expect(card.name).toBe('Valeros')
-    expect(card.type).toBe('Fighter 3')
-    expect(card.traits).toEqual(['Medium', 'Human'])
-    expect(line(card, 'Perception').text).toBe('+8; darkvision')
-    expect(line(card, 'Languages').text).toBe('Common')
-    expect(line(card, 'Skills').text).toBe(
-      'Athletics +9, Intimidation +5, Lore: Warfare +5',
-    )
-    expect(line(card, 'Str').text).toBe('+4')
-    expect(line(card, 'Items').text).toBe('Chain Mail, Longsword')
-    expect(line(card, 'AC')).toEqual({ hr: true, name: 'AC', text: '18' })
-    expect(line(card, 'Fort').text).toBe('+9')
-    expect(line(card, 'Will').text).toBe('+6')
-    expect(line(card, 'HP').text).toBe('44')
-    expect(line(card, 'Feats').text).toBe('Power Attack')
-    expect(line(card, 'Speed').text).toBe('25 feet')
-    expect(line(card, 'Strike')).toEqual({
-      action: 'single',
-      name: 'Strike',
-      newline: true,
-      text: 'Longsword +10 2d8+4 Slashing',
+    expect(card).toMatchObject({
+      name: 'Valeros',
+      class: 'Fighter',
+      level: 3,
+      size: 'med',
+      traits: ['human', 'versatile human'],
+      perception: 8,
+      senses: ['darkvision'],
+      languages: ['Common'],
+      skills: { Athletics: 9, Intimidation: 5, 'Warfare Lore': 5 },
+      items: [{ name: 'Chain Mail' }, { name: 'Longsword' }],
+      ac: 18,
+      saves: { fort: 9, ref: 9, will: 6 },
+      hp: 44,
+      feats: ['Power Attack'],
+      speeds: { land: 25 },
+      strikes: [
+        {
+          name: 'Longsword',
+          range: 'melee',
+          actions: '1',
+          bonus: 10,
+          damage: '2d8+4 slashing',
+        },
+      ],
     })
+    expect(card.attributes.str).toBe(4)
   })
 
   test('takes the build without its wrapper and modifiers as well as scores', () => {
     const build = sample().build
     build.abilities = { str: 4, dex: 2, con: 2, int: 0, wis: 1, cha: 0 }
     const card = pathbuilderToCard(build)
-    expect(line(card, 'Str').text).toBe('+4')
-    expect(line(card, 'HP').text).toBe('44')
+    expect(card.attributes.str).toBe(4)
+    expect(card.hp).toBe(44)
+  })
+
+  test('reads spellcasters into spellcasting groups', () => {
+    const build = sample().build
+    build.spellCasters = [
+      {
+        name: 'Cleric',
+        magicTradition: 'divine',
+        spellcastingType: 'prepared',
+        ability: 'wis',
+        proficiency: 2,
+        focusPoints: 1,
+        spells: [
+          { spellLevel: 0, list: ['Shield'] },
+          { spellLevel: 1, list: ['Heal', 'Bless'] },
+          { spellLevel: 2, list: [] },
+        ],
+      },
+    ]
+    expect(pathbuilderToCard(build).spellcasting).toEqual([
+      {
+        name: 'Cleric',
+        tradition: 'divine',
+        type: 'prepared',
+        focusPoints: 1,
+        dc: 16,
+        attack: 6,
+        ranks: [
+          { rank: 1, spells: [{ name: 'Heal' }, { name: 'Bless' }] },
+          { rank: 0, spells: [{ name: 'Shield' }] },
+        ],
+      },
+    ])
+  })
+
+  test('the card passes the entry schema', async () => {
+    const { validateEntry } =
+      await import('../../../server/features/rules/entry-schema.mjs')
+    const card = pathbuilderToCard(sample())
+    expect(
+      validateEntry({ id: 'card/valeros', kind: 'creature', ...card }),
+    ).toEqual([])
   })
 
   test('explains what to paste when it is not a Pathbuilder build', () => {

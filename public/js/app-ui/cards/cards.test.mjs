@@ -13,6 +13,7 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
+import { clearSummaries } from '../rules/rules-api.mjs'
 import { cardsFor } from './index.mjs'
 import { cardFromDraft, draftFromCard } from './card-editor.mjs'
 
@@ -28,20 +29,15 @@ let requests
 
 function seed() {
   return [
-    {
-      name: 'Abyssal Hound',
-      type: 'Creature 1',
-      traits: ['Fiend'],
-      stats: [{ name: 'HP', text: '18' }],
-    },
+    { name: 'Abyssal Hound', level: 1, traits: ['fiend'], hp: 18 },
     {
       name: 'Dagon',
-      type: 'Cleric 2',
-      traits: ['Medium'],
-      stats: [
-        { name: 'Perception', text: '+8' },
-        { name: 'HP', newline: true, text: '28' },
-      ],
+      class: 'Cleric',
+      level: 2,
+      size: 'med',
+      traits: ['dwarf'],
+      perception: 8,
+      hp: 28,
       entry: 'kept',
     },
   ]
@@ -92,6 +88,10 @@ beforeEach(() => {
         return Response.json(['dagon.png'])
       if (u.pathname === '/api/campaign/images')
         return Response.json([{ path: 'portrait-zekie.png' }])
+      if (u.pathname === '/api/rules/summaries')
+        return Response.json({ summaries: {} })
+      if (u.pathname === '/api/rules/search')
+        return Response.json({ results: [] })
       return new Response('{}', { status: 404 })
     }),
   )
@@ -99,6 +99,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clearSummaries()
   contextMenu.value = null
   vi.unstubAllGlobals()
 })
@@ -190,7 +191,7 @@ describe('Cards panel', () => {
       expect(el.querySelectorAll('[data-card]')).toHaveLength(2)
       return el
     })
-    expect(within(panel).getByText('Creature 1 · Fiend')).toBeTruthy()
+    expect(within(panel).getByText('Creature 1 · fiend')).toBeTruthy()
     fireEvent.input(panel.querySelector('#cards-panel-filter'), {
       target: { value: 'cleric' },
     })
@@ -234,44 +235,61 @@ describe('card editor', () => {
     return { ...app, editor }
   }
 
-  test('loads the card and updates the preview as lines change', async () => {
+  test('loads the card and updates the preview as fields change', async () => {
     const { editor } = await editDagon()
-    expect(editor.querySelector('#card-editor-traits').value).toBe('Medium')
-    expect(editor.querySelectorAll('[data-stat-line]')).toHaveLength(2)
-    fireEvent.input(editor.querySelector('#card-line-1-text'), {
+    expect(editor.querySelector('#card-editor-traits').value).toBe('dwarf')
+    expect(editor.querySelector('#card-editor-class').value).toBe('Cleric')
+    fireEvent.input(editor.querySelector('#card-editor-hp'), {
       target: { value: '35' },
     })
-    await waitFor(() =>
-      expect(
-        editor.querySelector('[data-stat-block] [data-stat="HP"]').textContent,
-      ).toContain('35'),
-    )
+    fireEvent.input(editor.querySelector('#card-editor-skills'), {
+      target: { value: 'Religion +9, Athletics +4' },
+    })
+    await waitFor(() => {
+      const block = editor.querySelector('[data-stat-block]')
+      expect(block.querySelector('[data-stat="HP"]').textContent).toContain(
+        '35',
+      )
+      expect(block.querySelector('[data-stat="Skills"]').textContent).toContain(
+        'Religion +9, Athletics +4',
+      )
+    })
   })
 
-  test('adds, moves and removes lines', async () => {
+  test('adds, moves and removes strikes', async () => {
     const { editor } = await editDagon()
-    fireEvent.click(within(editor).getByText('Add line'))
+    fireEvent.click(within(editor).getByText('Add strike'))
+    fireEvent.click(within(editor).getByText('Add strike'))
     await waitFor(() =>
-      expect(editor.querySelectorAll('[data-stat-line]')).toHaveLength(3),
+      expect(
+        editor.querySelectorAll('[data-rows="strikes"] [data-row]'),
+      ).toHaveLength(2),
     )
-    fireEvent.input(editor.querySelector('#card-line-2-name'), {
-      target: { value: 'Speed' },
+    fireEvent.input(editor.querySelector('#card-strike-0-name'), {
+      target: { value: 'mace' },
     })
-    const moveUp = editor
-      .querySelector('[data-stat-line="2"]')
-      .querySelector('[aria-label="Move up"]')
-    fireEvent.click(moveUp)
+    fireEvent.input(editor.querySelector('#card-strike-1-name'), {
+      target: { value: 'sling' },
+    })
+    fireEvent.click(
+      editor
+        .querySelector('[data-rows="strikes"] [data-row="1"]')
+        .querySelector('[aria-label="Move up"]'),
+    )
     await waitFor(() =>
-      expect(editor.querySelector('#card-line-1-name').value).toBe('Speed'),
+      expect(editor.querySelector('#card-strike-0-name').value).toBe('sling'),
     )
     fireEvent.click(
       editor
-        .querySelector('[data-stat-line="0"]')
-        .querySelector('[aria-label="Remove line"]'),
+        .querySelector('[data-rows="strikes"] [data-row="0"]')
+        .querySelector('[aria-label="Remove strike"]'),
     )
     await waitFor(() =>
-      expect(editor.querySelector('#card-line-0-name').value).toBe('Speed'),
+      expect(editor.querySelector('#card-strike-0-name').value).toBe('mace'),
     )
+    expect(
+      editor.querySelector('[data-stat-block] [data-strike="mace"]'),
+    ).toBeTruthy()
   })
 
   test('saves with the original name and follows a rename', async () => {
@@ -291,7 +309,8 @@ describe('card editor', () => {
     const body = JSON.parse(put.init.body)
     expect(body.name).toBe('Dagon the Grey')
     expect(body.entry).toBe('kept')
-    expect(body.traitText).toBeUndefined()
+    expect(body.base).toBeUndefined()
+    expect(body.traits).toEqual(['dwarf'])
   })
 
   test('shows a taken name as an error', async () => {
@@ -346,22 +365,38 @@ describe('card editor', () => {
     )
   })
 
-  test('a draft drops empty lines and fields when saved', () => {
+  test('a draft drops empty fields and keeps unknown ones when saved', () => {
     const draft = draftFromCard({
+      id: 'card/x',
+      kind: 'creature',
       name: ' X ',
-      traits: ['A'],
-      stats: [
-        { name: '', text: '' },
-        { name: 'HP', text: '5', newline: false },
-      ],
-      description: ' ',
+      level: 3,
+      traits: ['a'],
+      hp: 5,
+      body: 'old',
+      mystery: 1,
     })
-    draft.traitText = 'A, , B'
+    draft.traits = 'a, , b'
+    draft.body = ' '
+    draft.ac = '+16'
+    draft.strikes = [
+      {
+        name: '',
+        range: 'melee',
+        actions: '1',
+        bonus: '',
+        traits: '',
+        damage: '',
+      },
+    ]
     expect(cardFromDraft(draft)).toEqual({
       name: 'X',
-      type: '',
-      traits: ['A', 'B'],
-      stats: [{ name: 'HP', text: '5' }],
+      level: 3,
+      size: 'med',
+      traits: ['a', 'b'],
+      hp: 5,
+      ac: 16,
+      mystery: 1,
     })
   })
 })

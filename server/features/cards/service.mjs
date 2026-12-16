@@ -1,16 +1,17 @@
 /**
- * Reference card library: the campaign's stat cards, kept in `data.json`
- * under `cards` in the old DM tools' shape. A card is named by its `name`;
- * names match case-insensitively. Saving keeps every other key of
- * `data.json` and every field of a card the request does not set.
+ * Reference card library: the campaign's stat cards, one file per card in
+ * `cards/<slug>.json`, each a creature entry in the rules entry format
+ * (docs/rules.md). A card is named by its `name`; names match
+ * case-insensitively, and the file is named after the name's slug. Writes are
+ * atomic and queued per file.
  */
 import fs from 'fs'
 import path from 'path'
 import { sameCardName } from '../../../public/js/shared/card-format.mjs'
+import { createFileQueue, writeFileAtomic } from '../../core/safe-write.mjs'
 import { CampaignPathError } from '../campaign/errors.mjs'
 import { resolveInside } from '../campaign/service.mjs'
-import { createCampaignDataFile } from '../campaign/data-file.mjs'
-import { sanitizeCard } from './sanitizer.mjs'
+import { cardId, sanitizeCard } from './sanitizer.mjs'
 
 /** A name from a request: a non-empty string, trimmed. */
 function requireName(name) {
@@ -34,32 +35,47 @@ export const ILLUSTRATION_EXTENSIONS = new Set([
 /** The campaign folder card art lives in, as the old app laid it out. */
 export const ILLUSTRATION_FOLDER = 'card-illustrations'
 
+/** The campaign folder the cards live in. */
+export const CARD_FOLDER = 'cards'
+
 /**
- * @param {{ campaign: { getFolder: () => string } }} deps
+ * @param {{ campaign: { getFolder: () => string }, log?: Function }} deps
  */
-export function createCardLibraryService({ campaign }) {
-  const dataFile = createCampaignDataFile(campaign, 'cards')
+export function createCardLibraryService({ campaign, log = () => {} }) {
+  const queue = createFileQueue()
 
-  /** The `cards` list of a data.json, or an empty one. */
-  function cardsOf(data) {
-    return Array.isArray(data.cards) ? data.cards : []
+  const folder = () => path.join(campaign.getFolder(), CARD_FOLDER)
+  const fileFor = (id) =>
+    path.join(folder(), `${id.slice('card/'.length)}.json`)
+
+  /** Every readable card file, as `{ card, file }`. A bad file is skipped. */
+  function readAll() {
+    const dir = folder()
+    if (!fs.existsSync(dir)) return []
+    const found = []
+    for (const name of fs.readdirSync(dir).sort()) {
+      if (!name.endsWith('.json') || name.startsWith('.')) continue
+      const file = path.join(dir, name)
+      try {
+        const card = JSON.parse(fs.readFileSync(file, 'utf8'))
+        if (card && typeof card.name === 'string' && card.name.trim()) {
+          found.push({ card, file })
+        }
+      } catch (error) {
+        log('warn', `Skipped the card file ${name}: ${error.message}`)
+      }
+    }
+    return found
   }
 
-  function isCard(entry) {
-    return (
-      entry &&
-      typeof entry === 'object' &&
-      typeof entry.name === 'string' &&
-      entry.name.trim()
-    )
+  function find(name) {
+    return readAll().find(({ card }) => sameCardName(card.name, name))
   }
 
-  /** Every card with a name, sorted by name. */
+  /** Every card, sorted by name. */
   function list() {
-    const { data } = dataFile.read()
-    return cardsOf(data)
-      .filter(isCard)
-      .map((card) => ({ ...card }))
+    return readAll()
+      .map(({ card }) => card)
       .sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
       )
@@ -68,71 +84,64 @@ export function createCardLibraryService({ campaign }) {
   /** One card by name. @throws {CampaignPathError} 404 when there is none */
   function get(name) {
     const wanted = requireName(name)
-    const { data } = dataFile.read()
-    const card = cardsOf(data).find(
-      (entry) => isCard(entry) && sameCardName(entry.name, wanted),
-    )
-    if (!card) throw new CampaignPathError(`No card named "${wanted}"`, 404)
-    return { ...card }
+    const found = find(wanted)
+    if (!found) throw new CampaignPathError(`No card named "${wanted}"`, 404)
+    return found.card
   }
 
   /**
    * Add a card or replace one. `originalName` is the card being changed
    * (its old name when renaming); without it the card is new, or replaces
-   * the card that has its name.
+   * the card that has its name. The body is the whole card.
    *
    * @param {*} body
    * @param {{ originalName?: string }} [options]
-   * @returns {object} the card as saved
+   * @returns {Promise<object>} the card as saved
    */
-  function save(body, { originalName } = {}) {
+  async function save(body, { originalName } = {}) {
     const card = sanitizeCard(body)
-    const file = dataFile.read({ forWrite: true })
-    const cards = cardsOf(file.data).slice()
     const replacing =
       typeof originalName === 'string' && originalName.trim()
         ? originalName.trim()
         : card.name
-    const index = cards.findIndex(
-      (entry) => isCard(entry) && sameCardName(entry.name, replacing),
-    )
-    if (index === -1 && replacing !== card.name) {
+    const all = readAll()
+    const current = all.find((item) => sameCardName(item.card.name, replacing))
+    if (!current && replacing !== card.name) {
       throw new CampaignPathError(`No card named "${replacing}"`, 404)
     }
-    const taken = cards.findIndex(
-      (entry, i) =>
-        i !== index && isCard(entry) && sameCardName(entry.name, card.name),
+    const target = fileFor(card.id)
+    const taken = all.find(
+      (item) =>
+        item !== current &&
+        (sameCardName(item.card.name, card.name) ||
+          path.resolve(item.file) === path.resolve(target)),
     )
-    if (taken !== -1) {
+    if (taken) {
       throw new CampaignPathError(
-        `There is already a card named "${cards[taken].name}"`,
+        sameCardName(taken.card.name, card.name)
+          ? `There is already a card named "${taken.card.name}"`
+          : `"${card.name}" would share a file with the card "${taken.card.name}"`,
         409,
       )
     }
-    const saved = index === -1 ? card : { ...cards[index], ...card }
-    for (const key of ['description', 'illustration', 'fullFrameImage']) {
-      if (!(key in card)) delete saved[key]
+    fs.mkdirSync(folder(), { recursive: true })
+    await queue.run(target, () =>
+      writeFileAtomic(target, `${JSON.stringify(card, null, 2)}\n`),
+    )
+    if (current && path.resolve(current.file) !== path.resolve(target)) {
+      await queue.run(current.file, () =>
+        fs.rmSync(current.file, { force: true }),
+      )
     }
-    if (index === -1) cards.push(saved)
-    else cards[index] = saved
-    file.data.cards = cards
-    dataFile.write(file)
-    return { ...saved }
+    return card
   }
 
   /** Delete a card. @throws {CampaignPathError} 404 when there is none */
-  function remove(name) {
+  async function remove(name) {
     const wanted = requireName(name)
-    const file = dataFile.read({ forWrite: true })
-    const cards = cardsOf(file.data)
-    const index = cards.findIndex(
-      (entry) => isCard(entry) && sameCardName(entry.name, wanted),
-    )
-    if (index === -1) {
-      throw new CampaignPathError(`No card named "${wanted}"`, 404)
-    }
-    file.data.cards = cards.filter((_, i) => i !== index)
-    dataFile.write(file)
+    const found = find(wanted)
+    if (!found) throw new CampaignPathError(`No card named "${wanted}"`, 404)
+    await queue.run(found.file, () => fs.rmSync(found.file, { force: true }))
   }
 
   function illustrationFolder() {

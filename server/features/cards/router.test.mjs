@@ -11,29 +11,23 @@ import { createCardRouter } from './router.mjs'
 describe('card routes', () => {
   let root
   let app
-  let dataPath
+  let cardsDir
 
-  const readData = () => JSON.parse(fs.readFileSync(dataPath, 'utf8'))
+  const cardFiles = () => fs.readdirSync(cardsDir).sort()
 
-  beforeEach(() => {
+  beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'campaigns-'))
     const campaign = createCampaignService({
       campaignsRoot: root,
       getCampaignId: () => 'shadow-of-ashes',
     })
     campaign.ensureFolder()
-    dataPath = path.join(campaign.getFolder(), 'data.json')
-    fs.writeFileSync(
-      dataPath,
-      JSON.stringify({
-        cards: [{ name: 'Dagon', type: 'Cleric 2', traits: [], stats: [] }],
-      }),
-    )
+    cardsDir = path.join(campaign.getFolder(), 'cards')
+    const service = createCardLibraryService({ campaign })
+    await service.save({ name: 'Dagon', class: 'Cleric', level: 2 })
     app = express()
     app.use(express.json())
-    app.use(
-      createCardRouter({ service: createCardLibraryService({ campaign }) }),
-    )
+    app.use(createCardRouter({ service }))
   })
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
@@ -47,7 +41,7 @@ describe('card routes', () => {
   test('reads one card', async () => {
     const res = await request(app).get('/api/campaign/cards/one?name=dagon')
     expect(res.status).toBe(200)
-    expect(res.body.type).toBe('Cleric 2')
+    expect(res.body.class).toBe('Cleric')
     const missing = await request(app).get('/api/campaign/cards/one?name=Nope')
     expect(missing.status).toBe(404)
     expect(missing.body.error).toMatch(/Nope/)
@@ -56,15 +50,15 @@ describe('card routes', () => {
   test('saves a new card', async () => {
     const res = await request(app)
       .put('/api/campaign/cards')
-      .send({ name: 'Zekie', stats: [{ name: 'HP', text: '40' }] })
+      .send({ name: 'Zekie', hp: 40 })
     expect(res.status).toBe(200)
     expect(res.body).toEqual({
+      id: 'card/zekie',
+      kind: 'creature',
       name: 'Zekie',
-      type: '',
-      traits: [],
-      stats: [{ name: 'HP', text: '40' }],
+      hp: 40,
     })
-    expect(readData().cards).toHaveLength(2)
+    expect(cardFiles()).toEqual(['dagon.json', 'zekie.json'])
   })
 
   test('renames a card', async () => {
@@ -72,15 +66,13 @@ describe('card routes', () => {
       .put('/api/campaign/cards?name=Dagon')
       .send({ name: 'Dagon the Grey' })
     expect(res.status).toBe(200)
-    expect(readData().cards.map((card) => card.name)).toEqual([
-      'Dagon the Grey',
-    ])
+    expect(cardFiles()).toEqual(['dagon-the-grey.json'])
   })
 
   test('answers 400 with details for an invalid card', async () => {
     const res = await request(app)
       .put('/api/campaign/cards')
-      .send({ name: 'X', traits: 'Medium' })
+      .send({ name: 'X', traits: 'medium' })
     expect(res.status).toBe(400)
     expect(res.body.error).toMatch(/Invalid card/)
     expect(res.body.details.length).toBeGreaterThan(0)
@@ -97,7 +89,7 @@ describe('card routes', () => {
   test('deletes a card', async () => {
     const res = await request(app).delete('/api/campaign/cards?name=Dagon')
     expect(res.status).toBe(204)
-    expect(readData().cards).toEqual([])
+    expect(cardFiles()).toEqual([])
     const again = await request(app).delete('/api/campaign/cards?name=Dagon')
     expect(again.status).toBe(404)
   })

@@ -23,6 +23,7 @@ export const CAMPAIGN_SUBFOLDERS = [
   'audio',
   'maps',
   'files',
+  'cards',
   'card-illustrations',
 ]
 

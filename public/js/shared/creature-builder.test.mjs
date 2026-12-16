@@ -7,31 +7,40 @@ import {
   strikeDamage,
 } from './creature-builder.mjs'
 
-const line = (card, name) => card.stats.find((stat) => stat.name === name)
-
 describe('buildCreature', () => {
   test('a moderate level 1 creature gets GM Core numbers', () => {
     const card = buildCreature({ ...defaultCreature(), name: ' Goblin ' })
-    expect(card.name).toBe('Goblin')
-    expect(card.type).toBe('Creature 1')
-    expect(card.traits).toEqual(['Medium'])
-    expect(line(card, 'AC').text).toBe('15')
-    expect(line(card, 'AC').hr).toBe(true)
-    expect(line(card, 'Melee')).toMatchObject({ action: 'single' })
-    // Empty lines (Languages, Skills, Items, Spells …) are left out.
-    expect(line(card, 'Languages')).toBeUndefined()
-    expect(line(card, 'Spells')).toBeUndefined()
+    expect(card).toMatchObject({
+      name: 'Goblin',
+      level: 1,
+      size: 'med',
+      ac: 15,
+      speeds: { land: 25 },
+    })
+    expect(card.strikes[0]).toMatchObject({
+      name: 'fist',
+      range: 'melee',
+      actions: '1',
+    })
+    expect(card.strikes[0].damage).toMatch(/bludgeoning$/)
+    // Empty lists (languages, skills, items, spells …) are left out.
+    expect(card.languages).toBeUndefined()
+    expect(card.spellcasting).toBeUndefined()
   })
 
   test('a road map sets tiers, skills and strikes', () => {
     const creature = applyRoadMap({ ...defaultCreature(), level: 3 }, 'Brute')
     const card = buildCreature(creature)
-    expect(line(card, 'Perception').text).toBe('+6')
-    expect(line(card, 'Str').text).toBe('+5')
-    expect(line(card, 'AC').text).toBe('18')
-    expect(line(card, 'Fort').text).toBe('+12')
-    expect(line(card, 'HP').text).toBe('59')
-    expect(line(card, 'Melee').text).toBe('club +14 1d10+6 B')
+    expect(card.perception).toBe(6)
+    expect(card.attributes.str).toBe(5)
+    expect(card.ac).toBe(18)
+    expect(card.saves.fort).toBe(12)
+    expect(card.hp).toBe(59)
+    expect(card.strikes[0]).toMatchObject({
+      name: 'club',
+      bonus: 14,
+      damage: '1d10+6 bludgeoning',
+    })
   })
 
   test('resistances get the table value and spells their DC', () => {
@@ -39,10 +48,25 @@ describe('buildCreature', () => {
       ...defaultCreature(),
       level: 5,
       resistances: 'fire, cold',
-      spells: '**3rd** fireball',
+      spells: '3: fireball (x2)',
     })
-    expect(line(card, 'Resistances').text).toMatch(/^fire \d+, cold \d+$/)
-    expect(line(card, 'Spells').text).toMatch(/^DC \d+; \*\*3rd\*\* fireball$/)
+    expect(card.resistances.map((r) => r.type)).toEqual(['fire', 'cold'])
+    expect(card.resistances[0].value).toBeGreaterThan(0)
+    expect(card.spellcasting[0]).toMatchObject({
+      dc: expect.any(Number),
+      attack: expect.any(Number),
+      ranks: [{ rank: 3, spells: [{ name: 'fireball', count: 2 }] }],
+    })
+  })
+
+  test('the card passes the entry schema', async () => {
+    const { validateEntry } =
+      await import('../../../server/features/rules/entry-schema.mjs')
+    const creature = applyRoadMap({ ...defaultCreature(), level: 3 }, 'Brute')
+    const card = buildCreature({ ...creature, name: 'Ogre', spells: '1: heal' })
+    expect(
+      validateEntry({ id: 'card/ogre', kind: 'creature', ...card }),
+    ).toEqual([])
   })
 })
 

@@ -1,68 +1,127 @@
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, render } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { clearSummaries, summaryCache } from '../rules/rules-api.mjs'
 import { cardImageSrc, filterCards } from './card-api.mjs'
 import { StatBlock } from './stat-block.mjs'
 
-afterEach(cleanup)
+beforeEach(() => {
+  // Rules links look their entries up; here the library answers with nothing.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('{"summaries":{}}', { status: 200 })),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  clearSummaries()
+  vi.unstubAllGlobals()
+})
 
 const dagon = {
   name: 'Dagon',
-  type: 'Cleric 2',
-  traits: ['Medium', 'Dwarf'],
-  stats: [
-    { name: 'Perception', text: '+8; darkvision' },
-    { name: 'Str', newline: true, text: '+4' },
-    { name: 'Dex', text: '+2' },
-    { name: 'AC', hr: true, text: '15' },
-    { name: 'Melee', action: 'single', newline: true, text: 'Warhammer +9' },
+  class: 'Cleric',
+  level: 2,
+  size: 'med',
+  traits: ['dwarf'],
+  perception: 8,
+  senses: ['darkvision'],
+  attributes: { str: 4, dex: 2, con: 1, int: 0, wis: 3, cha: -1 },
+  ac: 15,
+  saves: { fort: 7, ref: 4, will: 9 },
+  hp: 28,
+  weaknesses: [{ type: 'cold iron', value: 3 }],
+  speeds: { land: 20 },
+  strikes: [
     {
-      name: 'Spells',
-      text: 'DC 17; **Cleric Font** Harm (x4) *1st* Bless [reaction] <b>x</b>',
+      name: 'warhammer',
+      range: 'melee',
+      actions: '1',
+      bonus: 9,
+      traits: ['shove'],
+      damage: '1d8+4 bludgeoning',
     },
   ],
-  description: 'A grim priest.',
+  spellcasting: [
+    {
+      name: 'Divine Prepared Spells',
+      dc: 17,
+      attack: 7,
+      ranks: [
+        { rank: 1, spells: [{ name: 'heal', id: 'spell/heal', count: 2 }] },
+        { rank: 0, spells: [{ name: 'shield' }] },
+      ],
+    },
+  ],
+  abilities: [
+    {
+      name: 'Grim Rebuke',
+      actions: 'reaction',
+      category: 'defensive',
+      body: 'Dagon scowls. The attacker is [frightened 1](rules:condition/frightened?value=1).',
+    },
+  ],
+  body: 'A grim priest. <b>x</b>',
   illustration: 'card-illustrations/dagon.png',
 }
 
 describe('stat block', () => {
-  test('draws the name, type and traits as plain text', () => {
+  test('draws the name, class and level, size and traits as text', () => {
     const view = render(html`<${StatBlock} card=${dagon} />`)
     expect(view.getByText('Dagon')).toBeTruthy()
     expect(view.getByText('Cleric 2')).toBeTruthy()
     const traits = view.container.querySelector('[data-traits]')
-    expect(traits.textContent).toBe('Medium · Dwarf')
-    expect(traits.querySelector('button, [data-pill]')).toBeNull()
+    expect(traits.textContent).toBe('Medium, dwarf')
+    expect(traits.querySelector('[data-pill]')).toBeNull()
   })
 
-  test('groups lines into paragraphs with rules', () => {
+  test('draws the numbers in stat block order', () => {
     const view = render(html`<${StatBlock} card=${dagon} />`)
-    const paragraphs = view.container.querySelectorAll('.stats p')
-    expect(paragraphs).toHaveLength(4)
-    expect(paragraphs[1].textContent).toContain('Str +4; Dex +2')
-    expect(view.container.querySelectorAll('.stats hr')).toHaveLength(1)
-  })
-
-  test('draws action glyphs, bold and italic, and never HTML', () => {
-    const view = render(html`<${StatBlock} card=${dagon} />`)
-    const melee = view.container.querySelector('[data-stat="Melee"]')
-    expect(melee.querySelector('[data-action="single"]').title).toBe(
-      'One action',
+    const text = (stat) =>
+      view.container.querySelector(`[data-stat="${stat}"]`).textContent
+    expect(text('Perception')).toMatch(/Perception\s+\+8; darkvision/)
+    expect(text('Attributes')).toMatch(/Str\s*\+4, Dex\s*\+2/)
+    expect(text('Defenses')).toMatch(/AC\s*15\s*; Fort\s*\+7/)
+    expect(text('HP')).toMatch(/HP 28\s*; Weaknesses cold iron 3/)
+    expect(text('Speed')).toMatch(/20 feet/)
+    expect(view.container.querySelector('[data-strike]').textContent).toMatch(
+      /Melee\s*◆\s*warhammer \+9 \(shove\), Damage 1d8\+4 bludgeoning/,
     )
-    const spells = view.container.querySelector('[data-stat="Spells"]')
-    expect(spells.querySelector('strong').textContent).toBe('Cleric Font')
-    expect(spells.querySelector('em').textContent).toBe('1st')
-    expect(spells.querySelector('[data-action="reaction"]')).toBeTruthy()
-    expect(spells.querySelector('b')).toBeNull()
-    expect(spells.textContent).toContain('<b>x</b>')
   })
 
-  test('shows the illustration and description', () => {
+  test('links spells and conditions, and strikes out what the library lacks', async () => {
+    summaryCache.value = new Map([
+      ['spell/heal', { id: 'spell/heal', kind: 'spell', name: 'Heal' }],
+      ['condition/frightened', null],
+      ['trait/shove', { id: 'trait/shove', kind: 'trait', name: 'Shove' }],
+      ['trait/dwarf', { id: 'trait/dwarf', kind: 'trait', name: 'Dwarf' }],
+    ])
+    const view = render(html`<${StatBlock} card=${dagon} />`)
+    const spells = view.container.querySelector('[data-spellcasting]')
+    expect(spells.textContent).toMatch(/DC 17; attack \+7/)
+    expect(
+      spells.querySelector('[data-rules-link="spell/heal?rank=1"]'),
+    ).toBeTruthy()
+    expect(spells.textContent).toMatch(/heal \(×2\)/)
+    expect(spells.textContent).toMatch(/Cantrips \(1st\)\s*shield/)
+    expect(
+      view.container.querySelector(
+        '[data-missing-rules="condition/frightened"]',
+      ),
+    ).toBeTruthy()
+    expect(
+      view.container.querySelector('[data-rules-link="trait/shove"]'),
+    ).toBeTruthy()
+  })
+
+  test('shows the illustration and the description, never HTML', () => {
     const view = render(html`<${StatBlock} card=${dagon} />`)
     expect(view.container.querySelector('img').getAttribute('src')).toBe(
       '/campaign-card-art/dagon.png',
     )
-    expect(view.getByText('A grim priest.')).toBeTruthy()
+    expect(view.container.textContent).toContain('A grim priest.')
+    expect(view.container.querySelector('b')).toBeNull()
   })
 })
 
@@ -81,9 +140,12 @@ describe('card helpers', () => {
   })
 
   test('filters by name, type and traits', () => {
-    const cards = [dagon, { name: 'Hound', type: 'Creature 1', traits: [] }]
+    const cards = [dagon, { name: 'Hound', level: 1, traits: [] }]
     expect(filterCards(cards, 'dwarf cleric').map((c) => c.name)).toEqual([
       'Dagon',
+    ])
+    expect(filterCards(cards, 'creature 1').map((c) => c.name)).toEqual([
+      'Hound',
     ])
     expect(filterCards(cards, '')).toHaveLength(2)
   })

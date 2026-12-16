@@ -265,6 +265,10 @@
                     "used": {
                       "type": "boolean",
                       "default": false
+                    },
+                    "id": {
+                      "type": "string",
+                      "maxLength": 200
                     }
                   }
                 }

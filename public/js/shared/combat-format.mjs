@@ -1,7 +1,7 @@
 // Combat: the initiative list the GM runs and the players see, shared by the
 // server (validation, the players' turn order) and the client. See
 // docs/combat.md.
-import { cardHp, cardPerception, cardStat } from './card-format.mjs'
+import { cardHp, cardPerception } from './card-format.mjs'
 
 /** The most entries a combat holds. */
 export const MAX_ENTRIES = 100
@@ -38,45 +38,46 @@ export function newEntry(fields = {}) {
   }
 }
 
-/** `potion (2)` or `heal (x2)` → two labels; anything else → one. */
-function expandCount(text) {
-  const label = text.trim()
-  if (!label) return []
-  const match = label.match(/^(.*?)\s*\(x?(\d+)\)$/i)
-  if (match && match[1].trim()) {
-    const count = Math.min(Number(match[2]), 20)
-    return Array(count).fill(match[1].trim())
-  }
-  return [label]
+/** Spells that are not used up: cantrips, constant and at-will spells, rituals. */
+function unlimited(group, rank, spell) {
+  return (
+    rank.rank === 0 ||
+    group.type === 'ritual' ||
+    group.type === 'focus' ||
+    Boolean(spell.frequency)
+  )
 }
 
-/** Spell groups that are not used up: cantrips, constant, at will, rituals. */
-const UNLIMITED = /cantrip|constant|at will|ritual/i
+/** One use per copy: `count` labels, at most 20. */
+function copies(label, count, id) {
+  const times = Math.min(Math.max(Number(count) || 1, 1), 20)
+  return Array.from({ length: times }, () => (id ? { label, id } : { label }))
+}
 
 /**
- * The uses a card has to tick off in combat: its Items, and its Spells by
- * rank group (`**2nd** heal (2), bless`), each `(2)` counted twice.
- * Cantrips, constant, at-will spells and rituals are not tracked.
+ * The uses a card has to tick off in combat: its items and its spells with
+ * a rank, each counted as many times as it has copies. Cantrips, constant and
+ * at-will spells, focus spells and rituals are not tracked. A spell or item
+ * from the rules library keeps its id, so its use links to the entry.
  *
  * @param {object} card
- * @returns {{ label: string, used: boolean }[]}
+ * @returns {{ label: string, used: boolean, id?: string }[]}
  */
 export function usesFromCard(card) {
-  const labels = []
-  for (const item of String(cardStat(card, 'Items') ?? '').split(',')) {
-    labels.push(...expandCount(item))
+  const uses = []
+  for (const item of card?.items ?? []) {
+    if (item?.name) uses.push(...copies(item.name, item.count, item.id))
   }
-  const spells = String(cardStat(card, 'Spells') ?? '')
-  const groups = /\*\*([^*]+)\*\*([^;]*)/g
-  let match
-  while ((match = groups.exec(spells)) !== null) {
-    if (UNLIMITED.test(match[1])) continue
-    for (const spell of match[2].split(',')) {
-      if (UNLIMITED.test(spell)) continue
-      labels.push(...expandCount(spell.replace(/[*_]/g, '')))
+  for (const group of card?.spellcasting ?? []) {
+    for (const rank of group.ranks ?? []) {
+      for (const spell of rank.spells ?? []) {
+        if (!spell?.name || unlimited(group, rank, spell)) continue
+        const id = spell.id ? `${spell.id}?rank=${rank.rank}` : undefined
+        uses.push(...copies(spell.name, spell.count, id))
+      }
     }
   }
-  return labels.slice(0, 100).map((label) => ({ label, used: false }))
+  return uses.slice(0, 100).map((use) => ({ ...use, used: false }))
 }
 
 /** `name`, or `name 2`, `name 3` … when the combat already has it. */

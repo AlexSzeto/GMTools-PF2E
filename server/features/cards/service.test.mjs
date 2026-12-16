@@ -7,157 +7,150 @@ import { createCardLibraryService } from './service.mjs'
 
 const dagon = {
   name: 'Dagon',
-  type: 'Cleric 2',
-  traits: ['Medium'],
-  stats: [
-    { name: 'Perception', text: '+8; darkvision' },
-    { name: 'HP', newline: true, text: '28' },
-    { action: 'single', name: 'Melee', newline: true, text: 'Warhammer +9' },
+  class: 'Cleric',
+  level: 2,
+  traits: ['human', 'humanoid'],
+  perception: 8,
+  senses: ['darkvision'],
+  hp: 28,
+  strikes: [
+    {
+      name: 'Warhammer',
+      range: 'melee',
+      bonus: 9,
+      damage: '1d8+4 bludgeoning',
+    },
   ],
-  entry: 'kept',
+  campaignNote: 'kept',
 }
 
 describe('card library service', () => {
   let root
   let service
-  let dataPath
+  let folder
 
-  const writeData = (data, indent = 2) =>
-    fs.writeFileSync(dataPath, JSON.stringify(data, null, indent) + '\n')
-  const readData = () => JSON.parse(fs.readFileSync(dataPath, 'utf8'))
+  const file = (name) => path.join(folder, name)
+  const read = (name) => JSON.parse(fs.readFileSync(file(name), 'utf8'))
 
-  beforeEach(() => {
+  beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'campaigns-'))
     const campaign = createCampaignService({
       campaignsRoot: root,
       getCampaignId: () => 'shadow-of-ashes',
     })
     campaign.ensureFolder()
-    dataPath = path.join(campaign.getFolder(), 'data.json')
-    writeData({
-      id: 'shadow-of-ashes',
-      images: [{ label: 'Zekie', path: 'portrait-zekie.png' }],
-      cards: [
-        dagon,
-        { name: 'abyssal Hound', type: 'Creature 1', traits: [], stats: [] },
-        { type: 'nameless' },
-      ],
-    })
+    folder = path.join(campaign.getFolder(), 'cards')
     service = createCardLibraryService({ campaign })
+    await service.save(dagon)
+    await service.save({ name: 'abyssal Hound', level: 1 })
   })
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
-  test('lists named cards sorted by name', () => {
+  test('keeps one file per card, named after the card', () => {
+    expect(fs.readdirSync(folder).sort()).toEqual([
+      'abyssal-hound.json',
+      'dagon.json',
+    ])
+    expect(read('dagon.json')).toMatchObject({
+      id: 'card/dagon',
+      kind: 'creature',
+      name: 'Dagon',
+      campaignNote: 'kept',
+    })
+  })
+
+  test('lists cards sorted by name, skipping files it cannot read', () => {
+    fs.writeFileSync(file('broken.json'), '{ not json')
+    fs.writeFileSync(file('nameless.json'), '{"level": 3}')
     expect(service.list().map((card) => card.name)).toEqual([
       'abyssal Hound',
       'Dagon',
     ])
   })
 
-  test('lists nothing without a data.json', () => {
-    fs.rmSync(dataPath)
+  test('lists nothing without a cards folder', () => {
+    fs.rmSync(folder, { recursive: true })
     expect(service.list()).toEqual([])
   })
 
-  test('gets a card by name, case-insensitively', () => {
-    expect(service.get('dagon')).toEqual(dagon)
-    expect(() => service.get('Nobody')).toThrow(
-      expect.objectContaining({ status: 404 }),
-    )
-    expect(() => service.get('')).toThrow(
-      expect.objectContaining({ status: 400 }),
-    )
+  test('gets a card by name, ignoring case', () => {
+    expect(service.get('dAGON').hp).toBe(28)
+    expect(() => service.get('Nobody')).toThrow(/No card named "Nobody"/)
+    expect(() => service.get('  ')).toThrow(/name is required/)
   })
 
-  test('adds a new card and keeps the rest of data.json', () => {
-    const saved = service.save({
-      name: ' Zekie ',
-      type: 'NPC 3',
-      traits: ['Small', ' '],
-      stats: [{ name: 'HP', text: '40', hr: false }],
-      description: '',
+  test('replaces a card with the whole body it is given', async () => {
+    await service.save({ name: 'Dagon', level: 3 })
+    expect(read('dagon.json')).toEqual({
+      id: 'card/dagon',
+      kind: 'creature',
+      name: 'Dagon',
+      level: 3,
     })
-    expect(saved).toEqual({
-      name: 'Zekie',
-      type: 'NPC 3',
-      traits: ['Small'],
-      stats: [{ name: 'HP', text: '40' }],
-    })
-    const data = readData()
-    expect(data.images).toEqual([
-      { label: 'Zekie', path: 'portrait-zekie.png' },
+  })
+
+  test('renames a card to a new file and removes the old one', async () => {
+    const saved = await service.save(
+      { ...dagon, name: 'Dagon the Bold' },
+      { originalName: 'dagon' },
+    )
+    expect(saved.id).toBe('card/dagon-the-bold')
+    expect(fs.readdirSync(folder).sort()).toEqual([
+      'abyssal-hound.json',
+      'dagon-the-bold.json',
     ])
-    expect(data.cards).toHaveLength(4)
-    expect(data.cards[3].name).toBe('Zekie')
   })
 
-  test('replaces a card and keeps fields the request leaves out', () => {
-    service.save({ ...dagon, entry: undefined, type: 'Cleric 3' })
-    const saved = readData().cards[0]
-    expect(saved.type).toBe('Cleric 3')
-    expect(saved.entry).toBe('kept')
-  })
-
-  test('renames a card in place', () => {
-    service.save(
-      { ...dagon, name: 'Dagon the Grey' },
-      { originalName: 'DAGON' },
+  test('refuses a name another card has, or a file another card uses', async () => {
+    await expect(
+      service.save({ name: 'ABYSSAL HOUND' }, { originalName: 'Dagon' }),
+    ).rejects.toThrow(/already a card named "abyssal Hound"/)
+    await expect(service.save({ name: 'Abyssal-Hound!' })).rejects.toThrow(
+      /share a file/,
     )
-    const names = readData().cards.map((card) => card.name)
-    expect(names[0]).toBe('Dagon the Grey')
-    expect(names).not.toContain('Dagon')
+    await expect(
+      service.save({ name: 'Ghost' }, { originalName: 'Nobody' }),
+    ).rejects.toThrow(/No card named "Nobody"/)
   })
 
-  test('refuses a name another card has', () => {
-    expect(() =>
-      service.save(
-        { ...dagon, name: 'Abyssal hound' },
-        { originalName: 'Dagon' },
-      ),
-    ).toThrow(expect.objectContaining({ status: 409 }))
-    expect(() =>
-      service.save({ name: 'X', stats: [] }, { originalName: 'Nobody' }),
-    ).toThrow(expect.objectContaining({ status: 404 }))
-  })
-
-  test('drops an illustration the saved card no longer has', () => {
-    writeData({ cards: [{ ...dagon, illustration: 'dagon.png' }] })
-    const saved = service.save({ ...dagon })
-    expect(saved.illustration).toBeUndefined()
-  })
-
-  test('refuses an invalid card', () => {
-    expect(() => service.save({ name: '  ' })).toThrow(
-      expect.objectContaining({ status: 400 }),
+  test('refuses an invalid card', async () => {
+    await expect(service.save({ name: '!!!' })).rejects.toThrow(
+      /letter or digit/,
     )
-    expect(() =>
-      service.save({ name: 'X', stats: [{ name: 'A', action: 'twice' }] }),
-    ).toThrow(expect.objectContaining({ status: 400 }))
+    await expect(service.save({ name: 'X', hp: 'lots' })).rejects.toThrow(
+      /hp must be number/,
+    )
+    await expect(service.save(['x'])).rejects.toThrow(/JSON object/)
   })
 
-  test('keeps the indentation of data.json', () => {
-    writeData({ cards: [dagon] }, 4)
-    service.save({ name: 'New' })
-    expect(fs.readFileSync(dataPath, 'utf8')).toMatch(/^\{\n {4}"cards"/)
-  })
-
-  test('removes a card', () => {
-    service.remove('dagon')
-    expect(readData().cards.map((card) => card.name)).toEqual([
-      'abyssal Hound',
-      undefined,
-    ])
-    expect(() => service.remove('dagon')).toThrow(
-      expect.objectContaining({ status: 404 }),
+  test('deletes a card', async () => {
+    await service.remove('abyssal hound')
+    expect(fs.existsSync(file('abyssal-hound.json'))).toBe(false)
+    await expect(service.remove('abyssal hound')).rejects.toThrow(
+      /No card named/,
     )
   })
 
-  test('refuses to save over an unreadable data.json', () => {
-    fs.writeFileSync(dataPath, '{ broken')
-    expect(() => service.save({ name: 'New' })).toThrow(
-      expect.objectContaining({ status: 500 }),
+  test('ignores the old data.json cards list', async () => {
+    fs.writeFileSync(
+      path.join(folder, '..', 'data.json'),
+      JSON.stringify({
+        cards: [{ name: 'Old', type: 'Creature 1', stats: [] }],
+      }),
     )
-    expect(fs.readFileSync(dataPath, 'utf8')).toBe('{ broken')
+    expect(service.list().map((card) => card.name)).not.toContain('Old')
+  })
+
+  test('lists illustrations and serves one', () => {
+    const art = path.join(folder, '..', 'card-illustrations', 'monsters')
+    fs.mkdirSync(art, { recursive: true })
+    fs.writeFileSync(path.join(art, 'hound.png'), 'x')
+    fs.writeFileSync(path.join(art, 'notes.txt'), 'x')
+    expect(service.listIllustrations()).toEqual(['monsters/hound.png'])
+    expect(service.illustrationFile('monsters/hound.png')).toBe(
+      path.join(art, 'hound.png'),
+    )
+    expect(() => service.illustrationFile('../data.json')).toThrow()
   })
 })

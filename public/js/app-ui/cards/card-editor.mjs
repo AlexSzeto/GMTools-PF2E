@@ -1,21 +1,31 @@
 // The card editor column: a draft of one reference card (or a new one) with
-// its fields, its stat lines and a live stat block beside them. Save,
-// rename and delete go to the card library; nothing is saved before Save.
+// its fields and a live stat block beside them. Numbers and lists are typed
+// as a stat block writes them (`Athletics +9, Stealth +7`, `25 feet, fly 40
+// feet`); strikes, abilities and spellcasting have a row each. Save, rename
+// and delete go to the card library; nothing is saved before Save. See
+// docs/cards.md.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H3, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
-import { ACTION_CHOICES, ACTION_COSTS } from '../../shared/card-format.mjs'
+import { blankCard } from '../../shared/card-format.mjs'
+import {
+  ACTIONS,
+  ACTION_CHOICES,
+  ATTRIBUTES,
+  SAVES,
+  SIZES,
+} from '../../shared/rules-format.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { fetchImageLibrary } from '../images/image-library.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
+import { findByName } from '../rules/rules-api.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -25,7 +35,17 @@ import {
   fetchCardIllustrations,
   saveCard,
 } from './card-api.mjs'
+import {
+  blankAbility,
+  blankSpellcasting,
+  blankStrike,
+  cardFromDraft,
+  draftFromCard,
+  withSpellIds,
+} from './card-draft.mjs'
 import { StatBlock } from './stat-block.mjs'
+
+export { blankCard, cardFromDraft, draftFromCard }
 
 /** The column kind of the editor. Its path is the card's name, empty for a new card. */
 export const CARD_EDITOR_KIND = 'card-editor'
@@ -51,68 +71,38 @@ export function openCardEditor(state, name = '') {
   })
 }
 
-/** A blank card for the editor. */
-export function blankCard() {
-  return { name: '', type: '', traits: [], stats: [] }
-}
+const ACTION_OPTIONS = ACTION_CHOICES.map((action) => ({
+  label: `${ACTIONS[action].glyph} ${ACTIONS[action].label}`,
+  value: action,
+}))
 
-/** A blank stat line. */
-export function blankLine() {
-  return { name: '', text: '', newline: true }
-}
-
-/** Traits from the comma-separated field. */
-export function parseTraits(text) {
-  return String(text ?? '')
-    .split(',')
-    .map((trait) => trait.trim())
-    .filter(Boolean)
-}
-
-/**
- * The card a draft saves as: the traits field split, empty stat lines and
- * empty optional fields dropped. Fields the editor does not know are kept.
- */
-export function cardFromDraft(draft) {
-  const { traitText, ...card } = draft
-  card.name = String(card.name ?? '').trim()
-  card.type = String(card.type ?? '').trim()
-  card.traits = parseTraits(traitText)
-  card.stats = (card.stats ?? [])
-    .filter((stat) => stat.name.trim() || stat.text.trim())
-    .map((stat) => {
-      const line = { ...stat, name: stat.name.trim() }
-      if (!line.action) delete line.action
-      if (!line.newline) delete line.newline
-      if (!line.hr) delete line.hr
-      return line
-    })
-  for (const key of ['description', 'illustration', 'fullFrameImage']) {
-    if (typeof card[key] === 'string' && !card[key].trim()) delete card[key]
-  }
-  return card
-}
-
-/** A draft of a card: a copy with its traits as text. */
-export function draftFromCard(card) {
-  const copy = JSON.parse(JSON.stringify(card))
-  return {
-    ...copy,
-    traitText: (copy.traits ?? []).join(', '),
-    stats: (copy.stats ?? []).map((stat) => ({
-      ...stat,
-      name: String(stat.name ?? ''),
-      text: String(stat.text ?? ''),
-    })),
-  }
-}
-
-const ACTION_OPTIONS = [
+const ABILITY_ACTION_OPTIONS = [
   { label: 'No action', value: '' },
-  ...ACTION_CHOICES.map((action) => ({
-    label: `${ACTION_COSTS[action].glyph} ${ACTION_COSTS[action].label}`,
-    value: action,
-  })),
+  ...ACTION_OPTIONS,
+]
+
+const SIZE_OPTIONS = Object.entries(SIZES).map(([value, label]) => ({
+  label,
+  value,
+}))
+
+const RANGE_OPTIONS = [
+  { label: 'Melee', value: 'melee' },
+  { label: 'Ranged', value: 'ranged' },
+]
+
+const CATEGORY_OPTIONS = [
+  { label: 'Top (senses, interaction)', value: 'interaction' },
+  { label: 'Defenses', value: 'defensive' },
+  { label: 'Attacks', value: 'offensive' },
+]
+
+const CASTING_OPTIONS = [
+  { label: 'Innate', value: 'innate' },
+  { label: 'Prepared', value: 'prepared' },
+  { label: 'Spontaneous', value: 'spontaneous' },
+  { label: 'Focus', value: 'focus' },
+  { label: 'Ritual', value: 'ritual' },
 ]
 
 function editorClass(theme) {
@@ -134,12 +124,22 @@ function editorClass(theme) {
       }
     }
     & .fields,
-    & .lines {
+    & .rows {
       display: flex;
       flex-direction: column;
       gap: ${theme.spacing.small.gap};
     }
-    & .line {
+    & .rows {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    & .numbers {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: ${theme.spacing.small.gap};
+    }
+    & .row {
       display: flex;
       flex-direction: column;
       gap: ${theme.spacing.small.gap};
@@ -158,86 +158,279 @@ function editorClass(theme) {
   `
 }
 
+/** A small text field bound to `draft[key]`. */
+function Field({
+  draft,
+  patch,
+  name,
+  label,
+  id = name,
+  widthScale = 'full',
+  placeholder,
+}) {
+  return html`<${Input}
+    label=${label}
+    id=${`card-editor-${id}`}
+    size="small"
+    widthScale=${widthScale}
+    placeholder=${placeholder}
+    value=${draft[name] ?? ''}
+    onInput=${(e) => patch({ [name]: e.target.value })}
+  />`
+}
+
+/** Move up, move down and remove buttons for row `index` of `count`. */
+function RowButtons({ index, count, what, onMove, onRemove }) {
+  return html`
+    <${Button}
+      type="button"
+      size="small"
+      color="secondary"
+      icon="up-arrow"
+      title="Move up"
+      aria-label="Move up"
+      disabled=${index === 0}
+      onClick=${() => onMove(-1)}
+    />
+    <${Button}
+      type="button"
+      size="small"
+      color="secondary"
+      icon="down-arrow"
+      title="Move down"
+      aria-label="Move down"
+      disabled=${index === count - 1}
+      onClick=${() => onMove(1)}
+    />
+    <${Button}
+      type="button"
+      size="small"
+      color="secondary"
+      icon="trash"
+      title=${`Remove ${what}`}
+      aria-label=${`Remove ${what}`}
+      onClick=${onRemove}
+    />
+  `
+}
+
 /**
- * One stat line's fields: name, action, text, its two layout switches and
- * its move and remove buttons.
+ * A list of rows (strikes, abilities, spellcasting) with a heading, an Add
+ * button, and move and remove buttons on each row.
  */
-function LineEditor({ line, index, count, onChange, onMove, onRemove }) {
-  const set = (patch) => onChange({ ...line, ...patch })
-  return html`<li class="line" data-stat-line=${index}>
+function Rows({ title, what, rows, setRows, blank, render, data }) {
+  const move = (index, by) => {
+    const next = rows.slice()
+    const [row] = next.splice(index, 1)
+    next.splice(index + by, 0, row)
+    setRows(next)
+  }
+  return html`<${H3} style=${{ margin: 0 }}>${title}<//>
+    ${rows.length === 0 && html`<${Caption}>None yet.<//>`}
+    <ol class="rows" data-rows=${data}>
+      ${rows.map(
+        (row, index) =>
+          html`<li class="row" key=${index} data-row=${index}>
+            ${render({
+              row,
+              index,
+              set: (fields) =>
+                setRows(
+                  rows.map((r, i) => (i === index ? { ...r, ...fields } : r)),
+                ),
+              buttons: html`<${RowButtons}
+                index=${index}
+                count=${rows.length}
+                what=${what}
+                onMove=${(by) => move(index, by)}
+                onRemove=${() => setRows(rows.filter((_, i) => i !== index))}
+              />`,
+            })}
+          </li>`,
+      )}
+    </ol>
+    <div>
+      <${Button}
+        type="button"
+        size="small"
+        color="secondary"
+        icon="plus"
+        data-add=${data}
+        onClick=${() => setRows([...rows, blank()])}
+        >Add ${what}<//
+      >
+    </div>`
+}
+
+/** A strike row's fields. */
+function StrikeRow({ row, index, set, buttons }) {
+  const id = (key) => `card-strike-${index}-${key}`
+  return html`
+    <${HorizontalLayout} gap="small" alignItems="end">
+      <${Select}
+        label="Range"
+        id=${id('range')}
+        size="small"
+        widthScale="compact"
+        options=${RANGE_OPTIONS}
+        value=${row.range}
+        onChange=${(e) => set({ range: e.target.value })}
+      />
+      <${Select}
+        label="Actions"
+        id=${id('actions')}
+        size="small"
+        widthScale="compact"
+        options=${ACTION_OPTIONS}
+        value=${row.actions}
+        onChange=${(e) => set({ actions: e.target.value })}
+      />
+      ${buttons}
+    <//>
     <${HorizontalLayout} gap="small" alignItems="end">
       <${Input}
         label="Name"
-        id=${`card-line-${index}-name`}
+        id=${id('name')}
         size="small"
-        widthScale="compact"
-        value=${line.name}
+        widthScale="full"
+        placeholder="jaws"
+        value=${row.name}
         onInput=${(e) => set({ name: e.target.value })}
       />
-      <${Select}
-        label="Action"
-        id=${`card-line-${index}-action`}
+      <${Input}
+        label="Bonus"
+        id=${id('bonus')}
         size="small"
-        widthScale="normal"
-        options=${ACTION_OPTIONS}
-        value=${line.action ?? ''}
-        onChange=${(e) => set({ action: e.target.value })}
-      />
-      <${Button}
-        type="button"
-        size="small"
-        color="secondary"
-        icon="up-arrow"
-        title="Move up"
-        aria-label="Move up"
-        disabled=${index === 0}
-        onClick=${() => onMove(-1)}
-      />
-      <${Button}
-        type="button"
-        size="small"
-        color="secondary"
-        icon="down-arrow"
-        title="Move down"
-        aria-label="Move down"
-        disabled=${index === count - 1}
-        onClick=${() => onMove(1)}
-      />
-      <${Button}
-        type="button"
-        size="small"
-        color="secondary"
-        icon="trash"
-        title="Remove line"
-        aria-label="Remove line"
-        onClick=${onRemove}
+        widthScale="compact"
+        placeholder="+9"
+        value=${row.bonus}
+        onInput=${(e) => set({ bonus: e.target.value })}
       />
     <//>
     <${Input}
-      label="Text"
-      id=${`card-line-${index}-text`}
+      label="Damage"
+      id=${id('damage')}
       size="small"
       widthScale="full"
-      value=${line.text}
-      onInput=${(e) => set({ text: e.target.value })}
+      placeholder="1d6+1 piercing"
+      value=${row.damage}
+      onInput=${(e) => set({ damage: e.target.value })}
     />
-    <${HorizontalLayout} gap="medium">
-      <${Checkbox}
-        label="New line"
+    <${Input}
+      label="Traits"
+      id=${id('traits')}
+      size="small"
+      widthScale="full"
+      placeholder="agile, finesse"
+      value=${row.traits}
+      onInput=${(e) => set({ traits: e.target.value })}
+    />
+  `
+}
+
+/** An ability row's fields. */
+function AbilityRow({ row, index, set, buttons }) {
+  const id = (key) => `card-ability-${index}-${key}`
+  return html`
+    <${HorizontalLayout} gap="small" alignItems="end">
+      <${Input}
+        label="Name"
+        id=${id('name')}
         size="small"
-        widthScale="auto"
-        checked=${Boolean(line.newline)}
-        onChange=${(e) => set({ newline: e.target.checked })}
+        widthScale="full"
+        value=${row.name}
+        onInput=${(e) => set({ name: e.target.value })}
       />
-      <${Checkbox}
-        label="Rule above"
+      ${buttons}
+    <//>
+    <${HorizontalLayout} gap="small" alignItems="end">
+      <${Select}
+        label="Actions"
+        id=${id('actions')}
         size="small"
-        widthScale="auto"
-        checked=${Boolean(line.hr)}
-        onChange=${(e) => set({ hr: e.target.checked })}
+        widthScale="normal"
+        options=${ABILITY_ACTION_OPTIONS}
+        value=${row.actions}
+        onChange=${(e) => set({ actions: e.target.value })}
+      />
+      <${Select}
+        label="Shown with"
+        id=${id('category')}
+        size="small"
+        widthScale="normal"
+        options=${CATEGORY_OPTIONS}
+        value=${row.category}
+        onChange=${(e) => set({ category: e.target.value })}
       />
     <//>
-  </li>`
+    <${Input}
+      label="Traits"
+      id=${id('traits')}
+      size="small"
+      widthScale="full"
+      value=${row.traits}
+      onInput=${(e) => set({ traits: e.target.value })}
+    />
+    <${Textarea}
+      label="Text"
+      id=${id('body')}
+      size="small"
+      rows=${3}
+      value=${row.body}
+      onInput=${(e) => set({ body: e.target.value })}
+    />
+  `
+}
+
+/** A spellcasting group's fields. */
+function SpellcastingRow({ row, index, set, buttons }) {
+  const id = (key) => `card-spells-${index}-${key}`
+  const small = (key, label, placeholder) =>
+    html`<${Input}
+      label=${label}
+      id=${id(key)}
+      size="small"
+      widthScale="compact"
+      placeholder=${placeholder}
+      value=${row[key]}
+      onInput=${(e) => set({ [key]: e.target.value })}
+    />`
+  return html`
+    <${HorizontalLayout} gap="small" alignItems="end">
+      <${Input}
+        label="Name"
+        id=${id('name')}
+        size="small"
+        widthScale="full"
+        placeholder="Divine Innate Spells"
+        value=${row.name}
+        onInput=${(e) => set({ name: e.target.value })}
+      />
+      ${buttons}
+    <//>
+    <${HorizontalLayout} gap="small" alignItems="end">
+      <${Select}
+        label="Type"
+        id=${id('type')}
+        size="small"
+        widthScale="normal"
+        options=${CASTING_OPTIONS}
+        value=${row.type || 'innate'}
+        onChange=${(e) => set({ type: e.target.value })}
+      />
+      ${small('tradition', 'Tradition', 'divine')} ${small('dc', 'DC', '17')}
+      ${small('attack', 'Attack', '+9')}
+      ${small('focusPoints', 'Focus Points', '')}
+    <//>
+    <${Textarea}
+      label="Spells, one rank a line (3: fireball, haste (x2); 0 is cantrips)"
+      id=${id('ranks')}
+      size="small"
+      rows=${3}
+      value=${row.ranks}
+      onInput=${(e) => set({ ranks: e.target.value })}
+    />
+  `
 }
 
 /**
@@ -326,13 +519,129 @@ function retarget(state, column, name) {
 }
 
 /**
+ * The card's fields: name and type, defenses, lists, rows and the
+ * description.
+ */
+function CardFields({ draft, patch, onPickPicture }) {
+  const field = (name, label, more = {}) =>
+    html`<${Field}
+      draft=${draft}
+      patch=${patch}
+      name=${name}
+      label=${label}
+      ...${more}
+    />`
+  const number = (name, label) => field(name, label, { widthScale: 'compact' })
+  const rows = (key) => (list) => patch({ [key]: list })
+  return html`
+    <${HorizontalLayout} gap="small" alignItems="end">
+      ${field('name', 'Name')} ${number('level', 'Level')}
+      <${Select}
+        label="Size"
+        id="card-editor-size"
+        size="small"
+        widthScale="compact"
+        options=${SIZE_OPTIONS}
+        value=${draft.size}
+        onChange=${(e) => patch({ size: e.target.value })}
+      />
+    <//>
+    <${HorizontalLayout} gap="small" alignItems="end">
+      ${field('class', 'Class', { widthScale: 'normal', placeholder: 'for characters: Cleric' })}
+      ${field('traits', 'Traits', { placeholder: 'undead, zombie' })}
+    <//>
+    <${HorizontalLayout} gap="small" alignItems="end">
+      ${number('perception', 'Perception')}
+      ${field('senses', 'Senses', { placeholder: 'darkvision, scent (imprecise) 30 feet' })}
+    <//>
+    ${field('languages', 'Languages', { placeholder: 'Common, Necril' })}
+    ${field('skills', 'Skills', { placeholder: 'Athletics +9, Stealth +7' })}
+    <div class="numbers" data-attributes>
+      ${ATTRIBUTES.map((key) => number(key, key[0].toUpperCase() + key.slice(1)))}
+    </div>
+    ${field('items', 'Items', { placeholder: 'shortbow, arrows (20)' })}
+    <div class="numbers" data-defenses>
+      ${number('ac', 'AC')}
+      ${Object.entries(SAVES).map(([key, label]) => number(key, label))}
+      ${number('hp', 'HP')}
+    </div>
+    ${field('hpNote', 'HP note', { placeholder: 'negative healing' })}
+    ${field('immunities', 'Immunities', { placeholder: 'death effects, disease' })}
+    ${field('weaknesses', 'Weaknesses', { placeholder: 'cold iron 5' })}
+    ${field('resistances', 'Resistances', { placeholder: 'fire 10 (except magical)' })}
+    ${field('speeds', 'Speed', { placeholder: '25 feet, fly 40 feet' })}
+    <${Rows}
+      title="Strikes"
+      what="strike"
+      data="strikes"
+      rows=${draft.strikes}
+      setRows=${rows('strikes')}
+      blank=${blankStrike}
+      render=${(props) => html`<${StrikeRow} ...${props} />`}
+    />
+    <${Rows}
+      title="Abilities"
+      what="ability"
+      data="abilities"
+      rows=${draft.abilities}
+      setRows=${rows('abilities')}
+      blank=${blankAbility}
+      render=${(props) => html`<${AbilityRow} ...${props} />`}
+    />
+    <${Rows}
+      title="Spellcasting"
+      what="spellcasting"
+      data="spellcasting"
+      rows=${draft.spellcasting}
+      setRows=${rows('spellcasting')}
+      blank=${blankSpellcasting}
+      render=${(props) => html`<${SpellcastingRow} ...${props} />`}
+    />
+    ${field('feats', 'Feats', { placeholder: 'for characters: Power Attack' })}
+    <${H3} style=${{ margin: 0 }}>Notes<//>
+    ${field('perceptionNote', 'Perception note')}
+    ${field('languageNote', 'Language note')} ${field('acNote', 'AC note')}
+    ${field('saveNote', 'Save note', { placeholder: '+1 status to all saves vs. magic' })}
+    ${field('speedNote', 'Speed note')}
+    <${Input}
+      label="Illustration"
+      id="card-editor-illustration"
+      size="small"
+      widthScale="full"
+      value=${draft.illustration}
+      onInput=${(e) => patch({ illustration: e.target.value })}
+      buttonProps=${{
+        icon: 'image',
+        title: 'Pick a picture',
+        onClick: onPickPicture,
+      }}
+    />
+    <${Textarea}
+      label="Description"
+      id="card-editor-description"
+      size="small"
+      rows=${4}
+      value=${draft.body}
+      onInput=${(e) => patch({ body: e.target.value })}
+    />
+  `
+}
+
+/**
  * The card editor column view.
  *
  * @param {{ column: { id: string, target: { path: string } }, state?: object,
- *   tools?: (props: { draft: object, setDraft: Function }) => any }} props -
- *   `tools` draws extra buttons (the creature builder and Pathbuilder import)
+ *   tools?: (props: { draft: object, setDraft: Function }) => any,
+ *   find?: typeof findByName }} props - `tools` draws extra buttons (the
+ *   creature builder and Pathbuilder import); `find` looks spells up in the
+ *   rules library on save
  */
-export function CardEditor({ column, state = workspace, tools }) {
+export function CardEditor({
+  column,
+  state = workspace,
+  tools,
+  find = findByName,
+}) {
   const theme = currentTheme.value
   const originalName = column.target.path
   const [draft, setDraftState] = useState(
@@ -360,7 +669,6 @@ export function CardEditor({ column, state = workspace, tools }) {
     setDirty(true)
   }
   const patch = (fields) => setDraft({ ...draft, ...fields })
-  const setLines = (stats) => patch({ stats })
 
   const preview = useMemo(() => (draft ? cardFromDraft(draft) : null), [draft])
 
@@ -375,7 +683,8 @@ export function CardEditor({ column, state = workspace, tools }) {
     setSaving(true)
     setError(null)
     try {
-      const saved = await saveCard(cardFromDraft(draft), originalName)
+      const card = await withSpellIds(cardFromDraft(draft), find)
+      const saved = await saveCard(card, originalName)
       setDraftState(draftFromCard(saved))
       setDirty(false)
       if (saved.name !== originalName) retarget(state, column, saved.name)
@@ -402,95 +711,16 @@ export function CardEditor({ column, state = workspace, tools }) {
     else closePanel(state, column.id)
   }
 
-  const lines = draft.stats
-  const moveLine = (index, by) => {
-    const next = lines.slice()
-    const [line] = next.splice(index, 1)
-    next.splice(index + by, 0, line)
-    setLines(next)
-  }
-
   return html`<div class=${editorClass(theme)} data-card-editor=${originalName}>
     <${PanelActions} label="Card editor actions">
       ${tools?.({ draft, setDraft })}
     <//>
     <div class="layout">
       <section class="fields" aria-label="Card fields">
-        <${HorizontalLayout} gap="small">
-          <${Input}
-            label="Name"
-            id="card-editor-name"
-            size="small"
-            widthScale="full"
-            value=${draft.name}
-            onInput=${(e) => patch({ name: e.target.value })}
-          />
-          <${Input}
-            label="Type"
-            id="card-editor-type"
-            size="small"
-            widthScale="normal"
-            placeholder="Creature 3"
-            value=${draft.type}
-            onInput=${(e) => patch({ type: e.target.value })}
-          />
-        <//>
-        <${Input}
-          label="Traits"
-          id="card-editor-traits"
-          size="small"
-          widthScale="full"
-          placeholder="Medium, Undead"
-          value=${draft.traitText}
-          onInput=${(e) => patch({ traitText: e.target.value })}
-        />
-        <${Input}
-          label="Illustration"
-          id="card-editor-illustration"
-          size="small"
-          widthScale="full"
-          value=${draft.illustration ?? ''}
-          onInput=${(e) => patch({ illustration: e.target.value })}
-          buttonProps=${{
-            icon: 'image',
-            title: 'Pick a picture',
-            onClick: () => setPicking(true),
-          }}
-        />
-        <${H3} style=${{ margin: 0 }}>Stat lines<//>
-        ${lines.length === 0 && html`<${Caption}>No stat lines yet.<//>`}
-        <ol class="lines" style=${{ listStyle: 'none', margin: 0, padding: 0 }}>
-          ${lines.map(
-            (line, index) =>
-              html`<${LineEditor}
-                key=${index}
-                line=${line}
-                index=${index}
-                count=${lines.length}
-                onChange=${(next) =>
-                  setLines(lines.map((l, i) => (i === index ? next : l)))}
-                onMove=${(by) => moveLine(index, by)}
-                onRemove=${() => setLines(lines.filter((_, i) => i !== index))}
-              />`,
-          )}
-        </ol>
-        <div>
-          <${Button}
-            type="button"
-            size="small"
-            color="secondary"
-            icon="plus"
-            onClick=${() => setLines([...lines, blankLine()])}
-            >Add line<//
-          >
-        </div>
-        <${Textarea}
-          label="Description"
-          id="card-editor-description"
-          size="small"
-          rows=${4}
-          value=${draft.description ?? ''}
-          onInput=${(e) => patch({ description: e.target.value })}
+        <${CardFields}
+          draft=${draft}
+          patch=${patch}
+          onPickPicture=${() => setPicking(true)}
         />
       </section>
       <section class="preview" aria-label="Preview">

@@ -19,17 +19,16 @@ import { addCardToCombat, combatFor } from './index.mjs'
 const CARDS = {
   'Abyssal Hound': {
     name: 'Abyssal Hound',
-    type: 'Creature 1',
-    stats: [
-      { name: 'Perception', text: '+7; darkvision' },
-      { name: 'Items', text: 'healing potion (2)' },
-      { name: 'HP', text: '18' },
-    ],
+    level: 1,
+    perception: 7,
+    senses: ['darkvision'],
+    items: [{ name: 'healing potion', count: 2 }],
+    hp: 18,
   },
   Shade: {
     name: 'Shade',
-    type: 'Creature 2',
-    stats: [{ name: 'Perception', text: '+4' }],
+    level: 2,
+    perception: 4,
   },
 }
 
@@ -59,6 +58,8 @@ beforeEach(() => {
           ? Response.json(card)
           : Response.json({ error: 'No such card' }, { status: 404 })
       }
+      if (u.pathname === '/api/rules/summaries')
+        return Response.json({ summaries: {} })
       if (u.pathname === '/api/campaign/party')
         return Response.json({
           level: 2,

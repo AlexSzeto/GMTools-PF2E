@@ -98,7 +98,11 @@ describe('Party import from Pathbuilder', () => {
     )
     fireEvent.click(document.querySelector('[data-import]'))
     await waitFor(() => expect(puts).toHaveLength(1))
-    expect(cardPuts[0]).toMatchObject({ name: 'Valeros', type: 'Fighter 3' })
+    expect(cardPuts[0]).toMatchObject({
+      name: 'Valeros',
+      class: 'Fighter',
+      level: 3,
+    })
     expect(puts[0]).toEqual({
       level: 3,
       members: [
