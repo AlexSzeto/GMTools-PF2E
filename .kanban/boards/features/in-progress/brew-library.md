@@ -26,7 +26,7 @@ The server can make a track a brew or a music track, keeps a brew's label and ta
 
 ### Phase 1 — Brews in the sound library
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `server/resource/schemas/track-details.schema.json`: add `kind` (`"music"` or `"ambience"`, no default).
   - `server/features/sound/sanitizer.mjs` `sanitizeTrackDetails`: pass `kind` through when given.
   - `server/features/sound/service.mjs`: list ambiences with their stored `tags`; `setDetails(path, { kind: 'ambience', … })` moves the entry from `bgms` to `ambiences` (keeping its other fields, dropping `type`), and `kind: 'music'` moves it back; with no `kind` the track stays where it is; an ambience's details write `label` and `tags` only. `upload` takes `details.kind` and records a brew in `ambiences`.

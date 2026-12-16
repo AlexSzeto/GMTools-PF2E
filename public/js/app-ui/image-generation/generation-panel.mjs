@@ -266,33 +266,33 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
               title=${job.caption?.description || 'Click to view full size'}
               onClick=${() => onView(job)}
               onContextMenu=${(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              showContextMenu({
-                x: event.clientX,
-                y: event.clientY,
-                items: [
-                  {
-                    id: 'view',
-                    label: 'View full size',
-                    icon: 'image',
-                    run: () => onView(job),
-                  },
-                  {
-                    id: 'keep',
-                    label: 'Keep in library',
-                    icon: 'image-add',
-                    run: () => onKeep(job),
-                  },
-                  {
-                    id: 'discard',
-                    label: 'Discard',
-                    icon: 'trash',
-                    run: () => onDiscard(job),
-                  },
-                ],
-              })
-            }}
+                event.preventDefault()
+                event.stopPropagation()
+                showContextMenu({
+                  x: event.clientX,
+                  y: event.clientY,
+                  items: [
+                    {
+                      id: 'view',
+                      label: 'View full size',
+                      icon: 'image',
+                      run: () => onView(job),
+                    },
+                    {
+                      id: 'keep',
+                      label: 'Keep in library',
+                      icon: 'image-add',
+                      run: () => onKeep(job),
+                    },
+                    {
+                      id: 'discard',
+                      label: 'Discard',
+                      icon: 'trash',
+                      run: () => onDiscard(job),
+                    },
+                  ],
+                })
+              }}
             />`
           }
         </div>`
