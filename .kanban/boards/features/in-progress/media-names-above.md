@@ -26,7 +26,7 @@ Image and Audio panel previews show their name above the picture or player, and 
 
 ### Phase 1 — Names above, smaller caret
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/images/images-panel.mjs`: the name sits above the thumbnail on one line (ellipsis, full name as tooltip); the favorite heart stays over the image's top right.
   - `public/js/app-ui/sound/sound-panel.mjs`: the name button moves above the `MusicPreview`.
   - `public/js/custom-ui/layout/collapsible-panel.mjs`: with `size`, the chevron button is `oneSizeDown(size)`. Test in `custom-ui/test.vitest.mjs`.

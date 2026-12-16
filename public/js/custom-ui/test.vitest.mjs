@@ -1010,6 +1010,31 @@ describe('CollapsiblePanel', () => {
     spy.mockRestore()
   })
 
+  test('the chevron is one size down from the header', () => {
+    const { getByRole, container } = render(html`
+      <${CollapsiblePanel}
+        header="Options"
+        content=${html`<p>Content</p>`}
+        expanded=${false}
+        size="medium"
+        onExpand=${() => {}}
+      />
+      <div data-reference>
+        <${Button}
+          type="button"
+          size="small"
+          color="transparent"
+          icon="chevron-right"
+          aria-label="Reference"
+        />
+      </div>
+    `)
+    const reference = container.querySelector('[data-reference] button')
+    expect(getByRole('button', { name: 'Options' }).className).toBe(
+      reference.className,
+    )
+  })
+
   test('renders collapsed without errors', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     render(html`

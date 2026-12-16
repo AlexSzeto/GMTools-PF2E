@@ -276,6 +276,17 @@ export function SoundPanel({
             }}
             onContextMenu=${(event) => menu(event, track)}
           >
+            <button
+              type="button"
+              class="pick"
+              title=${track.path}
+              onClick=${(event) => {
+                event.stopPropagation()
+                choose(track)
+              }}
+            >
+              ${track.label}
+            </button>
             <${MusicPreview}
               url=${audioUrl(track.path)}
               type=${type}
@@ -290,17 +301,6 @@ export function SoundPanel({
                 name=${track.label}
               />
             <//>
-            <button
-              type="button"
-              class="pick"
-              title=${track.path}
-              onClick=${(event) => {
-                event.stopPropagation()
-                choose(track)
-              }}
-            >
-              ${track.label}
-            </button>
           </li>`
         })}
       </ul>`

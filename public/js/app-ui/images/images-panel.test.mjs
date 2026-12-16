@@ -192,6 +192,16 @@ describe('Images panel', () => {
     expect(document.querySelector('[data-image-details]')).toBe(null)
   })
 
+  test('each thumbnail shows its name above the picture', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    await view.findByText('Zekie')
+    const pick = view.getByText('Zekie').closest('button')
+    const [first, second] = pick.children
+    expect(first.textContent).toBe('Zekie')
+    expect(first.getAttribute('title')).toBe('Zekie')
+    expect(second.tagName).toBe('IMG')
+  })
+
   test('with onPick, clicking an image picks it instead of opening it', async () => {
     const picked = vi.fn()
     const view = render(html`<${ImagesPanel} onPick=${picked} />`)

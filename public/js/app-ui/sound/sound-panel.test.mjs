@@ -237,6 +237,11 @@ describe('Sound column', () => {
       target: { value: 'town otari' },
     })
     expect(rows(view)).toEqual(['market-day.mp3'])
+    // The name sits above the preview.
+    expect(duel.firstElementChild.classList.contains('pick')).toBe(true)
+    expect(duel.firstElementChild.nextElementSibling.textContent).toContain(
+      'Music',
+    )
     // No live controls here: they are in the Mixer.
     expect(document.getElementById('sound-duck')).toBe(null)
   })

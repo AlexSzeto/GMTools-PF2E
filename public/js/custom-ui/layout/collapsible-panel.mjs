@@ -10,12 +10,13 @@
  * @param {Function}     props.onExpand  – Called when the chevron button is clicked
  * @param {string}       [props.size]    – Optional `tiny|small|medium|large`:
  *   sets the header's font size from `theme.typography.fontSize` (medium is
- *   14px) and the chevron button's size. Without it the header keeps the
- *   inherited font size and the button is `small`.
+ *   14px), and the chevron button is one size down so it matches the text.
+ *   Without it the header keeps the inherited font size and the button is
+ *   `small`.
  */
 import { html } from 'htm/preact'
 import { styled } from '../goober-setup.mjs'
-import { currentTheme } from '../theme.mjs'
+import { currentTheme, oneSizeDown } from '../theme.mjs'
 import { HorizontalEdgesLayout } from '../themed-base.mjs'
 import { Button } from '../io/button.mjs'
 
@@ -48,7 +49,7 @@ export function CollapsiblePanel({
         <div style=${fontSize ? { fontSize } : undefined}>${header}</div>
         <${Button}
           type="button"
-          size=${size ?? 'small'}
+          size=${size ? oneSizeDown(size) : 'small'}
           color="transparent"
           icon=${expanded ? 'chevron-down' : 'chevron-right'}
           aria-expanded=${expanded ? 'true' : 'false'}

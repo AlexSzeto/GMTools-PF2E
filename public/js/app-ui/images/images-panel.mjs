@@ -84,6 +84,9 @@ function detailsClass(theme) {
   `
 }
 
+/** The line height of a thumbnail's name, so the heart can sit under it. */
+const NAME_LINE = 1.3
+
 function panelClass(theme) {
   return css`
     display: flex;
@@ -104,10 +107,22 @@ function panelClass(theme) {
     & .grid li {
       position: relative;
     }
+    /* The name is one line above the image, so the heart sits that far down:
+       the button's border and padding, the name's line and the gap. */
     & .grid .favorite {
       position: absolute;
-      top: ${theme.spacing.small.padding};
-      right: ${theme.spacing.small.padding};
+      top: calc(
+        2px + 2 * ${theme.spacing.small.padding} + ${NAME_LINE} *
+          ${theme.typography.fontSize.small} + ${theme.spacing.tiny.gap}
+      );
+      right: calc(2px + 2 * ${theme.spacing.small.padding});
+    }
+    & .grid .pick .name {
+      display: block;
+      line-height: ${NAME_LINE};
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     & .grid .pick {
       display: flex;
@@ -538,13 +553,13 @@ export function ImagesPanel({
                       links.getLinkActions(imageTarget(image.path)),
                     )}
                 >
+                  <span class="name" title=${image.label}>${image.label}</span>
                   <img
                     src=${imageSrc(image.path)}
                     alt=""
                     loading="lazy"
                     draggable="false"
                   />
-                  ${image.label}
                 </button>
                 <div class="favorite">
                   <${FavoriteButton}
