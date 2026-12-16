@@ -481,7 +481,7 @@ describe('new document', () => {
   })
 })
 
-describe('dropping an image from the Images column', () => {
+describe('dropping an image or a track into a document', () => {
   // A stand-in for the browser's DataTransfer, which happy-dom lacks.
   function imageTransfer(image) {
     const data = new Map([
@@ -545,6 +545,45 @@ describe('dropping an image from the Images column', () => {
     drag(slot, 'drop', dataTransfer)
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].text).toBe(`${DOC}\n![Borel](images/npc-borel.png)\n`)
+  })
+
+  test('a track from the Audio panel goes in as an audio link', async () => {
+    const { view } = await open()
+    const target = view.getByText('Lives in Uruzad.')
+    const data = new Map([
+      [
+        'application/x-gmtools-audio',
+        JSON.stringify({ path: 'weather/rain.ogg', label: 'Rain' }),
+      ],
+      ['text/plain', '[Rain](audio:weather/rain.ogg)'],
+    ])
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      dropEffect: 'none',
+    }
+    drag(target, 'dragover', dataTransfer)
+    await waitFor(() =>
+      expect(
+        target.closest('[data-snippet]').hasAttribute('data-drop-before'),
+      ).toBe(true),
+    )
+    drag(target, 'drop', dataTransfer)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      [
+        '# Iga',
+        '',
+        'A dwarf priest.',
+        '',
+        '[Rain](audio:weather/rain.ogg)',
+        '',
+        'Lives in Uruzad.',
+        '',
+      ].join('\n'),
+    )
   })
 
   test('other drags are left alone', async () => {

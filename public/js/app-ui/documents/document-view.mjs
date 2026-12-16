@@ -26,7 +26,12 @@ import {
   replaceSnippet,
   splitSnippets,
 } from './snippets.mjs'
-import { imageMarkdown } from '../media-markdown.mjs'
+import { audioMarkdown, imageMarkdown } from '../media-markdown.mjs'
+import {
+  endAudioDrag,
+  isAudioDrag,
+  readAudioDrag,
+} from '../sound/audio-drag.mjs'
 import {
   endImageDrag,
   isImageDrag,
@@ -237,8 +242,8 @@ export function FormattedDocument({
     [snippets, text, onChange, onSave],
   )
 
-  // Dropping an image from the Images column: on a paragraph it goes just
-  // above that paragraph, in the gap between two it goes above the lower one,
+  // Dropping an image from the Images column, or a track from the Audio
+  // panel (as an audio link): on a paragraph it goes just above that paragraph, in the gap between two it goes above the lower one,
   // and under the last one it goes at the end.
   const [dropAt, setDropAt] = useState(null)
   const canDrop = Boolean(onChange) && !editing
@@ -257,8 +262,9 @@ export function FormattedDocument({
     }
     return 'end'
   }
+  const isMediaDrag = (event) => isImageDrag(event) || isAudioDrag(event)
   const dragOver = (event) => {
-    if (!canDrop || !isImageDrag(event)) return
+    if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
     const at = dropTarget(event)
     if (at !== dropAt) setDropAt(at)
@@ -268,14 +274,16 @@ export function FormattedDocument({
     if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null)
   }
   const drop = (event) => {
-    if (!canDrop || !isImageDrag(event)) return
+    if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
-    const image = readImageDrag(event)
+    const audio = isAudioDrag(event)
+    const item = audio ? readAudioDrag(event) : readImageDrag(event)
     const at = dropTarget(event)
     setDropAt(null)
-    endImageDrag()
-    if (!image) return
-    const markdown = imageMarkdown(image)
+    if (audio) endAudioDrag()
+    else endImageDrag()
+    if (!item) return
+    const markdown = audio ? audioMarkdown(item) : imageMarkdown(item)
     const snippet = at === 'end' ? null : snippets[at]
     onChange(
       snippet

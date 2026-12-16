@@ -32,6 +32,7 @@ import {
   trackTypeAndCategory,
   uploadTrack,
 } from './sound-library.mjs'
+import { endAudioDrag, startAudioDrag } from './audio-drag.mjs'
 import { audioUrl } from './sound-player.mjs'
 import { TrackDetailsModal } from './track-details-modal.mjs'
 
@@ -99,6 +100,12 @@ function panelClass(theme) {
 
 /** Clicks on these parts of a tile play or favorite, not open the track. */
 const TILE_CONTROLS = '.playback, [data-favorite-button]'
+
+// A press on a tile's controls (the scrubber, play, the heart) must not start
+// dragging the tile, so the tile stops being draggable until the next press.
+function holdControls(event) {
+  event.currentTarget.draggable = !event.target.closest?.(TILE_CONTROLS)
+}
 
 /**
  * @param {{ links?: object, state?: object, path?: string|null,
@@ -275,6 +282,17 @@ export function SoundPanel({
               choose(track)
             }}
             onContextMenu=${(event) => menu(event, track)}
+            draggable=${onPick ? 'false' : 'true'}
+            onPointerDown=${onPick ? undefined : holdControls}
+            onMouseDown=${onPick ? undefined : holdControls}
+            ondragstart=${(event) => {
+              if (onPick || event.target.closest?.(TILE_CONTROLS)) {
+                event.preventDefault()
+                return
+              }
+              startAudioDrag(event, track)
+            }}
+            ondragend=${onPick ? undefined : endAudioDrag}
           >
             <button
               type="button"

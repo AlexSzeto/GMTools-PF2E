@@ -463,5 +463,7 @@ describe('Images panel', () => {
       path: 'portrait-zekie.png',
       label: 'Zekie',
     })
+    // As text it is the image's markdown, for a drop into the editor.
+    expect(data.get('text/plain')).toBe('![Zekie](portrait-zekie.png)')
   })
 })

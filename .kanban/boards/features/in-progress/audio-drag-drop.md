@@ -26,7 +26,7 @@ Audio previews drag from the Audio panel into a Mixer channel (which plays them)
 
 ### Phase 1 — Dragging audio
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/sound/audio-drag.mjs` (`AUDIO_DRAG_TYPE`, `startAudioDrag`, `endAudioDrag`, `isAudioDrag`, `readAudioDrag`), like `images/image-drag.mjs`. Both set `text/plain` to the item's markdown (`imageMarkdown` / `audioMarkdown`), so a drop into the markdown editor inserts the media where it lands.
   - `public/js/app-ui/sound/sound-panel.mjs`: tiles drag (not in pick mode, and not when the drag starts on the preview's controls).
   - `public/js/app-ui/sound/mixer-panel.mjs`: a channel row takes an audio drop and plays it there; it shows `dropAreaBorder(theme, active)` while an audio drag is over it.

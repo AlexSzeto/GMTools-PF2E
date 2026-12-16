@@ -246,6 +246,34 @@ describe('Sound column', () => {
     expect(document.getElementById('sound-duck')).toBe(null)
   })
 
+  test('a track drags as an audio link, but not from its controls', async () => {
+    const view = await open()
+    const tile = view.container.querySelector('[data-track="rain.ogg"]')
+    expect(tile.getAttribute('draggable')).toBe('true')
+    const data = new Map()
+    const dragStart = (from) => {
+      const event = new Event('dragstart', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', {
+        value: {
+          setData: (type, value) => data.set(type, value),
+          effectAllowed: 'none',
+        },
+      })
+      from.dispatchEvent(event)
+      return event
+    }
+    dragStart(tile.querySelector('.pick'))
+    expect(JSON.parse(data.get('application/x-gmtools-audio')).path).toBe(
+      'rain.ogg',
+    )
+    expect(data.get('text/plain')).toMatch(/^\[.+\]\(audio:rain\.ogg\)$/)
+    data.clear()
+    expect(
+      dragStart(tile.querySelector('[data-preview-play]')).defaultPrevented,
+    ).toBe(true)
+    expect(data.size).toBe(0)
+  })
+
   test('clicking a track opens its properties, not playback', async () => {
     const view = await open(createLinkActions(), { player })
     fireEvent.click(view.getByText('Market Day'))

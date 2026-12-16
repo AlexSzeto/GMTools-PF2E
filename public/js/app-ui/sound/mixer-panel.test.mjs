@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import { createLinkActions } from '../workspace/link-actions.mjs'
 import { createPanelRegistry } from '../workspace/panel-registry.mjs'
 import { createWorkspaceState } from '../workspace/workspace-state.mjs'
 import { soundFor } from './index.mjs'
+import { endAudioDrag, startAudioDrag } from './audio-drag.mjs'
 import { MixerPanel } from './mixer-panel.mjs'
 import { soundIndex } from './sound-index.mjs'
 import { createSoundPlayer } from './sound-player.mjs'
@@ -95,6 +102,48 @@ describe('Mixer', () => {
       path: 'duel.mp3',
       playing: true,
     })
+  })
+
+  test('a track dropped on a channel plays there, with the drop outline while over it', async () => {
+    const view = render(html`<${MixerPanel} player=${player} />`)
+    const row = view.container.querySelector('[data-mixer-channel="3"]')
+    // A drag started from the Audio panel (the browser's DataTransfer is a
+    // stand-in here; happy-dom has none).
+    const data = new Map()
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      setData: (type, value) => data.set(type, value),
+      dropEffect: 'none',
+      effectAllowed: 'none',
+    }
+    startAudioDrag({ dataTransfer }, TRACKS[1])
+    expect(data.get('text/plain')).toBe('[Rain](audio:rain.ogg)')
+    const fire = (type) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+      act(() => {
+        row.dispatchEvent(event)
+      })
+      return event
+    }
+    const over = fire('dragover')
+    expect(over.defaultPrevented).toBe(true)
+    await waitFor(() => expect(row.dataset.dropping).toBe('true'))
+    fire('drop')
+    endAudioDrag()
+    expect(player.state.value.channels['3']).toMatchObject({
+      path: 'rain.ogg',
+      label: 'Rain',
+      playing: true,
+    })
+    await waitFor(() => expect(row.dataset.dropping).toBe(undefined))
+    // Other drags are not taken.
+    data.clear()
+    data.set('text/plain', 'hello')
+    expect(fire('dragover').defaultPrevented).toBe(false)
   })
 
   test('Unload stops the channel and frees it', async () => {

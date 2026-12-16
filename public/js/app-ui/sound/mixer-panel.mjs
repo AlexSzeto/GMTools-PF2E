@@ -2,17 +2,20 @@
 // (Channel 1, 2, 3), each able to play any track: the track's name and
 // "Type · Category" with icon buttons to their right (choose a track from the
 // Audio panel in a modal, Play/Stop, Unload), then the channel's volume.
-// The menu at the top right holds Stop All Playback.
+// The menu at the top right holds Stop All Playback. A track dragged from
+// the Audio panel onto a channel plays there.
 import { html } from 'htm/preact'
-import { useEffect } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Slider } from '../../custom-ui/io/slider.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H3, VerticalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { dropAreaBorder } from '../workspace/drop-area.mjs'
 import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
+import { isAudioDrag, readAudioDrag } from './audio-drag.mjs'
 import { loadSoundIndex, soundIndex } from './sound-index.mjs'
 import { trackDetail } from './sound-panel.mjs'
 import {
@@ -22,13 +25,14 @@ import {
   useSoundState,
 } from './sound-player.mjs'
 
-function rowClass(theme) {
+function rowClass(theme, dropping) {
   return css`
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.tiny.gap};
     padding: ${theme.spacing.small.padding};
     border-radius: ${theme.border.radius.small};
+    border: ${dropAreaBorder(theme, dropping)};
     background: ${theme.colors.background.secondary};
     & h3 {
       margin: 0;
@@ -68,10 +72,36 @@ export function SoundChannel({ player, channel, onOpen }) {
   const detail = loaded ? (track ? trackDetail(track) : '') : 'Empty'
   const name = channelLabel(channel)
   const theme = currentTheme.value
+  // A track dragged from the Audio panel plays here when dropped.
+  const [dropping, setDropping] = useState(false)
+  const onDragOver = (event) => {
+    if (!isAudioDrag(event)) return
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+    if (!dropping) setDropping(true)
+  }
+  const onDragLeave = (event) => {
+    if (event.currentTarget.contains(event.relatedTarget)) return
+    setDropping(false)
+  }
+  const onDrop = (event) => {
+    setDropping(false)
+    if (!isAudioDrag(event)) return
+    event.preventDefault()
+    const dropped = readAudioDrag(event)
+    if (!dropped) return
+    const label =
+      index?.get(dropped.path)?.label || dropped.label || dropped.path
+    player.play({ path: dropped.path, label }, channel)
+  }
   return html`<section
-    class=${rowClass(theme)}
+    class=${rowClass(theme, dropping)}
     aria-label=${name}
     data-mixer-channel=${channel}
+    data-dropping=${dropping ? 'true' : undefined}
+    ondragover=${onDragOver}
+    ondragleave=${onDragLeave}
+    ondrop=${onDrop}
   >
     <div class="track">
       <div class="names">
