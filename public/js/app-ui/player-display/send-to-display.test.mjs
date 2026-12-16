@@ -103,15 +103,16 @@ describe('send to the player display', () => {
 })
 
 describe('Player display column', () => {
-  test('the top menu opens it as a column beside the documents', async () => {
+  test('the top menu opens it as a floating panel', async () => {
     const { state, view } = await open()
     fireEvent.click(view.getByRole('button', { name: /Player display$/ }))
     await waitFor(() => {
-      const column = state.columns.value.find(
+      const panel = state.floating.value.find(
         (c) => c.target.kind === 'player-display',
       )
-      expect(column.title).toBe('Player Display')
+      expect(panel.title).toBe('Player Display')
     })
+    expect(document.querySelector('[data-floating-column]')).not.toBe(null)
     await view.findByRole('button', { name: /Open$/ })
   })
 })

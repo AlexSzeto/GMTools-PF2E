@@ -22,16 +22,15 @@ export const GENERATION_TARGET = Object.freeze({
 export const generationRequest = createStore(null)
 
 /**
- * Opens the Image Generation column beside the documents, or focuses it,
- * filling its form from `request` when one is given.
+ * Opens the Image Generation panel floating over the columns, or focuses it
+ * where it is, filling its form from `request` when one is given.
  *
  * @param {object} state - Workspace state
  * @param {{ prompt?: string, subtype?: string, context?: object }} [request]
  */
 export function openGenerationColumn(state, request) {
   if (request) generationRequest.value = { ...request }
-  return state.openColumn(GENERATION_TARGET, {
-    placement: 'beside',
+  return state.openFloating(GENERATION_TARGET, {
     title: 'Image Generation',
   })
 }

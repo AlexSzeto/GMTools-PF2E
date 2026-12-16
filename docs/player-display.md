@@ -20,7 +20,7 @@ Every image link, inline image and Images column thumbnail (and the image in its
 
 ## Player display column
 
-**Player display** in the top menu opens a workspace column beside the documents (target `{ kind: 'player-display', path: 'player-display' }`), so it sizes, moves and closes like any other column and is restored with the layout. Its title is **Player Display**. It holds:
+**Player display** in the top menu opens a floating panel over the columns (target `{ kind: 'player-display', path: 'player-display' }`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout. Its title is **Player Display**. It holds:
 
 - **Open** (opens `/player` in its own window) and **Clear all**, in the action row at the top right (`PanelActions`).
 - A thumbnail per slot (Background, Left, Right) with a clear button, and the image's label from the library under it (the file name only for an image the library does not list).

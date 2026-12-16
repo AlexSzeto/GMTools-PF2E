@@ -1,4 +1,4 @@
-// Saves the open columns and pinned panels to GM data and restores them on startup.
+// Saves the open columns, floating panels and pinned panels to GM data and restores them on startup.
 import { columnTitle } from './column-views.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
@@ -7,12 +7,14 @@ import { workspace } from './workspace-state.mjs'
 export const SAVE_DELAY_MS = 1000
 
 /**
- * The layout to save: every column in order, the pinned floating panels and
- * the last width of every column ever opened.
+ * The layout to save: every panel in order (a bottom row's panel marked
+ * `row: 'bottom'`, a split column's top marked `split` with its `rowHeight`),
+ * the panels floating over the columns, the pinned registry panels and the
+ * last width of every panel ever opened.
  *
  * @param {object} state - Workspace state
  * @param {object} registry - Panel registry
- * @returns {{ columns: object[], panels: object[], widths: object }}
+ * @returns {{ columns: object[], floating: object[], panels: object[], widths: object }}
  */
 export function snapshotLayout(state, registry) {
   return {
@@ -20,6 +22,11 @@ export function snapshotLayout(state, registry) {
       target: { kind: column.target.kind, path: column.target.path },
       role: column.role,
       width: column.width,
+      ...(column.row === 'bottom' ? { row: 'bottom' } : {}),
+      ...(column.split ? { split: true, rowHeight: column.rowHeight } : {}),
+    })),
+    floating: state.floating.value.map((panel) => ({
+      target: { kind: panel.target.kind, path: panel.target.path },
     })),
     panels: registry.open.value
       .filter((panel) => panel.kind === 'floating' && panel.pinned)
@@ -81,6 +88,7 @@ export function createSessionStore({
     stop()
     stops = [
       state.columns.subscribe(schedule),
+      state.floating.subscribe(schedule),
       registry.open.subscribe(schedule),
     ]
   }
@@ -100,8 +108,12 @@ export function createSessionStore({
   }
 
   /**
-   * Reopens the saved layout. Documents missing from `state.documents` are
-   * skipped with a notification; panels whose definition is gone are skipped.
+   * Reopens the saved layout, split columns, empty bottom rows and floating
+   * panels included.
+   * Documents missing from `state.documents` are skipped with a notification
+   * (a missing bottom document leaves its row empty, a missing top document
+   * lets its bottom panel fill the column); panels whose definition is gone
+   * are skipped.
    */
   async function restore() {
     let layout
@@ -118,19 +130,40 @@ export function createSessionStore({
     state.columnWidths.value = { ...state.columnWidths.value, ...layout.widths }
     const known = new Set(state.documents.value.map((doc) => doc.path))
     const missing = []
+    const entries = []
+    // The top panel of the saved column being read was skipped: its bottom
+    // panel, if any, fills the column instead.
+    let skippedTop = null
     for (const column of layout.columns ?? []) {
       const { target } = column
+      const gone = target.kind === 'document' && !known.has(target.path)
+      if (gone) missing.push(target.path)
+      const entry = { ...column, title: columnTitle(target, state) }
+      if (column.row === 'bottom') {
+        // A missing bottom document leaves its row empty.
+        if (gone) continue
+        if (skippedTop) {
+          const { row, ...full } = entry
+          entries.push({ ...full, width: skippedTop.width ?? column.width })
+          skippedTop = null
+          continue
+        }
+        entries.push(entry)
+        continue
+      }
+      skippedTop = gone && column.split ? column : null
+      if (!gone) entries.push(entry)
+    }
+    state.restoreColumns(entries)
+    const floating = []
+    for (const { target } of layout.floating ?? []) {
       if (target.kind === 'document' && !known.has(target.path)) {
         missing.push(target.path)
         continue
       }
-      state.openColumn(target, {
-        placement: column.role === 'resource' ? 'beside' : 'document',
-        width: column.width,
-        title: columnTitle(target, state),
-        focus: false,
-      })
+      floating.push({ target, title: columnTitle(target, state) })
     }
+    state.restoreFloating(floating)
     for (const saved of layout.panels ?? []) {
       if (!registry.getDefinition(saved.id)) continue
       const panel = registry.openPanel(saved.id, saved.props ?? {}, {
