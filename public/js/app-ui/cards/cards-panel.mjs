@@ -114,7 +114,7 @@ export function CardsPanel({ links = linkActions, onNew }) {
               title=${`${card.name}\nRight-click for more`}
               data-card=${card.name}
               onClick=${() =>
-              links.viewTarget(cardTarget(card.name), { title: card.name })}
+                links.viewTarget(cardTarget(card.name), { title: card.name })}
               onContextMenu=${(event) => menu(event, card)}
               >${card.name}<//
             >`,

@@ -11,6 +11,7 @@ import { CardEditor, CARD_EDITOR_KIND, openCardEditor } from './card-editor.mjs'
 import { CardView } from './card-view.mjs'
 import { CardBuilderTools } from './creature-builder-panel.mjs'
 import { CardsPanel } from './cards-panel.mjs'
+import { DcPanel, DCS_TARGET } from './dc-panel.mjs'
 
 /** The Cards panel's target: there is one library, so one panel. */
 export const CARDS_TARGET = Object.freeze({ kind: 'cards', path: 'cards' })
@@ -18,6 +19,11 @@ export const CARDS_TARGET = Object.freeze({ kind: 'cards', path: 'cards' })
 /** Opens the Cards panel floating over the columns, or focuses it. */
 export function openCardsPanel(state) {
   return state.openFloating(CARDS_TARGET, { title: 'Cards' })
+}
+
+/** Opens the DCs panel floating over the columns, or focuses it. */
+export function openDcPanel(state) {
+  return state.openFloating(DCS_TARGET, { title: 'DCs' })
 }
 
 /** Floats a card over the columns, or focuses it where it is. */
@@ -80,6 +86,15 @@ export function cardsFor({
     label: 'Cards',
     icon: 'file-detail',
     onClick: () => openCardsPanel(state),
+  })
+
+  registerColumnView('dcs', () => html`<${DcPanel} />`, { title: 'DCs' })
+
+  state.registerMenuEntry({
+    id: 'dcs',
+    label: 'DCs',
+    icon: 'dice-5',
+    onClick: () => openDcPanel(state),
   })
 
   registerLinkScheme('card', (name) => cardTarget(name))

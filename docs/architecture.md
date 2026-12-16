@@ -9,8 +9,9 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
 - **Workspace.** `public/js/app-ui/workspace/` holds the document-first shell: top menu, file browser, columns, footer, floating and full-sized panels, and the link model. See `docs/workspace.md`.
 - **Images.** `public/js/app-ui/images/` holds image links, the image preview modal and the Images panel. See `docs/images.md`.
 - **Image generation.** `public/js/app-ui/image-generation/` holds the Image Generation column and the Generate image writing helper's hand-off. See `docs/images.md`.
+- **Reference cards.** `public/js/app-ui/cards/` holds the card panel, `card:` links, the Cards panel, the card editor with its creature builder and Pathbuilder import, and the DCs panel; the server side is `server/features/cards/`. See `docs/cards.md`.
 - **Player display.** `public/player.html` (entry `public/js/player.mjs`) is the players' screen; `public/js/app-ui/player-display/` holds it, the GM's Player display column and the send-to-display image actions. See `docs/player-display.md`.
-- **Shared code.** `public/js/shared/` holds modules that run in both browser and server: `logger.mjs` and `image-subtypes.mjs`.
+- **Shared code.** `public/js/shared/` holds modules that run in both browser and server: `logger.mjs`, `image-subtypes.mjs`, and the card helpers (`card-format.mjs`, `gm-core-tables.mjs`, `creature-builder.mjs`, `pathbuilder.mjs`).
 
 ## Server (`server/`)
 

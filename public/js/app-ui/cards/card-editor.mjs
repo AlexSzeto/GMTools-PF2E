@@ -556,8 +556,8 @@ export function CardEditor({ column, state = workspace, tools }) {
             size="small"
             data-confirm=${asking}
             onClick=${
-            asking === 'delete' ? remove : () => closePanel(state, column.id)
-          }
+              asking === 'delete' ? remove : () => closePanel(state, column.id)
+            }
             >${asking === 'delete' ? 'Delete card' : 'Close'}<//
           >
         <//>`}
