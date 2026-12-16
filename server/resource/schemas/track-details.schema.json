@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Track details",
-  "description": "What the GM can set on one campaign music track: the body of PUT /api/campaign/audio/details and the details of an upload.",
+  "description": "What the GM can set on one campaign audio track: the body of PUT /api/campaign/audio/details and the details of an upload. `kind` moves a track between music (`bgms`) and brews (`ambiences`); without it the track stays where it is.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -23,6 +23,10 @@
         "type": "string",
         "maxLength": 60
       }
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["music", "ambience"]
     }
   }
 }

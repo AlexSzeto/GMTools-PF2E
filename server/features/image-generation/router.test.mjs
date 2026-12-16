@@ -439,6 +439,39 @@ describe('image generation routes', () => {
     expect(fs.readdirSync(staging)).toEqual([])
   })
 
+  test('a brew job keeps its sound as a brew in ambiences', async () => {
+    const { body } = await request(app)
+      .post('/api/image-generation/jobs')
+      .send({
+        workflow: 'Text to Music',
+        prompt: 'Rain on a roof',
+        subtype: 'brew',
+      })
+    expect(body.subtype).toBe('brew')
+    mock.finish(await mock.waitForTask(), {
+      audioUrl: '/media/rain.ogg',
+      name: 'Rain on a Roof',
+    })
+    await waitFor(() => job(body.id)?.status === 'done')
+    const kept = await request(app)
+      .post(`/api/image-generation/jobs/${body.id}/keep`)
+      .send({ label: 'Roof Rain', tags: ['rain'] })
+    expect(kept.status).toBe(201)
+    expect(kept.body.track).toMatchObject({
+      path: 'roof-rain.ogg',
+      kind: 'ambience',
+      type: '',
+      tags: ['rain'],
+    })
+    const data = JSON.parse(
+      fs.readFileSync(path.join(campaign.getFolder(), 'data.json'), 'utf8'),
+    )
+    expect(data.ambiences).toEqual([
+      { label: 'Roof Rain', path: 'roof-rain.ogg', tags: ['rain'] },
+    ])
+    expect(data.bgms).toBeUndefined()
+  })
+
   test('music needs a music type and a music workflow', async () => {
     const noType = await request(app)
       .post('/api/image-generation/jobs')

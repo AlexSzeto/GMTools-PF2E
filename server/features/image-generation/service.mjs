@@ -37,6 +37,12 @@ const INPUT_TYPES = new Set([
   'textarea',
 ])
 
+/**
+ * The subtypes an audio job takes: a music type, or `brew` for an ambient
+ * loop that Keep records as a brew.
+ */
+export const AUDIO_SUBTYPES = [...MUSIC_TYPES, 'brew']
+
 /** File extensions of downloaded audio. */
 const AUDIO_EXTS = new Set([
   '.mp3',
@@ -464,12 +470,12 @@ export function createImageGenerationService({
       )
     }
     const media = workflowMedia(workflow)
-    if (media === 'audio' && !MUSIC_TYPES.includes(body.subtype)) {
+    if (media === 'audio' && !AUDIO_SUBTYPES.includes(body.subtype)) {
       throw new GenerationRequestError(
-        `${workflowName} makes music: pick a music type`,
+        `${workflowName} makes sound: pick a music type or Brew`,
       )
     }
-    if (media === 'image' && MUSIC_TYPES.includes(body.subtype)) {
+    if (media === 'image' && AUDIO_SUBTYPES.includes(body.subtype)) {
       throw new GenerationRequestError(
         `${workflowName} makes images: pick an image subtype or a music workflow`,
       )
@@ -567,7 +573,7 @@ export function createImageGenerationService({
 
   /**
    * Imports a finished result into the campaign: an image into the image
-   * library, a track into the sound library.
+   * library, a track into the sound library (as a brew for a `brew` job).
    * @param {string} id
    * @param {*} details - `{ label, subtype, tags, fileName? }` for an image,
    *   `{ label, type, tags, fileName? }` for a track
@@ -589,12 +595,14 @@ export function createImageGenerationService({
       (audio ? 'generated-track' : 'generated-image')
     const data = fs.readFileSync(stagedPath(job.id, job.ext))
     if (audio) {
+      const brew = job.subtype === 'brew'
       const track = sound.upload({
         name: `${base}${job.ext}`,
         data,
         details: {
           label,
-          type: details.type ?? job.subtype ?? '',
+          kind: brew ? 'ambience' : 'music',
+          type: brew ? '' : (details.type ?? job.subtype ?? ''),
           tags: Array.isArray(details.tags) ? details.tags : [],
         },
       })

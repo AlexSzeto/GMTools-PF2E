@@ -28,7 +28,7 @@ export class TrackDetailsError extends Error {
  * Validate and normalize track details.
  *
  * @param {*} body
- * @returns {{ label: string, type: string, tags: string[] }}
+ * @returns {{ label: string, type: string, tags: string[], kind?: 'music'|'ambience' }}
  * @throws {TrackDetailsError}
  */
 export function sanitizeTrackDetails(body) {
@@ -45,5 +45,6 @@ export function sanitizeTrackDetails(body) {
     label: copy.label.trim(),
     type: copy.type,
     tags: cleanTags(copy.tags),
+    ...(copy.kind ? { kind: copy.kind } : {}),
   }
 }

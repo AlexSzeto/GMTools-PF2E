@@ -139,14 +139,42 @@ describe('sound player', () => {
 
   test('volume and duck survive a new player through storage', () => {
     player.setVolume('music', 0.3)
+    player.setVolume('brew', 0.6)
     player.setDucked(true)
     expect(JSON.parse(storage.getItem(SOUND_STORAGE_KEY))).toEqual({
-      volume: { music: 0.3 },
+      volume: { music: 0.3, brew: 0.6 },
       ducked: true,
     })
     const next = createSoundPlayer({ createAudio: fakeAudio, storage })
-    expect(next.state.value.volume.music).toBe(0.3)
+    expect(next.state.value.volume).toEqual({ music: 0.3, brew: 0.6 })
     expect(next.state.value.ducked).toBe(true)
+  })
+
+  test('a brew plays under the music on its own channel', () => {
+    player.setVolume('brew', 0.4)
+    player.play({ path: 'calm.ogg', label: 'Calm' })
+    player.play({ path: 'rain.ogg', label: 'Rain' }, 'brew')
+    vi.advanceTimersByTime(1000)
+    const [music, brew] = made
+    expect(music.volume).toBeCloseTo(0.5)
+    expect(brew.volume).toBeCloseTo(0.4)
+    expect(brew.loop).toBe(true)
+    expect(player.state.value.brew).toEqual({ path: 'rain.ogg', label: 'Rain' })
+    expect(player.state.value.music.label).toBe('Calm')
+
+    // Ducking ramps both.
+    player.setDucked(true)
+    vi.advanceTimersByTime(1000)
+    expect(music.volume).toBeCloseTo(0.5 * DUCK_LEVEL)
+    expect(brew.volume).toBeCloseTo(0.4 * DUCK_LEVEL)
+
+    // Stopping the brew leaves the music playing.
+    player.stop('brew')
+    vi.advanceTimersByTime(1000)
+    expect(brew.pause).toHaveBeenCalled()
+    expect(music.pause).not.toHaveBeenCalled()
+    expect(player.state.value.brew).toBe(null)
+    expect(player.state.value.music.label).toBe('Calm')
   })
 
   test('a play the browser refuses is reported', async () => {

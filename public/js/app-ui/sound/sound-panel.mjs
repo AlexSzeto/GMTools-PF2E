@@ -43,47 +43,74 @@ export function trackDetail(track) {
     .join(' · ')
 }
 
-/** What is playing, Stop, the music volume and the duck switch. */
+/** One channel's line: what plays on it, with Stop. */
+function ChannelLine({ player, channel, heading, empty }) {
+  const sound = useSoundState(player)
+  const playing = sound[channel]
+  return html`<${HorizontalEdgesLayout} data-now-playing=${channel}>
+    <${VerticalLayout} gap="none">
+      <${Caption}>${heading}<//>
+      <${H3} data-now-playing-label=${channel}>${playing?.label ?? empty}<//>
+    <//>
+    <${Button}
+      type="button"
+      size="small"
+      icon="stop"
+      color="secondary"
+      disabled=${!playing}
+      title=${channel === 'brew' ? 'Stop the brew' : 'Stop the music'}
+      onClick=${() => player.stop(channel)}
+      >Stop<//
+    >
+  <//>`
+}
+
+/** A channel's volume slider, in percent. */
+function VolumeSlider({ player, channel, label }) {
+  const sound = useSoundState(player)
+  return html`<${Slider}
+    label=${label}
+    minAllowed=${0}
+    maxAllowed=${100}
+    snap=${5}
+    value=${Math.round((sound.volume[channel] ?? 0) * 100)}
+    widthScale="full"
+    size="small"
+    data-volume=${channel}
+    onChange=${(value) => player.setVolume(channel, value / 100)}
+  />`
+}
+
+/**
+ * What is playing on each channel with Stop, the music and brew volumes and
+ * the duck switch.
+ */
 function NowPlaying({ player }) {
   const sound = useSoundState(player)
-  const percent = Math.round((sound.volume.music ?? 0) * 100)
-  return html`<${VerticalLayout} gap="small" data-now-playing>
-    <${HorizontalEdgesLayout}>
-      <${VerticalLayout} gap="none">
-        <${Caption}>Now playing<//>
-        <${H3} data-now-playing-label
-          >${sound.music?.label ?? 'Nothing playing'}<//
-        >
-      <//>
-      <${Button}
-        type="button"
-        size="small"
-        icon="stop"
-        color="secondary"
-        disabled=${!sound.music}
-        onClick=${() => player.stop('music')}
-        >Stop<//
-      >
-    <//>
+  return html`<${VerticalLayout} gap="small">
+    <${ChannelLine}
+      player=${player}
+      channel="music"
+      heading="Now playing"
+      empty="Nothing playing"
+    />
+    <${ChannelLine}
+      player=${player}
+      channel="brew"
+      heading="Brew"
+      empty="No brew"
+    />
     <${HorizontalLayout} gap="small" alignItems="center">
-      <${Slider}
-        label="Music volume"
-        minAllowed=${0}
-        maxAllowed=${100}
-        snap=${5}
-        value=${percent}
-        widthScale="full"
-        size="small"
-        onChange=${(value) => player.setVolume('music', value / 100)}
-      />
-      <${ToggleSwitch}
-        id="sound-duck"
-        size="small"
-        label=${`Duck to ${Math.round(DUCK_LEVEL * 100)}%`}
-        checked=${sound.ducked}
-        onChange=${(e) => player.setDucked(e.target.checked)}
-      />
+      <${VolumeSlider} player=${player} channel="music" label="Music volume" />
+      <${VolumeSlider} player=${player} channel="brew" label="Brew volume" />
     <//>
+    <${ToggleSwitch}
+      id="sound-duck"
+      size="small"
+      label=${`Duck to ${Math.round(DUCK_LEVEL * 100)}%`}
+      checked=${sound.ducked}
+      onChange=${(e) => player.setDucked(e.target.checked)}
+    />
     <${ErrorPanel} error=${sound.error} />
   <//>`
 }
@@ -134,10 +161,14 @@ export function SoundPanel({
   }, [path])
   const current = tracks?.find((track) => track.path === selected) ?? null
 
-  const saved = (entry) =>
+  const saved = (entry) => {
+    const before = tracks?.find((track) => track.path === entry.path)
     setTracks((list) =>
       list.map((track) => (track.path === entry.path ? entry : track)),
     )
+    // A track that became a brew (or music) plays elsewhere from its links.
+    if (before && before.kind !== entry.kind) announceSoundLibraryChange()
+  }
 
   // Upload opens the file browser at once. The chosen file is uploaded
   // straight away with a label and type guessed from its name, then its
@@ -174,9 +205,36 @@ export function SoundPanel({
     () => filterTracks(music, { text, type }),
     [music, text, type],
   )
+  const brews = useMemo(
+    () => (tracks ?? []).filter((track) => track.kind === 'ambience'),
+    [tracks],
+  )
+  // The type filter is for music only; brews have no type.
+  const shownBrews = useMemo(() => filterTracks(brews, { text }), [brews, text])
 
   const play = (track) =>
-    player.play({ path: track.path, label: track.label }, 'music')
+    player.play(
+      { path: track.path, label: track.label },
+      track.kind === 'ambience' ? 'brew' : 'music',
+    )
+
+  /** A row of the music or brew list. */
+  const row = (track, channel) => {
+    const playing = sound[channel]?.path === track.path
+    const detail = [playing ? 'playing' : '', trackDetail(track)]
+      .filter(Boolean)
+      .join(' · ')
+    return html`<${ResultItem}
+      key=${track.path}
+      title=${track.path}
+      detail=${detail || undefined}
+      aria-current=${playing ? 'true' : undefined}
+      data-track=${track.path}
+      onClick=${() => play(track)}
+      onContextMenu=${(event) => menu(event, track)}
+      >${track.label}<//
+    >`
+  }
 
   const menu = (event, track) => {
     event.preventDefault()
@@ -242,22 +300,24 @@ export function SoundPanel({
     ${
       shown.length > 0 &&
       html`<${ResultList} label="Music" rows=${8}>
-        ${shown.map((track) => {
-          const playing = sound.music?.path === track.path
-          const detail = [playing ? 'playing' : '', trackDetail(track)]
-            .filter(Boolean)
-            .join(' · ')
-          return html`<${ResultItem}
-            key=${track.path}
-            title=${track.path}
-            detail=${detail || undefined}
-            aria-current=${playing ? 'true' : undefined}
-            data-track=${track.path}
-            onClick=${() => play(track)}
-            onContextMenu=${(event) => menu(event, track)}
-            >${track.label}<//
-          >`
-        })}
+        ${shown.map((track) => row(track, 'music'))}
+      <//>`
+    }
+    ${
+      tracks !== null &&
+      html`<${VerticalLayout} gap="small" data-brews>
+        <${H3} id="sound-panel-brews" style=${{ margin: 0 }}>Brews<//>
+        ${
+          brews.length === 0
+            ? html`<${Caption}
+                >No brews yet. Make a track a brew in its details.<//
+              >`
+            : shownBrews.length === 0
+              ? html`<${Caption}>No brew matches.<//>`
+              : html`<${ResultList} label="Brews" rows=${5}>
+                  ${shownBrews.map((track) => row(track, 'brew'))}
+                <//>`
+        }
       <//>`
     }
     ${
