@@ -153,7 +153,8 @@ export function createSoundLibraryService({ campaign }) {
     } else {
       list.push(next)
     }
-    file.data.bgms = bgms
+    // Write each list back, but add no empty list the file did not have.
+    if (bgms.length || Array.isArray(file.data.bgms)) file.data.bgms = bgms
     if (ambiences.length || Array.isArray(file.data.ambiences)) {
       file.data.ambiences = ambiences
     }

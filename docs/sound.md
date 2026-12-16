@@ -41,6 +41,6 @@ A link in a document to a campaign audio file is a music link (see [documents.md
 
 ## Generating music
 
-The Image Generation column makes music too: picking a music type as its **Type** offers AnyTale's Text to Music workflows, a finished track plays in the result list, and **Keep** adds it to the library with that type and opens its details (see [images.md](images.md)'s Music).
+The Image Generation column makes music too: picking a music type as its **Type** offers AnyTale's Text to Music workflows, a finished track plays in the result list, and **Keep** adds it to the library with that type and opens its details (see [images.md](images.md)'s Music). Picking **Brew** offers Text to Sound first, and Keep adds the sound as a brew.
 
 The server side, the library of tracks and their details, is in [server.md](server.md)'s Sound library.

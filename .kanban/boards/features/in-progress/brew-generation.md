@@ -26,7 +26,7 @@ Picking Brew as the Type in the Generation column offers AnyTale's Text to Sound
 
 ### Phase 1 — Brew as a generation type
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `server/features/image-generation/service.mjs` `start`: an audio workflow also takes `subtype: 'brew'`; `keep` of a brew job uploads with `kind: 'ambience'` (label and tags, no type).
   - `public/js/app-ui/image-generation/generation-api.mjs` `workflowsForSubtype`: `'brew'` gives the audio workflows with Text to Sound ones first, then by name.
   - `public/js/app-ui/image-generation/generation-panel.mjs`: the Type options end with **Brew**; the prompt placeholder suits a sound. Keep of a brew opens the track details modal as for music.

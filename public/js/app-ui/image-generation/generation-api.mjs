@@ -161,23 +161,33 @@ export function workflowForSubtype(workflows, subtype, current) {
   return fits?.name ?? chosen?.name ?? suitable[0]?.name ?? current
 }
 
+/** The Type that makes a brew (an ambient loop) instead of music. */
+export const BREW_SUBTYPE = 'brew'
+
+/** Whether a Type makes audio: a music type, or Brew. */
+export function isAudioSubtype(subtype) {
+  return subtype === BREW_SUBTYPE || MUSIC_TYPES.includes(subtype)
+}
+
 /**
- * The workflows that suit a subtype: AnyTale's music workflows for a music
- * type, Text to Music ones first and then by name; its image workflows for
- * anything else.
+ * The workflows that suit a subtype: AnyTale's audio workflows for a music
+ * type (Text to Music ones first) or for Brew (Text to Sound ones first),
+ * then by name; its image workflows for anything else.
  *
  * @param {object[]} workflows - `[{ name, media, … }]`
  * @param {string} subtype
  * @returns {object[]}
  */
 export function workflowsForSubtype(workflows, subtype) {
-  if (!MUSIC_TYPES.includes(subtype)) {
+  if (!isAudioSubtype(subtype)) {
     return workflows.filter((w) => (w.media ?? 'image') === 'image')
   }
-  const music = (w) => /^text to music\b/i.test(w.name)
+  const preferred =
+    subtype === BREW_SUBTYPE ? /^text to sound\b/i : /^text to music\b/i
+  const first = (w) => preferred.test(w.name)
   return workflows
     .filter((w) => w.media === 'audio')
-    .sort((a, b) => music(b) - music(a) || a.name.localeCompare(b.name))
+    .sort((a, b) => first(b) - first(a) || a.name.localeCompare(b.name))
 }
 
 /** Each extra input of a workflow at its default value. */

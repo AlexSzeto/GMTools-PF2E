@@ -47,12 +47,17 @@ import {
   workflowForSubtype,
   workflowsForSubtype,
   writeGenerationMemory,
+  BREW_SUBTYPE,
+  isAudioSubtype,
 } from './generation-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { anytaleReconnects, unreachableText } from './generation-settings.mjs'
 import { useStore } from '../workspace/store.mjs'
 
-/** The Type choices: any image, the image subtypes, then the music types. */
+/**
+ * The Type choices: any image, the image subtypes, the music types, then
+ * Brew (an ambient loop).
+ */
 export const GENERATION_TYPE_OPTIONS = [
   { label: 'Image', value: '' },
   ...IMAGE_SUBTYPES.map((subtype) => ({
@@ -63,6 +68,7 @@ export const GENERATION_TYPE_OPTIONS = [
     label: `Music: ${MUSIC_TYPE_LABELS[type]}`,
     value: type,
   })),
+  { label: 'Brew', value: BREW_SUBTYPE },
 ]
 
 /** The status word shown beside each generation, as plain text. */
@@ -477,7 +483,8 @@ export function GenerationPanel({
 
   const shownWorkflows = workflowsForSubtype(workflows ?? [], subtype)
   const chosen = shownWorkflows.find((w) => w.name === workflow) ?? null
-  const music = MUSIC_TYPES.includes(subtype)
+  const audio = isAudioSubtype(subtype)
+  const brew = subtype === BREW_SUBTYPE
   const canGenerate =
     Boolean(chosen) && (prompt.trim() || chosen.optionalPrompt) && !busy
 
@@ -580,7 +587,13 @@ export function GenerationPanel({
         html`<form
           class="form"
           onSubmit=${generate}
-          aria-label=${music ? 'Generate music' : 'Generate an image'}
+          aria-label=${
+            brew
+              ? 'Generate a brew'
+              : audio
+                ? 'Generate music'
+                : 'Generate an image'
+          }
         >
           <${Select}
             id="image-generation-type"
@@ -594,7 +607,7 @@ export function GenerationPanel({
           ${
             shownWorkflows.length === 0
               ? html`<${Caption}
-                  >AnyTale has no ${music ? 'music' : 'image'} workflows to
+                  >AnyTale has no ${audio ? 'sound' : 'image'} workflows to
                   offer.<//
                 >`
               : html`<${Select}
@@ -616,9 +629,11 @@ export function GenerationPanel({
             widthScale="full"
             rows=${4}
             placeholder=${
-              music
-                ? 'Tense strings and war drums for a duel on a burning bridge'
-                : 'A weathered half-orc priest in grey robes, lantern light'
+              brew
+                ? 'Steady rain on a tavern roof, a fire crackling inside'
+                : audio
+                  ? 'Tense strings and war drums for a duel on a burning bridge'
+                  : 'A weathered half-orc priest in grey robes, lantern light'
             }
             value=${prompt}
             onInput=${(e) => setPrompt(e.target.value)}
@@ -686,7 +701,10 @@ export function GenerationPanel({
           key=${editing.track.path}
           track=${editing.track}
           onPlay=${(track) =>
-            soundPlayer.play({ path: track.path, label: track.label })}
+            soundPlayer.play(
+              { path: track.path, label: track.label },
+              track.kind === 'ambience' ? 'brew' : 'music',
+            )}
           onSaved=${announceSoundLibraryChange}
           onClose=${() => setEditing(null)}
         />`
