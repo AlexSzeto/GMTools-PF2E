@@ -41,7 +41,10 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url, init = {}) => {
       const u = new URL(url, 'http://localhost')
-      if (u.pathname === '/api/gm-data/favorites' && init.method === 'PUT') {
+      if (
+        u.pathname === '/api/campaign/session/favorites' &&
+        init.method === 'PUT'
+      ) {
         if (failPut)
           return Response.json({ error: 'disk full' }, { status: 500 })
         puts.push(JSON.parse(init.body))

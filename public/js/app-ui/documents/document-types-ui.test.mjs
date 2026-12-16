@@ -68,7 +68,10 @@ beforeEach(() => {
           : `# ${body.title}\n`
         return Response.json(details(path), { status: 201 })
       }
-      if (u.pathname === '/api/gm-data/favorites' && init.method === 'PUT') {
+      if (
+        u.pathname === '/api/campaign/session/favorites' &&
+        init.method === 'PUT'
+      ) {
         favoritePuts.push(JSON.parse(init.body))
         return new Response(init.body, { status: 200 })
       }

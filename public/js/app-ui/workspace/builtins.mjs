@@ -98,6 +98,7 @@ export function ShortcutsPanel() {
 /** Full-sized: where the campaign lives and how to change it. */
 export function SettingsPanel() {
   const { data, error } = useJson('/api/campaign/location')
+  const session = useJson('/api/campaign/session')
   return html`
     <section aria-labelledby="settings-campaign">
       <${H2} id="settings-campaign" style=${{ marginTop: 0 }}>Campaign<//>
@@ -108,6 +109,10 @@ export function SettingsPanel() {
         html`<${FactList}
             rows=${[
               ['Campaign', data.id],
+              [
+                'Campaign Session',
+                session.data?.name ?? (session.error ? '—' : 'Loading…'),
+              ],
               ['Campaign folder', data.folder],
               ['Campaigns root', data.campaignsRoot],
             ]}

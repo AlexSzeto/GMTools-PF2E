@@ -18,6 +18,8 @@ import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
 import { createSoundLibraryService } from './features/sound/service.mjs'
 import { createSoundRouter } from './features/sound/router.mjs'
+import { createSessionService } from './features/sessions/service.mjs'
+import { createSessionsRouter } from './features/sessions/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
 import { createFallbackLlm } from './features/llm/fallback.mjs'
 import { createNameService } from './features/names/service.mjs'
@@ -76,6 +78,11 @@ try {
   log('server', 'error', `Failed to prepare the campaign folder: ${error}`)
   process.exit(1)
 }
+
+const sessionService = createSessionService({
+  campaign: campaignService,
+  gmData: gmDataService,
+})
 
 const playerDisplayService = createPlayerDisplayService({
   gmData: gmDataService,
@@ -145,6 +152,7 @@ app.use(createPlayerDisplayRouter({ service: playerDisplayService }))
 app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(createSoundRouter({ service: soundLibraryService }))
+app.use(createSessionsRouter({ service: sessionService }))
 app.use(createNamesRouter({ service: nameService }))
 app.use(createImageGenerationRouter({ service: imageGenerationService }))
 app.use(createBackupRouter({ status: () => backupStatus(config) }))

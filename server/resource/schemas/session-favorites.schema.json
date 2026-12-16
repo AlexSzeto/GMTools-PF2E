@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Session favorites",
+  "description": "The body of PUT /api/campaign/session/favorites: the current session's favorite campaign paths (documents, images/…, audio/…).",
+  "type": "array",
+  "maxItems": 2000,
+  "uniqueItems": true,
+  "items": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 500
+  }
+}
