@@ -2,6 +2,7 @@
 // document panels.
 import { html } from 'htm/preact'
 import { imagesFor } from '../images/index.mjs'
+import { soundFor } from '../sound/index.mjs'
 import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
@@ -31,6 +32,7 @@ export function documentsFor({
   links = linkActions,
 } = {}) {
   imagesFor({ state, registry, links })
+  soundFor({ state, registry, links })
   registry.registerPanel({
     id: 'preview',
     title: 'Preview',

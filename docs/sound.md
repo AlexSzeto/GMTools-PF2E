@@ -1,0 +1,23 @@
+# Sound
+
+Music plays in the GM's browser only, as it did in the old DM tools app; the player screen stays silent.
+
+## Music links
+
+A link in a document to a campaign audio file is a music link (see [documents.md](documents.md)). Clicking it plays the track, labelled with the link text; a link that shows only its path is labelled from the file name, without `bgm`, `music` or `ost`. Right-clicking it lists:
+
+- **Play**: the same as clicking.
+- **Stop music**: fades the music out.
+
+## The sound player
+
+`public/js/app-ui/sound/sound-player.mjs` holds the page's one player, `soundPlayer`, and `useSoundState()` for components that show it.
+
+- One **music** channel plays one track at a time, looping, from `/campaign-audio/<path>`. A new track fades in over 1.5 seconds while the one before fades out and stops; playing the track already playing does nothing.
+- Each channel has a volume (0 to 1, 0.8 at first).
+- The **duck** switch drops every channel to 20% of its volume (`DUCK_LEVEL`) and back, fading both ways, so the GM can talk over the music.
+- Volumes and the duck switch are remembered in the browser's `localStorage` under `gmtools.sound`.
+- Fades step the audio element's volume every 50 ms; there is no Web Audio graph.
+- If the browser refuses to play (autoplay rules before the page has been clicked), the player's state carries an `error` and nothing is marked as playing.
+
+The server side, the library of tracks and their details, is in [server.md](server.md)'s Sound library.

@@ -26,7 +26,7 @@ Clicking a music link in a document plays that track in the GM's browser, loopin
 
 ### Phase 1 — The sound player and music links
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/sound/sound-player.mjs`: `createSoundPlayer({ createAudio, fadeMs })` with one `music` channel. `play(track)` starts `{ path, label }` looping from `/campaign-audio/<path>`, fading in over `fadeMs` (default 1500) while the previous track fades out and stops; playing the track that is already playing does nothing. `stop()` fades out and stops. `setVolume(channel, 0..1)`. `setDucked(boolean)` ramps every channel to 20% of its volume (`DUCK_LEVEL = 0.2`) or back. State in a store `{ music: { path, label } | null, volume: { music }, ducked }`. `createAudio` defaults to `() => new Audio()`, so tests pass a fake. A play the browser refuses (autoplay) is reported through the store's `error` and logged.
   - `soundPlayer` (one per page) and `useSoundState()` exported from the same file. Volumes and the duck switch are remembered in `localStorage` (`gmtools.sound`).
   - `public/js/app-ui/documents/document-renderers.mjs`: a link whose target is an audio file in the campaign (by extension, resolved like image links: a bare name, `audio/…`, `../audio/…` or `/campaign-audio/…`) renders as a workspace link of kind `music` with the path under `audio/` (`campaignAudioPath(href)`, exported and tested).
