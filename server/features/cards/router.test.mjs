@@ -101,4 +101,22 @@ describe('card routes', () => {
     const again = await request(app).delete('/api/campaign/cards?name=Dagon')
     expect(again.status).toBe(404)
   })
+
+  test('lists and serves card illustrations', async () => {
+    const art = path.join(root, 'shadow-of-ashes', 'card-illustrations')
+    fs.mkdirSync(path.join(art, 'items'), { recursive: true })
+    fs.writeFileSync(path.join(art, 'dagon.png'), 'png')
+    fs.writeFileSync(path.join(art, 'items', 'blade.webp'), 'webp')
+    fs.writeFileSync(path.join(art, 'notes.json'), '{}')
+    const list = await request(app).get('/api/campaign/cards/illustrations')
+    expect(list.body).toEqual(['dagon.png', 'items/blade.webp'])
+    const file = await request(app).get('/campaign-card-art/items/blade.webp')
+    expect(file.status).toBe(200)
+    expect(
+      (await request(app).get('/campaign-card-art/notes.json')).status,
+    ).toBe(404)
+    expect(
+      (await request(app).get('/campaign-card-art/..%2Fdata.json')).status,
+    ).toBeGreaterThanOrEqual(400)
+  })
 })

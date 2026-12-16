@@ -4,8 +4,11 @@
  * names match case-insensitively. Saving keeps every other key of
  * `data.json` and every field of a card the request does not set.
  */
+import fs from 'fs'
+import path from 'path'
 import { sameCardName } from '../../../public/js/shared/card-format.mjs'
 import { CampaignPathError } from '../campaign/errors.mjs'
+import { resolveInside } from '../campaign/service.mjs'
 import { createCampaignDataFile } from '../campaign/data-file.mjs'
 import { sanitizeCard } from './sanitizer.mjs'
 
@@ -16,6 +19,20 @@ function requireName(name) {
   }
   return name.trim()
 }
+
+/** Picture files a card illustration may be. */
+export const ILLUSTRATION_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.svg',
+  '.avif',
+])
+
+/** The campaign folder card art lives in, as the old app laid it out. */
+export const ILLUSTRATION_FOLDER = 'card-illustrations'
 
 /**
  * @param {{ campaign: { getFolder: () => string } }} deps
@@ -118,5 +135,43 @@ export function createCardLibraryService({ campaign }) {
     dataFile.write(file)
   }
 
-  return { list, get, save, remove }
+  function illustrationFolder() {
+    return path.join(campaign.getFolder(), ILLUSTRATION_FOLDER)
+  }
+
+  /** Every picture under `card-illustrations/`, as paths relative to it. */
+  function listIllustrations() {
+    const base = illustrationFolder()
+    const found = []
+    const walk = (dir) => {
+      if (!fs.existsSync(dir)) return
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name.startsWith('.')) continue
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) walk(full)
+        else if (
+          ILLUSTRATION_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
+        ) {
+          found.push(path.relative(base, full).split(path.sep).join('/'))
+        }
+      }
+    }
+    walk(base)
+    return found.sort((a, b) => a.localeCompare(b))
+  }
+
+  /** The absolute path of a picture under `card-illustrations/`; 404 when missing. */
+  function illustrationFile(relativePath) {
+    const file = resolveInside(illustrationFolder(), relativePath)
+    if (
+      !ILLUSTRATION_EXTENSIONS.has(path.extname(file).toLowerCase()) ||
+      !fs.existsSync(file) ||
+      !fs.statSync(file).isFile()
+    ) {
+      throw new CampaignPathError('No such card illustration', 404)
+    }
+    return file
+  }
+
+  return { list, get, save, remove, listIllustrations, illustrationFile }
 }

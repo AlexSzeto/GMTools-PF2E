@@ -35,6 +35,17 @@ export function createCardRouter({ service }) {
     withCardErrors(res, () => res.json(service.list()))
   })
 
+  router.get('/api/campaign/cards/illustrations', (req, res) => {
+    withCardErrors(res, () => res.json(service.listIllustrations()))
+  })
+
+  // Card art from the campaign's card-illustrations folder.
+  router.get('/campaign-card-art/*artPath', (req, res) => {
+    withCardErrors(res, () => {
+      res.sendFile(service.illustrationFile(req.params.artPath.join('/')))
+    })
+  })
+
   router.get('/api/campaign/cards/one', (req, res) => {
     withCardErrors(res, () => res.json(service.get(req.query.name)))
   })

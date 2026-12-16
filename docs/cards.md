@@ -39,3 +39,14 @@ Cards live in the campaign's `data.json` under `cards`:
 `public/js/shared/card-format.mjs` reads cards on both sides: `cardStat`, `cardHp`, `cardLevel`, `cardPerception` and the action glyphs.
 
 The server routes are in [server.md](server.md).
+
+## Card art
+
+`illustration` and `fullFrameImage` name a picture three ways: `card-illustrations/<file>` is a file in the campaign's `card-illustrations/` folder (served from `/campaign-card-art/<file>`), a web address is used as it is, and anything else is a picture of the image library (`images/`). The editor's picker lists the first two kinds of local picture.
+
+## In the workspace
+
+- **Links.** `[the priest](card:Dagon)` in a document is a card link; a name with spaces is written `[two hounds](<card:Abyssal Hound>)` or `card:Abyssal%20Hound`. A click floats the card over the columns; a right-click lists **Open in a column** (which docks a floating card) and **Edit card**. The `card:` scheme is registered with `registerLinkScheme` (`public/js/app-ui/workspace/link-schemes.mjs`), which the document renderer checks before document links; later schemes (`rules:`) plug in the same way.
+- **Card panel** (`card` column view): the stat block, with the card's actions as buttons. It reloads whenever any card is saved or deleted (`cardChanges`).
+- **Cards panel** (top menu **Cards**, `cards` column view): every card with a filter over name, type and traits. A click floats the card, a right-click lists its actions, **New card** opens the editor.
+- **Card editor** (`card-editor` column view, opened docked beside; its path is the card's name, empty for a new card): name, type, traits (comma-separated), illustration with a picker, stat lines (name, action, text, **New line**, **Rule above**, move and remove), and the description, with a live stat block beside them. Nothing is saved before **Save**; **Cancel** asks first when there are changes, and **Delete** always asks. Saving a new or renamed card points the editor at the new name. Other features add buttons to its toolbar with `registerCardEditorTool`.
