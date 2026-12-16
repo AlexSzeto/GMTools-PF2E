@@ -163,6 +163,9 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   const documents = createStore([])
   const favorites = createStore([])
   const columns = createStore([])
+  // Panels floating over the columns, `{ id, target, title }[]`; the last is
+  // drawn on top.
+  const floating = createStore([])
   // The last width each target's column had, by column id, so a target
   // reopens at the size it was last used. Saved with the layout.
   const columnWidths = createStore({})
@@ -201,6 +204,13 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     focusRequest.value = { id, nonce: focusNonce }
   }
 
+  /** Takes the panel with `id` out of the floating panels, if it is there. */
+  function unfloat(id) {
+    const panel = floating.value.find((p) => p.id === id)
+    if (panel) floating.value = floating.value.filter((p) => p.id !== id)
+    return panel ?? null
+  }
+
   /** Saves a list of columns as the panel list, with its rows repaired. */
   function commit(groups) {
     columns.value = normalize(flatten(groups))
@@ -229,6 +239,12 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     if (existing) {
       focusColumn(id)
       return existing
+    }
+    const afloat = floating.value.find((panel) => panel.id === id)
+    if (afloat) {
+      raiseFloating(id)
+      focusColumn(id)
+      return afloat
     }
     const groups = columnGroups(columns.value)
     const empty = groups.findIndex((group) => group.split && !group.bottom)
@@ -308,6 +324,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       focusColumn(id)
       return old
     }
+    unfloat(newId)
     const groups = detach(columnGroups(columns.value), newId).groups
     const index = groupIndexOf(groups, id)
     const group = groups[index]
@@ -353,6 +370,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    */
   function insertColumn(target, { title, index, width } = {}) {
     const id = targetId(target)
+    unfloat(id)
     const existing = columns.value.find((column) => column.id === id)
     if (existing) {
       focusColumn(id)
@@ -460,10 +478,94 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     if (closing.role === 'document') wordCount.value = 0
   }
 
-  /** Closes every column. */
+  /** Closes every column and floating panel. */
   function clearWorkspace() {
     columns.value = []
+    floating.value = []
     wordCount.value = 0
+  }
+
+  /**
+   * Opens a target as a floating panel over the columns (the special panels:
+   * images, player display, image generation). A target already open, in a
+   * column or floating, is focused where it is.
+   *
+   * @param {{ kind: string, path: string }} target
+   * @param {{ title?: string }} [options]
+   * @returns {object} The floating or existing panel
+   */
+  function openFloating(target, { title } = {}) {
+    const id = targetId(target)
+    const existing =
+      columns.value.find((column) => column.id === id) ??
+      floating.value.find((panel) => panel.id === id)
+    if (existing) {
+      raiseFloating(id)
+      focusColumn(id)
+      return existing
+    }
+    const panel = { id, target, title: title ?? target.path }
+    floating.value = [...floating.value, panel]
+    return panel
+  }
+
+  /**
+   * Takes the panel with `id` out of the columns and floats it. The place it
+   * leaves closes as `closeColumn` does.
+   *
+   * @returns {boolean} Whether it floated
+   */
+  function floatColumn(id) {
+    const panel = columns.value.find((column) => column.id === id)
+    if (!panel) return false
+    closeColumn(id)
+    const { target, title } = panel
+    floating.value = [...floating.value, { id, target, title }]
+    return true
+  }
+
+  /**
+   * Docks the floating panel with `id` into the columns, where a newly
+   * opened panel goes: the leftmost empty bottom row, else a new column at
+   * the right end.
+   *
+   * @returns {object|null} The docked panel, or null when `id` is not floating
+   */
+  function dockFloating(id) {
+    const panel = unfloat(id)
+    if (!panel) return null
+    return openColumn(panel.target, { title: panel.title, placement: 'beside' })
+  }
+
+  /** Closes the floating panel with `id`. */
+  function closeFloating(id) {
+    unfloat(id)
+  }
+
+  /** Draws the floating panel with `id` above the others. */
+  function raiseFloating(id) {
+    const list = floating.value
+    const index = list.findIndex((panel) => panel.id === id)
+    if (index < 0 || index === list.length - 1) return
+    floating.value = [...list.filter((p) => p.id !== id), list[index]]
+  }
+
+  /**
+   * Replaces the floating panels with saved ones (restoring a session).
+   * A target already open in a column, or repeated, is skipped.
+   *
+   * @param {{ target: { kind: string, path: string }, title?: string }[]} entries
+   */
+  function restoreFloating(entries) {
+    const seen = new Set(columns.value.map((column) => column.id))
+    const list = []
+    for (const { target, title } of entries) {
+      const id = targetId(target)
+      if (seen.has(id)) continue
+      seen.add(id)
+      list.push({ id, target, title: title ?? target.path })
+    }
+    floating.value = list
   }
 
   /**
@@ -562,6 +664,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    */
   function openInRow(topId, target, { title } = {}) {
     const id = targetId(target)
+    if (unfloat(id)) return openInRow(topId, target, { title })
     if (columns.value.some((column) => column.id === id)) {
       return moveToRow(id, topId)
     }
@@ -630,11 +733,16 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     )
   }
 
-  /** Changes a column's header title. */
+  /** Changes a column's (or floating panel's) header title. */
   function setColumnTitle(id, title) {
     columns.value = columns.value.map((column) =>
       column.id === id ? { ...column, title } : column,
     )
+    if (floating.value.some((panel) => panel.id === id)) {
+      floating.value = floating.value.map((panel) =>
+        panel.id === id ? { ...panel, title } : panel,
+      )
+    }
   }
 
   /**
@@ -694,6 +802,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     return (
       documents.value.find((doc) => doc.path === path)?.label ??
       columns.value.find((column) => column.target.path === path)?.title ??
+      floating.value.find((panel) => panel.target.path === path)?.title ??
       path
     )
   }
@@ -703,6 +812,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     documents,
     favorites,
     columns,
+    floating,
     columnWidths,
     notifications,
     wordCount,
@@ -721,6 +831,12 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     moveToRow,
     openInRow,
     restoreColumns,
+    openFloating,
+    floatColumn,
+    dockFloating,
+    closeFloating,
+    raiseFloating,
+    restoreFloating,
     focusColumn,
     setColumnWidth,
     setColumnTitle,

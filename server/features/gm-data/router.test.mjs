@@ -106,6 +106,31 @@ describe('gm-data router', () => {
     expect(res.body).toEqual(layout)
   })
 
+  test('a layout with floating panels round-trips; bad floating entries are rejected', async () => {
+    const layout = {
+      columns: [{ target: { kind: 'document', path: 'world.md' } }],
+      floating: [
+        { target: { kind: 'images', path: 'images' } },
+        { target: { kind: 'document', path: 'npcs/iga.md' } },
+      ],
+      panels: [],
+    }
+    const put = await request(app).put('/api/gm-data/layout').send(layout)
+    expect(put.status).toBe(200)
+    const res = await request(app).get('/api/gm-data/layout')
+    expect(res.body).toEqual(layout)
+    for (const floating of [
+      [{ target: { kind: 'images' } }],
+      [{ target: { kind: 'images', path: 'images' }, left: 10 }],
+      'images',
+    ]) {
+      const bad = await request(app)
+        .put('/api/gm-data/layout')
+        .send({ ...layout, floating })
+      expect(bad.status).toBe(400)
+    }
+  })
+
   test('bad row fields are rejected', async () => {
     const column = { target: { kind: 'document', path: 'a.md' } }
     for (const extra of [{ row: 'top' }, { split: 'yes' }, { rowHeight: 2 }]) {

@@ -581,3 +581,138 @@ describe('split rows', () => {
     })
   })
 })
+
+describe('floating panels', () => {
+  const images = { kind: 'images', path: 'images' }
+
+  test('opening a floating panel adds it once and focuses it after that', () => {
+    const state = createWorkspaceState()
+    state.openFloating(images, { title: 'Images' })
+    expect(state.floating.value).toEqual([
+      { id: 'images:images', target: images, title: 'Images' },
+    ])
+    expect(state.columns.value).toEqual([])
+    state.openFloating(images, { title: 'Images' })
+    expect(state.floating.value).toHaveLength(1)
+    expect(state.focusRequest.value.id).toBe('images:images')
+  })
+
+  test('opening a target that is already floating focuses it, never docks a copy', () => {
+    const state = createWorkspaceState()
+    state.openFloating(images)
+    state.openColumn(images, { placement: 'beside' })
+    expect(state.columns.value).toEqual([])
+    expect(state.focusRequest.value.id).toBe('images:images')
+  })
+
+  test('a docked target opened floating stays where it is', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    state.openFloating(doc('world.md'))
+    expect(state.floating.value).toEqual([])
+    expect(state.columns.value).toHaveLength(1)
+  })
+
+  test('floating a column takes it out of the columns', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'), { title: 'World' })
+    state.openColumn(doc('iga.md'), { placement: 'beside', title: 'Iga' })
+    expect(state.floatColumn('document:iga.md')).toBe(true)
+    expect(state.columns.value.map((c) => c.id)).toEqual(['document:world.md'])
+    expect(state.floating.value).toEqual([
+      { id: 'document:iga.md', target: doc('iga.md'), title: 'Iga' },
+    ])
+    expect(state.floatColumn('document:nope.md')).toBe(false)
+  })
+
+  test('floating a row closes its place as Close does: the other row fills the column', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    state.splitColumn('document:world.md')
+    state.openColumn(doc('iga.md'), { placement: 'beside' })
+    state.floatColumn('document:iga.md')
+    expect(state.columns.value.map((c) => [c.id, c.split ?? false])).toEqual([
+      ['document:world.md', false],
+    ])
+    state.splitColumn('document:world.md')
+    state.dockFloating('document:iga.md')
+    expect(columnGroups(state.columns.value)[0].bottom.id).toBe(
+      'document:iga.md',
+    )
+    state.floatColumn('document:world.md')
+    expect(state.columns.value.map((c) => [c.id, c.row ?? null])).toEqual([
+      ['document:iga.md', null],
+    ])
+  })
+
+  test('docking fills the leftmost empty row, else adds a column at the right end', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    state.openColumn(doc('iga.md'), { placement: 'beside' })
+    state.openFloating(images, { title: 'Images' })
+    state.openFloating(doc('map.md'), { title: 'Map' })
+    state.dockFloating('images:images')
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:world.md',
+      'document:iga.md',
+      'images:images',
+    ])
+    state.splitColumn('document:world.md')
+    state.dockFloating('document:map.md')
+    expect(columnGroups(state.columns.value)[0].bottom.id).toBe(
+      'document:map.md',
+    )
+    expect(state.floating.value).toEqual([])
+    expect(state.dockFloating('images:images')).toBe(null)
+  })
+
+  test('raising moves a panel to the top; closing removes it; clearing removes all', () => {
+    const state = createWorkspaceState()
+    state.openFloating(images)
+    state.openFloating(doc('map.md'))
+    state.raiseFloating('images:images')
+    expect(state.floating.value.map((p) => p.id)).toEqual([
+      'document:map.md',
+      'images:images',
+    ])
+    state.closeFloating('images:images')
+    expect(state.floating.value.map((p) => p.id)).toEqual(['document:map.md'])
+    state.openColumn(doc('world.md'))
+    state.clearWorkspace()
+    expect(state.floating.value).toEqual([])
+    expect(state.columns.value).toEqual([])
+  })
+
+  test('dropping a floating target into the columns takes it out of the floating panels', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    state.openFloating(doc('map.md'))
+    state.openFloating(doc('iga.md'))
+    state.openFloating(images)
+    state.insertColumn(doc('map.md'), { index: 1 })
+    state.replaceColumn('document:world.md', doc('iga.md'))
+    state.splitColumn('document:iga.md')
+    state.openInRow('document:iga.md', images)
+    expect(state.floating.value).toEqual([])
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:iga.md',
+      'images:images',
+      'document:map.md',
+    ])
+  })
+
+  test('titles follow renames and restoring skips repeats and docked targets', () => {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    state.restoreFloating([
+      { target: doc('world.md') },
+      { target: images, title: 'Images' },
+      { target: images, title: 'Again' },
+    ])
+    expect(state.floating.value).toEqual([
+      { id: 'images:images', target: images, title: 'Images' },
+    ])
+    state.setColumnTitle('images:images', 'Pictures')
+    expect(state.floating.value[0].title).toBe('Pictures')
+  })
+})

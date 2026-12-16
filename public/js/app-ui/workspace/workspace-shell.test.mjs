@@ -474,6 +474,10 @@ describe('split rows', () => {
     expect(follows(title, split)).toBe(true)
     expect(follows(split, close)).toBe(true)
     expect(split.getAttribute('aria-label')).toBe('Split into two rows')
+    // The float button sits left of the split button.
+    const float = header.querySelector('[data-float-button]')
+    expect(follows(title, float)).toBe(true)
+    expect(follows(float, split)).toBe(true)
 
     fireEvent.click(split)
     await waitFor(() =>
@@ -619,5 +623,74 @@ describe('split rows', () => {
       Object.assign(new Event('pointermove'), { clientY: 800 }),
     )
     expect(app.state.columns.value[0].rowHeight).toBe(0.3)
+  })
+
+  test('Float takes a panel out of the columns into a fixed-size floating panel, and Dock puts it back where a new panel goes', async () => {
+    const { app } = await setup()
+    // A split first column: docking fills its empty row.
+    fireEvent.click(splitButton(FIRST))
+    fireEvent.click(frame(IGA).querySelector('[data-float-button]'))
+    const floating = await waitFor(() => {
+      const el = document.querySelector(`[data-floating-column="${IGA}"]`)
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(frame(IGA)).toBeNull()
+    expect(floating.style.width).toBe('560px')
+    expect(floating.style.height).toBe('420px')
+    expect(floating.style.position).toBe('fixed')
+    const header = floating.querySelector('header')
+    expect(header.querySelector('h2').textContent).toBe('Iga')
+    // Status, title, Dock, then Close.
+    const buttons = [...header.querySelectorAll('button')]
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Dock',
+      'Close',
+    ])
+    expect(header.querySelector('[data-save-status]')).toBeTruthy()
+    expect(header.querySelector('[data-split-button]')).toBeNull()
+    await waitFor(() => expect(floating.textContent).toContain('A guard.'))
+
+    fireEvent.click(header.querySelector('[data-dock-button]'))
+    await waitFor(() => expect(frame(IGA)).toBeTruthy())
+    expect(document.querySelector('[data-floating-column]')).toBeNull()
+    expect(frame(IGA).dataset.row).toBe('bottom')
+    expect(app.state.floating.value).toEqual([])
+  })
+
+  test('dragging a floating panel header moves it; Close closes it', async () => {
+    const { app } = await setup()
+    app.state.openFloating(
+      { kind: 'document', path: 'npcs/iga.md' },
+      { title: 'Iga' },
+    )
+    app.state.closeColumn(IGA)
+    app.state.openFloating(
+      { kind: 'document', path: 'npcs/iga.md' },
+      { title: 'Iga' },
+    )
+    const floating = await waitFor(() => {
+      const el = document.querySelector(`[data-floating-column="${IGA}"]`)
+      expect(el).toBeTruthy()
+      return el
+    })
+    const left = parseFloat(floating.style.left)
+    const top = parseFloat(floating.style.top)
+    fireEvent.pointerDown(floating.querySelector('[data-floating-handle]'), {
+      button: 0,
+      clientX: 200,
+      clientY: 150,
+    })
+    window.dispatchEvent(
+      Object.assign(new Event('pointermove'), { clientX: 260, clientY: 190 }),
+    )
+    window.dispatchEvent(new Event('pointerup'))
+    await waitFor(() => expect(parseFloat(floating.style.left)).toBe(left + 60))
+    expect(parseFloat(floating.style.top)).toBe(top + 40)
+    fireEvent.click(floating.querySelector('button[aria-label="Close"]'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-floating-column]')).toBeNull(),
+    )
+    expect(app.state.floating.value).toEqual([])
   })
 })

@@ -4,7 +4,7 @@ import { useEffect } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { loadCampaign } from './campaign-api.mjs'
 import { builtinsFor } from './builtins.mjs'
-import { Columns } from './columns.mjs'
+import { Columns, FloatingColumns } from './columns.mjs'
 import { ContextMenuHost } from './context-menu.mjs'
 import { FileBrowser } from './file-browser.mjs'
 import { FloatingPanelHost } from './floating-panel-host.mjs'
@@ -91,6 +91,7 @@ export function WorkspaceShell({
       <${Columns} state=${state} registry=${registry} links=${links} />
       <${FullPanelHost} registry=${registry} />
       <${Footer} state=${state}><${PanelTray} registry=${registry} /><//>
+      <${FloatingColumns} state=${state} registry=${registry} links=${links} />
       <${FloatingPanelHost} registry=${registry} />
       <${ModalPanelHost} registry=${registry} />
       <${ContextMenuHost} />

@@ -125,13 +125,13 @@ describe('image links in documents', () => {
     )
   })
 
-  test('Edit details opens the Images column on that image', async () => {
+  test('Edit details opens the floating Images panel on that image', async () => {
     const { state, view } = await open()
     fireEvent.contextMenu(view.getByText('her portrait'))
     contextMenu.value.items.find((item) => item.label === 'Edit details').run()
     await waitFor(() => {
-      const column = state.columns.value.find((c) => c.target.kind === 'images')
-      expect(column.title).toBe('Images')
+      const panel = state.floating.value.find((c) => c.target.kind === 'images')
+      expect(panel.title).toBe('Images')
     })
     expect(imageSelection.value).toBe('portrait-zekie.png')
     const form = await waitFor(() => {

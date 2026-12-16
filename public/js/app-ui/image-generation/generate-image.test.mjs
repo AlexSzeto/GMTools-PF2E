@@ -64,7 +64,7 @@ async function editSnippet() {
 }
 
 describe('Generate image helper', () => {
-  test('opens the column with the selection and the subtype of the document type', async () => {
+  test('opens the floating panel with the selection and the subtype of the document type', async () => {
     const { state, editor, id, view } = await editSnippet()
     editor.setSelectionRange(2, 14)
     helpers.value.find((h) => h.id === 'generate-image').run({ editor: id })
@@ -73,10 +73,10 @@ describe('Generate image helper', () => {
       subtype: 'portrait',
       context: { editor: id, path: 'iga.md' },
     })
-    expect(state.columns.value.map((c) => c.target.kind)).toContain(
+    expect(state.floating.value.map((c) => c.target.kind)).toContain(
       'image-generation',
     )
-    // AnyTale is down here: the column says so and the document still works.
+    // AnyTale is down here: the panel says so and the document still works.
     await view.findByText(/AnyTale isn't reachable/)
   })
 
@@ -87,7 +87,8 @@ describe('Generate image helper', () => {
     )
     expect(entry.label).toBe('Generate image')
     entry.onClick()
-    expect(app.state.columns.value[0].target.kind).toBe('image-generation')
+    expect(app.state.floating.value[0].target.kind).toBe('image-generation')
+    expect(app.state.columns.value).toEqual([])
   })
 })
 

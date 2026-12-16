@@ -34,6 +34,8 @@ export const ICON_MAP = {
   menu: 'menu',
   'swap-vertical': 'swap_vert',
   rows: 'split_scene_2',
+  'window-mini': 'picture_in_picture',
+  'dock-bottom-1': 'dock_to_bottom',
   apps: 'apps',
   'caret-down': 'arrow_drop_down',
   'caret-up': 'arrow_drop_up',

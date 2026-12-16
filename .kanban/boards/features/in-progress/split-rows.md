@@ -23,6 +23,7 @@ Any workspace column can split into a top and a bottom row, so the GM can keep t
 ## Stories
 
 - [ ] `column-row-split.md` — Column Row Split
+- [ ] `floating-column-panels.md` — Floating Column Panels
 
 ## Tickets
 
@@ -38,5 +39,5 @@ Any workspace column can split into a top and a bottom row, so the GM can keep t
 - **Closing.** Closing either row makes the other row fill the column.
 - **Saved layout.** The layout is kept between sessions as before, including which columns are split, an empty bottom row, and the current row heights. Column widths are still remembered per panel after closing (both rows of a split column remember the column's width); row heights are not remembered once a column is joined or closed.
 - **Panels stay unaware of rows.** Rows, the split button, the divider and placement all live in the workspace layout (`workspace-state.mjs`, `columns.mjs`); column views registered with `registerColumnView` only fill and scroll inside the box they get.
-- **UI rules for DM Tools apply:** modals, not floating panels; no pills; any drop area uses the shared dashed outline.
+- **UI rules for DM Tools apply:** no pills; any drop area uses the shared dashed outline. New registry panels are modals, but column views can float again (Alex, 2026-12-16: "Reintroduce floating panels."): a float button left of split, a dock button on floating panels, and the special panels open floating. See `floating-column-panels.md`.
 - **Review:** cards, then build, then put the branch on the Jarvis review server, and Alex approves the PR.

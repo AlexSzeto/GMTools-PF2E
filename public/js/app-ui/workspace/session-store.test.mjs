@@ -73,6 +73,7 @@ describe('session store', () => {
           width: 300,
         },
       ],
+      floating: [],
       panels: [
         { id: 'shortcuts', key: '', pinned: true, minimized: false, props: {} },
       ],
@@ -95,6 +96,7 @@ describe('session store', () => {
           width: 280,
         },
       ],
+      floating: [],
       panels: [
         {
           id: 'document-details',
@@ -277,5 +279,41 @@ describe('session store with split rows', () => {
       ['document:npcs/iga.md', 'document', 650, null],
       ['document:notes.md', 'resource', 400, null],
     ])
+  })
+
+  test('floating panels are saved and reopen floating', async () => {
+    vi.useFakeTimers()
+    const { state, registry, session } = setup()
+    session.start()
+    state.openColumn({ kind: 'document', path: 'world.md' })
+    state.openFloating(
+      { kind: 'document', path: 'npcs/iga.md' },
+      { title: 'Iga' },
+    )
+    state.openFloating({ kind: 'images', path: 'images' }, { title: 'Images' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(puts.at(-1).floating).toEqual([
+      { target: { kind: 'document', path: 'npcs/iga.md' } },
+      { target: { kind: 'images', path: 'images' } },
+    ])
+    session.stop()
+    vi.useRealTimers()
+
+    saved = { ...puts.at(-1) }
+    saved.floating = [
+      ...saved.floating,
+      { target: { kind: 'document', path: 'gone.md' } },
+    ]
+    const next = setup()
+    await next.session.restore()
+    expect(next.state.columns.value.map((c) => c.id)).toEqual([
+      'document:world.md',
+    ])
+    expect(next.state.floating.value.map((p) => [p.id, p.title])).toEqual([
+      ['document:npcs/iga.md', 'Iga'],
+      ['images:images', 'images'],
+    ])
+    expect(next.state.latestNotification().message).toContain('gone.md')
+    expect(snapshotLayout(next.state, next.registry).floating).toHaveLength(2)
   })
 })

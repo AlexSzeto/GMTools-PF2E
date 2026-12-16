@@ -1,6 +1,8 @@
 // Columns area: the document column first, resource columns to its right.
-// A column can be split into a top and a bottom row.
+// A column can be split into a top and a bottom row. Floating panels sit
+// above the columns at a fixed size.
 import { html } from 'htm/preact'
+import { createPortal } from 'preact/compat'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css, styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
@@ -22,6 +24,7 @@ import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
 import {
+  DEFAULT_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
   columnGroups,
   workspace,
@@ -210,8 +213,21 @@ function SplitButton({ column, group, state }) {
   />`
 }
 
+/** The header button that takes a docked panel out of the columns and floats it. */
+function FloatButton({ column, state }) {
+  return html`<${Button}
+    size="small"
+    icon="window-mini"
+    color="transparent"
+    data-float-button
+    aria-label="Float"
+    tooltip="Float"
+    onClick=${() => state.floatColumn(column.id)}
+  />`
+}
+
 /**
- * One panel: header with status, title, split and close buttons, then its
+ * One panel: header with status, title, float, split and close buttons, then its
  * view. It fills the share of its column's height in `rowStyle` (all of it
  * for a full column); its column sets the width.
  */
@@ -292,6 +308,7 @@ function Column({ column, group, state, registry, links, rowStyle }) {
           />`
         }
         <${Title} title=${column.target.path}>${column.title}<//>
+        <${FloatButton} column=${column} state=${state} />
         <${SplitButton} column=${column} group=${group} state=${state} />
         <${Button}
           size="small"
@@ -462,6 +479,164 @@ function ColumnDivider({ column, state, index }) {
     data-drop-over=${drop.over ? '' : undefined}
     ...${drop.props}
   />`
+}
+
+/** Size of every floating panel: the default column width, 3/4 as tall. */
+export const FLOATING_WIDTH = DEFAULT_COLUMN_WIDTH
+export const FLOATING_HEIGHT = Math.round(DEFAULT_COLUMN_WIDTH * 0.75)
+
+/** Where the `index`th floating panel first appears: a cascade from the top left. */
+function startPosition(index) {
+  const step = 32 * (index % 8)
+  return { left: 120 + step, top: 96 + step }
+}
+
+/** Keeps a floating panel's header on screen. */
+function clampPosition({ left, top }) {
+  const maxLeft = Math.max(0, (window.innerWidth || 0) - 120)
+  const maxTop = Math.max(0, (window.innerHeight || 0) - 48)
+  return {
+    left: Math.min(Math.max(0, left), maxLeft || left),
+    top: Math.min(Math.max(0, top), maxTop || top),
+  }
+}
+
+/**
+ * One floating panel: a fixed-size window over the columns. Drag its header
+ * to move it. The header has its status, title, Dock (into the columns,
+ * where a newly opened panel goes) and Close.
+ */
+function FloatingColumn({ panel, index, state, registry, links }) {
+  const ref = useRef(null)
+  const [position, setPosition] = useState(() => startPosition(index))
+  const [flashing, setFlashing] = useState(false)
+  const request = useStore(state.focusRequest)
+
+  useEffect(() => {
+    if (!request || request.id !== panel.id) return
+    setFlashing(true)
+    const timer = setTimeout(() => setFlashing(false), FLASH_MS)
+    return () => clearTimeout(timer)
+  }, [request])
+
+  function startMove(event) {
+    if (event.button !== undefined && event.button !== 0) return
+    if (event.target.closest?.('button')) return
+    event.preventDefault()
+    const startX = event.clientX
+    const startY = event.clientY
+    const from = position
+    const move = (e) =>
+      setPosition(
+        clampPosition({
+          left: from.left + e.clientX - startX,
+          top: from.top + e.clientY - startY,
+        }),
+      )
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+
+  const View = getColumnView(panel.target.kind)
+  const Status = getColumnStatus(panel.target.kind)
+  const column = { ...panel, width: FLOATING_WIDTH }
+  return html`
+    <section
+      class=${frameClass(currentTheme.value, flashing, false, false)}
+      ref=${ref}
+      data-floating-column=${panel.id}
+      data-flash=${flashing}
+      style=${{
+        position: 'fixed',
+        left: `${position.left}px`,
+        top: `${position.top}px`,
+        width: `${FLOATING_WIDTH}px`,
+        height: `${FLOATING_HEIGHT}px`,
+        zIndex: 900 + index,
+        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+      }}
+      onPointerDown=${() => state.raiseFloating(panel.id)}
+      onContextMenu=${(event) =>
+        panelMenu(
+          event,
+          () => state.closeFloating(panel.id),
+          columnMenuItems(column, { state, registry }),
+        )}
+    >
+      <${Header}
+        style=${{ cursor: 'move' }}
+        title="Drag to move"
+        data-floating-handle=${panel.id}
+        onPointerDown=${startMove}
+      >
+        ${
+          Status &&
+          html`<${Status}
+            column=${column}
+            state=${state}
+            registry=${registry}
+            links=${links}
+          />`
+        }
+        <${Title} title=${panel.target.path}>${panel.title}<//>
+        <${Button}
+          size="small"
+          icon="dock-bottom-1"
+          color="transparent"
+          data-dock-button
+          aria-label="Dock"
+          tooltip="Dock"
+          onClick=${() => state.dockFloating(panel.id)}
+        />
+        <${Button}
+          size="small"
+          icon="x"
+          color="transparent"
+          tooltip="Close"
+          aria-label="Close"
+          onClick=${() => state.closeFloating(panel.id)}
+        />
+      <//>
+      <${Body}
+        ><${View}
+          column=${column}
+          state=${state}
+          registry=${registry}
+          links=${links}
+      /><//>
+    </section>
+  `
+}
+
+/** Every floating panel, drawn over the page; the last in the list on top. */
+export function FloatingColumns({
+  state = workspace,
+  registry = panels,
+  links = linkActions,
+}) {
+  const floating = useStore(state.floating)
+  if (floating.length === 0) return null
+  // Drawn in a steady order, so raising a panel never moves it in the page
+  // (a click on it still lands); its place in the list sets how high it is.
+  const steady = [...floating].sort((a, b) => (a.id < b.id ? -1 : 1))
+  return createPortal(
+    html`${steady.map(
+      (panel) =>
+        html`<${FloatingColumn}
+          key=${panel.id}
+          panel=${panel}
+          index=${floating.indexOf(panel)}
+          state=${state}
+          registry=${registry}
+          links=${links}
+        />`,
+    )}`,
+    document.body,
+  )
 }
 
 /** The right-click menu of the open space after the last column. */

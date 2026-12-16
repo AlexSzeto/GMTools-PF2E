@@ -1,4 +1,4 @@
-// Saves the open columns and pinned panels to GM data and restores them on startup.
+// Saves the open columns, floating panels and pinned panels to GM data and restores them on startup.
 import { columnTitle } from './column-views.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
@@ -9,11 +9,12 @@ export const SAVE_DELAY_MS = 1000
 /**
  * The layout to save: every panel in order (a bottom row's panel marked
  * `row: 'bottom'`, a split column's top marked `split` with its `rowHeight`),
- * the pinned floating panels and the last width of every panel ever opened.
+ * the panels floating over the columns, the pinned registry panels and the
+ * last width of every panel ever opened.
  *
  * @param {object} state - Workspace state
  * @param {object} registry - Panel registry
- * @returns {{ columns: object[], panels: object[], widths: object }}
+ * @returns {{ columns: object[], floating: object[], panels: object[], widths: object }}
  */
 export function snapshotLayout(state, registry) {
   return {
@@ -23,6 +24,9 @@ export function snapshotLayout(state, registry) {
       width: column.width,
       ...(column.row === 'bottom' ? { row: 'bottom' } : {}),
       ...(column.split ? { split: true, rowHeight: column.rowHeight } : {}),
+    })),
+    floating: state.floating.value.map((panel) => ({
+      target: { kind: panel.target.kind, path: panel.target.path },
     })),
     panels: registry.open.value
       .filter((panel) => panel.kind === 'floating' && panel.pinned)
@@ -84,6 +88,7 @@ export function createSessionStore({
     stop()
     stops = [
       state.columns.subscribe(schedule),
+      state.floating.subscribe(schedule),
       registry.open.subscribe(schedule),
     ]
   }
@@ -103,7 +108,8 @@ export function createSessionStore({
   }
 
   /**
-   * Reopens the saved layout, split columns and empty bottom rows included.
+   * Reopens the saved layout, split columns, empty bottom rows and floating
+   * panels included.
    * Documents missing from `state.documents` are skipped with a notification
    * (a missing bottom document leaves its row empty, a missing top document
    * lets its bottom panel fill the column); panels whose definition is gone
@@ -149,6 +155,15 @@ export function createSessionStore({
       if (!gone) entries.push(entry)
     }
     state.restoreColumns(entries)
+    const floating = []
+    for (const { target } of layout.floating ?? []) {
+      if (target.kind === 'document' && !known.has(target.path)) {
+        missing.push(target.path)
+        continue
+      }
+      floating.push({ target, title: columnTitle(target, state) })
+    }
+    state.restoreFloating(floating)
     for (const saved of layout.panels ?? []) {
       if (!registry.getDefinition(saved.id)) continue
       const panel = registry.openPanel(saved.id, saved.props ?? {}, {
