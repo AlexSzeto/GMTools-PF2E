@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render } from '@testing-library/preact'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from '../documents/index.mjs'
 import { campaignAudioPath } from '../documents/document-renderers.mjs'
@@ -8,7 +8,7 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
-import { trackLabelFor } from './index.mjs'
+import { trackLabelFor, trackSelection } from './index.mjs'
 import { soundPlayer } from './sound-player.mjs'
 
 const DOC = [
@@ -28,6 +28,17 @@ beforeEach(() => {
       const u = new URL(url, 'http://localhost')
       if (u.pathname === '/api/campaign/documents/content')
         return new Response(DOC, { status: 200 })
+      if (u.pathname === '/api/campaign/audio')
+        return Response.json([
+          {
+            path: 'market-day.mp3',
+            name: 'market-day',
+            label: 'Market Day',
+            kind: 'music',
+            type: 'town',
+            tags: [],
+          },
+        ])
       return new Response('{}', { status: 404 })
     }),
   )
@@ -37,6 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  trackSelection.value = null
   contextMenu.value = null
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -97,11 +109,15 @@ describe('music links in documents', () => {
     expect(state.columns.value).toHaveLength(columns)
   })
 
-  test('right-clicking a music link lists Play and Stop music', async () => {
+  test('right-clicking a music link lists Play, Stop music and Edit details', async () => {
     const { view } = await open()
     fireEvent.contextMenu(view.getByText('boss-dagon.ogg'))
     const items = contextMenu.value.items
-    expect(items.map((item) => item.label)).toEqual(['Play', 'Stop music'])
+    expect(items.map((item) => item.label)).toEqual([
+      'Play',
+      'Stop music',
+      'Edit details',
+    ])
     items[0].run()
     expect(soundPlayer.play).toHaveBeenCalledWith({
       path: 'boss-dagon.ogg',
@@ -109,6 +125,23 @@ describe('music links in documents', () => {
     })
     items[1].run()
     expect(soundPlayer.stop).toHaveBeenCalledWith('music')
+  })
+
+  test('Edit details opens the Sound column on that track', async () => {
+    const { state, view } = await open()
+    fireEvent.contextMenu(view.getByText('the market theme'))
+    contextMenu.value.items.find((item) => item.label === 'Edit details').run()
+    await waitFor(() => {
+      const column = state.columns.value.find((c) => c.target.kind === 'sound')
+      expect(column.title).toBe('Sound')
+    })
+    expect(trackSelection.value).toBe('market-day.mp3')
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-track-details]')
+      expect(el.dataset.trackDetails).toBe('market-day.mp3')
+      return el
+    })
+    expect(form.querySelector('#sound-edit-label').value).toBe('Market Day')
   })
 
   test('links to other hosts stay plain links', async () => {

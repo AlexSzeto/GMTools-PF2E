@@ -9,6 +9,8 @@ The top menu's **Sound** button opens the Sound column beside the documents, or 
 - **Now playing** shows the track's label (or "Nothing playing") with **Stop**, the **Music volume** slider and the **Duck to 20%** switch. A play the browser refused shows in an error panel.
 - Below it, a text filter (every word must match the label, path or a tag) and a **Type** dropdown (All or one music type) narrow the campaign's music. Ambiences are not listed.
 - Each track is a row: its label, then its type and tags as plain text. The one playing says "playing". Clicking a row plays it; right-clicking lists the music link actions.
+- **Upload** (in the column's action row) opens the file browser for audio. The chosen file uploads at once, labelled from its file name with a type guessed from it, and its details modal opens.
+- The **track details** modal (`track-details-modal.mjs`) edits the label, the music type (or None) and the tags (comma-separated). There is no Save button: a text field saves when it loses focus, the type when one is picked, and anything unsaved when the modal closes; a caption says Saving… then Saved., and errors show in an error panel. Its **Play** button plays the track.
 
 `public/js/app-ui/sound/sound-library.mjs` is the client for the library routes (`fetchSoundLibrary`, `saveTrackDetails`, `uploadTrack`, `filterTracks`), and `announceSoundLibraryChange()` makes an open Sound column load the library again.
 
@@ -18,6 +20,7 @@ A link in a document to a campaign audio file is a music link (see [documents.md
 
 - **Play**: the same as clicking.
 - **Stop music**: fades the music out.
+- **Edit details**: opens the Sound column with the track's details modal (`trackSelection` in `public/js/app-ui/sound/index.mjs`).
 
 ## The sound player
 

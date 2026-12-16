@@ -1,10 +1,9 @@
 // The Sound column: what is playing, with Stop, the music volume and the
 // duck switch, then the campaign's music to filter and play.
 import { html } from 'htm/preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
-import { Select } from '../../custom-ui/io/select.mjs'
 import { Slider } from '../../custom-ui/io/slider.mjs'
 import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
 import {
@@ -20,43 +19,22 @@ import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import {
-  MUSIC_TYPES,
+  inferMusicType,
+  trackLabelFromName,
+} from '../../shared/music-types.mjs'
+import { PanelActions } from '../workspace/panel-actions.mjs'
+import {
   MUSIC_TYPE_LABELS,
+  announceSoundLibraryChange,
   fetchSoundLibrary,
   filterTracks,
   musicTarget,
   soundLibraryChanges,
+  uploadTrack,
 } from './sound-library.mjs'
+import { MusicTypeSelect } from './music-type-select.mjs'
+import { TrackDetailsModal } from './track-details-modal.mjs'
 import { DUCK_LEVEL, soundPlayer, useSoundState } from './sound-player.mjs'
-
-/**
- * A dropdown of the music types. `value` '' is the first option: "All" in a
- * filter, "None" in a form.
- */
-export function MusicTypeSelect({
-  id,
-  label,
-  value,
-  onChange,
-  emptyLabel,
-  widthScale = 'normal',
-}) {
-  return html`<${Select}
-    label=${label}
-    id=${id}
-    size="small"
-    widthScale=${widthScale}
-    options=${[
-      { label: emptyLabel, value: '' },
-      ...MUSIC_TYPES.map((type) => ({
-        label: MUSIC_TYPE_LABELS[type],
-        value: type,
-      })),
-    ]}
-    value=${value}
-    onChange=${(e) => onChange(e.target.value)}
-  />`
-}
 
 /** A track's second line: its type, then its tags, as plain text. */
 export function trackDetail(track) {
@@ -111,9 +89,16 @@ function NowPlaying({ player }) {
 }
 
 /**
- * @param {{ links?: object, player?: object }} props
+ * @param {{ links?: object, player?: object, path?: string|null,
+ *   onSelect?: (path: string|null) => void }} props - `path` is the track
+ *   whose details modal is open; `onSelect` hears each change of it
  */
-export function SoundPanel({ links = linkActions, player = soundPlayer }) {
+export function SoundPanel({
+  links = linkActions,
+  player = soundPlayer,
+  path = null,
+  onSelect = () => {},
+}) {
   const sound = useSoundState(player)
   const [tracks, setTracks] = useState(null)
   const [error, setError] = useState(null)
@@ -122,15 +107,64 @@ export function SoundPanel({ links = linkActions, player = soundPlayer }) {
 
   // Load at first, and again when a track arrives from elsewhere, such as a
   // kept generation.
-  const changes = useStore(soundLibraryChanges)
-  useEffect(() => {
+  const reload = () =>
     fetchSoundLibrary()
       .then((list) => {
         setTracks(list)
         setError(null)
+        return list
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => {
+        setError(err.message)
+        return null
+      })
+
+  const changes = useStore(soundLibraryChanges)
+  useEffect(() => {
+    reload()
   }, [changes])
+
+  const [selected, setSelectedState] = useState(path)
+  const setSelected = (next) => {
+    setSelectedState(next)
+    onSelect(next)
+  }
+  useEffect(() => {
+    if (path) setSelectedState(path)
+  }, [path])
+  const current = tracks?.find((track) => track.path === selected) ?? null
+
+  const saved = (entry) =>
+    setTracks((list) =>
+      list.map((track) => (track.path === entry.path ? entry : track)),
+    )
+
+  // Upload opens the file browser at once. The chosen file is uploaded
+  // straight away with a label and type guessed from its name, then its
+  // details modal opens.
+  const fileInput = useRef(null)
+  const [uploading, setUploading] = useState(false)
+  const upload = async (file) => {
+    if (!file) return
+    setUploading(true)
+    setError(null)
+    try {
+      const entry = await uploadTrack(file, {
+        label: trackLabelFromName(file.name.replace(/\.[^.]+$/, '')),
+        type: inferMusicType(file.name, []),
+      })
+      setText('')
+      setType('')
+      await reload()
+      setSelected(entry.path)
+      announceSoundLibraryChange()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setUploading(false)
+      if (fileInput.current) fileInput.current.value = ''
+    }
+  }
 
   const music = useMemo(
     () => (tracks ?? []).filter((track) => track.kind === 'music'),
@@ -155,6 +189,25 @@ export function SoundPanel({ links = linkActions, player = soundPlayer }) {
   }
 
   return html`<${VerticalLayout} gap="medium" data-sound-panel>
+    <${PanelActions} label="Sound library actions">
+      <input
+        ref=${fileInput}
+        type="file"
+        accept="audio/*"
+        hidden
+        data-upload-file
+        onChange=${(e) => upload(e.target.files?.[0])}
+      />
+      <${Button}
+        type="button"
+        size="small"
+        icon="arrow-out-up-square-half"
+        color="secondary"
+        loading=${uploading}
+        onClick=${() => fileInput.current?.click()}
+        >Upload<//
+      >
+    <//>
     <${NowPlaying} player=${player} />
     <${HorizontalLayout} gap="small" alignItems="end">
       <${Input}
@@ -179,7 +232,7 @@ export function SoundPanel({ links = linkActions, player = soundPlayer }) {
     ${
       tracks !== null &&
       music.length === 0 &&
-      html`<${Caption}>This campaign has no music yet.<//>`
+      html`<${Caption}>This campaign has no music yet. Upload some.<//>`
     }
     ${
       music.length > 0 &&
@@ -206,6 +259,16 @@ export function SoundPanel({ links = linkActions, player = soundPlayer }) {
           >`
         })}
       <//>`
+    }
+    ${
+      current &&
+      html`<${TrackDetailsModal}
+        key=${current.path}
+        track=${current}
+        onPlay=${play}
+        onSaved=${saved}
+        onClose=${() => setSelected(null)}
+      />`
     }
   <//>`
 }

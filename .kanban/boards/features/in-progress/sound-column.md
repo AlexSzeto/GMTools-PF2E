@@ -34,7 +34,7 @@ A Sound column, opened from the top menu, shows what is playing with Stop, its v
 
 ### Phase 2 — Upload and details
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `SoundPanel`: an **Upload** button in the column's action row (`PanelActions`) opens the file picker for audio; the chosen file uploads at once (label from the file name, type guessed) and opens its details modal.
   - New `TrackDetailsModal` in `public/js/app-ui/sound/track-details-modal.mjs` (custom-ui `Modal`): label, type (a `Select` with None) and tags (comma-separated), saved the way `ImageDetailsModal` saves (on blur, on pick, on close; a caption says Saving… then Saved., errors in `ErrorPanel`). It has a **Play** button.
   - Right-clicking a track row lists **Play** and **Edit details**; the `music` link action **Edit details** opens the Sound column with that track's details modal.

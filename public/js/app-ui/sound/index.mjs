@@ -3,6 +3,7 @@
 import { html } from 'htm/preact'
 import { trackLabelFromName } from '../../shared/music-types.mjs'
 import { registerColumnView } from '../workspace/column-views.mjs'
+import { createStore, useStore } from '../workspace/store.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
@@ -12,12 +13,18 @@ import { soundPlayer } from './sound-player.mjs'
 /** The Sound column's target: there is one library, so one column. */
 export const SOUND_TARGET = Object.freeze({ kind: 'sound', path: 'audio' })
 
+/** The track whose details the Sound column shows, so links can point it at one. */
+export const trackSelection = createStore(null)
+
 /**
- * Opens the Sound column beside the documents, or focuses it.
+ * Opens the Sound column beside the documents, or focuses it, with the
+ * details of `path` open when one is given.
  *
  * @param {object} state - Workspace state
+ * @param {string} [path] - Path under `audio/`
  */
-export function openSoundColumn(state) {
+export function openSoundColumn(state, path) {
+  if (path) trackSelection.value = path
   return state.openColumn(SOUND_TARGET, { placement: 'beside', title: 'Sound' })
 }
 
@@ -38,6 +45,18 @@ export function trackLabelFor(path, title) {
   return trackLabelFromName(name)
 }
 
+function SoundColumn({ links, player }) {
+  const path = useStore(trackSelection)
+  return html`<${SoundPanel}
+    links=${links}
+    player=${player}
+    path=${path}
+    onSelect=${(next) => {
+      trackSelection.value = next
+    }}
+  />`
+}
+
 /**
  * Registers the Sound column with its menu entry, what viewing a music link
  * does (plays it) and its actions.
@@ -53,7 +72,7 @@ export function soundFor({
   registerColumnView(
     'sound',
     ({ links: columnLinks }) =>
-      html`<${SoundPanel} links=${columnLinks ?? links} player=${player} />`,
+      html`<${SoundColumn} links=${columnLinks ?? links} player=${player} />`,
     { title: 'Sound' },
   )
   state.registerMenuEntry({
@@ -83,6 +102,13 @@ export function soundFor({
     label: 'Stop music',
     icon: 'stop',
     run: () => player.stop('music'),
+  })
+
+  links.registerLinkAction('music', {
+    id: 'edit-details',
+    label: 'Edit details',
+    icon: 'edit',
+    run: (target) => openSoundColumn(state, target.path),
   })
 
   return { state, registry, links, player }

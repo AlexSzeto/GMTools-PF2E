@@ -56,6 +56,8 @@ function fakeAudio() {
 }
 
 let player
+let tracks
+let requests
 
 beforeEach(() => {
   player = createSoundPlayer({
@@ -63,11 +65,36 @@ beforeEach(() => {
     fadeMs: 0,
     storage: null,
   })
+  tracks = library()
+  requests = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url) => {
+    vi.fn(async (url, init = {}) => {
       const u = new URL(url, 'http://localhost')
-      if (u.pathname === '/api/campaign/audio') return Response.json(library())
+      requests.push({ method: init.method ?? 'GET', url: u, init })
+      if (u.pathname === '/api/campaign/audio' && !init.method)
+        return Response.json(tracks)
+      if (u.pathname === '/api/campaign/audio/details') {
+        const path = u.searchParams.get('path')
+        const entry = {
+          ...tracks.find((t) => t.path === path),
+          ...JSON.parse(init.body),
+        }
+        tracks = tracks.map((t) => (t.path === path ? entry : t))
+        return Response.json(entry)
+      }
+      if (u.pathname === '/api/campaign/audio' && init.method === 'POST') {
+        const entry = {
+          path: 'night-watch.mp3',
+          name: 'night-watch',
+          label: u.searchParams.get('label') ?? '',
+          kind: 'music',
+          type: u.searchParams.get('type') ?? '',
+          tags: [],
+        }
+        tracks = [...tracks, entry]
+        return Response.json(entry, { status: 201 })
+      }
       return Response.json({}, { status: 404 })
     }),
   )
@@ -176,6 +203,79 @@ describe('Sound column', () => {
     expect(contextMenu.value.items.map((i) => i.label)).toEqual([
       'Play',
       'Stop music',
+      'Edit details',
     ])
+  })
+
+  test('upload sends the file and opens the new track’s details', async () => {
+    const view = await open()
+    const file = new File(['mp3'], 'Night Watch.mp3', { type: 'audio/mpeg' })
+    const input = view.container.querySelector('[data-upload-file]')
+    Object.defineProperty(input, 'files', { value: [file] })
+    fireEvent.change(input)
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-track-details]')
+      expect(el.dataset.trackDetails).toBe('night-watch.mp3')
+      return el
+    })
+    const post = requests.find((r) => r.method === 'POST')
+    expect(post.url.pathname).toBe('/api/campaign/audio')
+    expect(post.url.searchParams.get('name')).toBe('Night Watch.mp3')
+    expect(post.url.searchParams.get('label')).toBe('Night Watch')
+    expect(post.init.headers['Content-Type']).toBe('audio/mpeg')
+    expect(post.init.body).toBe(file)
+    expect(form.querySelector('#sound-edit-label').value).toBe('Night Watch')
+    expect(rows(view)).toContain('night-watch.mp3')
+  })
+
+  test('editing the label saves it and the row updates', async () => {
+    const view = await open()
+    const selected = []
+    view.rerender(
+      html`<${SoundPanel}
+        links=${createLinkActions()}
+        player=${player}
+        path="market-day.mp3"
+        onSelect=${(p) => selected.push(p)}
+      />`,
+    )
+    const label = await waitFor(() => {
+      const el = document.getElementById('sound-edit-label')
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.input(label, { target: { value: 'Market Morning' } })
+    fireEvent.focusOut(label)
+    await waitFor(() =>
+      expect(
+        view.container.querySelector('[data-track="market-day.mp3"]')
+          .textContent,
+      ).toContain('Market Morning'),
+    )
+    const put = requests.find((r) => r.method === 'PUT')
+    expect(put.url.searchParams.get('path')).toBe('market-day.mp3')
+    expect(JSON.parse(put.init.body)).toEqual({
+      label: 'Market Morning',
+      type: 'town',
+      tags: ['otari'],
+    })
+    expect(document.querySelector('[role="status"]').textContent).toBe('Saved.')
+  })
+
+  test('the details modal plays its track', async () => {
+    const view = await open()
+    view.rerender(
+      html`<${SoundPanel}
+        links=${createLinkActions()}
+        player=${player}
+        path="bgm-engarde-or-die.mp3"
+      />`,
+    )
+    const dialog = await view.findByRole('dialog')
+    fireEvent.click(within(dialog).getByText('Play'))
+    expect(player.state.value.music).toEqual({
+      path: 'bgm-engarde-or-die.mp3',
+      label: 'En Garde or Die',
+    })
   })
 })
