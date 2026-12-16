@@ -194,22 +194,19 @@ export function setColumnDragImage(event, frame, column, theme) {
 }
 
 /**
- * The header button that splits a full column into two rows, or joins a
- * split column whose bottom row is empty. Not shown on a bottom panel or
- * while both rows hold a panel.
+ * The header button that splits a full column into two rows. Only a full
+ * column shows it: once a column has two rows, empty or not, it is hidden.
  */
 function SplitButton({ column, group, state }) {
-  if (column.row === 'bottom' || group.bottom) return null
-  const join = group.split
+  if (column.row === 'bottom' || group.split) return null
   return html`<${Button}
     size="small"
     icon="rows"
     color="transparent"
-    data-split-button=${join ? 'join' : 'split'}
-    aria-label=${join ? 'Join rows' : 'Split into two rows'}
-    tooltip=${join ? 'Join rows' : 'Split into two rows'}
-    onClick=${() =>
-      join ? state.joinColumn(column.id) : state.splitColumn(column.id)}
+    data-split-button
+    aria-label="Split into two rows"
+    tooltip="Split into two rows"
+    onClick=${() => state.splitColumn(column.id)}
   />`
 }
 
@@ -317,7 +314,8 @@ function Column({ column, group, state, registry, links, rowStyle }) {
 
 /**
  * The empty bottom row of a split column. The next panel opened goes here; a
- * document or a panel dropped here fills it.
+ * document or a panel dropped here fills it. Its Close button joins the rows,
+ * so the top panel fills the column again.
  */
 function EmptyRow({ group, state, rowStyle }) {
   const topId = group.top.id
@@ -339,10 +337,20 @@ function EmptyRow({ group, state, rowStyle }) {
       style=${rowStyle}
       ...${drop.props}
     >
+      <${Header} style=${{ cursor: 'default' }}>
+        <${Title}>Empty row<//>
+        <${Button}
+          size="small"
+          icon="x"
+          color="transparent"
+          tooltip="Close"
+          aria-label="Close empty row"
+          data-empty-row-close
+          onClick=${() => state.joinColumn(topId)}
+        />
+      <//>
       <${EmptyRowText}>
-        <${Caption}
-          >Empty row. The next panel you open goes here, or drag one in.<//
-        >
+        <${Caption}>The next panel you open goes here, or drag one in.<//>
       <//>
     </section>
   `

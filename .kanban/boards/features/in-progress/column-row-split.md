@@ -20,7 +20,7 @@ metadata:
 
 ## Goal
 
-Any workspace column can be split into a top and a bottom row. A button in each panel header splits a full column and joins a split column whose bottom is empty; the bar between the rows resizes them; the next panel opened fills the leftmost empty bottom row; documents and panels can be dragged into an empty bottom row or swapped between rows; closing one row lets the other fill the column; and the split layout is saved with the session.
+Any workspace column can be split into a top and a bottom row. A button in a full column's header splits it; the empty bottom row has a header whose Close joins the column again; the bar between the rows resizes them; the next panel opened fills the leftmost empty bottom row; documents and panels can be dragged into an empty bottom row or swapped between rows; closing one row lets the other fill the column; and the split layout is saved with the session.
 
 ## Tasks
 
@@ -39,12 +39,20 @@ Any workspace column can be split into a top and a bottom row. A button in each 
 - [x] Complete initial implementation
   - `public/js/custom-ui/layout/icon.mjs`: add the `ICON_MAP` entry `rows` → `split_scene_2` (additive).
   - `public/js/app-ui/workspace/columns.mjs`: `Columns` renders one entry per `columnGroups` column. A full column renders as today. A split column renders a stack (new `ColumnStack`) with the column's width: the top panel, a `RowDivider`, then the bottom panel or an `EmptyRow`. The top row's height share is `rowHeight`; both rows shrink to fit and scroll inside their own body.
-  - Same file: a split button in every panel header (`SplitButton`, `data-split-button`), after the header status component and before Close, with the `rows` icon. On a full column its tooltip is "Split into two rows" and it calls `state.splitColumn(id)`; on a split top whose bottom is empty its tooltip is "Join rows" and it calls `state.joinColumn(id)`; it is not rendered on a split top whose bottom holds a panel, nor on a bottom panel.
+  - Same file: a split button in every panel header (`SplitButton`, `data-split-button`), after the header status component and before Close, with the `rows` icon. On a full column its tooltip is "Split into two rows" and it calls `state.splitColumn(id)`; it is not rendered on a split column (empty bottom or not), nor on a bottom panel.
   - Same file: `RowDivider` (`role="separator"`, `aria-orientation="horizontal"`, `data-row-divider`) resizes the rows by pointer drag, setting `state.setRowHeight(topId, share)` from the pointer position over the stack's height. It looks like the column divider turned on its side.
-  - Same file: `EmptyRow` (`data-empty-row`) fills an empty bottom row. It looks like an empty column frame with a short caption saying the next panel opens here, and is a drop area with the shared dashed outline: a document dropped there calls `state.openInRow(topId, target)`, a panel dropped there calls `state.moveToRow(id, topId)`. Panels in either row keep today's drop behaviour (a document replaces the panel, a panel swaps with it). Column dividers and the open space use column indexes from `columnGroups`.
-  - Tests in `public/js/app-ui/workspace/workspace-shell.test.mjs`: the split button sits between the save status and Close in a document header and splits the column, showing an empty row; on the split column it joins it back; it is gone once the bottom holds a panel and on the bottom panel; opening a panel fills the empty row; dropping a document and a panel on the empty row fills it; the row divider changes the row heights by pointer drag; the footer counts columns.
+  - Same file: `EmptyRow` (`data-empty-row`) fills an empty bottom row. It looks like an empty column frame with its own header (title "Empty row" and a Close button, `data-empty-row-close`, that calls `state.joinColumn(topId)` so the top panel fills the column again) and a short caption saying the next panel opens here, and is a drop area with the shared dashed outline: a document dropped there calls `state.openInRow(topId, target)`, a panel dropped there calls `state.moveToRow(id, topId)`. Panels in either row keep today's drop behaviour (a document replaces the panel, a panel swaps with it). Column dividers and the open space use column indexes from `columnGroups`.
+  - Tests in `public/js/app-ui/workspace/workspace-shell.test.mjs`: the split button sits between the save status and Close in a document header and splits the column, showing an empty row; it is gone on a split column, empty bottom or not, and on the bottom panel; the empty row's header Close joins the column; opening a panel fills the empty row; dropping a document and a panel on the empty row fills it; the row divider changes the row heights by pointer drag; the footer counts columns.
 
-### Phase 3 — Documentation
+### Phase 3 — Review: empty row header
+
+- [x] Complete initial implementation
+  - Alex (2026-12-16): "Give the empty row a header and close button, and that would be the way for a top panel to expand into empty. Split button always hide when two rows are present, empty or not."
+  - `public/js/app-ui/workspace/columns.mjs`: `SplitButton` renders only on a full column; `EmptyRow` gains a header with the title "Empty row" and a Close button that calls `state.joinColumn(topId)`.
+  - Tests in `public/js/app-ui/workspace/workspace-shell.test.mjs`: the split button hides on a split column with an empty bottom; the empty row's header shows "Empty row" and its Close joins the column and brings the split button back.
+  - `docs/workspace.md`: Split rows section.
+
+### Phase 4 — Documentation
 
 - [x] Complete initial implementation
   - `docs/workspace.md`: the Layout table's Columns row and Footer row, the State table (row fields, `columnGroups`, `splitColumn`, `joinColumn`, `setRowHeight`, `openInRow`, `moveToRow`, and the changed `openColumn`, `closeColumn`, `moveColumn`, `insertColumn`, `swapColumns` and `setColumnWidth` behaviour), and a new "Split rows" section describing the button, the divider, the empty row, where new panels go, dragging and what the saved layout keeps.

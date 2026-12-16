@@ -456,7 +456,7 @@ describe('split rows', () => {
   const FIRST = 'document:getting-started.md'
   const IGA = 'document:npcs/iga.md'
 
-  test('the split button sits between the save status and Close, and splits and joins the column', async () => {
+  test('the split button sits between the save status and Close, splits the column and hides on a split column', async () => {
     const { app } = await setup()
     await waitFor(() =>
       expect(frame(FIRST).querySelector('[data-save-status]')).toBeTruthy(),
@@ -479,13 +479,28 @@ describe('split rows', () => {
       ).toBeTruthy(),
     )
     expect(app.state.columns.value[0]).toMatchObject({ split: true })
-    expect(splitButton(FIRST).getAttribute('aria-label')).toBe('Join rows')
+    // Two rows, even with the bottom empty: no split button.
+    expect(splitButton(FIRST)).toBeNull()
+    expect(splitButton(IGA)).toBeTruthy()
+  })
 
+  test('the empty row has a header, and its Close lets the top panel fill the column', async () => {
+    const { app } = await setup()
     fireEvent.click(splitButton(FIRST))
+    const empty = await waitFor(() => {
+      const el = document.querySelector(`[data-empty-row="${FIRST}"]`)
+      expect(el).toBeTruthy()
+      return el
+    })
+    const header = empty.querySelector('header')
+    expect(header.textContent).toContain('Empty row')
+    fireEvent.click(header.querySelector('[data-empty-row-close]'))
     await waitFor(() =>
       expect(document.querySelector('[data-empty-row]')).toBeNull(),
     )
     expect(app.state.columns.value[0]).not.toHaveProperty('split')
+    expect(app.state.columns.value.map((c) => c.id)).toEqual([FIRST, IGA])
+    expect(splitButton(FIRST)).toBeTruthy()
   })
 
   test('the next panel opened fills the empty row, and the split button goes away while both rows are filled', async () => {

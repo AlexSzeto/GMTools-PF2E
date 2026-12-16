@@ -147,8 +147,8 @@ Empty groups are left out. Each group header collapses its list. Headers are lar
 
 Any column can hold two panels, one above the other.
 
-- **Split button**: every top or full panel's title bar has a split button (`split_scene_2` icon) after its status and before Close. On a full column it splits the column, leaving the bottom row empty. On a split column whose bottom is empty it joins the rows again. It is hidden while both rows hold a panel, and a bottom panel has none. A column has at most two rows.
-- **Empty row**: shows a short caption and is a drop area with the shared dashed outline. A document dropped there opens in it; a panel dropped there moves into it.
+- **Split button**: every top or full panel's title bar has a split button (`split_scene_2` icon) after its status and before Close. On a full column it splits the column, leaving the bottom row empty. It is hidden once a column has two rows, empty or not, and a bottom panel has none. A column has at most two rows.
+- **Empty row**: has its own header with the title Empty row and a Close button; closing it joins the rows, so the top panel fills the column again. Below the header a short caption says the next panel goes there, and the whole row is a drop area with the shared dashed outline. A document dropped there opens in it; a panel dropped there moves into it.
 - **Where new panels go**: a newly opened panel (a link, the file browser, a menu entry such as images or the player display) fills the leftmost empty bottom row. With no empty row it opens as before. Drops go where they are dropped.
 - **Row divider**: the bar between the rows; drag it to set the row heights (each row keeps at least a fifth of the column).
 - **Closing**: closing either row lets the other fill the column, at the column's width.
