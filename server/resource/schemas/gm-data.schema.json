@@ -272,6 +272,30 @@
                     }
                   }
                 }
+              },
+              "conditions": {
+                "type": "array",
+                "maxItems": 30,
+                "default": [],
+                "description": "Conditions from the rules library, by id, with a value for valued ones (Frightened 2).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id"],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "pattern": "^condition/[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    },
+                    "value": {
+                      "type": ["integer", "null"],
+                      "minimum": 1,
+                      "maximum": 99,
+                      "default": null
+                    }
+                  }
+                }
               }
             }
           }

@@ -519,3 +519,62 @@ export const RANK_LABELS = [
   '9th',
   '10th',
 ]
+
+// ---------------------------------------------------------------------------
+// Condition modifiers
+// ---------------------------------------------------------------------------
+
+/** What a modifier selector applies to, in words. */
+export const SELECTOR_LABELS = {
+  all: 'checks and DCs',
+  'attack-roll': 'attack rolls',
+  ac: 'AC',
+  perception: 'Perception',
+  'saving-throw': 'saves',
+  fortitude: 'Fortitude',
+  reflex: 'Reflex',
+  will: 'Will',
+  'skill-check': 'skill checks',
+  'all-speeds': 'Speeds',
+  'land-speed': 'Speed',
+  damage: 'damage',
+  hp: 'max HP',
+  'str-based': 'Str-based checks and DCs',
+  'dex-based': 'Dex-based checks and DCs',
+  'con-based': 'Con-based checks',
+  'int-based': 'Int-based checks and DCs',
+  'wis-based': 'Wis-based checks and DCs',
+  'cha-based': 'Cha-based checks and DCs',
+}
+
+/**
+ * A condition's modifiers as a short note: `-2 status to checks and DCs`.
+ * A modifier whose amount needs a variable that is not given (a creature's
+ * level) says only whether it is a penalty or a bonus.
+ *
+ * @param {{ type?: string, selector?: string, value: number|string }[]} modifiers
+ * @param {{ value?: number, actorLevel?: number }} [vars]
+ * @returns {string}
+ */
+export function modifierText(modifiers, vars = {}) {
+  return (modifiers ?? [])
+    .map((modifier) => {
+      const amount = evaluateFormula(String(modifier.value), {
+        value: 1,
+        ...vars,
+      })
+      const number = Number(amount)
+      const type =
+        modifier.type && modifier.type !== 'untyped' ? ` ${modifier.type}` : ''
+      const selector = String(modifier.selector ?? 'all')
+      const to = SELECTOR_LABELS[selector] ?? selector.replace(/-/g, ' ')
+      if (!Number.isFinite(number)) {
+        const kind = /^\s*(-|min\(\s*-)/.test(String(modifier.value))
+          ? 'penalty'
+          : 'bonus'
+        return `a${type} ${kind} to ${to}`.replace(/^a ([aeiou])/, 'an $1')
+      }
+      return `${number > 0 ? `+${number}` : number}${type} to ${to}`
+    })
+    .join('; ')
+}

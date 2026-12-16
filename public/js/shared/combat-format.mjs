@@ -34,6 +34,7 @@ export function newEntry(fields = {}) {
     notes: '',
     card: '',
     uses: [],
+    conditions: [],
     ...fields,
   }
 }
@@ -227,6 +228,63 @@ export function moveEntry(combat, id, by) {
   const [entry] = entries.splice(index, 1)
   entries.splice(to, 0, entry)
   return withTurnOn(combat, entries, current)
+}
+
+/** The most conditions an entry holds. */
+export const MAX_CONDITIONS = 30
+
+/** The `rules:` target of a condition: its id, with `?value=` when valued. */
+export function conditionHref(condition) {
+  return Number.isInteger(condition?.value)
+    ? `${condition.id}?value=${condition.value}`
+    : condition.id
+}
+
+function valueOf(value) {
+  const number = Number(value)
+  return Number.isInteger(number) && number >= 1 ? Math.min(number, 99) : null
+}
+
+/**
+ * The fields that give an entry a condition, or set its value when it has
+ * it already. `value` is null for a condition without one.
+ *
+ * @returns {{ conditions: { id: string, value: number|null }[] }}
+ */
+export function setCondition(entry, id, value = null) {
+  const conditions = entry.conditions ?? []
+  const next = { id, value: valueOf(value) }
+  if (conditions.some((condition) => condition.id === id)) {
+    return {
+      conditions: conditions.map((condition) =>
+        condition.id === id ? next : condition,
+      ),
+    }
+  }
+  return { conditions: [...conditions, next].slice(0, MAX_CONDITIONS) }
+}
+
+/** The fields that take a condition off an entry. */
+export function removeCondition(entry, id) {
+  return {
+    conditions: (entry.conditions ?? []).filter(
+      (condition) => condition.id !== id,
+    ),
+  }
+}
+
+/**
+ * The fields that lower a valued condition by one, taking it off at 0 (the
+ * end of a turn for Frightened). A condition without a value comes off.
+ */
+export function lowerCondition(entry, id) {
+  const found = (entry.conditions ?? []).find(
+    (condition) => condition.id === id,
+  )
+  if (!found) return { conditions: entry.conditions ?? [] }
+  if (!Number.isInteger(found.value) || found.value <= 1)
+    return removeCondition(entry, id)
+  return setCondition(entry, id, found.value - 1)
 }
 
 /** HP after damage (positive) or healing (negative), kept between 0 and max. */

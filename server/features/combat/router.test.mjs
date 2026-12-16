@@ -113,11 +113,28 @@ describe('combat', () => {
       notes: '',
       card: '',
       uses: [],
+      conditions: [],
     })
     expect(res.body.entries[1].uses).toEqual([{ label: 'heal', used: false }])
     const stored = JSON.parse(fs.readFileSync(filePath, 'utf8'))
     expect(stored.combat).toEqual(res.body)
     expect(stored.campaign).toBe('example-campaign')
+  })
+
+  test('keeps conditions by library id, with values', async () => {
+    const fight = structuredClone(FIGHT)
+    fight.entries[0].conditions = [
+      { id: 'condition/frightened', value: 2 },
+      { id: 'condition/off-guard' },
+    ]
+    const res = await request(app).put('/api/combat').send(fight)
+    expect(res.status).toBe(200)
+    expect(res.body.entries[0].conditions).toEqual([
+      { id: 'condition/frightened', value: 2 },
+      { id: 'condition/off-guard', value: null },
+    ])
+    fight.entries[0].conditions = [{ id: 'spell/fireball', value: 2 }]
+    expect((await request(app).put('/api/combat').send(fight)).status).toBe(400)
   })
 
   test('refuses what does not fit and keeps the old state', async () => {

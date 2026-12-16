@@ -17,13 +17,16 @@ import {
   addMembers,
   changeHp,
   endCombat,
+  lowerCondition,
   moveEntry,
   newEntry,
   nextTurn,
   perceptionFromNotes,
   previousTurn,
+  removeCondition,
   removeEntry,
   rollForNpcs,
+  setCondition,
   sortEntries,
   startCombat,
   uniqueEntryName,
@@ -31,6 +34,9 @@ import {
 } from '../../shared/combat-format.mjs'
 import { cardTarget, fetchCard } from '../cards/card-api.mjs'
 import { fetchParty } from '../party/party-api.mjs'
+import { rulesTarget } from '../rules/rules-api.mjs'
+import { rulesTitle } from '../rules/rules-view.mjs'
+import { ConditionPicker, ConditionsLine } from './conditions.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
@@ -98,6 +104,11 @@ function panelClass(theme) {
       flex-wrap: wrap;
       gap: ${theme.spacing.small.gap} ${theme.spacing.medium.gap};
     }
+    & .use {
+      display: inline-flex;
+      align-items: center;
+      gap: ${theme.spacing.tiny.gap};
+    }
   `
 }
 
@@ -112,6 +123,8 @@ export function InitiativePanel({ links = linkActions }) {
   const [amounts, setAmounts] = useState({})
   const [error, setError] = useState(null)
   const [ending, setEnding] = useState(false)
+  // The entry the condition picker adds to, by id.
+  const [picking, setPicking] = useState(null)
   const latest = useRef(null)
   latest.current = combat
 
@@ -229,6 +242,13 @@ export function InitiativePanel({ links = linkActions }) {
       onFocusOut=${() => commit(entry, name)}
       onKeyDown=${(e) => e.key === 'Enter' && e.target.blur?.()}
     />`
+
+  /** Applies a condition change from combat-format to one entry. */
+  const changeConditions = (id, change) =>
+    apply((state) => {
+      const current = state.entries.find((e) => e.id === id)
+      return current ? updateEntry(state, id, change(current)) : state
+    })
 
   const changeBy = (entry, sign) => {
     const amount = parseNumber(amounts[entry.id], true)
@@ -417,35 +437,62 @@ export function InitiativePanel({ links = linkActions }) {
           })}
           ${field(entry, 'notes', 'Notes', 'normal', entry.notes)}
         </div>
+        <${ConditionsLine}
+          entry=${entry}
+          links=${links}
+          onAdd=${() => setPicking(entry.id)}
+          onLower=${(id) =>
+            changeConditions(entry.id, (e) => lowerCondition(e, id))}
+          onRemove=${(id) =>
+            changeConditions(entry.id, (e) => removeCondition(e, id))}
+        />
         ${
           entry.uses.length > 0 &&
           html`<div class="uses" data-uses>
             ${entry.uses.map(
               (use, i) =>
-                html`<${Checkbox}
-                  key=${i}
-                  size="small"
-                  widthScale="auto"
-                  id=${`combat-${entry.id}-use-${i}`}
-                  label=${use.label}
-                  checked=${use.used}
-                  onChange=${(e) =>
-                    apply((state) => {
-                      const target = state.entries.find(
-                        (x) => x.id === entry.id,
-                      )
-                      if (!target) return state
-                      const uses = target.uses.map((u, j) =>
-                        j === i ? { ...u, used: e.target.checked } : u,
-                      )
-                      return updateEntry(state, entry.id, { uses })
-                    })}
-                />`,
+                html`<span class="use" key=${i}
+                  ><${Checkbox}
+                    size="small"
+                    widthScale="auto"
+                    id=${`combat-${entry.id}-use-${i}`}
+                    label=${use.label}
+                    checked=${use.used}
+                    onChange=${(e) =>
+                      apply((state) => {
+                        const target = state.entries.find(
+                          (x) => x.id === entry.id,
+                        )
+                        if (!target) return state
+                        const uses = target.uses.map((u, j) =>
+                          j === i ? { ...u, used: e.target.checked } : u,
+                        )
+                        return updateEntry(state, entry.id, { uses })
+                      })}
+                  />${
+                    use.id &&
+                    iconButton(
+                      `Open ${rulesTitle(use.id)}`,
+                      'info-circle',
+                      () => links.viewTarget(rulesTarget(use.id)),
+                    )
+                  }</span
+                >`,
             )}
           </div>`
         }
       </div>`
     })}
+    <${ConditionPicker}
+      isOpen=${picking !== null}
+      who=${entries.find((entry) => entry.id === picking)?.name ?? ''}
+      onClose=${() => setPicking(null)}
+      onPick=${(id, value) => {
+        const who = picking
+        setPicking(null)
+        changeConditions(who, (e) => setCondition(e, id, value))
+      }}
+    />
     <${Modal}
       isOpen=${ending}
       onClose=${() => setEnding(false)}

@@ -8,6 +8,7 @@ import {
   evaluateArithmetic,
   evaluateFormula,
   heightenRanks,
+  modifierText,
   parseDice,
   parseRulesHref,
   plainText,
@@ -151,5 +152,33 @@ describe('bodies and creatures', () => {
   it('names a creature type', () => {
     expect(creatureType({ level: -1 })).toBe('Creature -1')
     expect(creatureType({ level: 2, class: 'Cleric' })).toBe('Cleric 2')
+  })
+})
+
+describe('modifierText', () => {
+  it('says what a condition changes at its value', () => {
+    const frightened = [{ type: 'status', selector: 'all', value: '-value' }]
+    expect(modifierText(frightened, { value: 2 })).toBe(
+      '-2 status to checks and DCs',
+    )
+    expect(
+      modifierText([
+        { type: 'circumstance', selector: 'attack-roll', value: -2 },
+        { type: 'untyped', selector: 'all-speeds', value: -10 },
+      ]),
+    ).toBe('-2 circumstance to attack rolls; -10 to Speeds')
+    expect(
+      modifierText(
+        [
+          {
+            type: 'status',
+            selector: 'hp',
+            value: 'min(-1*actorLevel,-1)*value',
+          },
+        ],
+        { value: 2 },
+      ),
+    ).toBe('a status penalty to max HP')
+    expect(modifierText([])).toBe('')
   })
 })

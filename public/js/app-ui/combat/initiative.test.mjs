@@ -12,8 +12,20 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
+import { rulesFor } from '../rules/index.mjs'
 import { combatFor } from './index.mjs'
+import { clearSummaries } from '../rules/rules-api.mjs'
+import { clearConditions } from './conditions.mjs'
 import { parseNumber } from './initiative-panel.mjs'
+
+const FRIGHTENED = {
+  id: 'condition/frightened',
+  kind: 'condition',
+  name: 'Frightened',
+  valued: true,
+  modifiers: [{ type: 'status', selector: 'all', value: '-value' }],
+  body: 'You take a status penalty equal to this value to all your checks and DCs.',
+}
 
 const entry = (fields) => ({
   kind: 'npc',
@@ -69,7 +81,9 @@ beforeEach(() => {
         uses: [
           { label: 'healing potion', used: false },
           { label: 'healing potion', used: false },
+          { label: 'Fear', id: 'spell/fear?rank=1', used: false },
         ],
+        conditions: [{ id: 'condition/frightened', value: 2 }],
       }),
     ],
   }
@@ -90,10 +104,31 @@ beforeEach(() => {
         return Response.json(combat)
       }
       if (u.pathname === '/api/campaign/cards/one')
+        return Response.json({ name: 'Abyssal Hound', level: 1 })
+      if (u.pathname === '/api/rules/entries/condition/frightened')
+        return Response.json({ entry: FRIGHTENED })
+      if (u.pathname === '/api/rules/entries/spell/fear')
         return Response.json({
-          name: 'Abyssal Hound',
-          type: 'Creature 1',
-          stats: [],
+          entry: { id: 'spell/fear', kind: 'spell', name: 'Fear', rank: 1 },
+        })
+      if (u.pathname === '/api/rules/summaries') {
+        const summaries = {}
+        for (const id of u.searchParams.get('ids').split(','))
+          summaries[id] = { id, kind: id.split('/')[0], name: id }
+        return Response.json({ summaries })
+      }
+      if (u.pathname === '/api/rules/search')
+        return Response.json({
+          total: 2,
+          results: [
+            {
+              id: 'condition/frightened',
+              kind: 'condition',
+              name: 'Frightened',
+              valued: true,
+            },
+            { id: 'condition/off-guard', kind: 'condition', name: 'Off-Guard' },
+          ],
         })
       return new Response('{}', { status: 404 })
     }),
@@ -102,11 +137,13 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clearConditions()
+  clearSummaries()
   vi.unstubAllGlobals()
 })
 
 async function openInitiative() {
-  const app = createWorkspace({ extensions: [cardsFor, combatFor] })
+  const app = createWorkspace({ extensions: [cardsFor, combatFor, rulesFor] })
   render(html`<${WorkspaceShell} ...${app} load=${false} />`)
   app.state.menuEntries.value.find((e) => e.id === 'initiative').onClick()
   const panel = await waitFor(() => {
@@ -210,12 +247,91 @@ describe('Initiative panel', () => {
     const uses = row(panel, 'Abyssal Hound').querySelectorAll(
       '[data-uses] input[type="checkbox"]',
     )
-    expect(uses).toHaveLength(2)
+    expect(uses).toHaveLength(3)
     fireEvent.click(uses[1])
     await waitFor(() => expect(puts).toHaveLength(1))
-    expect(puts[0].entries[1].uses).toEqual([
-      { label: 'healing potion', used: false },
-      { label: 'healing potion', used: true },
+    expect(puts[0].entries[1].uses.map((use) => use.used)).toEqual([
+      false,
+      true,
+      false,
+    ])
+  })
+
+  test('a spell use opens its library entry at its rank', async () => {
+    const { panel } = await openInitiative()
+    fireEvent.click(
+      within(row(panel, 'Abyssal Hound')).getByRole('button', {
+        name: 'Open Fear (rank 1)',
+      }),
+    )
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-rules-view="spell/fear?rank=1"]'),
+      ).toBeTruthy(),
+    )
+  })
+
+  test('conditions show their value and penalty, lower, come off and are added', async () => {
+    const { panel } = await openInitiative()
+    const hound = row(panel, 'Abyssal Hound')
+    await waitFor(() =>
+      expect(
+        hound.querySelector('[data-condition="condition/frightened"]')
+          .textContent,
+      ).toContain('Frightened 2(-2 status to checks and DCs)'),
+    )
+    fireEvent.click(hound.querySelector('[data-lower="condition/frightened"]'))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].entries[1].conditions).toEqual([
+      { id: 'condition/frightened', value: 1 },
+    ])
+    await waitFor(() =>
+      expect(
+        hound.querySelector('[data-condition="condition/frightened"]')
+          .textContent,
+      ).toContain('-1 status'),
+    )
+    fireEvent.click(hound.querySelector('[data-lower="condition/frightened"]'))
+    await waitFor(() => expect(puts).toHaveLength(2))
+    expect(puts[1].entries[1].conditions).toEqual([])
+
+    fireEvent.click(panel.querySelector('[data-add-condition="grom"]'))
+    const picker = await waitFor(() => {
+      const el = document.querySelector('[data-condition-picker]')
+      expect(
+        el.querySelector('[data-pick-condition="condition/off-guard"]'),
+      ).toBeTruthy()
+      return el
+    })
+    fireEvent.input(picker.querySelector('#condition-picker-value'), {
+      target: { value: '3' },
+    })
+    fireEvent.click(
+      picker.querySelector('[data-pick-condition="condition/frightened"]'),
+    )
+    await waitFor(() => expect(puts).toHaveLength(3))
+    expect(puts[2].entries[0].conditions).toEqual([
+      { id: 'condition/frightened', value: 3 },
+    ])
+    fireEvent.click(panel.querySelector('[data-add-condition="grom"]'))
+    fireEvent.click(
+      await waitFor(() =>
+        document.querySelector('[data-pick-condition="condition/off-guard"]'),
+      ),
+    )
+    await waitFor(() => expect(puts).toHaveLength(4))
+    expect(puts[3].entries[0].conditions).toEqual([
+      { id: 'condition/frightened', value: 3 },
+      { id: 'condition/off-guard', value: null },
+    ])
+    fireEvent.click(
+      row(panel, 'Grom').querySelector(
+        '[data-remove-condition="condition/off-guard"]',
+      ),
+    )
+    await waitFor(() => expect(puts).toHaveLength(5))
+    expect(puts[4].entries[0].conditions).toEqual([
+      { id: 'condition/frightened', value: 3 },
     ])
   })
 

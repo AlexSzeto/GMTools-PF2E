@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import {
   changeHp,
+  conditionHref,
+  lowerCondition,
+  removeCondition,
+  setCondition,
   emptyCombat,
   endCombat,
   entryFromCard,
@@ -212,5 +216,39 @@ describe('adding and rolling', async () => {
     expect(rolled.entries.map((e) => e.initiative)).toEqual([null, 17, 25, 10])
     expect(perceptionFromNotes('Perception -1; low-light')).toBe(-1)
     expect(perceptionFromNotes('')).toBeNull()
+  })
+})
+
+describe('conditions', () => {
+  test('set, change, lower and remove by library id', () => {
+    let entry = newEntry({ name: 'Grom' })
+    expect(entry.conditions).toEqual([])
+    entry = { ...entry, ...setCondition(entry, 'condition/frightened', 2) }
+    entry = { ...entry, ...setCondition(entry, 'condition/off-guard') }
+    expect(entry.conditions).toEqual([
+      { id: 'condition/frightened', value: 2 },
+      { id: 'condition/off-guard', value: null },
+    ])
+    entry = { ...entry, ...setCondition(entry, 'condition/frightened', 3) }
+    expect(entry.conditions[0]).toEqual({
+      id: 'condition/frightened',
+      value: 3,
+    })
+    entry = { ...entry, ...lowerCondition(entry, 'condition/frightened') }
+    expect(entry.conditions[0].value).toBe(2)
+    entry = { ...entry, ...lowerCondition(entry, 'condition/off-guard') }
+    expect(entry.conditions).toEqual([{ id: 'condition/frightened', value: 2 }])
+    entry = { ...entry, ...removeCondition(entry, 'condition/frightened') }
+    expect(entry.conditions).toEqual([])
+    expect(lowerCondition({}, 'condition/x')).toEqual({ conditions: [] })
+  })
+
+  test('a valued condition links with its value', () => {
+    expect(conditionHref({ id: 'condition/frightened', value: 2 })).toBe(
+      'condition/frightened?value=2',
+    )
+    expect(conditionHref({ id: 'condition/prone', value: null })).toBe(
+      'condition/prone',
+    )
   })
 })
