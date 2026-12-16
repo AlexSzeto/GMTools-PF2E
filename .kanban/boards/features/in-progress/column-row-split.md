@@ -46,7 +46,7 @@ Any workspace column can be split into a top and a bottom row. A button in each 
 
 ### Phase 3 — Documentation
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `docs/workspace.md`: the Layout table's Columns row and Footer row, the State table (row fields, `columnGroups`, `splitColumn`, `joinColumn`, `setRowHeight`, `openInRow`, `moveToRow`, and the changed `openColumn`, `closeColumn`, `moveColumn`, `insertColumn`, `swapColumns` and `setColumnWidth` behaviour), and a new "Split rows" section describing the button, the divider, the empty row, where new panels go, dragging and what the saved layout keeps.
 
 ## Implementation Details

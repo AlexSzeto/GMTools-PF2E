@@ -4,12 +4,12 @@ The client is one page: the campaign workspace. Its code lives in `public/js/app
 
 ## Layout
 
-| Region       | File               | What it shows                                                                                                                                                                     |
-| ------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Top menu     | `top-menu.mjs`     | Campaign name (click closes every column), description, then one button per registered menu entry                                                                                 |
-| File browser | `file-browser.mjs` | Campaign documents grouped (Favorites, then by type, then Uncategorized) with a filter box; a click opens the document in a new column, and a row can be dragged into the columns |
-| Columns      | `columns.mjs`      | The document column first, resource columns to its right; drag the gaps between columns to resize (240 px min), and a title bar to swap or move a column                          |
-| Footer       | `footer.mjs`       | Word count of the document column, open column count, latest notification with its time                                                                                           |
+| Region       | File               | What it shows                                                                                                                                                                                                  |
+| ------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Top menu     | `top-menu.mjs`     | Campaign name (click closes every column), description, then one button per registered menu entry                                                                                                              |
+| File browser | `file-browser.mjs` | Campaign documents grouped (Favorites, then by type, then Uncategorized) with a filter box; a click opens the document in a new column, and a row can be dragged into the columns                              |
+| Columns      | `columns.mjs`      | The document column first, resource columns to its right; drag the gaps between columns to resize (240 px min), and a title bar to swap or move a column. A column can be split into two rows (see Split rows) |
+| Footer       | `footer.mjs`       | Word count of the document column, open column count (a split column counts once), latest notification with its time                                                                                           |
 
 `workspace-shell.mjs` places the four regions in a grid that fills the window and loads the campaign on mount.
 
@@ -17,21 +17,26 @@ The client is one page: the campaign workspace. Its code lives in `public/js/app
 
 `workspace-state.mjs` exports `createWorkspaceState()` and the app's shared instance, `workspace`. Each field is a store from `store.mjs` (`value`, `subscribe`); components read them with `useStore`.
 
-| Field / function                                  | Purpose                                                                                                                         |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `campaign`, `documents`                           | `{ id, name, description }` and the `{ path, label, type, aliases }` list, filled by `loadCampaign`                             |
-| `favorites`                                       | Favorite document paths from GM data, filled by `loadCampaign` (empty if they fail to load)                                     |
-| `upsertDocument(doc)`                             | Adds or replaces one document in the list, kept sorted by label                                                                 |
-| `columns`                                         | `{ id, target, title, role, width }[]`; `role` is `document` (first) or `resource`                                              |
-| `openColumn(target, { title, placement })`        | `placement: 'document'` replaces the document column, `'beside'` adds a resource column (the document column when none is open) |
-| `replaceColumn(id, target, { title })`            | Puts a target in that column, keeping its width and role (a drop on a column)                                                   |
-| `insertColumn(target, { title, index })`          | Opens a target in a new column at `index`, never before the document column (a drop on open space)                              |
-| `swapColumns(id, otherId)`                        | Swaps two columns' places and widths (a column dropped on another)                                                              |
-| `moveColumn(id, index)`                           | Moves a column to `index` of the current order, keeping its width (a column dropped on open space or a divider)                 |
-| `closeColumn(id)`, `clearWorkspace()`             | Close one or every column                                                                                                       |
-| `focusRequest`                                    | Set when an already open target is opened again; its column scrolls into view and flashes                                       |
-| `notify(message, { level })`                      | Adds to `notifications` (newest last, 50 kept); the footer shows the latest                                                     |
-| `registerMenuEntry({ id, label, icon, onClick })` | Adds a top menu button; returns a remover                                                                                       |
+| Field / function                                              | Purpose                                                                                                                                                                                                                        |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `campaign`, `documents`                                       | `{ id, name, description }` and the `{ path, label, type, aliases }` list, filled by `loadCampaign`                                                                                                                            |
+| `favorites`                                                   | Favorite document paths from GM data, filled by `loadCampaign` (empty if they fail to load)                                                                                                                                    |
+| `upsertDocument(doc)`                                         | Adds or replaces one document in the list, kept sorted by label                                                                                                                                                                |
+| `columns`                                                     | `{ id, target, title, role, width }[]` in display order; `role` is `document` (first) or `resource`. Row fields: a split column's top panel has `split: true` and `rowHeight`, its bottom panel `row: 'bottom'` right after it |
+| `columnGroups(list)`                                          | Exported helper: the columns as `{ top, bottom, split }[]`; `bottom` is null for a full column or an empty bottom row                                                                                                          |
+| `openColumn(target, { title, placement })`                    | Fills the leftmost empty bottom row if there is one; otherwise `placement: 'document'` replaces the document column, `'beside'` adds a resource column (the document column when none is open)                                 |
+| `replaceColumn(id, target, { title })`                        | Puts a target in that column, keeping its width and role (a drop on a column)                                                                                                                                                  |
+| `insertColumn(target, { title, index })`                      | Opens a target in a new column at column `index`, never before the document column (a drop on open space or a divider)                                                                                                         |
+| `swapColumns(id, otherId)`                                    | Swaps two panels' places; each slot keeps its width and row (a panel dropped on another, also between rows)                                                                                                                    |
+| `moveColumn(id, index)`                                       | Moves a panel to column `index`, keeping its width (dropped on open space or a divider). A panel that shares its column leaves it as a full column; a lone split top takes its whole column along                              |
+| `closeColumn(id)`, `clearWorkspace()`                         | Close one panel or every column. Closing one row lets the other fill the column                                                                                                                                                |
+| `splitColumn(id)`, `joinColumn(id)`                           | Split a full column into two rows with an empty bottom; join a split column whose bottom is empty                                                                                                                              |
+| `setRowHeight(id, share)`                                     | Sets a split column's top-row share of its height (0.2 to 0.8)                                                                                                                                                                 |
+| `openInRow(topId, target, { title })`, `moveToRow(id, topId)` | Put a target, or an open panel, in a split column's empty bottom row (a drop on the empty row)                                                                                                                                 |
+| `setColumnWidth(id, width)`                                   | Resizes a column; both rows of a split column share the width                                                                                                                                                                  |
+| `focusRequest`                                                | Set when an already open target is opened again; its column scrolls into view and flashes                                                                                                                                      |
+| `notify(message, { level })`                                  | Adds to `notifications` (newest last, 50 kept); the footer shows the latest                                                                                                                                                    |
+| `registerMenuEntry({ id, label, icon, onClick })`             | Adds a top menu button; returns a remover                                                                                                                                                                                      |
 
 A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 
@@ -138,8 +143,21 @@ Empty groups are left out. Each group header collapses its list. Headers are lar
 
 `createWorkspace()` in `workspace-shell.mjs` builds a separate state, registry and link model with the built-ins, for tests.
 
+## Split rows
+
+Any column can hold two panels, one above the other.
+
+- **Split button**: every top or full panel's title bar has a split button (`split_scene_2` icon) after its status and before Close. On a full column it splits the column, leaving the bottom row empty. On a split column whose bottom is empty it joins the rows again. It is hidden while both rows hold a panel, and a bottom panel has none. A column has at most two rows.
+- **Empty row**: shows a short caption and is a drop area with the shared dashed outline. A document dropped there opens in it; a panel dropped there moves into it.
+- **Where new panels go**: a newly opened panel (a link, the file browser, a menu entry such as images or the player display) fills the leftmost empty bottom row. With no empty row it opens as before. Drops go where they are dropped.
+- **Row divider**: the bar between the rows; drag it to set the row heights (each row keeps at least a fifth of the column).
+- **Closing**: closing either row lets the other fill the column, at the column's width.
+- **Dragging**: a panel's title bar drags as before. Dropped on a panel in either row, it swaps places with it; dropped between columns or on open space, it becomes a full column there.
+- **Widths and heights**: both rows share the column's width, and `columnWidths` remembers it for both panels. Row heights are only kept while the column stays split; joining or closing a row forgets them.
+- Column views don't know which row they are in: they get a smaller box and scroll inside it. The footer's word count follows the document column's top panel.
+
 ## Session restore
 
-`session-store.mjs` keeps the open layout in GM data (`layout` in `server/database/gm-data.json`). The shell loads the campaign, then `restore()` reopens the saved columns (in order, with their widths and roles) and the pinned floating panels, then `start()` saves one second after the last change to the columns or panels (and once more on page unload). Documents no longer in the campaign are skipped with a notification. Unpinned floating panels and full-sized panels are not saved.
+`session-store.mjs` keeps the open layout in GM data (`layout` in `server/database/gm-data.json`). The shell loads the campaign, then `restore()` reopens the saved columns (in order, with their widths, roles, split rows and row heights; an empty bottom row stays empty) and the pinned floating panels, then `start()` saves one second after the last change to the columns or panels (and once more on page unload). Documents no longer in the campaign are skipped with a notification. Unpinned floating panels and full-sized panels are not saved.
 
 Every column remembers its size. `state.columnWidths` keeps the last width of each column ever opened, by column id (`<kind>:<path>`), updated whenever a column opens, is resized or swaps places. Opening a target again, by a link, the file browser, a drop on open space or a drop on another column, uses that width (an explicit `width` still wins; a target never opened before takes the default, or the width of the column it replaces). The widths are saved with the layout as `widths`, so they last across reloads.
