@@ -209,7 +209,7 @@ describe('Sound column', () => {
     const docked = state.columns.value.filter((c) => c.target.kind === 'sound')
     expect(docked).toHaveLength(1)
     expect(docked[0].title).toBe('Audio')
-    expect(player.state.value.music.label).toBe('Market Day')
+    expect(player.state.value.channels['1'].label).toBe('Market Day')
 
     // Opening it again focuses the docked panel instead of floating a second.
     entry.onClick()
@@ -249,7 +249,7 @@ describe('Sound column', () => {
         document.querySelector('[data-track-details]')?.dataset.trackDetails,
       ).toBe('market-day.mp3'),
     )
-    expect(player.state.value.music).toBe(null)
+    expect(player.state.value.channels['1']).toBe(null)
   })
 
   test('with onPick, clicking a track picks it', async () => {
@@ -343,8 +343,9 @@ describe('Sound column', () => {
     const view = await open(links)
     fireEvent.contextMenu(view.getByText('En Garde or Die'))
     expect(contextMenu.value.items.map((i) => i.label)).toEqual([
-      'Play',
-      'Stop music',
+      'Play in Channel 1',
+      'Play in Channel 2',
+      'Play in Channel 3',
       'Edit details',
     ])
   })

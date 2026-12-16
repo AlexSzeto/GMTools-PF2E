@@ -26,7 +26,7 @@ The Mixer has three numbered channels that play any track, compact rows with ico
 
 ### Phase 1 — Numbered channels
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/sound/sound-player.mjs`: `CHANNEL_COUNT = 3`, `CHANNELS` = `['1','2','3']`; state `channels[id]` is `{ path, label, playing }` or null; `play(track, id)`, `stop(id)` (keeps the track loaded), `unload(id)`, `stopAll()`, `setVolume(id, v)`. Ducking is removed. Saved volumes from `music`/`brew` move to channels 1/2. `channelLabel(id)` gives "Channel 1".
   - `channelFor(path)` in `sound-index.mjs` returns `'2'` for an ambience, `'1'` otherwise (what a document link plays on).
   - `public/js/app-ui/sound/mixer-panel.mjs`: one row per channel titled by `channelLabel`; name and "Type · Category" on the left with icon-only Choose, Play/Stop and Unload buttons centred to their right; the volume slider has no label text; no duck switch; a `PanelMenuButton` row at the top right with "Stop All Playback".

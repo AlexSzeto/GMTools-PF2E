@@ -42,7 +42,7 @@ The generator is not in the top menu. Opened with no editor (`panels.openPanel('
 
 ## Insert image
 
-**Insert image…** opens a modal holding the Images panel in its picking mode (see [images.md](images.md)): the same filter line, menu and favorites. Choosing an image inserts `![Name](path)` at the cursor, where the name is the image's library name (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. **Generate** in its menu closes it and opens Generate Media for the editor, so a kept image goes in at the cursor.
+**Insert image…** opens a modal holding the Images panel in its picking mode (see [images.md](images.md)): the same filter line and favorites, without the panel menu (a picking panel has none). Choosing an image inserts `![Name](path)` at the cursor, where the name is the image's library name (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. The helper still takes an `onGenerate` that opens Generate Media for the editor (a kept image then goes in at the cursor), but with no menu in the picker nothing calls it now.
 
 ## Link to document
 

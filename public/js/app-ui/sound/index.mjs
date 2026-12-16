@@ -1,6 +1,6 @@
-// Sound: the Sound column (the library) and the Mixer (live playback) with
-// their menu entries, the track picker modal, what music links do, and
-// their actions.
+// Audio: the Audio panel (the library, the `sound` column view) and the Mixer
+// (live playback) with their menu entries, the Select Audio modal, what music
+// links do, and their actions.
 import { html } from 'htm/preact'
 import { trackLabelFromName } from '../../shared/music-types.mjs'
 import { registerColumnView } from '../workspace/column-views.mjs'
@@ -12,7 +12,7 @@ import { channelFor, soundIndexReady } from './sound-index.mjs'
 import { MixerPanel } from './mixer-panel.mjs'
 import { SoundPanel } from './sound-panel.mjs'
 import { openGenerationColumn } from '../image-generation/index.mjs'
-import { soundPlayer } from './sound-player.mjs'
+import { CHANNELS, channelLabel, soundPlayer } from './sound-player.mjs'
 
 /** The Sound column's target: there is one library, so one column. */
 export const SOUND_TARGET = Object.freeze({ kind: 'sound', path: 'audio' })
@@ -101,24 +101,18 @@ export function soundFor({
     onClick: () => openSoundColumn(state),
   })
 
-  // The Sound panel as a modal that picks a track for a Mixer channel.
+  // The Audio panel as a modal that picks a track for a Mixer channel.
   registry.registerPanel({
     id: 'sound-picker',
     title: 'Select Audio',
     kind: 'modal',
     icon: 'music',
     width: '640px',
-    component: ({ channel = 'music', close }) =>
+    component: ({ channel = CHANNELS[0], close }) =>
       html`<${SoundPanel}
         links=${links}
         state=${state}
         autoFocus
-        onGenerate=${() => {
-          close()
-          openGenerationColumn(state, {
-            subtype: channel === 'brew' ? 'brew' : 'exploration',
-          })
-        }}
         onPick=${(track) => {
           player.play({ path: track.path, label: track.label }, channel)
           close()
@@ -150,36 +144,34 @@ export function soundFor({
     onClick: () => openMixer(state),
   })
 
-  // A link to an audio file plays on the brew channel when the library
-  // lists the file as an ambience, else as music.
-  const playLink = async (target, title) => {
+  // A link to an audio file plays on Channel 2 when the library lists the
+  // file as an ambience, else on Channel 1.
+  const playLink = async (target, title, channel) => {
     const index = await soundIndexReady()
     const text = typeof title === 'string' ? title.trim() : ''
     const label =
       text && text !== target.path
         ? text
         : (index.get(target.path)?.label ?? trackLabelFor(target.path))
-    player.play({ path: target.path, label }, channelFor(target.path, index))
+    player.play(
+      { path: target.path, label },
+      channel ?? channelFor(target.path, index),
+    )
   }
 
   links.registerViewer('music', (target, { title } = {}) =>
     playLink(target, title),
   )
 
-  links.registerLinkAction('music', {
-    id: 'play',
-    label: 'Play',
-    icon: 'play',
-    run: (target) => playLink(target),
-  })
-
-  links.registerLinkAction('music', {
-    id: 'stop',
-    label: (target) =>
-      channelFor(target.path) === 'brew' ? 'Stop brew' : 'Stop music',
-    icon: 'stop',
-    run: (target) => player.stop(channelFor(target.path)),
-  })
+  // One Play action per channel, so a new channel gets its own.
+  for (const channel of CHANNELS) {
+    links.registerLinkAction('music', {
+      id: `play-channel-${channel}`,
+      label: `Play in ${channelLabel(channel)}`,
+      icon: 'play',
+      run: (target) => playLink(target, undefined, channel),
+    })
+  }
 
   links.registerLinkAction('music', {
     id: 'edit-details',

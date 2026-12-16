@@ -13,17 +13,17 @@ The top menu's **Audio** button opens the Audio panel floating over the columns,
 - **Grid:** each track is a `MusicPreview` (`music-preview.mjs`): a 96px square with its Type and Category at the top left, and at the bottom its time (the length, or the playhead while playing, `00:00`), a full-width scrubber on its own row, then play/stop and loop. Its background is the colour of its Type for the theme's mode, shaded by a brightness percent for its Category (see Preview backgrounds below). Previews play on the shared `globalAudioPlayer`, so one plays at a time, apart from the Mixer. A heart over each preview's top right adds the track to the current session's favorites (`audio/<path>`). Tracks sort favorites first, then by Type (music, then ambience), then by Category (in `MUSIC_TYPES` order, none last), then by name (`compareTracks`). The name sits under the preview. Clicking a track (but not its controls) opens its properties; right-clicking lists the music link actions.
 - **Upload** opens the file browser for audio. The chosen file uploads at once as music, named from its file name with a category guessed from it, and its properties open.
 - **Picking:** with `onPick` the panel picks a track instead of opening it. The Mixer opens it this way in the `sound-picker` modal, titled **Select Audio**.
-- **Audio properties** (`track-details-modal.mjs`), laid out like Image properties with the music preview where the picture would be: **Name**, **Type** (Music or Ambience, saved as soon as it is picked: it moves the track between `bgms` and `ambiences`, and its links play on the other channel), **Category** (the music type, or None; music only) and **Tags** (comma-separated). There is no Save button: a text field saves when it loses focus, a select when one is picked, and anything unsaved when the modal closes. **Delete** at the bottom right asks to confirm, then removes the track's entry from `data.json` and leaves the file.
+- **Audio properties** (`track-details-modal.mjs`), laid out like Image properties with the music preview where the picture would be: **Name**, **Type** (Music or Ambience, saved as soon as it is picked: it moves the track between `bgms` and `ambiences`, and its links play on the other channel: Channel 2 for an ambience, Channel 1 for music), **Category** (the music type, or None; music only) and **Tags** (comma-separated). There is no Save button: a text field saves when it loses focus, a select when one is picked, and anything unsaved when the modal closes. **Delete** at the bottom right asks to confirm, then removes the track's entry from `data.json` and leaves the file.
 
 ## The Mixer
 
-The top menu's **Mixer** opens the live sound controls floating over the columns (target `{ kind: 'mixer', path: 'mixer' }`, `openMixer(state)`; `mixer-panel.mjs`). It has a row for the music channel, then one for ambience (the brew channel):
+The top menu's **Mixer** opens the live sound controls floating over the columns (target `{ kind: 'mixer', path: 'mixer' }`, `openMixer(state)`; `mixer-panel.mjs`). The menu button on its own row at the top right holds **Stop All Playback**. Under it is one row per channel of the sound player, **Channel 1** to **Channel 3**; any track, music or ambience, plays on any channel:
 
-- Row 1: the track's name ("Nothing playing" / "No ambience" before anything plays).
-- Row 2: its Type · Category ("Music · Combat", "Ambience"), from the cached library index.
-- Row 3: the channel's volume slider, an icon button that opens the Sound panel as a modal to choose a track (choosing it plays it on that channel), and **Play** / **Stop**. After a Stop the row keeps the track, so Play starts it again.
+- At the left, the loaded track's name (the channel's name while it is empty) and under it its Type · Category ("Music · Combat", "Ambience"; "Empty" with nothing loaded), from the cached library index.
+- To their right, centred, three icon buttons: **Choose** (a folder) opens the Audio panel as the **Select Audio** modal, and choosing a track plays it on that channel; **Play** / **Stop**; and **Unload**, which stops the channel and frees it. After a Stop the row keeps the track, so Play starts it again.
+- Under them, the channel's volume slider, with no label text.
 
-Under the rows, the **Duck to 20%** switch lowers both channels. A play the browser refused shows in an error panel.
+A play the browser refused shows in an error panel.
 
 `public/js/app-ui/sound/sound-library.mjs` is the client for the library routes (`fetchSoundLibrary`, `saveTrackDetails`, `deleteTrackDetails`, `uploadTrack`, `filterTracks`), and `announceSoundLibraryChange()` makes an open Sound column load the library again.
 
@@ -38,27 +38,25 @@ Config's `audio.previewBackgrounds` (`server/config.default.json`, schema `serve
 
 ## Brews
 
-A **brew** is one looping ambient sound (rain, a crackling fire, a crowd) that plays under the music on its own channel. In the library a brew is a track whose `kind` is `ambience`: an entry in `data.json`'s `ambiences`, the old app's list.
+A **brew** is one looping ambient sound (rain, a crackling fire, a crowd) that plays beside the music on another channel (Channel 2 from a document link). In the library a brew is a track whose `kind` is `ambience`: an entry in `data.json`'s `ambiences`, the old app's list.
 
 ## Music and brew links
 
-A link in a document to a campaign audio file is a music link (see [documents.md](documents.md)). Clicking it plays the track: on the brew channel when the library lists the file as a brew, else as music. So `[the rain](rain.ogg)` is a brew link because `rain.ogg` is a brew, and making a track a brew changes what its links do. The track is labelled with the link text; a link that shows only its path takes the library's label, else one made from the file name without `bgm`, `music` or `ost`. Right-clicking it lists:
+A link in a document to a campaign audio file is a music link (see [documents.md](documents.md)). Clicking it plays the track: on Channel 2 when the library lists the file as a brew (an ambience), else on Channel 1. So `[the rain](rain.ogg)` is a brew link because `rain.ogg` is a brew, and making a track a brew changes what its links do. The track is labelled with the link text; a link that shows only its path takes the library's label, else one made from the file name without `bgm`, `music` or `ost`. Right-clicking it lists:
 
-- **Play**: the same as clicking.
-- **Stop music** or **Stop brew**: fades that channel out.
+- **Play in Channel 1**, **Play in Channel 2**, **Play in Channel 3**: one per channel of the player (`CHANNELS`), so a new channel gets its own.
 - **Edit details**: opens the Sound column with the track's details modal (`trackSelection` in `public/js/app-ui/sound/index.mjs`).
 
 ## The sound player
 
 `public/js/app-ui/sound/sound-player.mjs` holds the page's one player, `soundPlayer`, and `useSoundState()` for components that show it.
 
-- Two channels, **music** and **brew**, each play one track at a time, looping, from `/campaign-audio/<path>`. A new track fades in over 1.5 seconds while the one before on that channel fades out and stops; playing the track already playing does nothing. A brew and a music track play together.
-- Each channel has a volume (0 to 1, 0.8 at first).
-- `sound-index.mjs` keeps the library by path (`soundIndex`), loaded on first use and again after `announceSoundLibraryChange()`; `channelFor(path)` says which channel a link plays on.
-- The **duck** switch drops every channel to 20% of its volume (`DUCK_LEVEL`) and back, fading both ways, so the GM can talk over the music.
-- Volumes and the duck switch are remembered in the browser's `localStorage` under `gmtools.sound`.
+- `CHANNEL_COUNT` (3) numbered channels, `CHANNELS` (`'1'`, `'2'`, `'3'`), named "Channel 1"… by `channelLabel()`. Each plays one track at a time, looping, from `/campaign-audio/<path>`. A new track fades in over 1.5 seconds while the one before on that channel fades out and stops; playing the track already playing does nothing. Channels play together.
+- The state holds `channels[id]`: `{ path, label, playing }` while a track is loaded, else null. `play(track, id)`, `stop(id)` (fades out and keeps the track loaded), `unload(id)` (stops and frees the channel), `stopAll()` and `setVolume(id, volume)`.
+- Each channel has a volume (0 to 1, 0.8 at first), remembered in the browser's `localStorage` under `gmtools.sound`. Volumes saved before the channels were numbered move over: music to Channel 1, the brew to Channel 2.
+- `sound-index.mjs` keeps the library by path (`soundIndex`), loaded on first use and again after `announceSoundLibraryChange()`; `channelFor(path)` says which channel a document link plays on (`AMBIENCE_CHANNEL` for an ambience, else `MUSIC_CHANNEL`).
 - Fades step the audio element's volume every 50 ms; there is no Web Audio graph.
-- If the browser refuses to play (autoplay rules before the page has been clicked), the player's state carries an `error` and nothing is marked as playing.
+- If the browser refuses to play (autoplay rules before the page has been clicked), the player's state carries an `error` and the channel keeps the track, not playing.
 
 ## Generating music
 
