@@ -524,6 +524,24 @@ export function createCampaignService({
   }
 
   /**
+   * Delete a document. Its text is kept in its history first
+   * (`before-delete`), so it can still be found under `.history/`.
+   *
+   * @param {string} docPath
+   * @returns {Promise<{ path: string }>}
+   */
+  async function deleteDocument(docPath) {
+    const file = documentFile(docPath)
+    return writes.run(file, () => {
+      const text = fs.readFileSync(file, 'utf8')
+      history.snapshot(docPath, text, 'before-delete')
+      fs.unlinkSync(file)
+      log('campaign', 'info', `Deleted ${docPath}`)
+      return { path: docPath }
+    })
+  }
+
+  /**
    * Path, label, size in bytes and last modified time of one document.
    *
    * @param {string} docPath
@@ -635,6 +653,7 @@ export function createCampaignService({
     readHistoryVersion,
     createDocument,
     documentInfo,
+    deleteDocument,
     getLocation,
     listImages,
     mediaFile,

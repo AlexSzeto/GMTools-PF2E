@@ -34,15 +34,12 @@ While the whole-document editor is open, a row between the action buttons and th
 
 Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
 
-## Previews
+## Edit details
 
-The **Preview** action on a document link opens a floating panel (`preview-panel.mjs`, one per document). `previewOf(text)` picks what it shows:
+**Edit details** on a document link (right-click in the file browser or on a link) opens a modal (`documents/document-details.mjs`, registered by `builtins.mjs` as `document-details`):
 
-- The type, and the type's key fields that the front matter has: character (role, ancestry, faction, location), location (region, ruler), faction (leader, base), session (date), item (owner, level). A list shows comma-separated.
-- The first campaign image.
-- The first paragraph that is not a heading, an image alone or a fenced block.
-
-**Open beside** opens the document and closes the preview. The key fields live in `DOCUMENT_TYPES` in `workspace/document-types.mjs`.
+- **Name** renames the document when it loses focus or on Enter. It sets the document's first `# ` heading, which is its title (or adds one at the top, after any front matter), through the document session's save, so an open column keeps its text and the save uses the usual version check (`setDocumentHeading` and `rename` in `document-session.mjs`). The file keeps its path, so links to it still work; open columns take the new title (`state.retitleDocument`).
+- **Delete** asks to confirm, then `DELETE /api/campaign/documents?path=` keeps the text in the document's history (`before-delete`) and removes the file. The page forgets the document's pending saves, closes its columns, drops it from the file browser (`state.removeDocument`) and from the session's favorites.
 
 ## Snippets
 
@@ -92,7 +89,8 @@ Earlier versions of each document are kept in the campaign's hidden `.history/` 
 
 - on the first save after an hour without one (`earlier`), so a session's worth of edits can be undone;
 - before a conflict is overwritten (`before-overwrite`);
-- before a restore (`before-restore`).
+- before a restore (`before-restore`);
+- before the document is deleted (`before-delete`). The file is gone, but its history folder stays, so making a document at the same path again lists that version.
 
 The newest 10 per document are kept, and a version the same as the newest kept one is skipped. **History…** in the document's actions menu opens a modal listing the versions (`history-panel.mjs`) with a preview of the chosen one and **Restore this version**. A restore saves pending edits first, keeps the current text as a version, and offers **Undo restore**.
 
@@ -107,7 +105,7 @@ The document view has two ways to edit:
 - **Checkboxes:** a GFM task item (`- [ ] item` or `- [x] item`) shows as a custom-ui `Checkbox`, and so does a line that starts with a loosely written box: `[ ] item`, `[] item`, `[   ] item`, `[x] item` or `[  x   ] item` (spaces anywhere inside the brackets, an x or none). The item's text is the checkbox's label, so clicking the text ticks it too (a link in it keeps its own click, and a nested list stays outside the label). Ticking or clearing one in the formatted view rewrites just that box in the markdown, as `[x]` or `[ ]`, and saves at once, without opening the editor (`task-items.mjs`). Nested task items work the same way; boxes inside code blocks stay text.
 - **Adding a paragraph:** below the last snippet, a blank slot (labeled "Add a paragraph" for screen readers and on hover) opens the same editor for a new snippet, appended to the end of the document as you type. Ctrl+Enter accepts it the same way. Leaving it empty adds nothing.
 - **Dropping an image:** a thumbnail dragged from the Images column can be dropped on the document. Dropped on a paragraph, the image becomes a new paragraph just above it, and the paragraph shows the drop-area outline (a 2px dashed border in the highlight colour, from `workspace/drop-area.mjs`) while the image is over it; dropped in the gap between two paragraphs, it goes above the lower one; dropped in the empty space under the last paragraph (which fills the rest of the column), it goes at the end. The document saves at once. Drops are ignored while a paragraph is being edited. The drag carries `application/x-gmtools-image` (`images/image-drag.mjs`); other drags are left alone.
-- **Whole-document editing:** **Edit** in the actions menu shows the full markdown, front matter included; **Done editing** in the same menu, or Escape, returns to the formatted view.
+- **Whole-document editing:** **Edit** in the actions menu shows the full markdown, front matter included; **Done editing** in the same menu, Ctrl+Enter (Cmd+Enter on a Mac), or Escape, returns to the formatted view.
 
 `document-editor.mjs` holds the shared `MarkdownEditor` textarea. Escape inside it is stopped there, so it never closes an open panel.
 

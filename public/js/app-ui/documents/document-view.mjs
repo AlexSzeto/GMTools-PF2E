@@ -471,6 +471,7 @@ export function DocumentView({ column, state, registry, links }) {
               value=${text}
               onInput=${update}
               onFinish=${() => setWhole(false)}
+              onAccept=${() => setWhole(false)}
               state=${state}
               registry=${registry}
               path=${path}

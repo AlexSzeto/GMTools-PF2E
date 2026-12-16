@@ -8,7 +8,10 @@ import {
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from './index.mjs'
-import { createDocumentSession } from './document-session.mjs'
+import {
+  createDocumentSession,
+  setDocumentHeading,
+} from './document-session.mjs'
 import { addDocument } from './new-document-panel.mjs'
 import {
   WorkspaceShell,
@@ -319,6 +322,39 @@ describe('whole-document editing', () => {
     await view.findByText('Retired.')
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
     expect(files['iga.md']).toBe('# Iga\n\nRetired.\n')
+  })
+})
+
+describe('whole-document editing keys', () => {
+  test('Ctrl+Enter in the editor does what Done editing does', async () => {
+    const { view } = await open()
+    await chooseAction(view, /Edit$/)
+    const editor = view.getByLabelText('Document markdown')
+    fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true })
+    await waitFor(() =>
+      expect(view.queryByLabelText('Document markdown')).toBe(null),
+    )
+  })
+})
+
+describe('setDocumentHeading', () => {
+  test('replaces the first heading, after any front matter', () => {
+    expect(setDocumentHeading('# Old\n\nText', 'New')).toBe('# New\n\nText')
+    expect(
+      setDocumentHeading(
+        '---\ntype: character\n---\n# Iga\nText',
+        'Iga the Bold',
+      ),
+    ).toBe('---\ntype: character\n---\n# Iga the Bold\nText')
+  })
+
+  test('adds a heading when the document has none', () => {
+    expect(setDocumentHeading('Just text\n', 'Notes')).toBe(
+      '# Notes\n\nJust text\n',
+    )
+    expect(setDocumentHeading('---\ntype: item\n---\nText', 'Ring')).toBe(
+      '---\ntype: item\n---\n# Ring\n\nText',
+    )
   })
 })
 

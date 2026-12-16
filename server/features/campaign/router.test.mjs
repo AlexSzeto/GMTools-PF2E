@@ -325,6 +325,26 @@ describe('campaign router', () => {
     )
   })
 
+  test('deletes a document', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/documents')
+      .query({ path: 'overview.md' })
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ path: 'overview.md' })
+    expect(
+      fs.existsSync(path.join(service.folderFor('docs'), 'overview.md')),
+    ).toBe(false)
+    const again = await request(app)
+      .delete('/api/campaign/documents')
+      .query({ path: 'overview.md' })
+    expect(again.status).toBe(404)
+    const outside = await request(app)
+      .delete('/api/campaign/documents')
+      .query({ path: '../secret.md' })
+    expect(outside.status).toBe(400)
+    expect(fs.existsSync(path.join(root, 'secret.md'))).toBe(true)
+  })
+
   test('creates a document from a title, in a folder', async () => {
     const res = await request(app)
       .post('/api/campaign/documents')

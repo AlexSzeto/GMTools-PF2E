@@ -1,11 +1,10 @@
-// Built-in panels and link actions: Shortcuts, Settings, document Details,
+// Built-in panels and link actions: Shortcuts, Settings, document Edit details,
 // Open beside and the favorite toggle.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H2 } from '../../custom-ui/themed-base.mjs'
-import { formatFileSize } from '../../custom-ui/util.mjs'
 import { isFavorite, toggleFavorite } from './favorites.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
@@ -15,6 +14,7 @@ import { workspace } from './workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ImageGenerationSettings } from '../image-generation/generation-settings.mjs'
 import { BackupSettings } from './backup-settings.mjs'
+import { DocumentDetailsModal } from '../documents/document-details.mjs'
 
 const Facts = styled('dl')`
   display: grid;
@@ -67,23 +67,6 @@ function FactList({ rows }) {
       )}
     <//>
   `
-}
-
-/** Floating: path, size and last modified time of one document. */
-export function DocumentDetailsPanel({ path }) {
-  const { data, error } = useJson(
-    `/api/campaign/documents/info?path=${encodeURIComponent(path)}`,
-  )
-  if (error) return html`<${ErrorPanel} error=${error} />`
-  if (!data) return html`<${Caption}>Loading…<//>`
-  return html`<${FactList}
-    rows=${[
-      ['Title', data.label],
-      ['File', `docs/${data.path}`],
-      ['Size', formatFileSize(data.size)],
-      ['Modified', new Date(data.modified).toLocaleString()],
-    ]}
-  />`
 }
 
 /** Floating: every listed keyboard shortcut. */
@@ -148,10 +131,12 @@ export function builtinsFor({
 } = {}) {
   registry.registerPanel({
     id: 'document-details',
-    title: 'Details',
-    kind: 'floating',
-    icon: 'file',
-    component: DocumentDetailsPanel,
+    title: 'Edit details',
+    kind: 'modal',
+    icon: 'edit',
+    width: '480px',
+    component: (props) =>
+      html`<${DocumentDetailsModal} state=${state} ...${props} />`,
   })
   registry.registerPanel({
     id: 'shortcuts',
@@ -182,14 +167,14 @@ export function builtinsFor({
   })
   links.registerLinkAction('document', {
     id: 'details',
-    label: 'Details',
-    icon: 'file',
+    label: 'Edit details',
+    icon: 'edit',
     run: (target) =>
       registry.openPanel(
         'document-details',
         {
           path: target.path,
-          title: `Details: ${state.documentTitle(target.path)}`,
+          title: `Edit details: ${state.documentTitle(target.path)}`,
         },
         { key: target.path },
       ),

@@ -14,7 +14,12 @@ import { CampaignPathError } from './errors.mjs'
 export const HISTORY_LIMIT = 10
 
 /** Why a version was kept. */
-export const HISTORY_REASONS = ['earlier', 'before-overwrite', 'before-restore']
+export const HISTORY_REASONS = [
+  'earlier',
+  'before-overwrite',
+  'before-restore',
+  'before-delete',
+]
 
 const ID_PATTERN =
   /^(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z)(?:-(\d+))?--([a-z-]+)$/

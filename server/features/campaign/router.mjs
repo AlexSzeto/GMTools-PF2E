@@ -140,6 +140,13 @@ export function createCampaignRouter({ service }) {
     })
   })
 
+  // Deleting keeps the text in the document's history first.
+  router.delete('/api/campaign/documents', (req, res) =>
+    withPathErrors(res, async () => {
+      res.json(await service.deleteDocument(req.query.path))
+    }),
+  )
+
   router.get('/api/campaign/documents/info', (req, res) => {
     withPathErrors(res, () => {
       res.json(service.documentInfo(req.query.path))

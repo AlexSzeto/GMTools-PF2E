@@ -149,6 +149,24 @@ describe('versioned document saves', () => {
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
+  test('deleting a document keeps its text in its history, then removes it', async () => {
+    expect(await service.deleteDocument('notes.md')).toEqual({
+      path: 'notes.md',
+    })
+    expect(fs.existsSync(path.join(docs, 'notes.md'))).toBe(false)
+    // Making it again lists the deleted text as a version to restore.
+    service.createDocument({ title: 'Notes' })
+    const [kept] = service.documentHistory('notes.md')
+    expect(kept.reason).toBe('before-delete')
+    expect(service.readHistoryVersion('notes.md', kept.id)).toBe('# Notes\n')
+  })
+
+  test('deleting a missing document is a 404', async () => {
+    await expect(service.deleteDocument('gone.md')).rejects.toMatchObject({
+      status: 404,
+    })
+  })
+
   test('the version tag changes with the text and only with it', () => {
     expect(documentVersion('a')).toMatch(/^[0-9a-f]{16}$/)
     expect(documentVersion('a')).toBe(documentVersion('a'))

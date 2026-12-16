@@ -797,6 +797,33 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     )
   }
 
+  /**
+   * Gives every column and floating panel showing the document at `path` a
+   * new title, after a rename.
+   */
+  function retitleDocument(path, title) {
+    const shows = (panel) =>
+      panel.target.kind === 'document' && panel.target.path === path
+    columns.value = columns.value.map((column) =>
+      shows(column) ? { ...column, title } : column,
+    )
+    floating.value = floating.value.map((panel) =>
+      shows(panel) ? { ...panel, title } : panel,
+    )
+  }
+
+  /**
+   * Forgets a deleted document: closes its columns and floating panels and
+   * drops it from the document list.
+   */
+  function removeDocument(path) {
+    const shows = (panel) =>
+      panel.target.kind === 'document' && panel.target.path === path
+    for (const column of columns.value.filter(shows)) closeColumn(column.id)
+    for (const panel of floating.value.filter(shows)) closeFloating(panel.id)
+    documents.value = documents.value.filter((doc) => doc.path !== path)
+  }
+
   /** The label of a campaign document, else its column title, else its path. */
   function documentTitle(path) {
     return (
@@ -844,6 +871,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     latestNotification,
     registerMenuEntry,
     documentTitle,
+    retitleDocument,
+    removeDocument,
     upsertDocument,
   }
 }

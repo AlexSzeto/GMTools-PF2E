@@ -26,7 +26,7 @@ Documents finish editing with Ctrl+Enter, lose the Preview action, and 'Edit det
 
 ### Phase 1 — Edit details
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/documents/document-view.mjs`: the whole-document `MarkdownEditor` gets `onAccept` that ends edit mode, so Ctrl+Enter acts as Done editing. Test asserts it.
   - `public/js/app-ui/documents/index.mjs`: the `preview` link action and panel are removed, with `preview-panel.mjs` and its test.
   - `DELETE /api/campaign/documents?path=` (`server/features/campaign/router.mjs`, `service.mjs` `deleteDocument`): keeps the text in the document's history (`before-delete`), then removes the file. Router and service tests.
