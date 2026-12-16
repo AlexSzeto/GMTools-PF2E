@@ -1,44 +1,83 @@
 # Reference Cards
 
-Reference cards are the stat blocks of a campaign's creatures, NPCs, hazards and items. They come from the old DM tools and keep its format, so a campaign's existing cards work as they are.
+Reference cards are the stat blocks of a campaign's creatures and NPCs. A card is a creature entry in the rules library's format ([rules.md](rules.md)), so one stat block shows both, and a library creature can become a card.
 
 ## Card format
 
-Cards live in the campaign's `data.json` under `cards`:
+Each card is one file in the campaign, `cards/<slug of its name>.json`:
 
 ```json
 {
+  "id": "card/dagon",
+  "kind": "creature",
   "name": "Dagon",
-  "type": "Cleric 2",
-  "traits": ["Medium"],
-  "stats": [
-    { "name": "Perception", "text": "+8; darkvision" },
-    { "name": "Str", "newline": true, "text": "+4" },
-    { "name": "Dex", "text": "+2" },
-    { "name": "AC", "hr": true, "text": "15" },
-    { "name": "HP", "newline": true, "text": "28" },
+  "class": "Cleric",
+  "level": 2,
+  "size": "med",
+  "traits": ["dwarf", "humanoid"],
+  "perception": 8,
+  "senses": ["darkvision"],
+  "languages": ["Common", "Dwarven"],
+  "skills": { "Religion": 9, "Athletics": 6 },
+  "attributes": { "str": 4, "dex": 0, "con": 2, "int": 0, "wis": 3, "cha": 1 },
+  "items": [{ "name": "healing potion", "count": 2 }],
+  "ac": 17,
+  "saves": { "fort": 9, "ref": 5, "will": 10 },
+  "hp": 28,
+  "speeds": { "land": 20 },
+  "strikes": [
     {
-      "name": "Melee",
-      "action": "single",
-      "newline": true,
-      "text": "Warhammer +9 1d6+4 B"
+      "name": "warhammer",
+      "range": "melee",
+      "actions": "1",
+      "bonus": 9,
+      "traits": ["shove"],
+      "damage": "1d8+4 bludgeoning"
     }
   ],
-  "description": "",
-  "illustration": "card-illustrations/dagon.png"
+  "abilities": [
+    {
+      "name": "Shield Block",
+      "actions": "reaction",
+      "category": "defensive",
+      "body": "Dagon raises a shield."
+    }
+  ],
+  "spellcasting": [
+    {
+      "name": "Divine Prepared Spells",
+      "tradition": "divine",
+      "type": "prepared",
+      "dc": 19,
+      "attack": 9,
+      "ranks": [
+        {
+          "rank": 1,
+          "spells": [{ "name": "heal", "id": "spell/heal", "count": 2 }]
+        },
+        { "rank": 0, "spells": [{ "name": "shield", "id": "spell/shield" }] }
+      ]
+    }
+  ],
+  "body": "Keeps the shrine.",
+  "illustration": "card-illustrations/dagon.png",
+  "basedOn": "creature/dwarf-priest"
 }
 ```
 
-- **`name`** names the card everywhere: in links, in the API and in combat. Names are unique, ignoring case.
-- **`type`** is a kind and level, like `Creature 3` or `Cleric 2`. The number at its end is the card's level.
-- **`traits`** are plain words. Size and rarity traits are shown first only because they are usually written first.
-- **`stats`** are the stat lines in order. A line runs on after the one before it unless it has `newline: true`; `hr: true` draws a rule above it. `action` is one of `single`, `double`, `triple`, `free` or `reaction` (`turn` is read as three actions). `text` may use `**bold**`, `*italic*` and action glyph tokens such as `[single]`.
-- **`description`**, **`illustration`** and **`fullFrameImage`** are optional; the images are paths inside the campaign folder.
-- Any other field is kept as it is.
+- **`name`** names the card everywhere: in links, in the API and in combat. Names are unique, ignoring case. The server sets `id` (`card/<slug>`) and `kind` (`creature`) from it on every save.
+- **`level`**, **`size`** (`tiny`, `sm`, `med`, `lg`, `huge`, `grg`), **`rarity`**, **`traits`** and an optional **`class`** make the heading: `Cleric 2`, or `Creature 2` without a class.
+- **Numbers are numbers:** `perception`, `skills`, `attributes` (modifiers), `ac`, `saves` and `hp`. Notes that are not numbers go in `perceptionNote`, `languageNote`, `acNote`, `saveNote`, `hpNote` and `speedNote`.
+- **`immunities`**; **`weaknesses`** and **`resistances`** as `{ type, value, note }`; **`speeds`** by kind (`land`, `fly`, `swim` and so on, in feet); **`feats`** for characters.
+- **`strikes`**: `range` (`melee` or `ranged`), `actions`, `bonus`, `traits`, `damage` (dice and type in words) and optional `effects`.
+- **`abilities`**: `category` places them in the stat block: `interaction` after the senses, `defensive` after HP, `offensive` after the strikes.
+- **`spellcasting`**: groups with `tradition`, `type` (`prepared`, `spontaneous`, `innate`, `focus`, `ritual`), `dc`, `attack`, `focusPoints` and `ranks`, highest first; rank 0 is cantrips. A spell has `name`, an optional library `id`, a `count` for copies, and `frequency` (`at will`, `constant`) or a `note`.
+- **`items`**: `name`, `count`, and an optional library `id`.
+- **`body`** (markdown, shown as the description), **`illustration`**, **`fullFrameImage`** and **`basedOn`** (the library creature the card was made from) are optional. Fields the schema does not know are kept.
 
-`public/js/shared/card-format.mjs` reads cards on both sides: `cardStat`, `cardHp`, `cardLevel`, `cardPerception` and the action glyphs.
+The schema is the rules library's (`server/resource/schemas/rules-entry.schema.json`, compiled in `server/features/rules/entry-schema.mjs`). `public/js/shared/card-format.mjs` reads cards on both sides (`cardHp`, `cardLevel`, `cardPerception`, `cardSpells`) and turns their lists into the editor's text and back (`formatSkills` and `parseSkills`, `formatRanks` and `parseRanks`, and so on).
 
-The server routes are in [server.md](server.md).
+Cards of the old DM tools (in `data.json`'s `cards` list) are not read. The server routes are in [server.md](server.md#reference-cards).
 
 ## Card art
 
@@ -46,10 +85,11 @@ The server routes are in [server.md](server.md).
 
 ## In the workspace
 
-- **Links.** `[the priest](card:Dagon)` in a document is a card link; a name with spaces is written `[two hounds](<card:Abyssal Hound>)` or `card:Abyssal%20Hound`. A click floats the card over the columns; a right-click lists **Open in a column** (which docks a floating card) and **Edit card**. The `card:` scheme is registered with `registerLinkScheme` (`public/js/app-ui/workspace/link-schemes.mjs`), which the document renderer checks before document links; later schemes (`rules:`) plug in the same way.
-- **Card panel** (`card` column view): the stat block, with the card's actions as buttons. It reloads whenever any card is saved or deleted (`cardChanges`).
-- **Cards panel** (top menu **Cards**, `cards` column view): every card with a filter over name, type and traits. A click floats the card, a right-click lists its actions, **New card** opens the editor.
-- **Card editor** (`card-editor` column view, opened docked beside; its path is the card's name, empty for a new card): name, type, traits (comma-separated), illustration with a picker, stat lines (name, action, text, **New line**, **Rule above**, move and remove), and the description, with a live stat block beside them. Nothing is saved before **Save**; **Cancel** asks first when there are changes, and **Delete** always asks. Saving a new or renamed card points the editor at the new name. Other features add buttons to its toolbar with `registerCardEditorTool`.
-- **Build from tables** (card editor, `creature-builder-panel.mjs`): a modal that fills a card's numbers from GM Core's creature-building tables (`public/js/shared/gm-core-tables.mjs`, the old app's tables). The GM picks a level (−1 to 24), a size, a road map (Brute, Sniper, Cleric, Fighter, Rogue, Ranger) and each stat's tier, plus skills and strikes, and sees the stat block as it builds. **Use these numbers** replaces the draft's type, traits and stat lines; the name, description and illustration stay. Where a table gives a range (skills, HP, resistances), the builder takes the top of it. The numbers come from `buildCreature` in `public/js/shared/creature-builder.mjs`.
-- **Import from Pathbuilder** (card editor): paste a Pathbuilder 2e JSON export (Menu, Export JSON) and **Import** replaces the draft's name, type, traits and stat lines (`pathbuilderToCard` in `public/js/shared/pathbuilder.mjs`). Proficient ranks add the character's level. Nothing is saved before **Save**.
+- **Links.** `[the priest](card:Dagon)` in a document is a card link; a name with spaces is written `[two hounds](<card:Abyssal Hound>)` or `card:Abyssal%20Hound`. A click floats the card over the columns; a right-click lists **Open in a column** (which docks a floating card) and **Edit card**. The `card:` scheme is registered with `registerLinkScheme` (`public/js/app-ui/workspace/link-schemes.mjs`), which the document renderer checks before document links; `rules:` plugs in the same way.
+- **Card panel** (`card` column view): the stat block (`CreatureBlock` in `public/js/app-ui/rules/entry-block.mjs`, shared with library creatures), with the card's actions as buttons. Spells, items and traits with a library id link to their entries. It reloads whenever any card is saved or deleted (`cardChanges`).
+- **Cards panel** (top menu **Cards**, `cards` column view): every card with a filter over name, heading (`Cleric 2`) and traits. A click floats the card, a right-click lists its actions, **New card** opens the editor.
+- **Card editor** (`card-editor` column view, opened docked beside; its path is the card's name, empty for a new card; `public/js/app-ui/cards/card-editor.mjs`, with the draft in `card-draft.mjs`): name, level, size, class, traits, Perception and senses, languages, skills, attributes, items, AC and saves, HP, immunities, weaknesses and resistances, speeds, feats, the notes, rows for strikes, abilities and spellcasting groups (add, move and remove), the illustration with a picker and the description, with a live stat block beside them. Lists are typed as text: `Athletics +9, Stealth +6`; `25 feet, fly 40 feet`; `fire 10 (except magical)`; `arrows (20)`; a spell rank a line, `1: heal (x2), bless`, with `0:` for cantrips. On **Save**, each spell without a library id gets one when the library has a spell of exactly that name. Nothing is saved before **Save**; **Cancel** asks first when there are changes, and **Delete** always asks. Saving a new or renamed card points the editor at the new name. Other features add buttons to its toolbar with `registerCardEditorTool`.
+- **Make a card** (a library creature's actions, see [rules.md](rules.md#in-the-workspace)): the new-card editor, filled from the creature, with `basedOn` naming it.
+- **Build from tables** (card editor, `creature-builder-panel.mjs`): a modal that fills a card's numbers from GM Core's creature-building tables (`public/js/shared/gm-core-tables.mjs`, the old app's tables). The GM picks a level (−1 to 24), a size, a road map (Brute, Sniper, Cleric, Fighter, Rogue, Ranger) and each stat's tier, plus skills and strikes, and sees the stat block as it builds. **Use these numbers** replaces the draft's level, size, numbers, strikes and traits; the name, description, illustration and `basedOn` stay. Where a table gives a range (skills, HP, resistances), the builder takes the top of it. The numbers come from `buildCreature` in `public/js/shared/creature-builder.mjs`.
+- **Import from Pathbuilder** (card editor): paste a Pathbuilder 2e JSON export (Menu, Export JSON) and **Import** replaces the draft with the character: name, class, level, ancestry and heritage as traits, Perception, skills, attributes, AC, saves, HP, strikes, spellcasting and feats (`pathbuilderToCard` in `public/js/shared/pathbuilder.mjs`). Proficient ranks add the character's level. Nothing is saved before **Save**.
 - **DCs panel** (top menu **DCs**, `dcs` column view, `public/js/app-ui/cards/dc-panel.mjs`): a DC by level, by proficiency (simple DCs) or by spell rank, adjusted for difficulty and rarity, with that basis's whole table below and the chosen row in bold. It floats like the Cards panel and keeps the last choices in `localStorage` (`gmtools.dcs`). `dcFor` in `creature-builder.mjs` does the sum.

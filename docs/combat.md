@@ -24,7 +24,11 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
         "card": "Abyssal Hound",
         "uses": [
           { "label": "healing potion", "used": true },
-          { "label": "healing potion", "used": false }
+          { "label": "fear", "id": "spell/fear?rank=1", "used": false }
+        ],
+        "conditions": [
+          { "id": "condition/frightened", "value": 2 },
+          { "id": "condition/prone", "value": null }
         ]
       }
     ]
@@ -43,14 +47,15 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
   - `hp` and `maxHp`: whole numbers, or `null` when unknown.
   - `notes`: the GM's notes, starting with the entry's Perception.
   - `card`: the reference card the entry came from, if any.
-  - `uses`: what the entry can use up, each ticked when used.
+  - `uses`: what the entry can use up, each ticked when used. A use from the rules library has its `id`, with the rank a spell was prepared at.
+  - `conditions`: up to 30, each a library condition's `id` and a `value` (1 to 99) for a valued condition such as Frightened, or `null`.
 
 ## Uses from a card
 
 Adding a reference card lists its consumables as uses:
 
-- **Items:** each item, split at commas. `healing potion (2)` is two uses.
-- **Spells:** each spell in a rank group (`**2nd** heal (2), bless`), with the same counting. Cantrips, constant and at-will spells and rituals are not tracked, because they do not run out.
+- **Items:** each item; one with a `count` of 2 is two uses.
+- **Spells:** each spell of each spellcasting rank, one use per copy (`count`), with its library id and rank when the card has one. Cantrips, spells with a frequency (constant, at will), focus spells and rituals are not tracked, because they do not run out.
 
 Using one ticks it rather than removing it, so a mistake is undone with one click.
 
@@ -75,7 +80,9 @@ Using one ticks it rather than removing it, so a mistake is undone with one clic
 - **Add row:** a blank creature, named `Creature` until the GM types a name.
 - **Sort:** orders the list by initiative, as Turns describes.
 - **Start:** sorts, starts round 1 and marks the first entry's turn. While combat runs, the toolbar shows the round with **Previous** and **Next turn**, and **End combat**, which asks first.
-- **Each row:** the turn marker, the name, the initiative, HP and max HP, an amount with **Damage** and **Heal**, the notes and the uses as checkboxes. Its buttons float the reference card it came from, move it up or down, make it the current turn and remove it. HP at 0 shows in red.
+- **Each row:** the turn marker, the name, the initiative, HP and max HP, an amount with **Damage** and **Heal**, the conditions, the notes and the uses as checkboxes. A use from the rules library has an info button that floats its entry at the rank it was prepared at. Its buttons float the reference card it came from, move it up or down, make it the current turn and remove it. HP at 0 shows in red.
+
+**Conditions** (`public/js/app-ui/combat/conditions.mjs`): each condition is a `rules:` link (Frightened 2) with a short note of what it does to the numbers, from its Foundry modifiers (`-2 status to checks and DCs`; `modifierText` in `public/js/shared/rules-format.mjs`). The note is a reminder; nothing changes the row's numbers. **Lower** takes one off a valued condition and removes it at 1; **Remove** takes it off. **Add condition** opens a picker of the library's conditions with a filter and, for a valued one, a value. Adding a condition the row already has replaces its value. The helpers are `setCondition`, `lowerCondition` and `removeCondition` in `combat-format.mjs`. Without an imported rules library the picker says how to import one.
 
 Typed fields save when they lose focus or the GM presses Enter; a value that is not a number goes back to what it was. A name already in the fight gets a number. Buttons and checkboxes save at once.
 

@@ -1,0 +1,95 @@
+# Rules Library
+
+The rules library holds the Pathfinder 2e rules the GM looks up at the table: spells, conditions, actions, spell effects, trait descriptions, the GM Screen's rule pages and the creatures of Monster Core, Monster Core 2 and NPC Core. It is imported from the [Foundry VTT pf2e system](https://github.com/foundryvtt/pf2e) and kept as plain JSON, one file per entry, so any entry can be read or edited by hand.
+
+No Paizo text is in this repository. Each install builds its own library with `npm run rules:import`.
+
+## Importing
+
+```sh
+npm run rules:import              # fetch Foundry pf2e at config.rules.foundryRef and import it
+npm run rules:import -- --dry-run # report what would change, write nothing
+npm run rules:import -- --from ../pf2e --to /tmp/rules
+```
+
+- **Where from.** Without `--from`, the script fetches the pinned commit with git into `server/temp/foundry` (a shallow, sparse checkout of the packs, the language files and `system.pf2e.json`, about 400 MB) and keeps it for the next run. `--ref` imports another commit; `--from` reads a checkout already on disk.
+- **Where to.** `rules.rulesRoot` in `server/config.json` (default `rules/` in the project, git-ignored). On Jarvis it is a shared folder, `/mnt/ai/gmtools-rules`, so every worktree uses the same library and its edits. `--to` writes somewhere else.
+- **What.** Conditions, spells, actions, spell effects, the traits they use, the GM Screen and the rule pages its text links to, and the creatures of Monster Core, Monster Core 2 and NPC Core: about 5,400 entries, in about 5 seconds. Other bestiaries, equipment and feats come later.
+- **The pin.** `rules.foundryRef` is a full commit id, so an import gives the same files until it is changed on purpose.
+
+### Hand edits are kept
+
+`_import/manifest.json` remembers the hash of every file the importer wrote. On the next import, for each entry:
+
+- no file yet: written;
+- unchanged since the last import: replaced with the new version;
+- edited by hand, or a file the importer never wrote (homebrew): kept, with Foundry's version written beside it as `<slug>.foundry.json` and listed in `_import/report.md`;
+- renamed in Foundry: written under its new id, with the old id kept in `_import/aliases.json` so old links still work; the old file is removed only if it was not edited;
+- gone from Foundry: kept, and listed as removed.
+
+Every file is written atomically, and nothing is written when the import has blocking problems. To add a homebrew entry, write a new file in the right folder with `"source": { "book": "Homebrew" }`.
+
+## The library on disk
+
+```
+rules/
+  spell/fireball.json
+  condition/frightened.json
+  creature/goblin-warrior.json
+  trait/fire.json
+  rule/gm-screen.json
+  _import/manifest.json   what the importer last wrote
+  _import/aliases.json    old ids that point to current ones
+  _import/report.md       counts, kept hand edits, warnings
+```
+
+**The path is the id:** `rules:spell/fireball` is `rules/spell/fireball.json`. Files are pretty-printed with a stable key order, so a diff reads well.
+
+## Entry format
+
+Every entry has `id`, `kind` (`spell`, `condition`, `action`, `effect`, `trait`, `rule` or `creature`), `name`, `body` (markdown) and `source` (`book`, `license`, `remaster`, and `foundry` for an imported entry). Depending on its kind it also has:
+
+- **`rank`**, `subkind` (`spell`, `cantrip`, `focus`, `ritual`), `traditions` and `actions` (`1`, `2`, `3`, `free`, `reaction`, or a range such as `1 to 3`) for spells; `level` for creatures and other levelled entries; `rarity` and `traits`.
+- **`stats`**: short lines such as `range`, `area`, `targets`, `defense`, `duration`, `trigger`, `requirements` and `frequency`.
+- **`rolls`**: the dice in the body, by key. The body writes `[6d6 fire](roll:d0)`, and `rolls.d0` holds the formula and damage types.
+- **`scaling`**: how a spell heightens. `by` (`rank` or `level`), `base`, and either `interval` with `add` (`{ "d0": "2d6" }`: 2d6 more per rank) or `fixed` with values per rank. The rank picker and the dice use it (`atRank` in `public/js/shared/rules-format.mjs`).
+- **Conditions:** `valued` when they have a value (Frightened 2), and `modifiers` taken from Foundry (`{ type, selector, value }`; `value` may be a formula of `value`, `rank`, `level` or `actorLevel`). The tracker shows them; nothing applies them.
+- **Creatures:** the stat block fields in [cards.md](cards.md#card-format), which reference cards share.
+
+Links between entries are markdown links in the body: `[frightened 2](rules:condition/frightened?value=2)`, `[fireball](rules:spell/fireball?rank=5)`.
+
+The schema is `server/resource/schemas/rules-entry.schema.json`, compiled in `server/features/rules/entry-schema.mjs`. A file that fails it is skipped with a warning naming the file, and the server still starts.
+
+## On the server
+
+`server/features/rules/library.mjs` loads every file in the background at startup, checks it, and builds a [MiniSearch](https://github.com/lucaong/minisearch) index (names above traits above text, prefix and typo tolerant), the aliases and the backlinks. The index is cached in `server/temp/rules-index.json` and rebuilt when any file changes. The folder is watched, so a hand edit shows in the app without a restart.
+
+| Method | Path                                                        | Returns                                                                                                                             |
+| ------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/rules/status`                                         | `imported`, `loading`, `entries`, `kinds` (counts), `ref`, `importedAt`                                                             |
+| GET    | `/api/rules/entries/<kind>/<slug>`                          | `{ entry }`; an old id answers with the current entry and `resolvedFrom`                                                            |
+| GET    | `/api/rules/summaries?ids=a,b`                              | `{ summaries }`: id, kind, name, rank or level, traits and so on, or `null` for an id the library lacks (200 at most)               |
+| GET    | `/api/rules/search?q=&kind=&level=&trait=&remaster=&limit=` | `{ total, results }`: an exact name or alias first, then ranked matches; `remaster=true` hides legacy entries; no `q` lists by name |
+| GET    | `/api/rules/backlinks/<kind>/<slug>`                        | `{ id, entries }`: the entries whose text links to it                                                                               |
+
+Until an import, every route but status answers 404 with a message that says how to import; while loading, 503.
+
+The library folder is in the nightly backup (see [backups.md](backups.md)); the index cache is not.
+
+## In the workspace
+
+`public/js/app-ui/rules/`:
+
+- **`rules:` links.** A `rules:` link in a document is a workspace link: a click floats the entry, and a right-click lists **Open in a column**, **What links here** and, for a creature, **Make a card**. While the library is imported, a link to an entry it does not have is struck through, like a link to a missing document. The scheme is registered with `registerLinkScheme(…, { render })`, which lets a scheme draw its own links in documents.
+- **Rules column** (`rules` column view; its path is the link target, such as `spell/fireball?rank=5`): the entry as a stat block, with its actions as buttons. A spell that heightens gets a rank picker, and its dice follow the rank. A valued condition shows its value. Trait names link to their trait entries.
+- **Rules panel** (top menu **Rules**): search with a kind filter and a **Remaster only** switch (on by default). A click floats the entry.
+- **Link to rules…** (writing helper, Ctrl+Space in an editor): the same search; a click puts `[Name](rules:id)` at the cursor.
+- **What links here** (`rules-links` column view): the entries that link to one, each opening on a click.
+- **Make a card** (creatures): opens the new-card editor filled from the creature, with `basedOn` naming it. Nothing is saved before **Save**.
+- **Settings → Rules library:** how many entries of each kind, the Foundry commit and date of the import, how to import or update, and the credit below.
+
+`rules-api.mjs` keeps a cache of summaries, asked for in batches, which rules links use to know whether their entry exists.
+
+## Credit
+
+Rules text comes from the Foundry VTT pf2e system (Apache 2.0) and is Paizo's, used under the ORC License and the Open Game License. This tool uses trademarks and copyrights owned by Paizo Inc. under Paizo's Community Use Policy. It is not published, endorsed, or specifically approved by Paizo. Settings shows this credit.

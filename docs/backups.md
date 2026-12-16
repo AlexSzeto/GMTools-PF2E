@@ -8,6 +8,7 @@ Two things protect campaign data:
 ## What is backed up
 
 - The campaigns root (`campaignsRoot` in `server/config.json`, `campaigns/` by default), with every campaign's `docs/`, `images/`, `data.json` and `.history/`.
+- The rules library (`rules.rulesRoot`, `rules/` by default), with any hand edits; see [rules.md](rules.md). Its index cache in `server/temp/` is rebuilt, so it is left out.
 - The GM data and image-generation staging in `server/database/`.
 - `server/config.json`.
 

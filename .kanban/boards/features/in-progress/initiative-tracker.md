@@ -26,6 +26,7 @@ The GM runs combat in DM Tools: an Initiative panel fed by reference cards and t
 - [ ] `initiative-panel.md` — Initiative Panel
 - [ ] `add-to-combat.md` — Add to Combat
 - [ ] `turn-order-display.md` — Turn Order on the Player Display
+- [ ] `tracker-conditions.md` — Conditions in the Tracker
 
 ## Tickets
 

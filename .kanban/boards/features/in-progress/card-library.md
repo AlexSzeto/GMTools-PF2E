@@ -35,6 +35,10 @@ The server knows the campaign's reference cards: it lists them from `data.json`,
   - Tests: `server/features/cards/service.test.mjs` (lists sample-shaped cards; save adds, replaces, renames and refuses a taken name; remove; keeps other data.json keys and unknown card fields; refuses an unreadable data.json); `server/features/cards/router.test.mjs` (each route and its errors); `public/js/shared/card-format.test.mjs` (HP, level, stat lookup).
   - `docs/server.md`: the card routes. New `docs/cards.md` with the card format.
 
+## Notes
+
+- **Replaced by `card-entry-format.md` (2026-12-16):** the `data.json` storage, `card.schema.json` and the stat-line shape below are gone; cards are one file each in the rules entry format.
+
 ## Implementation Details
 
 - **Card shape** (old app, `pf2e-drakonis-data/shadow-of-ashes/data.json`):

@@ -11,6 +11,7 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
 - **Image generation.** `public/js/app-ui/image-generation/` holds the Image Generation column and the Generate image writing helper's hand-off. See `docs/images.md`.
 - **Reference cards.** `public/js/app-ui/cards/` holds the card panel, `card:` links, the Cards panel, the card editor with its creature builder and Pathbuilder import, and the DCs panel; the server side is `server/features/cards/`. See `docs/cards.md`.
 - **Party.** `public/js/app-ui/party/` holds the Party panel; the server side is `server/features/party/`. See `docs/party.md`.
+- **Rules library.** `scripts/rules-import.mjs` (`npm run rules:import`) turns the Foundry VTT pf2e data into one JSON file per entry under `rules.rulesRoot`; `server/features/rules/` loads, indexes and serves it; `public/js/app-ui/rules/` holds `rules:` links, the Rules panel, the stat blocks shared with cards and the link helper. See `docs/rules.md`.
 - **Combat.** `public/js/app-ui/combat/` holds the Initiative panel; `public/js/shared/combat-format.mjs` holds the turn rules for both sides; the server side is `server/features/combat/`, with combat kept in GM data. See `docs/combat.md`.
 - **Player display.** `public/player.html` (entry `public/js/player.mjs`) is the players' screen; `public/js/app-ui/player-display/` holds it, the GM's Player display column and the send-to-display image actions. See `docs/player-display.md`.
 - **Shared code.** `public/js/shared/` holds modules that run in both browser and server: `logger.mjs`, `image-subtypes.mjs`, and the card helpers (`card-format.mjs`, `gm-core-tables.mjs`, `creature-builder.mjs`, `pathbuilder.mjs`) and `party-format.mjs`.
@@ -24,7 +25,7 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
   - `player-display` — what the players' screen shows (`display` in GM data), with a Server-Sent Events stream of changes.
   - `images` — the campaign image library: image files under `images/` with their label, subtype and tags from the `images` list of `data.json`, and uploads.
   - `image-generation` — images made by AnyTale (formerly YAAIIC) on another machine: the text-to-image workflows, generation jobs with a Server-Sent Events stream, finished images staged in `server/database/generated/`, and the keep step that imports one into the image library. Every AnyTale call is in `anytale-client.mjs`.
-  - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the pf2e-drakonis-data layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`, `data.json`). Missing folders are created; existing files are never rewritten.
+  - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the pf2e-drakonis-data layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`, `cards/`, `data.json`). Missing folders are created; existing files are never rewritten.
 - Default port: `3290` (`server/config.default.json`).
 
 ## Data versioning
