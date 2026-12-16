@@ -26,7 +26,7 @@ The Sound column shows the brew playing with Stop and its volume, lists the camp
 
 ### Phase 1 — Brews section and kind in details
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/sound/sound-panel.mjs`: Now playing gains a **Brew** line (the brew's label or "No brew", **Stop**) and a **Brew volume** slider beside the music one. Under the music list, a **Brews** heading and a `ResultList` of the ambiences (label, then tags as plain text; "playing" on the one playing), matched by the same text filter (the type filter applies to music only). Clicking a brew plays it on the brew channel. Upload stays one button: a new upload is music, and the details modal can make it a brew.
   - `public/js/app-ui/sound/track-details-modal.mjs`: a **Kind** select (Music, Brew) saved at once on pick; the Type field shows only for music. Play plays on the track's channel.
   - `public/js/app-ui/sound/sound-library.mjs` `saveTrackDetails` sends `kind`; saving a kind change announces a library change so the index and lists reload.

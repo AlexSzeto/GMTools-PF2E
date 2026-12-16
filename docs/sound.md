@@ -6,11 +6,12 @@ Music plays in the GM's browser only, as it did in the old DM tools app; the pla
 
 The top menu's **Sound** button opens the Sound column beside the documents, or focuses it; there is one, since there is one library (target `{ kind: 'sound', path: 'audio' }`, `openSoundColumn(state)` in `public/js/app-ui/sound/index.mjs`).
 
-- **Now playing** shows the track's label (or "Nothing playing") with **Stop**, the **Music volume** slider and the **Duck to 20%** switch. A play the browser refused shows in an error panel.
+- **Now playing** shows the music track's label (or "Nothing playing") and the **Brew** line the brew's (or "No brew"), each with its own **Stop**, then the **Music volume** and **Brew volume** sliders and the **Duck to 20%** switch. A play the browser refused shows in an error panel.
 - Below it, a text filter (every word must match the label, path or a tag) and a **Type** dropdown (All or one music type) narrow the campaign's music. Ambiences are not listed.
 - Each track is a row: its label, then its type and tags as plain text. The one playing says "playing". Clicking a row plays it; right-clicking lists the music link actions.
-- **Upload** (in the column's action row) opens the file browser for audio. The chosen file uploads at once, labelled from its file name with a type guessed from it, and its details modal opens.
-- The **track details** modal (`track-details-modal.mjs`) edits the label, the music type (or None) and the tags (comma-separated). There is no Save button: a text field saves when it loses focus, the type when one is picked, and anything unsaved when the modal closes; a caption says Saving… then Saved., and errors show in an error panel. Its **Play** button plays the track.
+- Under the music, **Brews** lists the brews the same way, matched by the text filter (the type filter is for music only). Clicking one plays it on the brew channel.
+- **Upload** (in the column's action row) opens the file browser for audio. The chosen file uploads at once as music, labelled from its file name with a type guessed from it, and its details modal opens, where Kind can make it a brew.
+- The **track details** modal (`track-details-modal.mjs`) edits the label, the **Kind** (Music or Brew, saved as soon as it is picked: it moves the track between the music list and Brews, and its links play on the other channel), the music type (or None, for music only) and the tags (comma-separated). There is no Save button: a text field saves when it loses focus, the type when one is picked, and anything unsaved when the modal closes; a caption says Saving… then Saved., and errors show in an error panel. Its **Play** button plays the track.
 
 `public/js/app-ui/sound/sound-library.mjs` is the client for the library routes (`fetchSoundLibrary`, `saveTrackDetails`, `uploadTrack`, `filterTracks`), and `announceSoundLibraryChange()` makes an open Sound column load the library again.
 
