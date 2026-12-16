@@ -456,7 +456,7 @@ describe('split rows', () => {
   const FIRST = 'document:getting-started.md'
   const IGA = 'document:npcs/iga.md'
 
-  test('the split button sits between the save status and Close, splits the column and hides on a split column', async () => {
+  test('the save status sits left of the title and the split button left of Close; it splits the column and hides on a split column', async () => {
     const { app } = await setup()
     await waitFor(() =>
       expect(frame(FIRST).querySelector('[data-save-status]')).toBeTruthy(),
@@ -468,7 +468,10 @@ describe('split rows', () => {
     expect(close).not.toBe(split)
     const follows = (a, b) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(follows(status, split)).toBe(true)
+    // The status sits left of the title; the split button right of it.
+    const title = header.querySelector('h2')
+    expect(follows(status, title)).toBe(true)
+    expect(follows(title, split)).toBe(true)
     expect(follows(split, close)).toBe(true)
     expect(split.getAttribute('aria-label')).toBe('Split into two rows')
 

@@ -211,7 +211,7 @@ function SplitButton({ column, group, state }) {
 }
 
 /**
- * One panel: header with title, status, split and close buttons, then its
+ * One panel: header with status, title, split and close buttons, then its
  * view. It fills the share of its column's height in `rowStyle` (all of it
  * for a full column); its column sets the width.
  */
@@ -282,7 +282,6 @@ function Column({ column, group, state, registry, links, rowStyle }) {
           setDragging(false)
         }}
       >
-        <${Title} title=${column.target.path}>${column.title}<//>
         ${
           Status &&
           html`<${Status}
@@ -292,6 +291,7 @@ function Column({ column, group, state, registry, links, rowStyle }) {
             links=${links}
           />`
         }
+        <${Title} title=${column.target.path}>${column.title}<//>
         <${SplitButton} column=${column} group=${group} state=${state} />
         <${Button}
           size="small"

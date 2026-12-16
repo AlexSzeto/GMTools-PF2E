@@ -42,7 +42,7 @@ Any workspace column can be split into a top and a bottom row. A button in a ful
   - Same file: a split button in every panel header (`SplitButton`, `data-split-button`), after the header status component and before Close, with the `rows` icon. On a full column its tooltip is "Split into two rows" and it calls `state.splitColumn(id)`; it is not rendered on a split column (empty bottom or not), nor on a bottom panel.
   - Same file: `RowDivider` (`role="separator"`, `aria-orientation="horizontal"`, `data-row-divider`) resizes the rows by pointer drag, setting `state.setRowHeight(topId, share)` from the pointer position over the stack's height. It looks like the column divider turned on its side.
   - Same file: `EmptyRow` (`data-empty-row`) fills an empty bottom row. It looks like an empty column frame with its own header (title "Empty row" and a Close button, `data-empty-row-close`, that calls `state.joinColumn(topId)` so the top panel fills the column again) and a short caption saying the next panel opens here, and is a drop area with the shared dashed outline: a document dropped there calls `state.openInRow(topId, target)`, a panel dropped there calls `state.moveToRow(id, topId)`. Panels in either row keep today's drop behaviour (a document replaces the panel, a panel swaps with it). Column dividers and the open space use column indexes from `columnGroups`.
-  - Tests in `public/js/app-ui/workspace/workspace-shell.test.mjs`: the split button sits between the save status and Close in a document header and splits the column, showing an empty row; it is gone on a split column, empty bottom or not, and on the bottom panel; the empty row's header Close joins the column; opening a panel fills the empty row; dropping a document and a panel on the empty row fills it; the row divider changes the row heights by pointer drag; the footer counts columns.
+  - Tests in `public/js/app-ui/workspace/workspace-shell.test.mjs`: the split button sits between the title and Close in a document header and splits the column, showing an empty row; it is gone on a split column, empty bottom or not, and on the bottom panel; the empty row's header Close joins the column; opening a panel fills the empty row; dropping a document and a panel on the empty row fills it; the row divider changes the row heights by pointer drag; the footer counts columns.
 
 ### Phase 3 — Review: empty row header
 
@@ -60,7 +60,15 @@ Any workspace column can be split into a top and a bottom row. A button in a ful
   - Tests in `server/features/gm-data/router.test.mjs`: a layout with split rows round-trips; bad row fields are rejected.
   - `docs/server.md`: the layout route names the row fields.
 
-### Phase 5 — Documentation
+### Phase 5 — Review: save status left of the title
+
+- [x] Complete initial implementation
+  - Alex (2026-12-16): "Move the document's save status icon to the left of the title."
+  - `public/js/app-ui/workspace/columns.mjs`: the header status component renders before the title; the split button stays just left of Close.
+  - Test in `public/js/app-ui/workspace/workspace-shell.test.mjs`: status, title, split button and Close in that order.
+  - Docs: `docs/documents.md` (Save status), `docs/workspace.md` (Split rows).
+
+### Phase 6 — Documentation
 
 - [x] Complete initial implementation
   - `docs/workspace.md`: the Layout table's Columns row and Footer row, the State table (row fields, `columnGroups`, `splitColumn`, `joinColumn`, `setRowHeight`, `openInRow`, `moveToRow`, and the changed `openColumn`, `closeColumn`, `moveColumn`, `insertColumn`, `swapColumns` and `setColumnWidth` behaviour), and a new "Split rows" section describing the button, the divider, the empty row, where new panels go, dragging and what the saved layout keeps.
