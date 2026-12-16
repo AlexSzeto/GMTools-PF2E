@@ -41,6 +41,14 @@ A Sound column, opened from the top menu, shows what is playing with Stop, its v
   - Tests: upload sends the file and opens the details of the new track; editing the label saves it and the row updates; Edit details from a music link opens the modal on that track.
   - `docs/sound.md`: the Sound column; `docs/workspace.md`'s column list names the Sound column.
 
+### Phase 3 — Spawn floating (after PR #12 lands)
+
+- [ ] Complete initial implementation
+  - Waits for `split-rows` (PR #12) to merge into `main`; rebase `music` onto it first. Do not build floating support here: use what PR #12 provides.
+  - Opening the Sound panel (the top menu entry, `openSoundColumn`, and the `music` link action **Edit details**) spawns it floating, the way PR #12 spawns the other special panels (images, player display), with its fixed size, float button and dock button. Docking drops it into the first free slot like any other panel.
+  - Update the Phase 1 and Phase 2 tests that open the Sound column to expect a floating panel, and add one: docking the floating Sound panel puts it in the layout and it keeps playing.
+  - `docs/sound.md` and `docs/workspace.md`: the Sound panel spawns floating.
+
 ## Implementation Details
 
 - The Sound column is the "music management panel" of the release plan; Alex chose a column for it (2026-12-16) so the controls stay visible. Brews get their own section in `ambient-brews`.
