@@ -62,6 +62,17 @@ Using one ticks it rather than removing it, so a mistake is undone with one clic
 - **Changing the list:** sorting, moving or removing entries keeps the turn on the entry it was on. Removing that entry passes the turn to the one after it.
 - **End combat:** NPCs leave; PCs stay with their initiative cleared, ready for the next fight.
 
+## The Initiative panel
+
+**Initiative** in the top menu floats the Initiative panel, the GM's view of the fight. It follows the server's combat stream, so a second window or a second device stays in step.
+
+- **Add row:** a blank creature, named `Creature` until the GM types a name.
+- **Sort:** orders the list by initiative, as Turns describes.
+- **Start:** sorts, starts round 1 and marks the first entry's turn. While combat runs, the toolbar shows the round with **Previous** and **Next turn**, and **End combat**, which asks first.
+- **Each row:** the turn marker, the name, the initiative, HP and max HP, an amount with **Damage** and **Heal**, the notes and the uses as checkboxes. Its buttons float the reference card it came from, move it up or down, make it the current turn and remove it. HP at 0 shows in red.
+
+Typed fields save when they lose focus or the GM presses Enter; a value that is not a number goes back to what it was. A name already in the fight gets a number. Buttons and checkboxes save at once.
+
 ## What the players see
 
 The players' screen shows the turn order alone: PC names, each run of NPCs as one "NPCs" row, and which row's turn it is. HP, notes and uses never leave the GM's screen.

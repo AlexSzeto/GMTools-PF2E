@@ -2,7 +2,7 @@
 version: 1
 id: 'initiative-panel'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
@@ -26,7 +26,7 @@ The GM runs combat from an Initiative panel: who acts when, whose turn it is, th
 
 ### Phase 1 — The Initiative panel
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/combat/` (`combat-api.mjs` with fetch, save and watch; `initiative-panel.mjs`; `index.mjs` with `combatFor`): an `initiative` column view that floats from the top menu **Initiative**, like the other special panels.
   - Toolbar (`PanelActions`): **Add row**, **Sort**, **Start** (sorts, round 1, first entry's turn) or, during combat, **Previous** and **Next turn**, and **End combat** (asks first). The round shows while combat runs.
   - A row per entry: the turn marker, name, initiative, HP and max HP, a damage or healing amount with **Damage** and **Heal** buttons, notes, the uses as checkboxes, move up and down, **Make current turn**, and remove. A row with a `card` gets a button that floats the card. Numbers save when a field loses focus; buttons save at once.

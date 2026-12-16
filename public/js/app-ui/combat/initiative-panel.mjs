@@ -1,0 +1,424 @@
+// The Initiative panel: the GM's view of combat. It follows the server's
+// combat stream, so a second window stays in step, and saves every change
+// as the whole state. Text fields keep what the GM types until the field
+// loses focus; buttons save at once.
+import { html } from 'htm/preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { css } from '../../custom-ui/goober-setup.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
+import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
+import { Input } from '../../custom-ui/io/input.mjs'
+import { Icon } from '../../custom-ui/layout/icon.mjs'
+import { Modal } from '../../custom-ui/overlays/modal.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
+import {
+  changeHp,
+  endCombat,
+  moveEntry,
+  newEntry,
+  nextTurn,
+  previousTurn,
+  removeEntry,
+  sortEntries,
+  startCombat,
+  uniqueEntryName,
+  updateEntry,
+} from '../../shared/combat-format.mjs'
+import { cardTarget } from '../cards/card-api.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
+import { linkActions } from '../workspace/link-actions.mjs'
+import { PanelActions } from '../workspace/panel-actions.mjs'
+import { fetchCombat, saveCombat, watchCombat } from './combat-api.mjs'
+
+/** The text a number field shows. */
+function numberText(value) {
+  return value === null || value === undefined ? '' : String(value)
+}
+
+/**
+ * A typed number: `null` for a blank, `undefined` when it is not a number.
+ * @param {string} text
+ * @param {boolean} whole - Whole numbers only
+ */
+export function parseNumber(text, whole) {
+  const trimmed = String(text ?? '').trim()
+  if (trimmed === '') return null
+  const value = Number(trimmed)
+  if (!Number.isFinite(value)) return undefined
+  if (whole && !Number.isInteger(value)) return undefined
+  return value
+}
+
+function panelClass(theme) {
+  return css`
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing.medium.gap};
+    width: 100%;
+    & .entry {
+      display: flex;
+      flex-direction: column;
+      gap: ${theme.spacing.small.gap};
+      padding: ${theme.spacing.small.padding};
+      border-top: ${theme.border.width} ${theme.border.style}
+        ${theme.colors.border.secondary};
+      border-left: 4px solid transparent;
+    }
+    & .entry[data-current] {
+      border-left-color: ${theme.colors.primary.highlight};
+      background: ${theme.colors.background.tertiary};
+    }
+    & .entry[data-down] input[id$='-hp'] {
+      color: ${theme.colors.danger.background};
+    }
+    & .line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: ${theme.spacing.small.gap};
+    }
+    & .marker {
+      width: 1.5em;
+      align-self: center;
+      color: ${theme.colors.primary.highlight};
+    }
+    & .uses {
+      display: flex;
+      flex-wrap: wrap;
+      gap: ${theme.spacing.small.gap} ${theme.spacing.medium.gap};
+    }
+  `
+}
+
+/**
+ * @param {{ links?: object }} props
+ */
+export function InitiativePanel({ links = linkActions }) {
+  const theme = currentTheme.value
+  const [combat, setCombat] = useState(null)
+  // What the GM is typing, by `${id}:${field}`, until the field loses focus.
+  const [drafts, setDrafts] = useState({})
+  const [amounts, setAmounts] = useState({})
+  const [error, setError] = useState(null)
+  const [ending, setEnding] = useState(false)
+  const latest = useRef(null)
+  latest.current = combat
+
+  useEffect(() => {
+    let live = true
+    fetchCombat()
+      .then((state) => live && setCombat(state))
+      .catch((err) => live && setError(err.message))
+    const stop = watchCombat((state) => live && setCombat(state))
+    return () => {
+      live = false
+      stop()
+    }
+  }, [])
+
+  /** Applies `change` to the latest state, shows it and saves it. */
+  const apply = async (change) => {
+    const next = change(latest.current)
+    if (next === latest.current) return
+    latest.current = next
+    setCombat(next)
+    try {
+      await saveCombat(next)
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const draftKey = (entry, field) => `${entry.id}:${field}`
+  const shown = (entry, field, text) => drafts[draftKey(entry, field)] ?? text
+  const dropDraft = (key) => setDrafts(({ [key]: _, ...rest }) => rest)
+
+  /** Saves a typed field when it loses focus; a bad value goes back. */
+  const commit = (entry, field) => {
+    const key = draftKey(entry, field)
+    const text = drafts[key]
+    dropDraft(key)
+    if (text === undefined) return
+    if (field === 'name') {
+      const name = text.trim()
+      if (!name || name === entry.name) return
+      const others = {
+        entries: latest.current.entries.filter((e) => e.id !== entry.id),
+      }
+      apply((state) =>
+        updateEntry(state, entry.id, { name: uniqueEntryName(others, name) }),
+      )
+      return
+    }
+    if (field === 'notes') {
+      if (text !== entry.notes)
+        apply((state) => updateEntry(state, entry.id, { notes: text }))
+      return
+    }
+    const value = parseNumber(text, field !== 'initiative')
+    if (value === undefined || value === entry[field]) return
+    if (field === 'maxHp' && entry.hp === null) {
+      apply((state) =>
+        updateEntry(state, entry.id, { maxHp: value, hp: value }),
+      )
+      return
+    }
+    apply((state) => updateEntry(state, entry.id, { [field]: value }))
+  }
+
+  const field = (entry, name, label, widthScale, text, inputMode) =>
+    html`<${Input}
+      label=${label}
+      id=${`combat-${entry.id}-${name}`}
+      size="small"
+      widthScale=${widthScale}
+      inputMode=${inputMode}
+      value=${shown(entry, name, text)}
+      onInput=${(e) =>
+        setDrafts((d) => ({ ...d, [draftKey(entry, name)]: e.target.value }))}
+      onFocusOut=${() => commit(entry, name)}
+      onKeyDown=${(e) => e.key === 'Enter' && e.target.blur?.()}
+    />`
+
+  const changeBy = (entry, sign) => {
+    const amount = parseNumber(amounts[entry.id], true)
+    if (!amount) return
+    setAmounts(({ [entry.id]: _, ...rest }) => rest)
+    apply((state) => {
+      const current = state.entries.find((e) => e.id === entry.id)
+      if (!current) return state
+      return updateEntry(state, entry.id, changeHp(current, sign * amount))
+    })
+  }
+
+  const button = (label, icon, onClick, rest = {}) =>
+    html`<${Button}
+      type="button"
+      size="small"
+      color="secondary"
+      icon=${icon}
+      onClick=${onClick}
+      ...${rest}
+      >${label}<//
+    >`
+
+  const iconButton = (title, icon, onClick, rest = {}) =>
+    html`<${Button}
+      type="button"
+      size="small"
+      color="secondary"
+      icon=${icon}
+      title=${title}
+      aria-label=${title}
+      onClick=${onClick}
+      ...${rest}
+    />`
+
+  if (combat === null) {
+    return html`<div class=${panelClass(theme)} data-initiative-panel>
+      ${
+        error
+          ? html`<${ErrorPanel} error=${error} />`
+          : html`<${Caption}>Loading combat…<//>`
+      }
+    </div>`
+  }
+
+  const { entries } = combat
+  return html`<div class=${panelClass(theme)} data-initiative-panel>
+    <${PanelActions} label="Combat actions">
+      ${button('Add row', 'plus', () =>
+        apply((state) => ({
+          ...state,
+          entries: [
+            ...state.entries,
+            newEntry({ name: uniqueEntryName(state, 'Creature') }),
+          ],
+        })),
+      )}
+      ${button('Sort', 'swap-vertical', () => apply(sortEntries), {
+        disabled: entries.length < 2,
+      })}
+      ${
+        combat.active
+          ? html`
+              ${button('Previous', 'skip-previous', () => apply(previousTurn), {
+              'data-previous': true,
+            })}
+              ${button('Next turn', 'skip-next', () => apply(nextTurn), {
+              color: 'primary',
+              'data-next': true,
+            })}
+              ${button('End combat', 'stop', () => setEnding(true))}
+            `
+          : button('Start', 'play', () => apply(startCombat), {
+              color: 'primary',
+              disabled: entries.length === 0,
+              'data-start': true,
+            })
+      }
+      ${combat.active && html`<${Caption} data-round>Round ${combat.round}<//>`}
+    <//>
+    <${ErrorPanel} error=${error} />
+    ${
+      entries.length === 0 &&
+      html`<${Caption}
+        >Nobody is in the fight yet. Add a row, add the party, or add a card
+        from its menu.<//
+      >`
+    }
+    ${entries.map((entry, index) => {
+      const current = combat.active && index === combat.turn
+      const down = Number.isInteger(entry.hp) && entry.hp <= 0
+      return html`<div
+        class="entry"
+        key=${entry.id}
+        data-entry=${entry.name}
+        data-current=${current || undefined}
+        data-down=${down || undefined}
+      >
+        <div class="line">
+          <span
+            class="marker"
+            aria-label=${current ? 'Current turn' : undefined}
+          >
+            ${current && html`<${Icon} name="play" />`}
+          </span>
+          ${field(entry, 'name', 'Name', 'normal', entry.name)}
+          ${field(
+            entry,
+            'initiative',
+            'Init',
+            'compact',
+            numberText(entry.initiative),
+            'decimal',
+          )}
+          ${
+            entry.card &&
+            iconButton('Show the card', 'file-detail', () =>
+              links.viewTarget(cardTarget(entry.card), { title: entry.card }),
+            )
+          }
+          ${iconButton(
+            'Move up',
+            'chevron-up',
+            () => apply((state) => moveEntry(state, entry.id, -1)),
+            { disabled: index === 0 },
+          )}
+          ${iconButton(
+            'Move down',
+            'chevron-down',
+            () => apply((state) => moveEntry(state, entry.id, 1)),
+            { disabled: index === entries.length - 1 },
+          )}
+          ${
+            combat.active &&
+            !current &&
+            iconButton(
+              'Make current turn',
+              'flag',
+              () =>
+                apply((state) => {
+                  const turn = state.entries.findIndex((e) => e.id === entry.id)
+                  return turn === -1 ? state : { ...state, turn }
+                }),
+              { 'data-make-current': true },
+            )
+          }
+          ${iconButton(
+            `Remove ${entry.name}`,
+            'trash',
+            () => apply((state) => removeEntry(state, entry.id)),
+            { 'data-remove': true },
+          )}
+        </div>
+        <div class="line">
+          ${field(entry, 'hp', 'HP', 'compact', numberText(entry.hp), 'numeric')}
+          ${field(
+            entry,
+            'maxHp',
+            'Max HP',
+            'compact',
+            numberText(entry.maxHp),
+            'numeric',
+          )}
+          <${Input}
+            label="Amount"
+            id=${`combat-${entry.id}-amount`}
+            size="small"
+            widthScale="compact"
+            inputMode="numeric"
+            value=${amounts[entry.id] ?? ''}
+            onInput=${(e) =>
+              setAmounts((a) => ({ ...a, [entry.id]: e.target.value }))}
+          />
+          ${button('Damage', 'minus', () => changeBy(entry, 1), {
+            'data-damage': true,
+          })}
+          ${button('Heal', 'heart', () => changeBy(entry, -1), {
+            'data-heal': true,
+          })}
+          ${field(entry, 'notes', 'Notes', 'normal', entry.notes)}
+        </div>
+        ${
+          entry.uses.length > 0 &&
+          html`<div class="uses" data-uses>
+            ${entry.uses.map(
+            (use, i) =>
+              html`<${Checkbox}
+                key=${i}
+                size="small"
+                widthScale="auto"
+                id=${`combat-${entry.id}-use-${i}`}
+                label=${use.label}
+                checked=${use.used}
+                onChange=${(e) =>
+                  apply((state) => {
+                    const target = state.entries.find((x) => x.id === entry.id)
+                    if (!target) return state
+                    const uses = target.uses.map((u, j) =>
+                      j === i ? { ...u, used: e.target.checked } : u,
+                    )
+                    return updateEntry(state, entry.id, { uses })
+                  })}
+              />`,
+          )}
+          </div>`
+        }
+      </div>`
+    })}
+    <${Modal}
+      isOpen=${ending}
+      onClose=${() => setEnding(false)}
+      title="End combat?"
+      size="small"
+      footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
+        <${Button}
+          type="button"
+          size="small"
+          color="secondary"
+          onClick=${() => setEnding(false)}
+          >Keep fighting<//
+        >
+        <${Button}
+          type="button"
+          size="small"
+          color="danger"
+          data-confirm="end"
+          onClick=${() => {
+            setEnding(false)
+            apply(endCombat)
+          }}
+          >End combat<//
+        >
+      <//>`}
+    >
+      <p>
+        Everyone but the party leaves the list, and the party's initiative is
+        cleared for the next fight.
+      </p>
+    <//>
+  </div>`
+}

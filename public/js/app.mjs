@@ -8,6 +8,7 @@ import { currentTheme } from './custom-ui/theme.mjs'
 import { cardsFor } from './app-ui/cards/index.mjs'
 import { documentsFor } from './app-ui/documents/index.mjs'
 import { partyFor } from './app-ui/party/index.mjs'
+import { combatFor } from './app-ui/combat/index.mjs'
 import { helpersFor } from './app-ui/helpers/index.mjs'
 import { imageGenerationFor } from './app-ui/image-generation/index.mjs'
 import { playerDisplayFor } from './app-ui/player-display/index.mjs'
@@ -18,6 +19,7 @@ builtinsFor()
 documentsFor()
 cardsFor()
 partyFor()
+combatFor()
 helpersFor()
 imageGenerationFor()
 playerDisplayFor()
