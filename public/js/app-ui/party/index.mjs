@@ -4,6 +4,7 @@ import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
+import { PartyImportTool } from './party-import.mjs'
 import { PartyPanel } from './party-panel.mjs'
 
 /** The Party panel's target: one party, so one panel. */
@@ -15,7 +16,9 @@ export function openPartyPanel(state) {
 }
 
 /** Party panel buttons other features add: functions of the panel's tools props. */
-const partyTools = []
+const partyTools = [
+  (props) => html`<${PartyImportTool} key="pathbuilder" ...${props} />`,
+]
 
 /** Adds buttons to the Party panel's toolbar. */
 export function registerPartyTool(tool) {

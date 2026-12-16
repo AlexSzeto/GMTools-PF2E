@@ -185,3 +185,39 @@ export function pathbuilderToCard(json) {
     stats,
   }
 }
+
+/** The whole number at the start of a stat line's text (`+8; darkvision` → 8). */
+function leadingNumber(card, name) {
+  const line = card.stats.find((stat) => stat.name === name)
+  const match = String(line?.text ?? '').match(/^[+-]?\d+/)
+  return match ? Number(match[0]) : null
+}
+
+/** A Pathbuilder character's level. */
+export function pathbuilderLevel(json) {
+  return number(readBuild(json).level) || 1
+}
+
+/**
+ * A party member for a Pathbuilder 2e character, with the same numbers as
+ * its card (see docs/party.md).
+ *
+ * @param {object|string} json - The export (`{ success, build }`), or `build`
+ * @returns {{ name: string, class: string, maxHp: number, ac: number,
+ *   perception: number, fort: number, ref: number, will: number }}
+ * @throws {Error} with a plain message when it is not a Pathbuilder build
+ */
+export function pathbuilderToMember(json) {
+  const build = readBuild(json)
+  const card = pathbuilderToCard(build)
+  return {
+    name: card.name,
+    class: build.class ?? '',
+    maxHp: leadingNumber(card, 'HP'),
+    ac: leadingNumber(card, 'AC'),
+    perception: leadingNumber(card, 'Perception'),
+    fort: leadingNumber(card, 'Fort'),
+    ref: leadingNumber(card, 'Ref'),
+    will: leadingNumber(card, 'Will'),
+  }
+}

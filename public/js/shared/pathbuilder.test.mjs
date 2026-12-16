@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import { pathbuilderToCard } from './pathbuilder.mjs'
+import {
+  pathbuilderLevel,
+  pathbuilderToCard,
+  pathbuilderToMember,
+} from './pathbuilder.mjs'
 
 /** A trimmed Pathbuilder 2e export: a level 3 human fighter. */
 function sample() {
@@ -92,5 +96,21 @@ describe('pathbuilderToCard', () => {
       /not a Pathbuilder 2e export/,
     )
     expect(() => pathbuilderToCard('not json')).toThrow(SyntaxError)
+  })
+})
+
+describe('pathbuilderToMember', () => {
+  test('gives the party numbers and level', () => {
+    expect(pathbuilderToMember(sample())).toEqual({
+      name: 'Valeros',
+      class: 'Fighter',
+      maxHp: 44,
+      ac: 18,
+      perception: 8,
+      fort: 9,
+      ref: 9,
+      will: 6,
+    })
+    expect(pathbuilderLevel(JSON.stringify(sample()))).toBe(3)
   })
 })
