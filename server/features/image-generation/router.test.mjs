@@ -6,6 +6,7 @@ import os from 'os'
 import path from 'path'
 import { createCampaignService } from '../campaign/service.mjs'
 import { createImageLibraryService } from '../images/service.mjs'
+import { createSoundLibraryService } from '../sound/service.mjs'
 import {
   createAnyTaleClient,
   parseEventStream,
@@ -13,7 +14,11 @@ import {
 } from './anytale-client.mjs'
 import { createImageGenerationService, nameFromPrompt } from './service.mjs'
 import { createImageGenerationRouter } from './router.mjs'
-import { startAnyTaleMock, PNG_PIXEL } from '../../test/mocks/anytale-mock.mjs'
+import {
+  startAnyTaleMock,
+  OGG_BYTES,
+  PNG_PIXEL,
+} from '../../test/mocks/anytale-mock.mjs'
 
 const PORTRAIT = 'Text to Image (Fantasy Portrait)'
 
@@ -95,6 +100,7 @@ describe('image generation routes', () => {
     return createImageGenerationService({
       client: createAnyTaleClient({ url, timeoutMs: 2000 }),
       images,
+      sound: createSoundLibraryService({ campaign }),
       stagingDir: staging,
     })
   }
@@ -142,12 +148,13 @@ describe('image generation routes', () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  test('lists only text-to-image workflows, without the image format input', async () => {
+  test('lists text-to-image then text-to-music workflows, without the image format input', async () => {
     const res = await request(app).get('/api/image-generation/workflows')
     expect(res.status).toBe(200)
-    expect(res.body.map((w) => w.name)).toEqual([
-      PORTRAIT,
-      'Text to Image (Fantasy Landscape)',
+    expect(res.body.map((w) => [w.name, w.media])).toEqual([
+      [PORTRAIT, 'image'],
+      ['Text to Image (Fantasy Landscape)', 'image'],
+      ['Text to Music', 'audio'],
     ])
     expect(res.body[0].orientation).toBe('portrait')
     expect(res.body[0].extraInputs.map((i) => i.id)).toEqual([
@@ -366,6 +373,95 @@ describe('image generation routes', () => {
       .post(`/api/image-generation/jobs/${second}/keep`)
       .send({ label: 'Misty Tower', tags: [] })
     expect(res2.body.image.path).toBe('misty-tower-2.png')
+  })
+
+  test('a music job runs, its track is served, and Keep puts it in audio/ and bgms', async () => {
+    const { body } = await request(app)
+      .post('/api/image-generation/jobs')
+      .send({
+        workflow: 'Text to Music',
+        prompt: 'A tense duel',
+        subtype: 'combat',
+      })
+    expect(body.media).toBe('audio')
+    mock.finish(await mock.waitForTask(), {
+      imageUrl: undefined,
+      audioUrl: '/media/duel.ogg',
+      name: 'Tense Duel',
+    })
+    await waitFor(() => job(body.id)?.status === 'done')
+    expect(job(body.id).audioUrl).toBe(
+      `/api/image-generation/jobs/${body.id}/audio`,
+    )
+    expect(job(body.id).imageUrl).toBeUndefined()
+    const audio = await request(app)
+      .get(`/api/image-generation/jobs/${body.id}/audio`)
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks = []
+        res.on('data', (c) => chunks.push(c))
+        res.on('end', () => cb(null, Buffer.concat(chunks)))
+      })
+    expect(audio.status).toBe(200)
+    expect(audio.body).toEqual(OGG_BYTES)
+    expect(
+      (await request(app).get(`/api/image-generation/jobs/${body.id}/image`))
+        .status,
+    ).toBe(404)
+
+    const kept = await request(app)
+      .post(`/api/image-generation/jobs/${body.id}/keep`)
+      .send({ label: 'Tense Duel', type: 'combat', tags: ['Duel'] })
+    expect(kept.status).toBe(201)
+    expect(kept.body.track).toEqual({
+      path: 'tense-duel.ogg',
+      name: 'tense-duel',
+      label: 'Tense Duel',
+      kind: 'music',
+      type: 'combat',
+      tags: ['duel'],
+    })
+    expect(
+      fs.readFileSync(path.join(campaign.folderFor('audio'), 'tense-duel.ogg')),
+    ).toEqual(OGG_BYTES)
+    const data = JSON.parse(
+      fs.readFileSync(path.join(campaign.getFolder(), 'data.json'), 'utf8'),
+    )
+    expect(data.bgms).toEqual([
+      {
+        label: 'Tense Duel',
+        path: 'tense-duel.ogg',
+        type: 'combat',
+        tags: ['duel'],
+      },
+    ])
+    expect(data.images).toBeUndefined()
+    expect(fs.readdirSync(staging)).toEqual([])
+  })
+
+  test('music needs a music type and a music workflow', async () => {
+    const noType = await request(app)
+      .post('/api/image-generation/jobs')
+      .send({ workflow: 'Text to Music', prompt: 'A duel', subtype: 'map' })
+    expect(noType.status).toBe(400)
+    const imageForMusic = await request(app)
+      .post('/api/image-generation/jobs')
+      .send({ workflow: PORTRAIT, prompt: 'A duel', subtype: 'combat' })
+    expect(imageForMusic.status).toBe(400)
+    expect(mock.requests).toEqual([])
+  })
+
+  test('a music job refuses bad track details and keeps the result', async () => {
+    const { body } = await request(app)
+      .post('/api/image-generation/jobs')
+      .send({ workflow: 'Text to Music', prompt: 'Calm', subtype: 'calm' })
+    mock.finish(await mock.waitForTask(), { audioUrl: '/media/calm.ogg' })
+    await waitFor(() => job(body.id)?.status === 'done')
+    const res = await request(app)
+      .post(`/api/image-generation/jobs/${body.id}/keep`)
+      .send({ label: 'Calm', type: 'polka', tags: [] })
+    expect(res.status).toBe(400)
+    expect(job(body.id).status).toBe('done')
   })
 
   test('refuses bad details and keeps the result', async () => {

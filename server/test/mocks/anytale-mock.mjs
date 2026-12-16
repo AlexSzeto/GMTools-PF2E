@@ -17,6 +17,9 @@ export const PNG_PIXEL = Buffer.from(
   'base64',
 )
 
+/** Bytes the mock sends for an audio result (`/media/<name>.ogg`). */
+export const OGG_BYTES = Buffer.from('OggS mock track')
+
 export const MOCK_WORKFLOWS = [
   {
     name: 'Text to Image (Fantasy Portrait)',
@@ -138,6 +141,9 @@ export async function startAnyTaleMock({
 
   app.get('/media/:file', (req, res) => {
     if (req.params.file === 'missing.png') return res.status(404).end()
+    if (req.params.file.endsWith('.ogg')) {
+      return res.type('audio/ogg').send(OGG_BYTES)
+    }
     res.type('image/png').send(PNG_PIXEL)
   })
 

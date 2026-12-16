@@ -1,8 +1,9 @@
 /**
- * Image generation service: AnyTale's image workflows, the GM's generation
- * jobs and the step that keeps a finished image in the campaign.
+ * Image generation service: AnyTale's image and music workflows, the GM's
+ * generation jobs and the step that keeps a finished result in the campaign:
+ * an image in the image library, a track in the sound library.
  *
- * A finished image waits in a staging folder (`server/database/generated/`
+ * A finished result waits in a staging folder (`server/database/generated/`
  * by default), outside the campaign, until the GM keeps or discards it. Each
  * staged image has a `<id>.json` beside it, so results come back after a
  * restart. Running jobs live only in memory.
@@ -13,6 +14,7 @@ import path from 'path'
 import { log } from '../../core/logger.mjs'
 import { slugify } from '../campaign/service.mjs'
 import { IMAGE_SUBTYPES } from '../../../public/js/shared/image-subtypes.mjs'
+import { MUSIC_TYPES } from '../../../public/js/shared/music-types.mjs'
 
 /** A request the service refuses (HTTP status in `status`). */
 export class GenerationRequestError extends Error {
@@ -35,6 +37,17 @@ const INPUT_TYPES = new Set([
   'textarea',
 ])
 
+/** File extensions of downloaded audio. */
+const AUDIO_EXTS = new Set([
+  '.mp3',
+  '.ogg',
+  '.wav',
+  '.flac',
+  '.m4a',
+  '.webm',
+  '.opus',
+])
+
 /** The longest prompt the service passes on. */
 export const MAX_PROMPT_LENGTH = 4000
 
@@ -54,8 +67,30 @@ export function isTextToImage(workflow) {
 }
 
 /**
- * A workflow as the column sees it: its name, orientation and the extra
- * inputs the GM may set.
+ * Whether an AnyTale workflow makes audio from text alone.
+ * @param {object} workflow
+ */
+export function isTextToAudio(workflow) {
+  return (
+    workflow &&
+    typeof workflow.name === 'string' &&
+    workflow.type === 'audio' &&
+    !Number(workflow.inputImages) &&
+    !Number(workflow.inputAudios) &&
+    !workflow.hidden
+  )
+}
+
+/** What a workflow makes: `image`, `audio`, or null when DM Tools cannot use it. */
+export function workflowMedia(workflow) {
+  if (isTextToImage(workflow)) return 'image'
+  if (isTextToAudio(workflow)) return 'audio'
+  return null
+}
+
+/**
+ * A workflow as the column sees it: its name, what it makes, its
+ * orientation and the extra inputs the GM may set.
  * @param {object} workflow
  */
 export function toClientWorkflow(workflow) {
@@ -87,6 +122,7 @@ export function toClientWorkflow(workflow) {
     }))
   return {
     name: workflow.name,
+    media: workflowMedia(workflow) ?? 'image',
     orientation:
       typeof workflow.orientation === 'string'
         ? workflow.orientation
@@ -126,6 +162,7 @@ function cleanContext(context) {
  * @param {{
  *   client: ReturnType<import('./anytale-client.mjs').createAnyTaleClient>,
  *   images: ReturnType<import('../images/service.mjs').createImageLibraryService>,
+ *   sound?: ReturnType<import('../sound/service.mjs').createSoundLibraryService>,
  *   stagingDir: string,
  *   now?: () => number,
  * }} deps
@@ -133,6 +170,7 @@ function cleanContext(context) {
 export function createImageGenerationService({
   client,
   images,
+  sound,
   stagingDir,
   now = () => Date.now(),
 }) {
@@ -142,6 +180,11 @@ export function createImageGenerationService({
   const running = new Map()
   const listeners = new Set()
 
+  /** What a job makes; jobs staged before music generation are images. */
+  function mediaOf(job) {
+    return job.media === 'audio' ? 'audio' : 'image'
+  }
+
   function stagedPath(id, ext) {
     return path.join(stagingDir, `${id}${ext}`)
   }
@@ -149,10 +192,14 @@ export function createImageGenerationService({
   /** The job as clients see it. */
   function view(job) {
     const { ext, ...rest } = job
+    const media = mediaOf(job)
     return {
       ...rest,
+      media,
       ...(job.status === 'done'
-        ? { imageUrl: `/api/image-generation/jobs/${job.id}/image` }
+        ? {
+            [`${media}Url`]: `/api/image-generation/jobs/${job.id}/${media}`,
+          }
         : {}),
     }
   }
@@ -215,10 +262,16 @@ export function createImageGenerationService({
     fs.rmSync(stagedPath(job.id, '.json'), { force: true })
   }
 
-  /** AnyTale's text-to-image workflows, as the column sees them. */
+  /**
+   * AnyTale's text-to-image workflows, then its text-to-audio ones when the
+   * sound library is there to keep their tracks, as the column sees them.
+   */
   async function listWorkflows() {
     const all = await client.listWorkflows()
-    return all.filter(isTextToImage).map(toClientWorkflow)
+    return [
+      ...all.filter(isTextToImage),
+      ...(sound ? all.filter(isTextToAudio) : []),
+    ].map(toClientWorkflow)
   }
 
   /**
@@ -325,14 +378,25 @@ export function createImageGenerationService({
             : ''
         update(job, {
           status: 'failed',
-          error: `${error.message || 'AnyTale could not generate the image'}${detail}`,
+          error: `${error.message || `AnyTale could not generate the ${mediaOf(job) === 'audio' ? 'track' : 'image'}`}${detail}`,
           finishedAt: now(),
         })
         return
       }
       const result = finished.message?.result ?? {}
-      update(job, { step: 'Fetching the image', progress: 99 })
-      const { data, ext } = await client.download(result.imageUrl)
+      const audio = mediaOf(job) === 'audio'
+      update(job, {
+        step: audio ? 'Fetching the track' : 'Fetching the image',
+        progress: 99,
+      })
+      const { data, ext } = await client.download(
+        audio ? result.audioUrl : result.imageUrl,
+      )
+      if (audio !== AUDIO_EXTS.has(ext)) {
+        throw new Error(
+          `AnyTale sent ${audio ? 'an image' : 'audio'} where ${audio ? 'a track' : 'an image'} was expected`,
+        )
+      }
       fs.mkdirSync(stagingDir, { recursive: true })
       fs.writeFileSync(stagedPath(job.id, ext), data)
       Object.assign(job, {
@@ -378,6 +442,9 @@ export function createImageGenerationService({
 
   /**
    * Starts a generation.
+   * An audio workflow needs a music type as its `subtype`; an image workflow
+   * takes an image subtype or none.
+   *
    * @param {*} body - `{ workflow, prompt, name?, seed?, inputs?, subtype?, context? }`
    * @returns {Promise<object>} The new job
    */
@@ -387,21 +454,40 @@ export function createImageGenerationService({
       throw new GenerationRequestError('Pick a workflow to generate with')
     }
     const workflow = (await client.listWorkflows()).find(
-      (w) => w.name === workflowName && isTextToImage(w),
+      (w) =>
+        w.name === workflowName &&
+        (isTextToImage(w) || (sound && isTextToAudio(w))),
     )
     if (!workflow) {
       throw new GenerationRequestError(
-        `AnyTale has no image workflow named "${workflowName}"`,
+        `AnyTale has no image or music workflow named "${workflowName}"`,
+      )
+    }
+    const media = workflowMedia(workflow)
+    if (media === 'audio' && !MUSIC_TYPES.includes(body.subtype)) {
+      throw new GenerationRequestError(
+        `${workflowName} makes music: pick a music type`,
+      )
+    }
+    if (media === 'image' && MUSIC_TYPES.includes(body.subtype)) {
+      throw new GenerationRequestError(
+        `${workflowName} makes images: pick an image subtype or a music workflow`,
       )
     }
     const request = buildRequest(body, workflow)
-    const subtype = IMAGE_SUBTYPES.includes(body.subtype) ? body.subtype : ''
+    const subtype =
+      media === 'audio'
+        ? body.subtype
+        : IMAGE_SUBTYPES.includes(body.subtype)
+          ? body.subtype
+          : ''
     const job = {
       id: crypto.randomUUID(),
       status: 'starting',
       progress: 0,
       step: 'Sending to AnyTale',
       workflow: workflowName,
+      media,
       prompt: request.prompt,
       name: request.name,
       inputs: request.inputs,
@@ -450,31 +536,74 @@ export function createImageGenerationService({
     emit()
   }
 
-  /** The staged image file of a finished job. */
-  function imageFile(id) {
+  /** The staged file of a finished job that makes `media`. */
+  function stagedFile(id, media) {
     const job = find(id)
+    const noun = media === 'audio' ? 'track' : 'image'
+    if (mediaOf(job) !== media) {
+      throw new GenerationRequestError(
+        `That generation is not an ${media === 'audio' ? 'audio' : 'image'} one`,
+        404,
+      )
+    }
     if (job.status !== 'done') {
-      throw new GenerationRequestError('That generation has no image yet', 409)
+      throw new GenerationRequestError(
+        `That generation has no ${noun} yet`,
+        409,
+      )
     }
     return stagedPath(job.id, job.ext)
   }
 
+  /** The staged image file of a finished image job. */
+  function imageFile(id) {
+    return stagedFile(id, 'image')
+  }
+
+  /** The staged audio file of a finished music job. */
+  function audioFile(id) {
+    return stagedFile(id, 'audio')
+  }
+
   /**
-   * Imports a finished image into the campaign's image library.
+   * Imports a finished result into the campaign: an image into the image
+   * library, a track into the sound library.
    * @param {string} id
-   * @param {*} details - `{ label, subtype, tags, fileName? }`
-   * @returns {{ image: object, context: object|null }} The library entry and
-   *   the job's context
+   * @param {*} details - `{ label, subtype, tags, fileName? }` for an image,
+   *   `{ label, type, tags, fileName? }` for a track
+   * @returns {{ image: object, context: object|null }|{ track: object, context: object|null }}
+   *   The library entry and the job's context
    */
   function keep(id, details = {}) {
     const job = find(id)
+    const audio = mediaOf(job) === 'audio'
     if (job.status !== 'done') {
-      throw new GenerationRequestError('That generation has no image yet', 409)
+      throw new GenerationRequestError(
+        `That generation has no ${audio ? 'track' : 'image'} yet`,
+        409,
+      )
     }
     const label = cleanText(details.label, 120) || job.caption?.name || job.name
     const base =
-      slugify(cleanText(details.fileName, 120) || label) || 'generated-image'
+      slugify(cleanText(details.fileName, 120) || label) ||
+      (audio ? 'generated-track' : 'generated-image')
     const data = fs.readFileSync(stagedPath(job.id, job.ext))
+    if (audio) {
+      const track = sound.upload({
+        name: `${base}${job.ext}`,
+        data,
+        details: {
+          label,
+          type: details.type ?? job.subtype ?? '',
+          tags: Array.isArray(details.tags) ? details.tags : [],
+        },
+      })
+      jobs.delete(job.id)
+      removeStaged(job)
+      log('image-generation', 'info', `Kept ${job.id} as ${track.path}`)
+      emit()
+      return { track, context: job.context ?? null }
+    }
     const image = images.upload({
       name: `${base}${job.ext}`,
       data,
@@ -514,6 +643,7 @@ export function createImageGenerationService({
     discard,
     keep,
     imageFile,
+    audioFile,
     subscribe,
     close,
   }

@@ -1,18 +1,22 @@
 /**
  * Image generation routes: AnyTale's status and workflows, the GM's
  * generation jobs with a Server-Sent Events stream, and the keep and discard
- * steps for a finished image.
+ * steps for a finished image or track.
  */
 import express from 'express'
 import { withPathErrors } from '../campaign/router.mjs'
 import { ImageDetailsError } from '../images/sanitizer.mjs'
+import { TrackDetailsError } from '../sound/sanitizer.mjs'
 
 /** How often an idle event stream sends a comment so proxies keep it open. */
 export const HEARTBEAT_MS = 25000
 
 /** Answers a known error with its status, else passes it on. */
 function handle(res, next, error) {
-  if (error instanceof ImageDetailsError) {
+  if (
+    error instanceof ImageDetailsError ||
+    error instanceof TrackDetailsError
+  ) {
     return res
       .status(400)
       .json({ error: error.message, details: error.details })
@@ -80,6 +84,16 @@ export function createImageGenerationRouter({
   router.get('/api/image-generation/jobs/:id/image', (req, res, next) => {
     try {
       res.sendFile(service.imageFile(req.params.id), {
+        headers: { 'Cache-Control': 'no-store' },
+      })
+    } catch (error) {
+      handle(res, next, error)
+    }
+  })
+
+  router.get('/api/image-generation/jobs/:id/audio', (req, res, next) => {
+    try {
+      res.sendFile(service.audioFile(req.params.id), {
         headers: { 'Cache-Control': 'no-store' },
       })
     } catch (error) {

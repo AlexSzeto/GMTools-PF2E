@@ -100,6 +100,7 @@ const anytaleHosts = createAnyTaleHosts({
 const imageGenerationService = createImageGenerationService({
   client: anytaleHosts.image,
   images: imageLibraryService,
+  sound: soundLibraryService,
   stagingDir: path.join(DATABASE_DIR, 'generated'),
 })
 

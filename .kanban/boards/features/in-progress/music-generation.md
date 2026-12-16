@@ -26,7 +26,7 @@ The Generation column can make music: picking a music type offers AnyTale's Text
 
 ### Phase 1 — Audio jobs on the server
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `server/features/image-generation/service.mjs`: add `isTextToAudio(workflow)` (`type: 'audio'`, no input images or audios, not hidden) and give each client workflow a `media` field (`image` or `audio`); `listWorkflows` returns both. `start` accepts an audio workflow when `subtype` is a music type (and an image workflow when it is an image subtype, as now). An audio job's result is fetched from `result.audioUrl` and staged like an image. `keep` imports an audio job into the sound library (`sound.upload`, with label, type and tags) and an image job into the image library as now.
   - `server/features/image-generation/router.mjs`: `GET /api/image-generation/jobs/:id/audio` sends a finished audio job's file (409 before it is done); the image route refuses an audio job.
   - `server/server.mjs`: the generation service gets the sound library service.
