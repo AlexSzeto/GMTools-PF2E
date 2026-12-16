@@ -22,12 +22,17 @@ A round of small, ad-hoc UI adjustments, given one at a time and tweaked as we g
 
 ## Stories
 
+- [ ] `audio-drag-drop.md` — Audio Drag and Drop
+- [ ] `audio-links.md` — Audio Links in Documents
 - [ ] `audio-rename-and-preview.md` — Audio Rename and Preview Look
 - [ ] `campaign-sessions.md` — Campaign Sessions
 - [ ] `document-edit-details.md` — Document Edit Details
+- [ ] `document-link-placement.md` — Document Links Open Beside Their Document
+- [ ] `document-types-no-folders.md` — Document Types Without Folders
 - [ ] `generate-media-options.md` — Generate Media Additional Options
 - [ ] `generate-media.md` — Generate Media
 - [ ] `images-panel-template.md` — Images Panel Template
+- [ ] `media-names-above.md` — Media Names Above Previews
 - [ ] `media-panel-menus.md` — Media Panel Menu Row and Audio Sort
 - [ ] `media-prompt-section.md` — Media Prompt Section
 - [ ] `misc-ui-adjustments.md` — Misc UI Adjustments
@@ -41,6 +46,7 @@ A round of small, ad-hoc UI adjustments, given one at a time and tweaked as we g
 
 ## Notes
 
+- Round 3 (campaign document `feedback/changes-round-3-for-media-12-16-2026-3-15pm.md`): document-types-no-folders, media-names-above, audio-links, audio-drag-drop, document-link-placement. `link-schemes.mjs` is copied from Release 5 unchanged so the two branches merge cleanly.
 - Round 2 (Alex's campaign document "System Changes", 12-16-2026): six stories, audio-rename-and-preview, media-panel-menus, mixer-channels, generate-media-options, media-prompt-section and document-edit-details.
 - Changes arrive one by one from Alex; each lands as a checkbox under the matching story before the code changes.
 - Three catch-all stories hold the work: Sound panel, Player display, and Misc for any other UI change.
