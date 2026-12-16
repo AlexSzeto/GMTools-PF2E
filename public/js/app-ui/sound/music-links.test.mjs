@@ -127,13 +127,13 @@ describe('music links in documents', () => {
     expect(soundPlayer.stop).toHaveBeenCalledWith('music')
   })
 
-  test('Edit details opens the Sound column on that track', async () => {
+  test('Edit details opens the floating Sound panel on that track', async () => {
     const { state, view } = await open()
     fireEvent.contextMenu(view.getByText('the market theme'))
     contextMenu.value.items.find((item) => item.label === 'Edit details').run()
     await waitFor(() => {
-      const column = state.columns.value.find((c) => c.target.kind === 'sound')
-      expect(column.title).toBe('Sound')
+      const panel = state.floating.value.find((p) => p.target.kind === 'sound')
+      expect(panel.title).toBe('Sound')
     })
     expect(trackSelection.value).toBe('market-day.mp3')
     const form = await waitFor(() => {

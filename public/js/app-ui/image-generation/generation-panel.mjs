@@ -259,13 +259,13 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
         !audio &&
         html`<div class="thumb">
           ${
-          job.status === 'done' &&
-          html`<img
-            src=${job.imageUrl}
-            alt=${name}
-            title=${job.caption?.description || 'Click to view full size'}
-            onClick=${() => onView(job)}
-            onContextMenu=${(event) => {
+            job.status === 'done' &&
+            html`<img
+              src=${job.imageUrl}
+              alt=${name}
+              title=${job.caption?.description || 'Click to view full size'}
+              onClick=${() => onView(job)}
+              onContextMenu=${(event) => {
               event.preventDefault()
               event.stopPropagation()
               showContextMenu({
@@ -293,8 +293,8 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
                 ],
               })
             }}
-          />`
-        }
+            />`
+          }
         </div>`
       }
       <div class="side">

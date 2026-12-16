@@ -17,7 +17,8 @@ export const SOUND_TARGET = Object.freeze({ kind: 'sound', path: 'audio' })
 export const trackSelection = createStore(null)
 
 /**
- * Opens the Sound column beside the documents, or focuses it, with the
+ * Opens the Sound panel floating over the columns, as the other special
+ * panels open, or focuses it where it is (docked or floating), with the
  * details of `path` open when one is given.
  *
  * @param {object} state - Workspace state
@@ -25,7 +26,7 @@ export const trackSelection = createStore(null)
  */
 export function openSoundColumn(state, path) {
   if (path) trackSelection.value = path
-  return state.openColumn(SOUND_TARGET, { placement: 'beside', title: 'Sound' })
+  return state.openFloating(SOUND_TARGET, { title: 'Sound' })
 }
 
 /**

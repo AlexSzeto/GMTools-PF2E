@@ -136,16 +136,33 @@ describe('sound library helpers', () => {
 })
 
 describe('Sound column', () => {
-  test('the menu entry opens one Sound column', () => {
+  test('the menu entry opens one floating Sound panel, which docks and keeps playing', () => {
     const state = createWorkspaceState()
     soundFor({ state, links: createLinkActions(), player })
     const entry = state.menuEntries.value.find((e) => e.id === 'sound')
     expect(entry.label).toBe('Sound')
     entry.onClick()
     entry.onClick()
-    const sound = state.columns.value.filter((c) => c.target.kind === 'sound')
-    expect(sound).toHaveLength(1)
-    expect(sound[0].title).toBe('Sound')
+    const floating = state.floating.value.filter(
+      (p) => p.target.kind === 'sound',
+    )
+    expect(floating).toHaveLength(1)
+    expect(floating[0].title).toBe('Sound')
+    expect(state.columns.value.some((c) => c.target.kind === 'sound')).toBe(
+      false,
+    )
+
+    player.play({ path: 'market-day.mp3', label: 'Market Day' })
+    state.dockFloating(floating[0].id)
+    expect(state.floating.value).toHaveLength(0)
+    const docked = state.columns.value.filter((c) => c.target.kind === 'sound')
+    expect(docked).toHaveLength(1)
+    expect(docked[0].title).toBe('Sound')
+    expect(player.state.value.music.label).toBe('Market Day')
+
+    // Opening it again focuses the docked panel instead of floating a second.
+    entry.onClick()
+    expect(state.floating.value).toHaveLength(0)
   })
 
   test('lists the music, not the ambiences, and filters by text and type', async () => {
