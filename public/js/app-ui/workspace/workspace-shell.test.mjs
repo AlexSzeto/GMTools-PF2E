@@ -4,6 +4,7 @@ import { html } from 'htm/preact'
 import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
 import { filterDocuments } from './file-browser.mjs'
 import { contextMenu } from './context-menu.mjs'
+import { getColumnView, registerColumnView } from './column-views.mjs'
 
 const DOCS = [
   { path: 'getting-started.md', label: 'Getting Started' },
@@ -347,7 +348,7 @@ describe('dragging columns by their title bar', () => {
     })
     // The close button closes; it does not scroll.
     scroll.mockClear()
-    fireEvent.click(handle(id).querySelector('button'))
+    fireEvent.click([...handle(id).querySelectorAll('button')].at(-1))
     expect(scroll).not.toHaveBeenCalled()
   })
 
@@ -420,5 +421,185 @@ describe('dragging columns by their title bar', () => {
       { id: 'document:getting-started.md', width: 300, role: 'resource' },
       { id: 'document:npcs/keep.md', role: 'resource' },
     ])
+  })
+})
+
+describe('split rows', () => {
+  // Stand in for the documents module's save status, so the header shows one.
+  const DocumentView = getColumnView('document')
+  beforeEach(() =>
+    registerColumnView('document', DocumentView, {
+      status: () => html`<span data-save-status="saved"></span>`,
+    }),
+  )
+  afterEach(() => registerColumnView('document', DocumentView))
+
+  async function setup() {
+    const app = createWorkspace()
+    const view = render(html`<${WorkspaceShell} ...${app} />`)
+    await view.findByText('Shadow of Ashes')
+    app.state.openColumn(
+      { kind: 'document', path: 'getting-started.md' },
+      { title: 'Getting Started', width: 500 },
+    )
+    app.state.openColumn(
+      { kind: 'document', path: 'npcs/iga.md' },
+      { placement: 'beside', title: 'Iga', width: 400 },
+    )
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-column]')).toHaveLength(2),
+    )
+    return { app, view }
+  }
+  const frame = (id) => document.querySelector(`[data-column="${id}"]`)
+  const splitButton = (id) => frame(id)?.querySelector('[data-split-button]')
+  const FIRST = 'document:getting-started.md'
+  const IGA = 'document:npcs/iga.md'
+
+  test('the split button sits between the save status and Close, and splits and joins the column', async () => {
+    const { app } = await setup()
+    await waitFor(() =>
+      expect(frame(FIRST).querySelector('[data-save-status]')).toBeTruthy(),
+    )
+    const header = frame(FIRST).querySelector('header')
+    const status = header.querySelector('[data-save-status]')
+    const split = splitButton(FIRST)
+    const close = [...header.querySelectorAll('button')].at(-1)
+    expect(close).not.toBe(split)
+    const follows = (a, b) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(status, split)).toBe(true)
+    expect(follows(split, close)).toBe(true)
+    expect(split.getAttribute('aria-label')).toBe('Split into two rows')
+
+    fireEvent.click(split)
+    await waitFor(() =>
+      expect(
+        document.querySelector(`[data-empty-row="${FIRST}"]`),
+      ).toBeTruthy(),
+    )
+    expect(app.state.columns.value[0]).toMatchObject({ split: true })
+    expect(splitButton(FIRST).getAttribute('aria-label')).toBe('Join rows')
+
+    fireEvent.click(splitButton(FIRST))
+    await waitFor(() =>
+      expect(document.querySelector('[data-empty-row]')).toBeNull(),
+    )
+    expect(app.state.columns.value[0]).not.toHaveProperty('split')
+  })
+
+  test('the next panel opened fills the empty row, and the split button goes away while both rows are filled', async () => {
+    const { app, view } = await setup()
+    fireEvent.click(splitButton(FIRST))
+    await waitFor(() =>
+      expect(document.querySelector('[data-empty-row]')).toBeTruthy(),
+    )
+    app.state.openColumn(
+      { kind: 'document', path: 'notes.md' },
+      { placement: 'beside', title: 'Notes' },
+    )
+    await waitFor(() =>
+      expect(document.querySelector('[data-empty-row]')).toBeNull(),
+    )
+    const stack = document.querySelector(`[data-column-stack="${FIRST}"]`)
+    expect(
+      [...stack.querySelectorAll('[data-column]')].map((el) => [
+        el.getAttribute('data-column'),
+        el.getAttribute('data-row'),
+      ]),
+    ).toEqual([
+      [FIRST, 'top'],
+      ['document:notes.md', 'bottom'],
+    ])
+    expect(splitButton(FIRST)).toBeNull()
+    expect(splitButton('document:notes.md')).toBeNull()
+    expect(splitButton(IGA)).toBeTruthy()
+    view.getByText('2 columns open')
+  })
+
+  test('a document or a panel dropped on the empty row fills it', async () => {
+    const { app, view } = await setup()
+    fireEvent.click(splitButton(IGA))
+    const empty = await waitFor(() => {
+      const el = document.querySelector(`[data-empty-row="${IGA}"]`)
+      expect(el).toBeTruthy()
+      return el
+    })
+    // The file browser's row, not the column's title bar.
+    const row = await waitFor(() => {
+      const el = Array.from(
+        document.querySelectorAll('[draggable="true"]'),
+      ).find(
+        (el) =>
+          !el.hasAttribute('data-column-handle') &&
+          el.textContent.includes('Getting Started'),
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    dragDocument(row, empty)
+    await waitFor(() =>
+      expect(app.state.columns.value.map((c) => [c.id, c.row ?? null])).toEqual(
+        [
+          [IGA, null],
+          [FIRST, 'bottom'],
+        ],
+      ),
+    )
+
+    // Moving the bottom panel out empties the row again; a panel dropped on
+    // it by its title bar moves back in.
+    app.state.moveColumn(FIRST, 0)
+    app.state.splitColumn(IGA)
+    const again = await waitFor(() => {
+      const el = document.querySelector(`[data-empty-row="${IGA}"]`)
+      expect(el).toBeTruthy()
+      return el
+    })
+    const dataTransfer = fakeTransfer()
+    const handle = document.querySelector(`[data-column-handle="${FIRST}"]`)
+    fireEvent.dragStart(handle, { dataTransfer })
+    fireEvent.dragOver(again, { dataTransfer })
+    expect(again.hasAttribute('data-drop-over')).toBe(true)
+    fireEvent.drop(again, { dataTransfer })
+    fireEvent.dragEnd(handle, { dataTransfer })
+    await waitFor(() =>
+      expect(app.state.columns.value.map((c) => [c.id, c.row ?? null])).toEqual(
+        [
+          [IGA, null],
+          [FIRST, 'bottom'],
+        ],
+      ),
+    )
+  })
+
+  test('dragging the row divider sets the row heights', async () => {
+    const { app } = await setup()
+    fireEvent.click(splitButton(FIRST))
+    const divider = await waitFor(() => {
+      const el = document.querySelector(`[data-row-divider="${FIRST}"]`)
+      expect(el).toBeTruthy()
+      return el
+    })
+    divider.parentElement.getBoundingClientRect = () => ({
+      top: 100,
+      height: 1000,
+      left: 0,
+      width: 500,
+    })
+    fireEvent.pointerDown(divider, { clientY: 600 })
+    window.dispatchEvent(
+      Object.assign(new Event('pointermove'), { clientY: 400 }),
+    )
+    window.dispatchEvent(new Event('pointerup'))
+    expect(app.state.columns.value[0].rowHeight).toBe(0.3)
+    await waitFor(() =>
+      expect(frame(FIRST).style.flex).toMatch(/^0\.3 1 0(px)?/),
+    )
+    // Released: further moves change nothing.
+    window.dispatchEvent(
+      Object.assign(new Event('pointermove'), { clientY: 800 }),
+    )
+    expect(app.state.columns.value[0].rowHeight).toBe(0.3)
   })
 })

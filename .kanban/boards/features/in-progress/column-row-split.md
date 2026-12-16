@@ -36,7 +36,7 @@ Any workspace column can be split into a top and a bottom row. A button in each 
 
 ### Phase 2 — Rows, split button and divider in the columns area
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/custom-ui/layout/icon.mjs`: add the `ICON_MAP` entry `rows` → `split_scene_2` (additive).
   - `public/js/app-ui/workspace/columns.mjs`: `Columns` renders one entry per `columnGroups` column. A full column renders as today. A split column renders a stack (new `ColumnStack`) with the column's width: the top panel, a `RowDivider`, then the bottom panel or an `EmptyRow`. The top row's height share is `rowHeight`; both rows shrink to fit and scroll inside their own body.
   - Same file: a split button in every panel header (`SplitButton`, `data-split-button`), after the header status component and before Close, with the `rows` icon. On a full column its tooltip is "Split into two rows" and it calls `state.splitColumn(id)`; on a split top whose bottom is empty its tooltip is "Join rows" and it calls `state.joinColumn(id)`; it is not rendered on a split top whose bottom holds a panel, nor on a bottom panel.

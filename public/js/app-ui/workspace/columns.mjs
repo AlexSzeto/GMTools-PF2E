@@ -1,4 +1,5 @@
 // Columns area: the document column first, resource columns to its right.
+// A column can be split into a top and a bottom row.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css, styled } from '../../custom-ui/goober-setup.mjs'
@@ -20,7 +21,11 @@ import {
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
-import { MIN_COLUMN_WIDTH, workspace } from './workspace-state.mjs'
+import {
+  MIN_COLUMN_WIDTH,
+  columnGroups,
+  workspace,
+} from './workspace-state.mjs'
 import { DROP_AREA_BORDER_WIDTH, dropAreaBorder } from './drop-area.mjs'
 
 export const FLASH_MS = 900
@@ -97,6 +102,32 @@ const Divider = styled('div')`
   }
 `
 
+// The bar between the two rows of a split column: drag to resize the rows.
+const RowDivider = styled('div')`
+  flex: 0 0 8px;
+  cursor: row-resize;
+  align-self: stretch;
+  border-radius: ${() => currentTheme.value.border.radius.small};
+  border: ${() => dropAreaBorder(currentTheme.value, false)};
+  &:hover {
+    background: ${() => currentTheme.value.colors.border.focus};
+  }
+`
+
+// A split column: its two rows stacked, at the column's width.
+const Stack = styled('div')`
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+`
+
+const EmptyRowText = styled('div')`
+  margin: auto;
+  padding: ${() => currentTheme.value.spacing.large.padding};
+  text-align: center;
+`
+
 // Open space to the right of the last column: dropping a document there opens
 // it in a new column at the end, and dropping a column moves it to the end.
 const OpenSpace = styled('div')`
@@ -162,8 +193,32 @@ export function setColumnDragImage(event, frame, column, theme) {
   return ghost
 }
 
-/** One column: header with title and close button, then its view. */
-function Column({ column, state, registry, links }) {
+/**
+ * The header button that splits a full column into two rows, or joins a
+ * split column whose bottom row is empty. Not shown on a bottom panel or
+ * while both rows hold a panel.
+ */
+function SplitButton({ column, group, state }) {
+  if (column.row === 'bottom' || group.bottom) return null
+  const join = group.split
+  return html`<${Button}
+    size="small"
+    icon="rows"
+    color="transparent"
+    data-split-button=${join ? 'join' : 'split'}
+    aria-label=${join ? 'Join rows' : 'Split into two rows'}
+    tooltip=${join ? 'Join rows' : 'Split into two rows'}
+    onClick=${() =>
+      join ? state.joinColumn(column.id) : state.splitColumn(column.id)}
+  />`
+}
+
+/**
+ * One panel: header with title, status, split and close buttons, then its
+ * view. It fills the share of its column's height in `rowStyle` (all of it
+ * for a full column); its column sets the width.
+ */
+function Column({ column, group, state, registry, links, rowStyle }) {
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -198,7 +253,8 @@ function Column({ column, state, registry, links }) {
       data-dragging=${dragging ? '' : undefined}
       data-drop-over=${drop.over ? '' : undefined}
       ...${drop.props}
-      style=${{ width: `${column.width}px` }}
+      data-row=${column.row === 'bottom' ? 'bottom' : group.split ? 'top' : undefined}
+      style=${rowStyle}
       onContextMenu=${(event) =>
         panelMenu(
           event,
@@ -239,6 +295,7 @@ function Column({ column, state, registry, links }) {
             links=${links}
           />`
         }
+        <${SplitButton} column=${column} group=${group} state=${state} />
         <${Button}
           size="small"
           icon="x"
@@ -259,8 +316,112 @@ function Column({ column, state, registry, links }) {
 }
 
 /**
- * Drag handle that resizes the column to its left. A document dropped on it
- * opens in a new column at `index`; a column dropped on it moves there.
+ * The empty bottom row of a split column. The next panel opened goes here; a
+ * document or a panel dropped here fills it.
+ */
+function EmptyRow({ group, state, rowStyle }) {
+  const topId = group.top.id
+  const drop = useDocumentDrop(
+    (doc) =>
+      state.openInRow(
+        topId,
+        { kind: 'document', path: doc.path },
+        { title: doc.label },
+      ),
+    (id) => state.moveToRow(id, topId),
+    { self: topId },
+  )
+  return html`
+    <section
+      class=${frameClass(currentTheme.value, false, drop.over, false)}
+      data-empty-row=${topId}
+      data-drop-over=${drop.over ? '' : undefined}
+      style=${rowStyle}
+      ...${drop.props}
+    >
+      <${EmptyRowText}>
+        <${Caption}
+          >Empty row. The next panel you open goes here, or drag one in.<//
+        >
+      <//>
+    </section>
+  `
+}
+
+/** The bar between a split column's rows; dragging it sets the row heights. */
+function RowResizer({ group, state }) {
+  function start(event) {
+    event.preventDefault()
+    const stack = event.currentTarget.parentElement
+    const rect = stack?.getBoundingClientRect?.()
+    if (!rect?.height) return
+    const move = (e) =>
+      state.setRowHeight(group.top.id, (e.clientY - rect.top) / rect.height)
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+  return html`<${RowDivider}
+    role="separator"
+    aria-orientation="horizontal"
+    title="Drag to resize the rows"
+    data-row-divider=${group.top.id}
+    onPointerDown=${start}
+  />`
+}
+
+/**
+ * A column at its width: its panel, or when split the top row, the row
+ * divider and the bottom row. Every column renders through this, so the top
+ * panel stays mounted when its column splits or joins.
+ */
+function ColumnStack({ group, state, registry, links }) {
+  const share = group.split ? (group.top.rowHeight ?? 0.5) : 1
+  const row = (grow) => ({ flex: `${grow} 1 0px`, minHeight: 0 })
+  return html`
+    <${Stack}
+      data-column-stack=${group.top.id}
+      style=${{ width: `${group.top.width}px` }}
+    >
+      <${Column}
+        key=${group.top.id}
+        column=${group.top}
+        group=${group}
+        state=${state}
+        registry=${registry}
+        links=${links}
+        rowStyle=${row(share)}
+      />
+      ${group.split && html`<${RowResizer} group=${group} state=${state} />`}
+      ${
+        group.split &&
+        (group.bottom
+          ? html`<${Column}
+              key=${group.bottom.id}
+              column=${group.bottom}
+              group=${group}
+              state=${state}
+              registry=${registry}
+              links=${links}
+              rowStyle=${row(1 - share)}
+            />`
+          : html`<${EmptyRow}
+              group=${group}
+              state=${state}
+              rowStyle=${row(1 - share)}
+            />`)
+      }
+    <//>
+  `
+}
+
+/**
+ * Drag handle that resizes the column to its left (both rows of a split
+ * column). A document dropped on it opens in a new column at `index`, which
+ * counts columns; a panel dropped on it moves there as a new column.
  */
 function ColumnDivider({ column, state, index }) {
   const drop = useDocumentDrop(
@@ -329,7 +490,7 @@ export function Columns({
         { kind: 'document', path: doc.path },
         { title: doc.label },
       ),
-    (id) => state.moveColumn(id, state.columns.value.length),
+    (id) => state.moveColumn(id, columnGroups(state.columns.value).length),
   )
   if (columns.length === 0) {
     return html`
@@ -342,18 +503,18 @@ export function Columns({
   }
   return html`
     <${Area}>
-      ${columns.map(
-        (column, index) => html`
-          <${Column}
-            key=${column.id}
-            column=${column}
+      ${columnGroups(columns).map(
+        (group, index) => html`
+          <${ColumnStack}
+            key=${group.top.id}
+            group=${group}
             state=${state}
             registry=${registry}
             links=${links}
           />
           <${ColumnDivider}
-            key=${`${column.id}-divider`}
-            column=${column}
+            key=${`${group.top.id}-divider`}
+            column=${group.top}
             state=${state}
             index=${index + 1}
           />

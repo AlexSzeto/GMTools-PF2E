@@ -33,6 +33,7 @@ export const ICON_MAP = {
   'arrow-right': 'arrow_forward',
   menu: 'menu',
   'swap-vertical': 'swap_vert',
+  rows: 'split_scene_2',
   apps: 'apps',
   'caret-down': 'arrow_drop_down',
   'caret-up': 'arrow_drop_up',
