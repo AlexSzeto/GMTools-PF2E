@@ -184,3 +184,98 @@ describe('session store', () => {
     session.stop()
   })
 })
+
+describe('session store with split rows', () => {
+  const entry = (path, extra = {}) => ({
+    target: { kind: 'document', path },
+    role: 'resource',
+    width: 400,
+    ...extra,
+  })
+
+  function splitSetup() {
+    const app = setup()
+    app.state.documents.value = [
+      ...DOCS,
+      { path: 'notes.md', label: 'Notes' },
+      { path: 'maps.md', label: 'Maps' },
+    ]
+    return app
+  }
+
+  test('split columns, an empty bottom row and row heights round-trip', async () => {
+    saved = {
+      columns: [
+        entry('world.md', {
+          role: 'document',
+          width: 600,
+          split: true,
+          rowHeight: 0.35,
+        }),
+        entry('npcs/iga.md', { width: 600, row: 'bottom' }),
+        entry('notes.md', { width: 420, split: true, rowHeight: 0.6 }),
+      ],
+      panels: [],
+      widths: {},
+    }
+    const { state, registry, session } = splitSetup()
+    await session.restore()
+    expect(
+      state.columns.value.map((c) => [c.title, c.row ?? null, c.rowHeight]),
+    ).toEqual([
+      ['The World', null, 0.35],
+      ['Iga', 'bottom', undefined],
+      ['Notes', null, 0.6],
+    ])
+    expect(snapshotLayout(state, registry).columns).toEqual(saved.columns)
+    // The empty bottom row stays empty and takes the next panel.
+    state.openColumn(
+      { kind: 'document', path: 'maps.md' },
+      { placement: 'beside' },
+    )
+    expect(state.columns.value.at(-1)).toMatchObject({
+      id: 'document:maps.md',
+      row: 'bottom',
+      width: 420,
+    })
+  })
+
+  test('a missing bottom document leaves its row empty', async () => {
+    saved = {
+      columns: [
+        entry('world.md', { role: 'document', split: true, rowHeight: 0.5 }),
+        entry('gone.md', { row: 'bottom' }),
+      ],
+      panels: [],
+    }
+    const { state, session } = splitSetup()
+    const result = await session.restore()
+    expect(result.missing).toEqual(['gone.md'])
+    expect(state.columns.value).toHaveLength(1)
+    expect(state.columns.value[0]).toMatchObject({ split: true })
+  })
+
+  test('a missing top document lets its bottom panel fill the column', async () => {
+    saved = {
+      columns: [
+        entry('gone.md', {
+          role: 'document',
+          width: 650,
+          split: true,
+          rowHeight: 0.5,
+        }),
+        entry('npcs/iga.md', { width: 650, row: 'bottom' }),
+        entry('notes.md'),
+      ],
+      panels: [],
+    }
+    const { state, session } = splitSetup()
+    await session.restore()
+    expect(
+      state.columns.value.map((c) => [c.id, c.role, c.width, c.row ?? null]),
+    ).toEqual([
+      ['document:npcs/iga.md', 'document', 650, null],
+      ['document:notes.md', 'resource', 400, null],
+    ])
+  })
+})

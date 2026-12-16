@@ -7,8 +7,9 @@ import { workspace } from './workspace-state.mjs'
 export const SAVE_DELAY_MS = 1000
 
 /**
- * The layout to save: every column in order, the pinned floating panels and
- * the last width of every column ever opened.
+ * The layout to save: every panel in order (a bottom row's panel marked
+ * `row: 'bottom'`, a split column's top marked `split` with its `rowHeight`),
+ * the pinned floating panels and the last width of every panel ever opened.
  *
  * @param {object} state - Workspace state
  * @param {object} registry - Panel registry
@@ -20,6 +21,8 @@ export function snapshotLayout(state, registry) {
       target: { kind: column.target.kind, path: column.target.path },
       role: column.role,
       width: column.width,
+      ...(column.row === 'bottom' ? { row: 'bottom' } : {}),
+      ...(column.split ? { split: true, rowHeight: column.rowHeight } : {}),
     })),
     panels: registry.open.value
       .filter((panel) => panel.kind === 'floating' && panel.pinned)
@@ -100,8 +103,11 @@ export function createSessionStore({
   }
 
   /**
-   * Reopens the saved layout. Documents missing from `state.documents` are
-   * skipped with a notification; panels whose definition is gone are skipped.
+   * Reopens the saved layout, split columns and empty bottom rows included.
+   * Documents missing from `state.documents` are skipped with a notification
+   * (a missing bottom document leaves its row empty, a missing top document
+   * lets its bottom panel fill the column); panels whose definition is gone
+   * are skipped.
    */
   async function restore() {
     let layout
@@ -118,19 +124,31 @@ export function createSessionStore({
     state.columnWidths.value = { ...state.columnWidths.value, ...layout.widths }
     const known = new Set(state.documents.value.map((doc) => doc.path))
     const missing = []
+    const entries = []
+    // The top panel of the saved column being read was skipped: its bottom
+    // panel, if any, fills the column instead.
+    let skippedTop = null
     for (const column of layout.columns ?? []) {
       const { target } = column
-      if (target.kind === 'document' && !known.has(target.path)) {
-        missing.push(target.path)
+      const gone = target.kind === 'document' && !known.has(target.path)
+      if (gone) missing.push(target.path)
+      const entry = { ...column, title: columnTitle(target, state) }
+      if (column.row === 'bottom') {
+        // A missing bottom document leaves its row empty.
+        if (gone) continue
+        if (skippedTop) {
+          const { row, ...full } = entry
+          entries.push({ ...full, width: skippedTop.width ?? column.width })
+          skippedTop = null
+          continue
+        }
+        entries.push(entry)
         continue
       }
-      state.openColumn(target, {
-        placement: column.role === 'resource' ? 'beside' : 'document',
-        width: column.width,
-        title: columnTitle(target, state),
-        focus: false,
-      })
+      skippedTop = gone && column.split ? column : null
+      if (!gone) entries.push(entry)
     }
+    state.restoreColumns(entries)
     for (const saved of layout.panels ?? []) {
       if (!registry.getDefinition(saved.id)) continue
       const panel = registry.openPanel(saved.id, saved.props ?? {}, {

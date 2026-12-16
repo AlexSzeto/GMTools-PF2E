@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   MIN_COLUMN_WIDTH,
+  columnGroups,
   countWords,
   createWorkspaceState,
   targetId,
@@ -306,5 +307,277 @@ describe('countWords', () => {
     ).toBe(5)
     expect(countWords('')).toBe(0)
     expect(countWords(undefined)).toBe(0)
+  })
+})
+
+describe('split rows', () => {
+  const ids = (state) => state.columns.value.map((c) => c.id)
+  const shape = (state) =>
+    columnGroups(state.columns.value).map((g) =>
+      g.split ? [g.top.id, g.bottom?.id ?? null] : [g.top.id],
+    )
+
+  /** world.md (document) and iga.md beside. */
+  function twoColumns() {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'), { width: 500 })
+    state.openColumn(doc('iga.md'), { placement: 'beside', width: 400 })
+    return state
+  }
+
+  test('splitting a column leaves its bottom row empty, and joining an empty bottom undoes it', () => {
+    const state = twoColumns()
+    expect(state.splitColumn('document:iga.md')).toBe(true)
+    expect(shape(state)).toEqual([
+      ['document:world.md'],
+      ['document:iga.md', null],
+    ])
+    expect(state.columns.value[1]).toMatchObject({
+      split: true,
+      rowHeight: 0.5,
+    })
+    expect(state.splitColumn('document:iga.md')).toBe(false)
+    expect(state.joinColumn('document:iga.md')).toBe(true)
+    expect(shape(state)).toEqual([['document:world.md'], ['document:iga.md']])
+    expect(state.columns.value[1]).not.toHaveProperty('split')
+    expect(state.columns.value[1]).not.toHaveProperty('rowHeight')
+  })
+
+  test('the next opened panel fills the leftmost empty bottom row, then new columns open as before', () => {
+    const state = twoColumns()
+    state.splitColumn('document:iga.md')
+    state.splitColumn('document:world.md')
+    state.openColumn(
+      { kind: 'images', path: 'images' },
+      { placement: 'beside' },
+    )
+    expect(shape(state)).toEqual([
+      ['document:world.md', 'images:images'],
+      ['document:iga.md', null],
+    ])
+    const images = state.columns.value[1]
+    expect(images).toMatchObject({
+      row: 'bottom',
+      role: 'resource',
+      width: 500,
+    })
+    expect(state.focusRequest.value.id).toBe('images:images')
+    state.openColumn(doc('notes.md'))
+    expect(shape(state)).toEqual([
+      ['document:world.md', 'images:images'],
+      ['document:iga.md', 'document:notes.md'],
+    ])
+    state.openColumn(doc('more.md'), { placement: 'beside' })
+    expect(shape(state).at(-1)).toEqual(['document:more.md'])
+  })
+
+  test('opening an open target only focuses it, even with an empty row', () => {
+    const state = twoColumns()
+    state.splitColumn('document:world.md')
+    state.openColumn(doc('iga.md'), { placement: 'beside' })
+    expect(shape(state)).toEqual([
+      ['document:world.md', null],
+      ['document:iga.md'],
+    ])
+    expect(state.focusRequest.value.id).toBe('document:iga.md')
+  })
+
+  test('a new document column keeps a split first column and its bottom panel', () => {
+    const state = twoColumns()
+    state.splitColumn('document:world.md')
+    state.moveToRow('document:iga.md', 'document:world.md')
+    state.setRowHeight('document:world.md', 0.3)
+    state.openColumn(doc('sessions.md'))
+    expect(shape(state)).toEqual([['document:sessions.md', 'document:iga.md']])
+    expect(state.columns.value[0]).toMatchObject({
+      role: 'document',
+      split: true,
+      rowHeight: 0.3,
+      width: 500,
+    })
+  })
+
+  test('closing a bottom panel joins its column', () => {
+    const state = twoColumns()
+    state.splitColumn('document:world.md')
+    state.openColumn(doc('notes.md'))
+    state.closeColumn('document:notes.md')
+    expect(shape(state)).toEqual([['document:world.md'], ['document:iga.md']])
+    expect(state.columns.value[0]).not.toHaveProperty('split')
+  })
+
+  test('closing a top panel moves its bottom panel up with the column width and role', () => {
+    const state = twoColumns()
+    state.splitColumn('document:world.md')
+    state.openColumn({ kind: 'images', path: 'images' }, { width: 300 })
+    state.wordCount.value = 12
+    state.closeColumn('document:world.md')
+    expect(shape(state)).toEqual([['images:images'], ['document:iga.md']])
+    expect(state.columns.value[0]).toMatchObject({
+      role: 'document',
+      width: 500,
+    })
+    expect(state.columns.value[0]).not.toHaveProperty('row')
+    expect(state.wordCount.value).toBe(0)
+  })
+
+  test('closing a top panel whose bottom row is empty removes the column', () => {
+    const state = twoColumns()
+    state.splitColumn('document:iga.md')
+    state.closeColumn('document:iga.md')
+    expect(shape(state)).toEqual([['document:world.md']])
+  })
+
+  test('a split column has one width for both rows, remembered for both panels', () => {
+    const state = twoColumns()
+    state.splitColumn('document:iga.md')
+    state.openColumn(doc('notes.md'))
+    state.setColumnWidth('document:notes.md', 640)
+    expect(state.columns.value.slice(1).map((c) => c.width)).toEqual([640, 640])
+    expect(state.columnWidths.value).toMatchObject({
+      'document:iga.md': 640,
+      'document:notes.md': 640,
+    })
+  })
+
+  test('row heights are clamped and dropped when the column joins', () => {
+    const state = twoColumns()
+    state.splitColumn('document:iga.md')
+    state.setRowHeight('document:iga.md', 0.05)
+    expect(state.columns.value[1].rowHeight).toBe(0.2)
+    state.setRowHeight('document:iga.md', 0.95)
+    expect(state.columns.value[1].rowHeight).toBe(0.8)
+    expect(state.setRowHeight('document:world.md', 0.4)).toBe(false)
+    state.joinColumn('document:iga.md')
+    state.splitColumn('document:iga.md')
+    expect(state.columns.value[1].rowHeight).toBe(0.5)
+  })
+
+  test('joining is refused while the bottom row holds a panel, and a bottom panel cannot split', () => {
+    const state = twoColumns()
+    state.splitColumn('document:iga.md')
+    state.openColumn(doc('notes.md'))
+    expect(state.joinColumn('document:iga.md')).toBe(false)
+    expect(state.splitColumn('document:notes.md')).toBe(false)
+    expect(shape(state)).toEqual([
+      ['document:world.md'],
+      ['document:iga.md', 'document:notes.md'],
+    ])
+  })
+
+  test("swapping a top and a bottom panel keeps each place's row and width", () => {
+    const state = twoColumns()
+    state.splitColumn('document:iga.md')
+    state.openColumn(doc('notes.md'))
+    state.swapColumns('document:world.md', 'document:notes.md')
+    expect(shape(state)).toEqual([
+      ['document:notes.md'],
+      ['document:iga.md', 'document:world.md'],
+    ])
+    expect(state.columns.value[0]).toMatchObject({
+      role: 'document',
+      width: 500,
+    })
+    expect(state.columns.value[2]).toMatchObject({
+      row: 'bottom',
+      role: 'resource',
+      width: 400,
+    })
+  })
+
+  test('moving a bottom panel to open space makes it a full column and joins its old column', () => {
+    const state = twoColumns()
+    state.splitColumn('document:world.md')
+    state.openColumn(doc('notes.md'))
+    expect(state.moveColumn('document:notes.md', 2)).toBe(true)
+    expect(shape(state)).toEqual([
+      ['document:world.md'],
+      ['document:iga.md'],
+      ['document:notes.md'],
+    ])
+    expect(state.columns.value[2]).not.toHaveProperty('row')
+  })
+
+  test('a lone split column moves whole, with its empty bottom row', () => {
+    const state = twoColumns()
+    state.splitColumn('document:world.md')
+    expect(state.moveColumn('document:world.md', 1)).toBe(false)
+    expect(state.moveColumn('document:world.md', 2)).toBe(true)
+    expect(shape(state)).toEqual([
+      ['document:iga.md'],
+      ['document:world.md', null],
+    ])
+    expect(ids(state)[0]).toBe('document:iga.md')
+    expect(state.columns.value[0].role).toBe('document')
+  })
+
+  test('a panel or a document dropped on an empty row fills it', () => {
+    const state = twoColumns()
+    state.openColumn(
+      { kind: 'images', path: 'images' },
+      { placement: 'beside' },
+    )
+    state.splitColumn('document:world.md')
+    expect(state.moveToRow('images:images', 'document:world.md')).toBe(true)
+    expect(shape(state)).toEqual([
+      ['document:world.md', 'images:images'],
+      ['document:iga.md'],
+    ])
+    expect(state.moveToRow('document:iga.md', 'document:world.md')).toBe(false)
+    state.splitColumn('document:iga.md')
+    expect(
+      state.openInRow('document:iga.md', doc('notes.md'), { title: 'Notes' }),
+    ).toBe(true)
+    expect(shape(state)).toEqual([
+      ['document:world.md', 'images:images'],
+      ['document:iga.md', 'document:notes.md'],
+    ])
+    expect(state.columns.value[3]).toMatchObject({ title: 'Notes', width: 400 })
+  })
+
+  test('a document already open moves into the empty row it is dropped on', () => {
+    const state = twoColumns()
+    state.splitColumn('document:world.md')
+    state.openInRow('document:world.md', doc('iga.md'))
+    expect(shape(state)).toEqual([['document:world.md', 'document:iga.md']])
+  })
+
+  test("only the first column's top panel keeps the document role", () => {
+    const state = twoColumns()
+    state.splitColumn('document:world.md')
+    state.openColumn(doc('notes.md'))
+    expect(state.columns.value.map((c) => c.role)).toEqual([
+      'document',
+      'resource',
+      'resource',
+    ])
+  })
+
+  test('restoring a layout keeps splits, empty rows and row heights', () => {
+    const state = createWorkspaceState()
+    state.restoreColumns([
+      {
+        target: doc('world.md'),
+        title: 'World',
+        width: 500,
+        split: true,
+        rowHeight: 0.4,
+      },
+      { target: doc('iga.md'), width: 300, row: 'bottom' },
+      { target: doc('notes.md'), width: 450, split: true, rowHeight: 0.7 },
+    ])
+    expect(shape(state)).toEqual([
+      ['document:world.md', 'document:iga.md'],
+      ['document:notes.md', null],
+    ])
+    expect(state.columns.value[0]).toMatchObject({
+      role: 'document',
+      rowHeight: 0.4,
+    })
+    expect(state.columns.value[1].width).toBe(500)
+    expect(state.columns.value[2]).toMatchObject({
+      role: 'resource',
+      rowHeight: 0.7,
+    })
   })
 })

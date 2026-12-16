@@ -3,7 +3,7 @@ import { html } from 'htm/preact'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { useStore } from './store.mjs'
-import { workspace } from './workspace-state.mjs'
+import { columnGroups, workspace } from './workspace-state.mjs'
 
 const Bar = styled('footer')`
   grid-area: footer;
@@ -57,7 +57,7 @@ export function Footer({ state = workspace, children }) {
   return html`
     <${Bar}>
       <span>${plural(words, 'word')}</span>
-      <span>${plural(columns.length, 'column')} open</span>
+      <span>${plural(columnGroups(columns).length, 'column')} open</span>
       ${children}
       <${Notice} style=${color ? { color } : undefined}>
         ${latest ? `${formatTime(latest.time)}  ${latest.message}` : ''}

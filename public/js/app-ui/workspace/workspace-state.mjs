@@ -27,6 +27,131 @@ export function countWords(text) {
   return body.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
 }
 
+/** Smallest and largest share of a split column's height the top row takes. */
+export const MIN_ROW_SHARE = 0.2
+export const MAX_ROW_SHARE = 0.8
+export const DEFAULT_ROW_SHARE = 0.5
+
+/** Clamps a top row's height share, rounded to three places. */
+export function clampRowShare(share) {
+  const value = Number.isFinite(share) ? share : DEFAULT_ROW_SHARE
+  return (
+    Math.round(Math.min(MAX_ROW_SHARE, Math.max(MIN_ROW_SHARE, value)) * 1000) /
+    1000
+  )
+}
+
+/**
+ * The columns of a panel list, in order. A column is a top panel and, when
+ * the top is split (`split: true`), the bottom panel right after it
+ * (`row: 'bottom'`), or null when the bottom row is empty.
+ *
+ * @param {object[]} list - The `columns` store's panels
+ * @returns {{ top: object, bottom: object|null, split: boolean }[]}
+ */
+export function columnGroups(list) {
+  const groups = []
+  for (const panel of list) {
+    const last = groups[groups.length - 1]
+    if (panel.row === 'bottom' && last?.split && !last.bottom) {
+      last.bottom = panel
+      continue
+    }
+    groups.push({ top: panel, bottom: null, split: Boolean(panel.split) })
+  }
+  return groups
+}
+
+/** A panel as a full column: no row fields. */
+function asFull(panel) {
+  const { row, split, rowHeight, ...rest } = panel
+  return rest
+}
+
+/** The flat panel list of a list of columns. */
+function flatten(groups) {
+  return groups.flatMap((group) =>
+    group.bottom ? [group.top, group.bottom] : [group.top],
+  )
+}
+
+/**
+ * Repairs a panel list's rows: a bottom panel that does not follow a split
+ * top becomes a full column, an unsplit panel loses its row height, a bottom
+ * panel takes its column's width and the resource role, and only the first
+ * column's top may keep the document role.
+ */
+function normalize(list) {
+  const out = []
+  let open = null
+  for (const panel of list) {
+    if (panel.row === 'bottom' && open) {
+      const bottom =
+        panel.role === 'resource' && panel.width === open.width
+          ? panel
+          : { ...panel, role: 'resource', width: open.width }
+      out.push(bottom)
+      open = null
+      continue
+    }
+    let top = panel.row === 'bottom' ? asFull(panel) : panel
+    if (top.split) {
+      if (top.rowHeight !== clampRowShare(top.rowHeight)) {
+        top = { ...top, rowHeight: clampRowShare(top.rowHeight) }
+      }
+    } else if ('split' in top || 'rowHeight' in top) {
+      top = asFull(top)
+    }
+    if (out.length && top.role === 'document')
+      top = { ...top, role: 'resource' }
+    out.push(top)
+    open = top.split ? top : null
+  }
+  return out
+}
+
+/**
+ * Takes the panel with `id` out of its row, as closing it does: a bottom
+ * panel leaves its row empty and its column joins; a top panel with a bottom
+ * panel lets the bottom one fill the column, with the column's width and the
+ * top's role; a panel alone in its column removes the column.
+ *
+ * @returns {{ groups: object[], removed: object|null }}
+ */
+function detach(groups, id) {
+  const next = [...groups]
+  const index = next.findIndex(
+    (group) => group.top.id === id || group.bottom?.id === id,
+  )
+  if (index < 0) return { groups: next, removed: null }
+  const group = next[index]
+  if (group.bottom?.id === id) {
+    next[index] = { top: asFull(group.top), bottom: null, split: false }
+    return { groups: next, removed: group.bottom }
+  }
+  if (group.bottom) {
+    next[index] = {
+      top: {
+        ...asFull(group.bottom),
+        role: group.top.role,
+        width: group.top.width,
+      },
+      bottom: null,
+      split: false,
+    }
+    return { groups: next, removed: group.top }
+  }
+  next.splice(index, 1)
+  return { groups: next, removed: group.top }
+}
+
+/** The index of the column holding the panel with `id`, or -1. */
+function groupIndexOf(groups, id) {
+  return groups.findIndex(
+    (group) => group.top.id === id || group.bottom?.id === id,
+  )
+}
+
 /**
  * Creates an independent workspace state. The app uses the shared `workspace`
  * instance below; tests make their own.
@@ -76,17 +201,24 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     focusRequest.value = { id, nonce: focusNonce }
   }
 
+  /** Saves a list of columns as the panel list, with its rows repaired. */
+  function commit(groups) {
+    columns.value = normalize(flatten(groups))
+  }
+
   /**
-   * Opens a target in a column, or focuses its column when already open.
+   * Opens a target, or focuses its column when already open.
    *
-   * `placement: 'document'` replaces the document column (always first);
+   * A new panel goes in the leftmost empty bottom row when there is one.
+   * Otherwise `placement: 'document'` replaces the document column (always
+   * first; a split document column keeps its split and bottom row), and
    * `placement: 'beside'` adds a resource column at the right end.
    *
    * @param {{ kind: string, path: string }} target
    * @param {{ title?: string, placement?: 'document'|'beside', width?: number, focus?: boolean }} [options]
    *   `beside` adds a resource column at the end, or the document column when none is open
-   *   `focus: false` skips the scroll-and-flash (used when restoring a session)
-   * @returns {object} The opened or existing column
+   *   `focus: false` skips the scroll-and-flash
+   * @returns {object} The opened or existing panel
    */
   function openColumn(
     target,
@@ -97,6 +229,25 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     if (existing) {
       focusColumn(id)
       return existing
+    }
+    const groups = columnGroups(columns.value)
+    const empty = groups.findIndex((group) => group.split && !group.bottom)
+    if (empty >= 0) {
+      const host = groups[empty].top
+      groups[empty] = {
+        ...groups[empty],
+        bottom: {
+          id,
+          target,
+          title: title ?? target.path,
+          role: 'resource',
+          row: 'bottom',
+          width: host.width,
+        },
+      }
+      commit(groups)
+      if (focus) focusColumn(id)
+      return columns.value.find((column) => column.id === id)
     }
     const column = {
       id,
@@ -111,26 +262,43 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       width: widthFor(id, width),
     }
     if (column.role === 'document') {
-      const resources = columns.value.filter((c) => c.role !== 'document')
-      columns.value = [column, ...resources]
+      const index = groups.findIndex((group) => group.top.role === 'document')
+      const old = index >= 0 ? groups[index] : null
+      if (index >= 0) groups.splice(index, 1)
+      groups.unshift(
+        old?.split
+          ? {
+              top: {
+                ...column,
+                split: true,
+                rowHeight: old.top.rowHeight,
+                width: old.top.width,
+              },
+              bottom: old.bottom,
+              split: true,
+            }
+          : { top: column, bottom: null, split: false },
+      )
+      commit(groups)
       wordCount.value = 0
     } else {
-      columns.value = [...columns.value, column]
+      commit([...groups, { top: column, bottom: null, split: false }])
     }
     if (focus) focusColumn(id)
-    return column
+    return columns.value.find((c) => c.id === id)
   }
 
   /**
-   * Puts a target in place of the column with `id`, keeping that column's
-   * width and role (a document dropped on a column). A target already open in
-   * another column moves here; dropping it on its own column only focuses it.
-   * When the move empties the document column, the first column takes its role.
+   * Puts a target in place of the panel with `id`, keeping that panel's row,
+   * width and role (a document dropped on a panel). A target already open in
+   * another panel moves here, and the row it leaves closes; dropping it on
+   * its own panel only focuses it. When the move empties the document column,
+   * the first column takes its role.
    *
-   * @param {string} id - The column to replace
+   * @param {string} id - The panel to replace
    * @param {{ kind: string, path: string }} target
    * @param {{ title?: string }} [options]
-   * @returns {object|null} The new column, or null when `id` is not open
+   * @returns {object|null} The new panel, or null when `id` is not open
    */
   function replaceColumn(id, target, { title } = {}) {
     const newId = targetId(target)
@@ -140,28 +308,36 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       focusColumn(id)
       return old
     }
-    const column = {
-      ...old,
+    const groups = detach(columnGroups(columns.value), newId).groups
+    const index = groupIndexOf(groups, id)
+    const group = groups[index]
+    const slot = group.top.id === id ? group.top : group.bottom
+    const panel = {
+      ...slot,
       id: newId,
       target,
       title: title ?? target.path,
-      // A target opened before comes back at its own last width.
-      width: columnWidths.value[newId] ?? old.width,
+      // A target opened before comes back at its own last width, unless it
+      // shares a split column's width.
+      width: group.split
+        ? slot.width
+        : (columnWidths.value[newId] ?? slot.width),
     }
-    const list = columns.value
-      .filter((c) => c.id !== newId)
-      .map((c) => (c.id === id ? column : c))
+    groups[index] =
+      group.top.id === id
+        ? { ...group, top: panel }
+        : { ...group, bottom: panel }
     // Moving the document column's target leaves no document column: the
     // first column takes that role.
-    if (!list.some((c) => c.role === 'document')) {
-      list[0] = { ...list[0], role: 'document' }
+    if (!flatten(groups).some((c) => c.role === 'document')) {
+      groups[0] = { ...groups[0], top: { ...groups[0].top, role: 'document' } }
     }
-    columns.value = list
-    if (list.some((c) => c.id === newId && c.role === 'document')) {
+    commit(groups)
+    if (columns.value.some((c) => c.id === newId && c.role === 'document')) {
       wordCount.value = 0
     }
     focusColumn(newId)
-    return list.find((c) => c.id === newId)
+    return columns.value.find((c) => c.id === newId)
   }
 
   /**
@@ -172,8 +348,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    *
    * @param {{ kind: string, path: string }} target
    * @param {{ title?: string, index?: number, width?: number }} [options] -
-   *   `index` defaults to the right end
-   * @returns {object} The opened or existing column
+   *   `index` counts columns (`columnGroups`) and defaults to the right end
+   * @returns {object} The opened or existing panel
    */
   function insertColumn(target, { title, index, width } = {}) {
     const id = targetId(target)
@@ -191,57 +367,68 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       role: 'resource',
       width: widthFor(id, width),
     }
-    const list = [...columns.value]
-    const at = Math.min(Math.max(index ?? list.length, 1), list.length)
-    list.splice(at, 0, column)
-    columns.value = list
+    const groups = columnGroups(columns.value)
+    const at = Math.min(Math.max(index ?? groups.length, 1), groups.length)
+    groups.splice(at, 0, { top: column, bottom: null, split: false })
+    commit(groups)
     focusColumn(id)
     return column
   }
 
   /**
-   * Gives the first column the document role and every other column the
-   * resource role, after columns change places. A new first column clears the
-   * word count until its view reports one.
+   * Gives the first column's top panel the document role and every other
+   * panel the resource role, after panels change places. A new first panel
+   * clears the word count until its view reports one.
    */
-  function setColumnOrder(list) {
+  function setColumnOrder(groups) {
     const first = columns.value[0]?.id
-    columns.value = list.map((column, index) => {
+    const list = flatten(groups).map((column, index) => {
       const role = index === 0 ? 'document' : 'resource'
       return column.role === role ? column : { ...column, role }
     })
+    columns.value = normalize(list)
     if (list[0]?.id !== first) wordCount.value = 0
   }
 
   /**
-   * Moves the column with `id` to `index` (a column dragged onto open space or
-   * between two columns), keeping its width. `index` counts positions in the
-   * list as it was before the move, so dropping a column right before or
-   * after itself changes nothing.
+   * Moves the panel with `id` to a new column at `index` (a panel dragged
+   * onto open space or between two columns), keeping its width. A panel
+   * alone in its column moves with the whole column (a split one keeps its
+   * empty bottom row); a panel sharing its column leaves its row, the other
+   * row fills that column, and it becomes a full column. `index` counts
+   * columns in the order before the move, so dropping a lone column right
+   * before or after itself changes nothing.
    *
    * @param {string} id
    * @param {number} index - 0 is the front, the column count is the end
-   * @returns {boolean} Whether the column moved
+   * @returns {boolean} Whether the panel moved
    */
   function moveColumn(id, index) {
-    const list = [...columns.value]
-    const from = list.findIndex((column) => column.id === id)
+    const groups = columnGroups(columns.value)
+    const from = groupIndexOf(groups, id)
     if (from < 0) return false
-    const at = Math.min(Math.max(index, 0), list.length)
-    const to = at > from ? at - 1 : at
-    if (to === from) return false
-    const [column] = list.splice(from, 1)
-    list.splice(to, 0, column)
-    setColumnOrder(list)
+    const at = Math.min(Math.max(index, 0), groups.length)
+    if (!groups[from].bottom) {
+      const to = at > from ? at - 1 : at
+      if (to === from) return false
+      const [group] = groups.splice(from, 1)
+      groups.splice(to, 0, group)
+      setColumnOrder(groups)
+    } else {
+      const { groups: next, removed } = detach(groups, id)
+      next.splice(at, 0, { top: asFull(removed), bottom: null, split: false })
+      setColumnOrder(next)
+    }
     focusColumn(id)
     return true
   }
 
   /**
-   * Swaps two columns' places and widths (a column dragged onto another).
+   * Swaps two panels' places (a panel dragged onto another). Each place keeps
+   * its width and row; only what the panels show changes places.
    *
-   * @param {string} id - The dragged column
-   * @param {string} otherId - The column it was dropped on
+   * @param {string} id - The dragged panel
+   * @param {string} otherId - The panel it was dropped on
    * @returns {boolean} Whether they swapped
    */
   function swapColumns(id, otherId) {
@@ -252,18 +439,24 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     if (a < 0 || b < 0) return false
     const first = list[a]
     const second = list[b]
-    list[a] = { ...second, width: first.width }
-    list[b] = { ...first, width: second.width }
-    setColumnOrder(list)
+    const content = ({ id, target, title }) => ({ id, target, title })
+    list[a] = { ...first, ...content(second) }
+    list[b] = { ...second, ...content(first) }
+    setColumnOrder(columnGroups(list))
     focusColumn(id)
     return true
   }
 
-  /** Closes the column with `id`; closing the document column clears the word count. */
+  /**
+   * Closes the panel with `id`. Closing one row of a split column lets the
+   * other row fill the column; closing the top of a column whose bottom row
+   * is empty removes the column. Closing the document column clears the word
+   * count.
+   */
   function closeColumn(id) {
     const closing = columns.value.find((column) => column.id === id)
     if (!closing) return
-    columns.value = columns.value.filter((column) => column.id !== id)
+    commit(detach(columnGroups(columns.value), id).groups)
     if (closing.role === 'document') wordCount.value = 0
   }
 
@@ -273,11 +466,167 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     wordCount.value = 0
   }
 
-  /** Sets a column's width, never below the minimum. */
+  /**
+   * Splits the full column of the panel with `id` into two rows, the bottom
+   * one empty. Not for a bottom panel or a column that is already split.
+   *
+   * @returns {boolean} Whether it split
+   */
+  function splitColumn(id) {
+    const panel = columns.value.find((column) => column.id === id)
+    if (!panel || panel.row === 'bottom' || panel.split) return false
+    columns.value = columns.value.map((column) =>
+      column.id === id
+        ? { ...column, split: true, rowHeight: DEFAULT_ROW_SHARE }
+        : column,
+    )
+    return true
+  }
+
+  /**
+   * Joins a split column whose bottom row is empty back into one row.
+   *
+   * @param {string} id - The column's top panel
+   * @returns {boolean} Whether it joined
+   */
+  function joinColumn(id) {
+    const group = columnGroups(columns.value).find((g) => g.top.id === id)
+    if (!group?.split || group.bottom) return false
+    commit(
+      columnGroups(columns.value).map((g) =>
+        g.top.id === id
+          ? { top: asFull(g.top), bottom: null, split: false }
+          : g,
+      ),
+    )
+    return true
+  }
+
+  /**
+   * Sets the share of a split column's height its top row takes.
+   *
+   * @param {string} id - The column's top panel
+   * @param {number} share - Clamped to MIN_ROW_SHARE…MAX_ROW_SHARE
+   * @returns {boolean} Whether the height changed
+   */
+  function setRowHeight(id, share) {
+    const panel = columns.value.find((column) => column.id === id)
+    if (!panel?.split) return false
+    const rowHeight = clampRowShare(share)
+    if (panel.rowHeight === rowHeight) return false
+    columns.value = columns.value.map((column) =>
+      column.id === id ? { ...column, rowHeight } : column,
+    )
+    return true
+  }
+
+  /**
+   * Moves the panel with `id` into the empty bottom row of the column whose
+   * top is `topId` (a panel dropped on an empty row). The row it leaves
+   * closes as `closeColumn` does.
+   *
+   * @returns {boolean} Whether it moved
+   */
+  function moveToRow(id, topId) {
+    if (id === topId) return false
+    const groups = columnGroups(columns.value)
+    const host = groups.find((group) => group.top.id === topId)
+    if (!host?.split || host.bottom || groupIndexOf(groups, id) < 0) {
+      return false
+    }
+    const { groups: next, removed } = detach(groups, id)
+    const index = next.findIndex((group) => group.top.id === topId)
+    next[index] = {
+      ...next[index],
+      bottom: {
+        ...asFull(removed),
+        row: 'bottom',
+        role: 'resource',
+        width: next[index].top.width,
+      },
+    }
+    setColumnOrder(next)
+    focusColumn(id)
+    return true
+  }
+
+  /**
+   * Opens a target in the empty bottom row of the column whose top is
+   * `topId` (a document dropped on an empty row). A target already open
+   * moves there.
+   *
+   * @param {string} topId
+   * @param {{ kind: string, path: string }} target
+   * @param {{ title?: string }} [options]
+   * @returns {boolean} Whether the row was filled
+   */
+  function openInRow(topId, target, { title } = {}) {
+    const id = targetId(target)
+    if (columns.value.some((column) => column.id === id)) {
+      return moveToRow(id, topId)
+    }
+    const groups = columnGroups(columns.value)
+    const index = groups.findIndex((group) => group.top.id === topId)
+    if (index < 0 || !groups[index].split || groups[index].bottom) return false
+    groups[index] = {
+      ...groups[index],
+      bottom: {
+        id,
+        target,
+        title: title ?? target.path,
+        role: 'resource',
+        row: 'bottom',
+        width: groups[index].top.width,
+      },
+    }
+    commit(groups)
+    focusColumn(id)
+    return true
+  }
+
+  /**
+   * Replaces every column with a saved layout (restoring a session), without
+   * focusing any. Entries are panels in order with the row fields as saved;
+   * a repeated target is skipped. The first column's top panel is the
+   * document column.
+   *
+   * @param {{ target: { kind: string, path: string }, title?: string, width?: number, row?: 'bottom', split?: boolean, rowHeight?: number }[]} entries
+   */
+  function restoreColumns(entries) {
+    const seen = new Set()
+    const list = []
+    for (const entry of entries) {
+      const id = targetId(entry.target)
+      if (seen.has(id)) continue
+      seen.add(id)
+      const panel = {
+        id,
+        target: { kind: entry.target.kind, path: entry.target.path },
+        title: entry.title ?? entry.target.path,
+        role: list.length === 0 ? 'document' : 'resource',
+        width: widthFor(id, entry.width),
+      }
+      if (entry.row === 'bottom') panel.row = 'bottom'
+      if (entry.split) {
+        panel.split = true
+        panel.rowHeight = clampRowShare(entry.rowHeight)
+      }
+      list.push(panel)
+    }
+    columns.value = normalize(list)
+    wordCount.value = 0
+  }
+
+  /** Sets a column's width (both rows of a split column), never below the minimum. */
   function setColumnWidth(id, width) {
     const clamped = Math.max(MIN_COLUMN_WIDTH, Math.round(width))
+    const group = columnGroups(columns.value).find(
+      (g) => g.top.id === id || g.bottom?.id === id,
+    )
+    if (!group) return
+    const ids = new Set([group.top.id, group.bottom?.id])
     columns.value = columns.value.map((column) =>
-      column.id === id ? { ...column, width: clamped } : column,
+      ids.has(column.id) ? { ...column, width: clamped } : column,
     )
   }
 
@@ -366,6 +715,12 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     moveColumn,
     swapColumns,
     clearWorkspace,
+    splitColumn,
+    joinColumn,
+    setRowHeight,
+    moveToRow,
+    openInRow,
+    restoreColumns,
     focusColumn,
     setColumnWidth,
     setColumnTitle,
