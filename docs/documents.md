@@ -23,7 +23,7 @@ Other fields are kept as written. The formatted view does not show the block. `p
 The document's action buttons sit at the top right of its column (`PanelActions` in `workspace/panel-actions.mjs`, shared with the Images column and the player display):
 
 - **Favorite:** a heart button labelled Favorite that adds the document to Favorites or removes it (pressed while it is a favorite).
-- **Document actions:** an icon-only menu button (`menu`). It opens the document's actions menu, the shared context menu placed under the button (`documentMenuItems` in `document-view.mjs`):
+- **Document actions:** an icon-only menu button (`menu`). It opens the document's actions menu, the shared context menu, opened a small gap under the button and to its left, with its right edge lined up with the button's (`showContextMenu`'s `align: 'right'`) (`documentMenuItems` in `document-view.mjs`):
   - **Edit** opens the whole-document markdown editor; while it is open the item reads **Done editing** and closes it.
   - **Link names** opens the name-linking modal (see [helpers.md](helpers.md)).
   - **History…** opens the document's history (see History below).

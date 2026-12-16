@@ -8,8 +8,9 @@ import { KEEP_PANELS_ATTRIBUTE } from './floating-panel-host.mjs'
 import { createStore, useStore } from './store.mjs'
 
 /**
- * `{ x, y, items: [{ id, label, icon, run, dividerBefore? }], keepFocus? }`
+ * `{ x, y, items: [{ id, label, icon, run, dividerBefore? }], keepFocus?, align? }`
  * or null. An item with `dividerBefore` has a horizontal rule above it.
+ * `align: 'right'` makes `x` the menu's right edge, so it opens to the left.
  */
 export const contextMenu = createStore(null)
 
@@ -20,8 +21,28 @@ export const contextMenu = createStore(null)
  * showing): the menu is worked by pointer and by the keys it listens for,
  * and any other key closes it and goes on to the focused element.
  */
-export function showContextMenu({ x, y, items, keepFocus = false }) {
-  contextMenu.value = items.length ? { x, y, items, keepFocus } : null
+export function showContextMenu({
+  x,
+  y,
+  items,
+  keepFocus = false,
+  align = 'left',
+}) {
+  contextMenu.value = items.length ? { x, y, items, keepFocus, align } : null
+}
+
+/**
+ * The menu's top-left corner before clamping: at `x`, or, right-aligned, its
+ * width to the left of `x` so its right edge sits at `x`.
+ *
+ * @param {{ x: number, y: number, align?: string }} menu
+ * @param {{ width: number }} size - The menu's measured size
+ */
+export function menuOrigin(menu, size) {
+  return {
+    x: menu.align === 'right' ? menu.x - size.width : menu.x,
+    y: menu.y,
+  }
 }
 
 /** Keys that only modify another key, so pressing one keeps the menu open. */
@@ -133,7 +154,7 @@ export function ContextMenuHost() {
     if (!menu) return setPosition(null)
     const rect = ref.current?.getBoundingClientRect() ?? { width: 0, height: 0 }
     setPosition(
-      clampToViewport(menu, rect, {
+      clampToViewport(menuOrigin(menu, rect), rect, {
         width: window.innerWidth,
         height: window.innerHeight,
       }),

@@ -7,6 +7,7 @@ import {
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
 
 let files
 
@@ -65,6 +66,27 @@ describe('document actions', () => {
     expect(buttons[1]).toBe(menuButton)
     // An icon only: no label beside the menu icon.
     expect(menuButton.textContent.trim()).toBe('menu')
+  })
+
+  test('the menu opens under the button, right edges lined up', async () => {
+    const { view } = await open()
+    const button = view.getByRole('button', { name: 'Document actions' })
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
+      left: 568,
+      right: 600,
+      top: 10,
+      bottom: 42,
+      width: 32,
+      height: 32,
+    })
+    fireEvent.click(button)
+    const gap = parseFloat(currentTheme.value.spacing.small.gap)
+    expect(gap).toBeGreaterThan(0)
+    expect(contextMenu.value).toMatchObject({
+      x: 600,
+      y: 42 + gap,
+      align: 'right',
+    })
   })
 
   test('the menu lists Edit, Link names and History…', async () => {

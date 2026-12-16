@@ -402,10 +402,13 @@ export function DocumentView({ column, state, registry, links }) {
       { key: path },
     )
   const openMenu = (event) => {
+    // Under the button, opening to the left: the button sits at the top
+    // right, so the menu's right edge lines up with the button's.
     const rect = event.currentTarget.getBoundingClientRect()
     showContextMenu({
-      x: rect.left,
-      y: rect.bottom,
+      x: rect.right,
+      y: rect.bottom + parseFloat(currentTheme.value.spacing.small.gap),
+      align: 'right',
       items: documentMenuItems({
         editing: whole,
         toggleEdit: () => setWhole(!whole),
