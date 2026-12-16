@@ -74,6 +74,48 @@ describe('gm-data router', () => {
     expect(after.body).toEqual({ columns: [], panels: [] })
   })
 
+  test('a layout with split rows round-trips', async () => {
+    const layout = {
+      columns: [
+        {
+          target: { kind: 'document', path: 'world.md' },
+          role: 'document',
+          width: 600,
+          split: true,
+          rowHeight: 0.4,
+        },
+        {
+          target: { kind: 'document', path: 'npcs/iga.md' },
+          role: 'resource',
+          width: 600,
+          row: 'bottom',
+        },
+        {
+          target: { kind: 'document', path: 'keep.md' },
+          role: 'resource',
+          width: 320,
+          split: true,
+          rowHeight: 0.5,
+        },
+      ],
+      panels: [],
+    }
+    const put = await request(app).put('/api/gm-data/layout').send(layout)
+    expect(put.status).toBe(200)
+    const res = await request(app).get('/api/gm-data/layout')
+    expect(res.body).toEqual(layout)
+  })
+
+  test('bad row fields are rejected', async () => {
+    const column = { target: { kind: 'document', path: 'a.md' } }
+    for (const extra of [{ row: 'top' }, { split: 'yes' }, { rowHeight: 2 }]) {
+      const res = await request(app)
+        .put('/api/gm-data/layout')
+        .send({ columns: [{ ...column, ...extra }], panels: [] })
+      expect(res.status).toBe(400)
+    }
+  })
+
   test('a width that is not a number is rejected', async () => {
     const res = await request(app)
       .put('/api/gm-data/layout')

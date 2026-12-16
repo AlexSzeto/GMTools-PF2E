@@ -49,6 +49,18 @@
               "width": {
                 "type": "number",
                 "minimum": 0
+              },
+              "row": {
+                "type": "string",
+                "enum": ["bottom"]
+              },
+              "split": {
+                "type": "boolean"
+              },
+              "rowHeight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
               }
             }
           }

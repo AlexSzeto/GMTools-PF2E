@@ -52,7 +52,15 @@ Any workspace column can be split into a top and a bottom row. A button in a ful
   - Tests in `public/js/app-ui/workspace/workspace-shell.test.mjs`: the split button hides on a split column with an empty bottom; the empty row's header shows "Empty row" and its Close joins the column and brings the split button back.
   - `docs/workspace.md`: Split rows section.
 
-### Phase 4 — Documentation
+### Phase 4 — Review: save the row fields on the server
+
+- [x] Complete initial implementation
+  - Alex (2026-12-16): with an empty row open, the footer reported "Could not save the open layout: Invalid layout: /columns/1 must not have additional properties".
+  - `server/resource/schemas/gm-data.schema.json`: layout column entries accept `row` (`"bottom"`), `split` (boolean) and `rowHeight` (0 to 1).
+  - Tests in `server/features/gm-data/router.test.mjs`: a layout with split rows round-trips; bad row fields are rejected.
+  - `docs/server.md`: the layout route names the row fields.
+
+### Phase 5 — Documentation
 
 - [x] Complete initial implementation
   - `docs/workspace.md`: the Layout table's Columns row and Footer row, the State table (row fields, `columnGroups`, `splitColumn`, `joinColumn`, `setRowHeight`, `openInRow`, `moveToRow`, and the changed `openColumn`, `closeColumn`, `moveColumn`, `insertColumn`, `swapColumns` and `setColumnWidth` behaviour), and a new "Split rows" section describing the button, the divider, the empty row, where new panels go, dragging and what the saved layout keeps.
