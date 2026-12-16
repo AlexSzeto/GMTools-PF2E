@@ -7,6 +7,7 @@ import { TooltipProvider } from './custom-ui/overlays/tooltip.mjs'
 import { currentTheme } from './custom-ui/theme.mjs'
 import { cardsFor } from './app-ui/cards/index.mjs'
 import { documentsFor } from './app-ui/documents/index.mjs'
+import { partyFor } from './app-ui/party/index.mjs'
 import { helpersFor } from './app-ui/helpers/index.mjs'
 import { imageGenerationFor } from './app-ui/image-generation/index.mjs'
 import { playerDisplayFor } from './app-ui/player-display/index.mjs'
@@ -16,6 +17,7 @@ import { WorkspaceShell } from './app-ui/workspace/workspace-shell.mjs'
 builtinsFor()
 documentsFor()
 cardsFor()
+partyFor()
 helpersFor()
 imageGenerationFor()
 playerDisplayFor()
