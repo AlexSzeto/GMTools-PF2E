@@ -42,6 +42,7 @@ describe('sound library service', () => {
         kind: 'music',
         type: '',
         tags: [],
+        prompt: '',
       },
     ])
     const track = sound.setDetails('theme.mp3', { tags: ['Calm'] })

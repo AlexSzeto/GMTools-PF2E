@@ -121,6 +121,7 @@ describe('sound library routes', () => {
         kind: 'music',
         type: '',
         tags: [],
+        prompt: '',
       },
       {
         path: 'night/boss-dagon.ogg',
@@ -129,6 +130,7 @@ describe('sound library routes', () => {
         kind: 'music',
         type: 'boss',
         tags: [],
+        prompt: '',
       },
       {
         path: 'rain.ogg',
@@ -137,6 +139,7 @@ describe('sound library routes', () => {
         kind: 'ambience',
         type: '',
         tags: [],
+        prompt: '',
       },
       {
         path: 'verzog_catacombs-bgm.ogg',
@@ -145,6 +148,7 @@ describe('sound library routes', () => {
         kind: 'music',
         type: '',
         tags: [],
+        prompt: '',
       },
     ])
   })
@@ -173,6 +177,19 @@ describe('sound library routes', () => {
       { label: 'Zekie', path: 'portrait-zekie.png' },
     ])
     expect(data.ambiences).toEqual([{ label: 'Rain', path: 'audio/rain.ogg' }])
+  })
+
+  test('saving details keeps the stored prompt', async () => {
+    const data = readData()
+    data.bgms[0].prompt = 'Fast strings for a duel'
+    writeData(data)
+    const res = await request(app)
+      .put('/api/campaign/audio/details')
+      .query({ path: 'bgm-engarde-or-die.mp3' })
+      .send({ label: 'En Garde', type: 'combat', tags: [] })
+    expect(res.status).toBe(200)
+    expect(res.body.prompt).toBe('Fast strings for a duel')
+    expect(readData().bgms[0].prompt).toBe('Fast strings for a duel')
   })
 
   test('saving details of a track with no entry adds one', async () => {
@@ -242,6 +259,7 @@ describe('sound library routes', () => {
       kind: 'music',
       type: 'town',
       tags: ['town', 'busy'],
+      prompt: '',
     })
     expect(fs.readFileSync(path.join(audio, 'market-day.mp3'), 'utf8')).toBe(
       'mp3 bytes',

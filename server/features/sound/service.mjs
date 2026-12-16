@@ -78,6 +78,7 @@ export function createSoundLibraryService({ campaign }) {
       kind,
       type: kind === 'music' ? stored || inferMusicType(file.path, tags) : '',
       tags,
+      prompt: typeof entry?.prompt === 'string' ? entry.prompt : '',
     }
   }
 
@@ -141,6 +142,8 @@ export function createSoundLibraryService({ campaign }) {
       path: existing?.path ?? key,
       ...(kind === 'music' ? { type: details.type } : {}),
       tags: details.tags,
+      // A save without a prompt keeps the one stored.
+      ...(details.prompt !== undefined ? { prompt: details.prompt } : {}),
     }
     if (moving) {
       // Out of the other list, keeping any other field the entry carries.

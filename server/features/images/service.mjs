@@ -77,6 +77,7 @@ export function createImageLibraryService({ campaign }) {
       label,
       subtype: stored || inferImageSubtype(file.path, tags),
       tags,
+      prompt: typeof entry?.prompt === 'string' ? entry.prompt : '',
     }
   }
 
@@ -118,6 +119,8 @@ export function createImageLibraryService({ campaign }) {
       path: existing?.path ?? key,
       tags: details.tags,
       subtype: details.subtype,
+      // A save without a prompt keeps the one stored.
+      ...(details.prompt !== undefined ? { prompt: details.prompt } : {}),
     }
     if (existing) {
       // Keep any other field the entry carries (the old app wrote `entry`).

@@ -13,6 +13,7 @@ import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { PromptSection } from '../media-prompt.mjs'
 import { parseTags } from '../images/image-library.mjs'
 import { MusicPreview } from './music-preview.mjs'
 import { audioUrl } from './sound-player.mjs'
@@ -218,6 +219,9 @@ export function TrackDetailsModal({
         <${ErrorPanel} error=${status?.error} />
       </div>
     </section>
+    <div style=${{ marginTop: theme.spacing.medium.gap }}>
+      <${PromptSection} prompt=${track.prompt} />
+    </div>
     <${HorizontalLayout}
       gap="small"
       justifyContent="flex-end"

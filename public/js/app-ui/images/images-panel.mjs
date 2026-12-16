@@ -39,6 +39,7 @@ import {
   uploadImage,
 } from './image-library.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { PromptSection } from '../media-prompt.mjs'
 import { endImageDrag, startImageDrag } from './image-drag.mjs'
 
 /** The side of the square previews in the grid, and of other image thumbs. */
@@ -335,6 +336,9 @@ export function ImageDetailsModal({
         <${ErrorPanel} error=${status?.error} />
       </div>
     </section>
+    <div style=${{ marginTop: currentTheme.value.spacing.medium.gap }}>
+      <${PromptSection} prompt=${image.prompt} />
+    </div>
     <${HorizontalLayout}
       gap="small"
       justifyContent="flex-end"

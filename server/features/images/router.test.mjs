@@ -76,6 +76,7 @@ describe('image library routes', () => {
         label: 'Battlemap Caverns',
         subtype: 'map',
         tags: [],
+        prompt: '',
       },
       {
         path: 'location-bazaar.jpg',
@@ -83,6 +84,7 @@ describe('image library routes', () => {
         label: 'Bazaar',
         subtype: 'location',
         tags: [],
+        prompt: '',
       },
       {
         path: 'maps/keep floor.png',
@@ -90,6 +92,7 @@ describe('image library routes', () => {
         label: 'Keep Floor',
         subtype: '',
         tags: [],
+        prompt: '',
       },
       {
         path: 'npc-merchant.jpg',
@@ -97,6 +100,7 @@ describe('image library routes', () => {
         label: 'NPC merchant',
         subtype: 'portrait',
         tags: [],
+        prompt: '',
       },
       {
         path: 'portrait-zekie.png',
@@ -104,6 +108,7 @@ describe('image library routes', () => {
         label: 'Zekie',
         subtype: 'portrait',
         tags: ['portrait'],
+        prompt: '',
       },
       {
         path: 'sunset.webp',
@@ -111,6 +116,7 @@ describe('image library routes', () => {
         label: 'Sunset',
         subtype: '',
         tags: [],
+        prompt: '',
       },
     ])
   })
@@ -138,6 +144,7 @@ describe('image library routes', () => {
       label: 'Night Bazaar',
       subtype: 'location',
       tags: ['market', 'night'],
+      prompt: '',
     })
     const data = readData()
     expect(data.cards).toEqual([{ name: 'Dagon' }])
@@ -178,6 +185,19 @@ describe('image library routes', () => {
       .delete('/api/campaign/images/details')
       .query({ path: 'nowhere.png' })
     expect(res.status).toBe(404)
+  })
+
+  test('saving details keeps the stored prompt', async () => {
+    const data = readData()
+    data.images[2].prompt = 'A busy bazaar at dusk'
+    writeData(data)
+    const res = await request(app)
+      .put('/api/campaign/images/details')
+      .query({ path: 'location-bazaar.jpg' })
+      .send({ label: 'Bazaar', subtype: 'location', tags: [] })
+    expect(res.status).toBe(200)
+    expect(res.body.prompt).toBe('A busy bazaar at dusk')
+    expect(readData().images[2].prompt).toBe('A busy bazaar at dusk')
   })
 
   test('saving details of an image with no entry adds one', async () => {
@@ -246,6 +266,7 @@ describe('image library routes', () => {
       label: 'The Old Mill',
       subtype: '',
       tags: ['mill', 'night'],
+      prompt: '',
     })
     expect(
       fs.readFileSync(path.join(images, 'old-mill-night.jpg'), 'utf8'),
