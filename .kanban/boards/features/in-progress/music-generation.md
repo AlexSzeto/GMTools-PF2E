@@ -34,7 +34,7 @@ The Generation column can make music: picking a music type offers AnyTale's Text
 
 ### Phase 2 — Music types in the Generation column
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/image-generation/generation-panel.mjs`: the subtype choice lists the image subtypes and then the music types; a music type shows only audio workflows (Text to Music ones first, by name) and hides the orientation; a finished audio job shows an `<audio controls>` preview instead of an image; **Keep** opens `TrackDetailsModal`-style fields (label, type, tags) and keeps it into the music library, then announces the sound library change.
   - Tests in `public/js/app-ui/image-generation/generation-panel.test.mjs`: choosing a music type lists only audio workflows; a finished audio job previews as audio; Keep sends the music type and the Sound column's library reloads.
   - `docs/images.md` (Image generation section) and `docs/sound.md`: music generation.

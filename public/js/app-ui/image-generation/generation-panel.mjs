@@ -1,7 +1,10 @@
 // The Image Generation column: a form that sends a prompt to AnyTale through
 // the server, and the list of generations with their progress, results and
 // Keep / Discard / Cancel. Keep saves the image at once and opens the image
-// details modal to name and tag it.
+// details modal to name and tag it. Picking a music type as the Type makes
+// music instead: the workflows are AnyTale's music ones, a finished track
+// plays in the list, and Keep puts it in the sound library and opens the
+// track details modal.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -14,7 +17,19 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H2, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { IMAGE_THUMB_SIZE, ImageDetailsModal } from '../images/images-panel.mjs'
 import { openImageSourcePreview } from '../images/image-preview-panel.mjs'
-import { announceLibraryChange, imageTarget } from '../images/image-library.mjs'
+import {
+  SUBTYPE_LABELS,
+  announceLibraryChange,
+  imageTarget,
+} from '../images/image-library.mjs'
+import { IMAGE_SUBTYPES } from '../../shared/image-subtypes.mjs'
+import { MUSIC_TYPES } from '../../shared/music-types.mjs'
+import {
+  MUSIC_TYPE_LABELS,
+  announceSoundLibraryChange,
+} from '../sound/sound-library.mjs'
+import { TrackDetailsModal } from '../sound/track-details-modal.mjs'
+import { soundPlayer } from '../sound/sound-player.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
@@ -30,11 +45,25 @@ import {
   startGeneration,
   watchGenerations,
   workflowForSubtype,
+  workflowsForSubtype,
   writeGenerationMemory,
 } from './generation-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { anytaleReconnects, unreachableText } from './generation-settings.mjs'
 import { useStore } from '../workspace/store.mjs'
+
+/** The Type choices: any image, the image subtypes, then the music types. */
+export const GENERATION_TYPE_OPTIONS = [
+  { label: 'Image', value: '' },
+  ...IMAGE_SUBTYPES.map((subtype) => ({
+    label: `Image: ${SUBTYPE_LABELS[subtype]}`,
+    value: subtype,
+  })),
+  ...MUSIC_TYPES.map((type) => ({
+    label: `Music: ${MUSIC_TYPE_LABELS[type]}`,
+    value: type,
+  })),
+]
 
 /** The status word shown beside each generation, as plain text. */
 const STATUS_TEXT = {
@@ -93,6 +122,9 @@ function panelClass(theme) {
       border-radius: ${theme.border.radius.tiny};
       background: ${theme.colors.background.tertiary};
       overflow: hidden;
+    }
+    & .result audio {
+      width: 100%;
     }
     & .result .thumb img {
       display: block;
@@ -208,11 +240,25 @@ function Progress({ job }) {
 function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
   const live = job.status === 'starting' || job.status === 'running'
   const name = job.caption?.name || job.name
+  const audio = job.media === 'audio'
   return html`<li class="result" data-generation=${job.id}>
     <strong class="name" title=${job.prompt}>${name}</strong>
+    ${
+      audio &&
+      job.status === 'done' &&
+      html`<audio
+        controls
+        preload="none"
+        src=${job.audioUrl}
+        aria-label=${`Listen to ${name}`}
+        data-generation-audio
+      ></audio>`
+    }
     <div class="body">
-      <div class="thumb">
-        ${
+      ${
+        !audio &&
+        html`<div class="thumb">
+          ${
           job.status === 'done' &&
           html`<img
             src=${job.imageUrl}
@@ -249,7 +295,8 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
             }}
           />`
         }
-      </div>
+        </div>`
+      }
       <div class="side">
         <${Caption} style=${{ margin: 0 }} data-generation-status
           >${STATUS_TEXT[job.status] ?? STATUS_TEXT.starting}<//
@@ -283,7 +330,7 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
               type="button"
               size="small"
               color="primary"
-              icon="image-add"
+              icon=${audio ? 'music' : 'image-add'}
               loading=${keeping}
               onClick=${() => onKeep(job)}
               >Keep<//
@@ -328,8 +375,9 @@ export function GenerationPanel({
   const [status, setStatus] = useState(null)
   const [workflows, setWorkflows] = useState(null)
   const [workflow, setWorkflowState] = useState(memory.current.workflow)
-  // Only a helper's request sets the subtype; the form does not ask for it,
-  // since the details modal after Keep does.
+  // The Type: a helper's request sets it, or the GM picks it. An image
+  // subtype only steers the workflow (the details modal after Keep asks
+  // again); a music type makes music.
   const [subtype, setSubtypeState] = useState('')
   const [inputs, setInputs] = useState({})
   const [prompt, setPrompt] = useState('')
@@ -365,6 +413,14 @@ export function GenerationPanel({
     remember({ inputs: { ...memory.current.inputs, [workflow]: next } })
   }
 
+  const setSubtype = (next) => {
+    setSubtypeState(next)
+    if (workflows) {
+      const name = workflowForSubtype(workflows, next, workflow)
+      if (name !== workflow) setWorkflow(name)
+    }
+  }
+
   const connect = async () => {
     setError(null)
     setStatus(null)
@@ -374,9 +430,7 @@ export function GenerationPanel({
       if (!found.reachable) return setWorkflows(null)
       const list = await fetchWorkflows()
       setWorkflows(list)
-      const name = list.some((w) => w.name === workflow)
-        ? workflow
-        : (list[0]?.name ?? '')
+      const name = workflowForSubtype(list, subtype, workflow)
       setWorkflowState(name)
       setInputs(inputsFor(name, list))
     } catch (err) {
@@ -421,7 +475,9 @@ export function GenerationPanel({
     if (name !== workflow) setWorkflow(name, workflows)
   }, [workflows])
 
-  const chosen = workflows?.find((w) => w.name === workflow) ?? null
+  const shownWorkflows = workflowsForSubtype(workflows ?? [], subtype)
+  const chosen = shownWorkflows.find((w) => w.name === workflow) ?? null
+  const music = MUSIC_TYPES.includes(subtype)
   const canGenerate =
     Boolean(chosen) && (prompt.trim() || chosen.optionalPrompt) && !busy
 
@@ -467,8 +523,9 @@ export function GenerationPanel({
     }
   }
 
-  // Keep saves the image in the library at once, with the generation's
-  // name and subtype; the details modal then names and tags it.
+  // Keep saves the image (or track) in its library at once, with the
+  // generation's name and subtype (or music type); the details modal then
+  // names and tags it.
   const keep = async (job) => {
     if (keeping) return
     setKeeping(job.id)
@@ -476,7 +533,8 @@ export function GenerationPanel({
     try {
       const result = await keepGeneration(job.id, {})
       setJobs((list) => list.filter((j) => j.id !== job.id))
-      announceLibraryChange()
+      if (result.track) announceSoundLibraryChange()
+      else announceLibraryChange()
       setEditing(result)
     } catch (err) {
       setError(err.message)
@@ -522,23 +580,46 @@ export function GenerationPanel({
         html`<form
           class="form"
           onSubmit=${generate}
-          aria-label="Generate an image"
+          aria-label=${music ? 'Generate music' : 'Generate an image'}
         >
           <${Select}
-            id="image-generation-workflow"
-            label="Workflow"
+            id="image-generation-type"
+            label="Type"
             size="small"
             widthScale="full"
-            options=${workflows.map((w) => ({ label: w.name, value: w.name }))}
-            value=${workflow}
-            onChange=${(e) => setWorkflow(e.target.value)}
+            options=${GENERATION_TYPE_OPTIONS}
+            value=${subtype}
+            onChange=${(e) => setSubtype(e.target.value)}
           />
+          ${
+            shownWorkflows.length === 0
+              ? html`<${Caption}
+                  >AnyTale has no ${music ? 'music' : 'image'} workflows to
+                  offer.<//
+                >`
+              : html`<${Select}
+                  id="image-generation-workflow"
+                  label="Workflow"
+                  size="small"
+                  widthScale="full"
+                  options=${shownWorkflows.map((w) => ({
+                    label: w.name,
+                    value: w.name,
+                  }))}
+                  value=${workflow}
+                  onChange=${(e) => setWorkflow(e.target.value)}
+                />`
+          }
           <${Textarea}
             label="Prompt"
             id="image-generation-prompt"
             widthScale="full"
             rows=${4}
-            placeholder="A weathered half-orc priest in grey robes, lantern light"
+            placeholder=${
+              music
+                ? 'Tense strings and war drums for a duel on a burning bridge'
+                : 'A weathered half-orc priest in grey robes, lantern light'
+            }
             value=${prompt}
             onInput=${(e) => setPrompt(e.target.value)}
             onKeyDown=${onKeyDown}
@@ -600,7 +681,18 @@ export function GenerationPanel({
           </ul>`
       }
       ${
-        editing &&
+        editing?.track &&
+        html`<${TrackDetailsModal}
+          key=${editing.track.path}
+          track=${editing.track}
+          onPlay=${(track) =>
+            soundPlayer.play({ path: track.path, label: track.label })}
+          onSaved=${announceSoundLibraryChange}
+          onClose=${() => setEditing(null)}
+        />`
+      }
+      ${
+        editing?.image &&
         html`<${ImageDetailsModal}
           key=${editing.image.path}
           image=${editing.image}

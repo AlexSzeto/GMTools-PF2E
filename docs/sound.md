@@ -33,4 +33,8 @@ A link in a document to a campaign audio file is a music link (see [documents.md
 - Fades step the audio element's volume every 50 ms; there is no Web Audio graph.
 - If the browser refuses to play (autoplay rules before the page has been clicked), the player's state carries an `error` and nothing is marked as playing.
 
+## Generating music
+
+The Image Generation column makes music too: picking a music type as its **Type** offers AnyTale's Text to Music workflows, a finished track plays in the result list, and **Keep** adds it to the library with that type and opens its details (see [images.md](images.md)'s Music).
+
 The server side, the library of tracks and their details, is in [server.md](server.md)'s Sound library.
