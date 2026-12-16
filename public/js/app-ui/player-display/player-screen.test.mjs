@@ -166,3 +166,90 @@ describe('watchDisplay', () => {
     expect(source.closed).toBe(true)
   })
 })
+
+describe('turn order', () => {
+  /** A stand-in for the turn order stream. */
+  function fakeOrder() {
+    const watch = (onState) => {
+      watch.push = (state) => act(() => onState(state))
+      return () => {
+        watch.stopped = true
+      }
+    }
+    return watch
+  }
+
+  const ORDER = {
+    active: true,
+    round: 3,
+    rows: [
+      { name: 'Grom', current: false, npc: false },
+      { name: 'NPCs', current: true, npc: true },
+      { name: 'Typha', current: false, npc: false },
+    ],
+  }
+
+  test('shows during combat with the current line marked, and fades when it ends', async () => {
+    vi.useFakeTimers()
+    const order = fakeOrder()
+    const watch = fakeWatch()
+    const view = render(
+      html`<${PlayerScreen} watch=${watch} watchOrder=${order} />`,
+    )
+    await watch.push({})
+    await order.push({ active: false, round: 0, rows: [] })
+    expect(view.container.querySelector('[data-turn-order]')).toBe(null)
+    view.getByText('Waiting for the GM')
+
+    await order.push(ORDER)
+    const panel = view.container.querySelector('[data-turn-order]')
+    expect(panel.dataset.fade).toBe('in')
+    expect(view.queryByText('Waiting for the GM')).toBe(null)
+    expect(
+      [...panel.querySelectorAll('li')].map((li) => li.textContent.trim()),
+    ).toEqual(['Grom', 'NPCs', 'Typha'])
+    expect(panel.querySelector('li[data-current]').textContent.trim()).toBe(
+      'NPCs',
+    )
+    expect(panel.textContent).toContain('Round 3')
+
+    await order.push({ active: false, round: 0, rows: [] })
+    expect(view.container.querySelector('[data-turn-order]').dataset.fade).toBe(
+      'out',
+    )
+    await act(() => vi.advanceTimersByTime(FADE_MS + 10))
+    expect(view.container.querySelector('[data-turn-order]')).toBe(null)
+  })
+
+  test('images keep working under it, and it stops following on close', async () => {
+    const order = fakeOrder()
+    const watch = fakeWatch()
+    const view = render(
+      html`<${PlayerScreen} watch=${watch} watchOrder=${order} />`,
+    )
+    await order.push(ORDER)
+    await watch.push({ left: 'portrait-iga.jpg' })
+    expect(images(view, 'left')).toEqual([
+      'portrait:/campaign-media/portrait-iga.jpg',
+    ])
+    view.unmount()
+    expect(order.stopped).toBe(true)
+  })
+
+  test('the page follows the players’ stream, never the GM’s', async () => {
+    const { watchTurnOrder } = await import('../combat/combat-api.mjs')
+    const sources = []
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        constructor(url) {
+          sources.push(url)
+        }
+        close() {}
+      },
+    )
+    render(html`<${PlayerScreen} watch=${fakeWatch()} />`)
+    expect(sources).toEqual(['/api/combat/turn-order/events'])
+    watchTurnOrder(() => {})()
+  })
+})

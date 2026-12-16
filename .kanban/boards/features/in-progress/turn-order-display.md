@@ -2,7 +2,7 @@
 version: 1
 id: 'turn-order-display'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
@@ -26,7 +26,7 @@ During combat the players' screen shows the turn order and whose turn it is, wit
 
 ### Phase 1 — The turn order on /player
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `player-screen.mjs`: follows `/api/combat/turn-order/events`; while combat runs, a turn order panel shows over the right side of the screen: one line per PC, runs of NPCs as "NPCs", the current line marked and bold, and the round. It fades out when combat ends. Images keep working under it.
   - `docs/player-display.md` and `docs/combat.md`.
   - Tests: the order shows while combat is active and hides when it ends; NPC runs grouped; no HP or notes reach the page.

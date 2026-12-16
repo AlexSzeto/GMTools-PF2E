@@ -9,8 +9,9 @@ Open `/player` on the server (on the GM's machine the Player Display column's **
 - **Background:** fills the screen area, contained with a small margin, or covering the whole screen when cover is on.
 - **Left and right:** each half of the screen holds a portrait at 75% of the half's size, with rounded corners, over the background.
 - **Changes:** a new image fades in over 500 ms while the old one fades out under it, in the background and both portrait slots, including the first image after a page load. Clearing a slot fades its image out. Each image is its own layer (`data-fade="in"` or `"out"`, CSS keyframe animations), removed once it has faded out.
+- **Turn order:** during combat, a panel at the top right lists the turn order with the round: each PC by name, each run of NPCs as one "NPCs" line, and the current line bold with a marker. It fades in when combat starts and out when it ends, and the images keep working under it. It follows `GET /api/combat/turn-order/events`, which carries no HP, notes or uses; see [combat.md](combat.md).
 - **Double-click** toggles full screen. The pointer hides after three seconds without moving.
-- With nothing to show it reads "Waiting for the GM" ("Connecting…" before the first state arrives).
+- With nothing to show and no combat it reads "Waiting for the GM" ("Connecting…" before the first state arrives).
 
 The page follows `GET /api/player-display/events` and the browser reconnects by itself when the stream drops, so the screen catches up after a server restart.
 
@@ -30,11 +31,11 @@ Changes made in another window or tab show at once.
 
 ## Code
 
-| File                       | What it holds                                                                            |
-| -------------------------- | ---------------------------------------------------------------------------------------- |
-| `display-api.mjs`          | `fetchDisplay`, `updateDisplay`, `watchDisplay` (an `EventSource`)                       |
-| `player-screen.mjs`        | The players' screen; `nextLayers` keeps each slot's fading layers                        |
-| `player-display-panel.mjs` | The GM's Player display column body                                                      |
-| `index.mjs`                | `playerDisplayFor`: registers the column, its menu entry and the send-to-display actions |
+| File                       | What it holds                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| `display-api.mjs`          | `fetchDisplay`, `updateDisplay`, `watchDisplay` (an `EventSource`)                               |
+| `player-screen.mjs`        | The players' screen; `nextLayers` keeps each slot's fading layers; draws `combat/turn-order.mjs` |
+| `player-display-panel.mjs` | The GM's Player display column body                                                              |
+| `index.mjs`                | `playerDisplayFor`: registers the column, its menu entry and the send-to-display actions         |
 
 The state lives in GM data's `display`; see [server.md](server.md#player-display).

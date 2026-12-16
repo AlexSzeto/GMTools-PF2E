@@ -430,14 +430,16 @@ export function InitiativePanel({ links = linkActions }) {
                   label=${use.label}
                   checked=${use.used}
                   onChange=${(e) =>
-                  apply((state) => {
-                    const target = state.entries.find((x) => x.id === entry.id)
-                    if (!target) return state
-                    const uses = target.uses.map((u, j) =>
-                      j === i ? { ...u, used: e.target.checked } : u,
-                    )
-                    return updateEntry(state, entry.id, { uses })
-                  })}
+                    apply((state) => {
+                      const target = state.entries.find(
+                        (x) => x.id === entry.id,
+                      )
+                      if (!target) return state
+                      const uses = target.uses.map((u, j) =>
+                        j === i ? { ...u, used: e.target.checked } : u,
+                      )
+                      return updateEntry(state, entry.id, { uses })
+                    })}
                 />`,
             )}
           </div>`

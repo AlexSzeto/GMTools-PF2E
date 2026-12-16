@@ -81,6 +81,6 @@ Typed fields save when they lose focus or the GM presses Enter; a value that is 
 
 ## What the players see
 
-The players' screen shows the turn order alone: PC names, each run of NPCs as one "NPCs" row, and which row's turn it is. HP, notes and uses never leave the GM's screen.
+The players' screen (`/player`) shows the turn order alone, in a panel at the top right: PC names, each run of NPCs as one "NPCs" row, the current row bold and marked, and the round. It fades in when combat starts and out when it ends. The page follows only the turn-order stream, so HP, notes and uses never reach it. [player-display.md](player-display.md) describes the rest of the screen.
 
 `public/js/shared/combat-format.mjs` holds these rules for the server and the client. [server.md](server.md) lists the routes.

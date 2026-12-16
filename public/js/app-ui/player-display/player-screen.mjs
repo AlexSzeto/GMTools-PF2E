@@ -1,8 +1,11 @@
 // The players' screen: the background image and the left and right
-// portraits, each crossfading when it changes.
+// portraits, each crossfading when it changes, and the turn order during
+// combat.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css, keyframes } from '../../custom-ui/goober-setup.mjs'
+import { watchTurnOrder } from '../combat/combat-api.mjs'
+import { TurnOrder } from '../combat/turn-order.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { EMPTY_DISPLAY, watchDisplay } from './display-api.mjs'
 
@@ -154,13 +157,18 @@ function toggleFullscreen() {
 }
 
 /**
- * @param {{ watch?: typeof watchDisplay }} [props]
+ * @param {{ watch?: typeof watchDisplay, watchOrder?: typeof watchTurnOrder }} [props]
  */
-export function PlayerScreen({ watch = watchDisplay } = {}) {
+export function PlayerScreen({
+  watch = watchDisplay,
+  watchOrder = watchTurnOrder,
+} = {}) {
   const [display, setDisplay] = useState(null)
+  const [order, setOrder] = useState(null)
   const [idle, setIdle] = useState(false)
 
   useEffect(() => watch(setDisplay), [watch])
+  useEffect(() => watchOrder(setOrder), [watchOrder])
 
   useEffect(() => {
     let timer = setTimeout(() => setIdle(true), POINTER_IDLE_MS)
@@ -188,6 +196,7 @@ export function PlayerScreen({ watch = watchDisplay } = {}) {
   >
     ${
       empty &&
+      !order?.active &&
       html`<div class="waiting">
         ${display ? 'Waiting for the GM' : 'Connecting…'}
       </div>`
@@ -203,5 +212,6 @@ export function PlayerScreen({ watch = watchDisplay } = {}) {
       <${Slot} slot="left" path=${state.left} fit="portrait" />
       <${Slot} slot="right" path=${state.right} fit="portrait" />
     </div>
+    <${TurnOrder} order=${order} />
   </div>`
 }
