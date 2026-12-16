@@ -48,7 +48,7 @@ External images and links to other hosts stay plain links.
 The Images panel is the template for panels that list one kind of resource: one filter line, the results under it, and Upload and Generate in the panel menu. It doubles as the picker for that resource (`onPick`), as in Insert image.
 
 - **Filter:** one text box. A word that names a category (location, portrait, item, map) keeps images of that category; every other word must appear in the name, path or tags. "item health potion" finds an item named Health Potion.
-- **Menu:** the menu button at the top right (as on documents) holds **Upload** and **Generate**, which opens Generate Media set to images. Generate is not in the top menu.
+- **Menu:** the menu button on its own row at the top right (as on documents) holds **Upload** and **Generate**, which opens Generate Media set to images. A picking panel (`onPick`) has no menu. Generate is not in the top menu.
 - **Favorites:** a heart button over each thumbnail's top right adds the image to the current session's favorites (`images/<path>`; primary background while on). Favorites come first in the grid, so favoriting moves an image at once.
 - **Properties:** choosing a thumbnail opens `ImageDetailsModal` (custom-ui `Modal`) with the image, cropped to a square like the grid, and its Name, Category (a dropdown, with None) and Tags (typed comma-separated), all three fields the same width. **Delete** at the bottom right asks to confirm, then removes the image's entry from `data.json` and leaves the file, so the image stays in the grid under a name made from its file name. There is no Save button: a text field saves when it loses focus, a subtype saves as soon as it is picked, and closing the modal (Escape, the close button or a click outside) saves whatever was still being typed. Nothing is sent when the details have not changed. A caption shows Saving… then Saved., or the error. A name is required. The **Edit details** image action opens the column with the modal on that image (the `imageSelection` store in `index.mjs` holds the chosen path) and closes the image preview if it is open.
 - **Changes from elsewhere:** `announceLibraryChange()` (`image-library.mjs`) bumps the `libraryChanges` store, and the column loads the library again, so a kept generation shows up if the filter lets it.
@@ -64,7 +64,7 @@ Other features add image actions with `links.registerLinkAction('image', …)`; 
 
 ## Generate Media
 
-**Generate** in the Images or Sound panel menu opens the Generate Media panel, floating over the columns (target `{ kind: 'image-generation', path: 'image-generation' }`, column view `image-generation`). The server talks to AnyTale (see [server.md](server.md#image-generation)); the browser only talks to the server. Code is in `public/js/app-ui/image-generation/`:
+**Generate** in the Images or Audio panel menu opens the Generate Media panel, floating over the columns (target `{ kind: 'image-generation', path: 'image-generation' }`, column view `image-generation`). The server talks to AnyTale (see [server.md](server.md#image-generation)); the browser only talks to the server. Code is in `public/js/app-ui/image-generation/`:
 
 | File                      | What it holds                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |

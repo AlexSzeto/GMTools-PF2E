@@ -111,8 +111,8 @@ export async function uploadTrack(
 /**
  * Tracks matching a filter: every word must appear in the name, path, Type
  * (music, ambience), Category (the music type) or tags. `type`, when given,
- * keeps only that music type. Favorites, when given, come first, each half
- * in library order.
+ * keeps only that music type. The result is sorted by `compareTracks`:
+ * favorites first, then music before ambience, then category, then name.
  *
  * @param {object[]} tracks
  * @param {{ text?: string, type?: string, favorites?: string[] }} [filter]
@@ -139,10 +139,34 @@ export function filterTracks(
       .toLowerCase()
     return words.every((word) => haystack.includes(word))
   })
-  if (favorites.length === 0) return kept
   const starred = new Set(favorites)
-  const isStarred = (track) => starred.has(trackFavoriteKey(track.path))
-  return [...kept.filter(isStarred), ...kept.filter((t) => !isStarred(t))]
+  return [...kept].sort((a, b) => compareTracks(a, b, starred))
+}
+
+/** Where a category sorts: `MUSIC_TYPES` order, uncategorised last. */
+function categoryRank(track) {
+  const at = MUSIC_TYPES.indexOf(track.kind === 'ambience' ? '' : track.type)
+  return at === -1 ? MUSIC_TYPES.length : at
+}
+
+/**
+ * The Audio panel's order: favorites first, then by Type (music, then
+ * ambience), then by Category (`MUSIC_TYPES` order), then by name.
+ *
+ * @param {object} a
+ * @param {object} b
+ * @param {Set<string>} [starred] - Favorite keys (`audio/<path>`)
+ */
+export function compareTracks(a, b, starred = new Set()) {
+  const star = (track) => (starred.has(trackFavoriteKey(track.path)) ? 0 : 1)
+  const kind = (track) => (track.kind === 'ambience' ? 1 : 0)
+  return (
+    star(a) - star(b) ||
+    kind(a) - kind(b) ||
+    categoryRank(a) - categoryRank(b) ||
+    String(a.label ?? '').localeCompare(String(b.label ?? '')) ||
+    String(a.path).localeCompare(String(b.path))
+  )
 }
 
 /** The link target of a music track under `audio/`. */

@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
+import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { FavoriteButton } from '../workspace/favorite-button.mjs'
@@ -229,26 +229,27 @@ export function SoundPanel({
       data-upload-file
       onChange=${(e) => upload(e.target.files?.[0])}
     />
-    <${HorizontalLayout} gap="small" alignItems="end">
-      <${Input}
-        label="Filter"
-        id=${onPick ? 'sound-pick-filter' : 'sound-panel-filter'}
-        widthScale="full"
-        size="small"
-        placeholder="name, type, category, path or tag"
-        value=${text}
-        autoFocus=${autoFocus}
-        onInput=${(e) => setText(e.target.value)}
-      />
-      <${PanelActions} label="Audio library actions">
+    ${
+      !onPick &&
+      html`<${PanelActions} label="Audio library actions">
         <${PanelMenuButton}
           label="Audio library actions"
           items=${menuItems}
           loading=${uploading}
           data-sound-menu
         />
-      <//>
-    <//>
+      <//>`
+    }
+    <${Input}
+      label="Filter"
+      id=${onPick ? 'sound-pick-filter' : 'sound-panel-filter'}
+      widthScale="full"
+      size="small"
+      placeholder="name, type, category, path or tag"
+      value=${text}
+      autoFocus=${autoFocus}
+      onInput=${(e) => setText(e.target.value)}
+    />
     <${ErrorPanel} error=${error} />
     ${tracks === null && !error && html`<${Caption}>Loading audio…<//>`}
     ${

@@ -475,26 +475,27 @@ export function ImagesPanel({
         data-upload-file
         onChange=${(e) => upload(e.target.files?.[0])}
       />
-      <${HorizontalLayout} gap="small" alignItems="end">
-        <${Input}
-          label="Filter"
-          id=${onPick ? 'images-pick-filter' : 'images-panel-filter'}
-          widthScale="full"
-          size="small"
-          placeholder="name, category, path or tag"
-          value=${text}
-          autoFocus=${autoFocus}
-          onInput=${(e) => setText(e.target.value)}
-        />
-        <${PanelActions} label="Image library actions">
+      ${
+        !onPick &&
+        html`<${PanelActions} label="Image library actions">
           <${PanelMenuButton}
             label="Image library actions"
             items=${menuItems}
             loading=${uploading}
             data-images-menu
           />
-        <//>
-      <//>
+        <//>`
+      }
+      <${Input}
+        label="Filter"
+        id=${onPick ? 'images-pick-filter' : 'images-panel-filter'}
+        widthScale="full"
+        size="small"
+        placeholder="name, category, path or tag"
+        value=${text}
+        autoFocus=${autoFocus}
+        onInput=${(e) => setText(e.target.value)}
+      />
       <${ErrorPanel} error=${error} />
       ${images === null && !error && html`<${Caption}>Loading images…<//>`}
       ${

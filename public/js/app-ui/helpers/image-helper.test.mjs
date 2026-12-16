@@ -8,7 +8,6 @@ import {
 } from '../workspace/workspace-shell.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import { helpers } from './helper-registry.mjs'
-import { generationRequest } from '../image-generation/index.mjs'
 import { imageMarkdown, imageTitle } from './image-helper-panel.mjs'
 import { helpersFor } from './index.mjs'
 
@@ -132,7 +131,7 @@ describe('insert image helper', () => {
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
   })
 
-  test('Generate opens Generate Media for this editor and closes the picker', async () => {
+  test('the picker has no library menu', async () => {
     const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
     app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
@@ -143,14 +142,9 @@ describe('insert image helper', () => {
       await view.findByRole('menuitem', { name: /Insert image…$/ }),
     )
     await view.findByText('Portrait Iga')
-    fireEvent.click(view.getByRole('button', { name: 'Image library actions' }))
-    fireEvent.click(await view.findByRole('menuitem', { name: /Generate$/ }))
-    await waitFor(() => expect(app.registry.open.value).toHaveLength(0))
-    expect(generationRequest.value).toMatchObject({
-      subtype: '',
-      context: { path: 'iga.md' },
-    })
-    expect(generationRequest.value.context.editor).toBeTruthy()
+    expect(view.queryByRole('button', { name: 'Image library actions' })).toBe(
+      null,
+    )
   })
 
   test('says so when the campaign has no images', async () => {

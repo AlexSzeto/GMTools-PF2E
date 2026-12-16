@@ -143,6 +143,30 @@ async function open(links = createLinkActions(), props = {}) {
 }
 
 describe('sound library helpers', () => {
+  test('tracks sort by favorite, then type, then category, then name', () => {
+    const tracks = [
+      { path: 'rain.ogg', label: 'Rain', kind: 'ambience', type: '' },
+      { path: 'b.mp3', label: 'Bridge', kind: 'music', type: 'combat' },
+      { path: 'a.mp3', label: 'Ambush', kind: 'music', type: 'combat' },
+      { path: 'w.mp3', label: 'Wander', kind: 'music', type: 'exploration' },
+      { path: 'n.mp3', label: 'Nameless', kind: 'music', type: '' },
+      { path: 'f.ogg', label: 'Fire', kind: 'ambience', type: '' },
+    ]
+    expect(filterTracks(tracks).map((t) => t.label)).toEqual([
+      'Wander',
+      'Ambush',
+      'Bridge',
+      'Nameless',
+      'Fire',
+      'Rain',
+    ])
+    expect(
+      filterTracks(tracks, { favorites: ['audio/rain.ogg'] }).map(
+        (t) => t.label,
+      )[0],
+    ).toBe('Rain')
+  })
+
   test('the filter matches every word and the type', () => {
     expect(filterTracks(library(), { text: 'otari market' })).toHaveLength(1)
     // Type and category words: music, ambience, combat.
@@ -236,6 +260,9 @@ describe('Sound column', () => {
       expect.objectContaining({ path: 'rain.ogg' }),
     )
     expect(document.querySelector('[data-track-details]')).toBe(null)
+    expect(view.queryByRole('button', { name: 'Audio library actions' })).toBe(
+      null,
+    )
   })
 
   test('the menu holds Upload and Generate', async () => {
