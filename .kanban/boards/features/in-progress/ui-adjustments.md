@@ -22,10 +22,16 @@ A round of small, ad-hoc UI adjustments, given one at a time and tweaked as we g
 
 ## Stories
 
+- [ ] `audio-rename-and-preview.md` — Audio Rename and Preview Look
 - [ ] `campaign-sessions.md` — Campaign Sessions
+- [ ] `document-edit-details.md` — Document Edit Details
+- [ ] `generate-media-options.md` — Generate Media Additional Options
 - [ ] `generate-media.md` — Generate Media
 - [ ] `images-panel-template.md` — Images Panel Template
+- [ ] `media-panel-menus.md` — Media Panel Menu Row and Audio Sort
+- [ ] `media-prompt-section.md` — Media Prompt Section
 - [ ] `misc-ui-adjustments.md` — Misc UI Adjustments
+- [ ] `mixer-channels.md` — Mixer Channels
 - [ ] `mixer-panel.md` — Mixer Panel
 - [ ] `music-preview.md` — Music Preview
 - [ ] `sound-panel-adjustments.md` — Sound Panel Adjustments
@@ -35,5 +41,6 @@ A round of small, ad-hoc UI adjustments, given one at a time and tweaked as we g
 
 ## Notes
 
+- Round 2 (Alex's campaign document "System Changes", 12-16-2026): six stories, audio-rename-and-preview, media-panel-menus, mixer-channels, generate-media-options, media-prompt-section and document-edit-details.
 - Changes arrive one by one from Alex; each lands as a checkbox under the matching story before the code changes.
 - Three catch-all stories hold the work: Sound panel, Player display, and Misc for any other UI change.
