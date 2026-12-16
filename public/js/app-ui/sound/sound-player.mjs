@@ -1,5 +1,6 @@
-// The GM's sound player: one looping music track at a time, faded in and
-// out, with its own volume and a duck switch that drops every sound to 20%.
+// The GM's sound player: one looping music track and one looping brew (an
+// ambient sound) at a time, each faded in and out with its own volume, and a
+// duck switch that drops every sound to 20%.
 // Sound plays in the GM's browser only; the player screen stays silent.
 import { log } from '../../custom-ui/logger.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
@@ -16,8 +17,8 @@ export const FADE_STEP_MS = 50
 /** Where volumes and the duck switch are remembered. */
 export const SOUND_STORAGE_KEY = 'gmtools.sound'
 
-/** The channels the player has. Brews add theirs in ambient-brews. */
-export const CHANNELS = ['music']
+/** The channels the player has: music, and a brew under it. */
+export const CHANNELS = ['music', 'brew']
 
 const DEFAULT_VOLUME = 0.8
 
@@ -79,6 +80,7 @@ export function createSoundPlayer({
   const settings = readSettings(storage)
   const state = createStore({
     music: null,
+    brew: null,
     volume: settings.volume,
     ducked: settings.ducked,
     error: null,

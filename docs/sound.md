@@ -14,20 +14,25 @@ The top menu's **Sound** button opens the Sound column beside the documents, or 
 
 `public/js/app-ui/sound/sound-library.mjs` is the client for the library routes (`fetchSoundLibrary`, `saveTrackDetails`, `uploadTrack`, `filterTracks`), and `announceSoundLibraryChange()` makes an open Sound column load the library again.
 
-## Music links
+## Brews
 
-A link in a document to a campaign audio file is a music link (see [documents.md](documents.md)). Clicking it plays the track, labelled with the link text; a link that shows only its path is labelled from the file name, without `bgm`, `music` or `ost`. Right-clicking it lists:
+A **brew** is one looping ambient sound (rain, a crackling fire, a crowd) that plays under the music on its own channel. In the library a brew is a track whose `kind` is `ambience`: an entry in `data.json`'s `ambiences`, the old app's list.
+
+## Music and brew links
+
+A link in a document to a campaign audio file is a music link (see [documents.md](documents.md)). Clicking it plays the track: on the brew channel when the library lists the file as a brew, else as music. So `[the rain](rain.ogg)` is a brew link because `rain.ogg` is a brew, and making a track a brew changes what its links do. The track is labelled with the link text; a link that shows only its path takes the library's label, else one made from the file name without `bgm`, `music` or `ost`. Right-clicking it lists:
 
 - **Play**: the same as clicking.
-- **Stop music**: fades the music out.
+- **Stop music** or **Stop brew**: fades that channel out.
 - **Edit details**: opens the Sound column with the track's details modal (`trackSelection` in `public/js/app-ui/sound/index.mjs`).
 
 ## The sound player
 
 `public/js/app-ui/sound/sound-player.mjs` holds the page's one player, `soundPlayer`, and `useSoundState()` for components that show it.
 
-- One **music** channel plays one track at a time, looping, from `/campaign-audio/<path>`. A new track fades in over 1.5 seconds while the one before fades out and stops; playing the track already playing does nothing.
+- Two channels, **music** and **brew**, each play one track at a time, looping, from `/campaign-audio/<path>`. A new track fades in over 1.5 seconds while the one before on that channel fades out and stops; playing the track already playing does nothing. A brew and a music track play together.
 - Each channel has a volume (0 to 1, 0.8 at first).
+- `sound-index.mjs` keeps the library by path (`soundIndex`), loaded on first use and again after `announceSoundLibraryChange()`; `channelFor(path)` says which channel a link plays on.
 - The **duck** switch drops every channel to 20% of its volume (`DUCK_LEVEL`) and back, fading both ways, so the GM can talk over the music.
 - Volumes and the duck switch are remembered in the browser's `localStorage` under `gmtools.sound`.
 - Fades step the audio element's volume every 50 ms; there is no Web Audio graph.

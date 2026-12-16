@@ -7,6 +7,7 @@ import { createStore, useStore } from '../workspace/store.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
+import { channelFor, soundIndexReady } from './sound-index.mjs'
 import { SoundPanel } from './sound-panel.mjs'
 import { soundPlayer } from './sound-player.mjs'
 
@@ -58,8 +59,9 @@ function SoundColumn({ links, player }) {
 }
 
 /**
- * Registers the Sound column with its menu entry, what viewing a music link
- * does (plays it) and its actions.
+ * Registers the Sound column with its menu entry, what viewing a link to an
+ * audio file does (plays it as music, or as a brew when the library says it
+ * is one) and its actions.
  *
  * @param {{ state?: object, registry?: object, links?: object, player?: object }} [deps]
  */
@@ -82,26 +84,35 @@ export function soundFor({
     onClick: () => openSoundColumn(state),
   })
 
+  // A link to an audio file plays on the brew channel when the library
+  // lists the file as an ambience, else as music.
+  const playLink = async (target, title) => {
+    const index = await soundIndexReady()
+    const text = typeof title === 'string' ? title.trim() : ''
+    const label =
+      text && text !== target.path
+        ? text
+        : (index.get(target.path)?.label ?? trackLabelFor(target.path))
+    player.play({ path: target.path, label }, channelFor(target.path, index))
+  }
+
   links.registerViewer('music', (target, { title } = {}) =>
-    player.play({
-      path: target.path,
-      label: trackLabelFor(target.path, title),
-    }),
+    playLink(target, title),
   )
 
   links.registerLinkAction('music', {
     id: 'play',
     label: 'Play',
     icon: 'play',
-    run: (target) =>
-      player.play({ path: target.path, label: trackLabelFor(target.path) }),
+    run: (target) => playLink(target),
   })
 
   links.registerLinkAction('music', {
     id: 'stop',
-    label: 'Stop music',
+    label: (target) =>
+      channelFor(target.path) === 'brew' ? 'Stop brew' : 'Stop music',
     icon: 'stop',
-    run: () => player.stop('music'),
+    run: (target) => player.stop(channelFor(target.path)),
   })
 
   links.registerLinkAction('music', {

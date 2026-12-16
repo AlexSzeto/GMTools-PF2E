@@ -9,12 +9,15 @@ import {
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
 import { trackLabelFor, trackSelection } from './index.mjs'
+import { soundIndex } from './sound-index.mjs'
 import { soundPlayer } from './sound-player.mjs'
 
 const DOC = [
   '# Market',
   '',
   'Play [the market theme](audio/market-day.mp3) or [boss-dagon.ogg](boss-dagon.ogg).',
+  '',
+  'Outside, [the rain](rain.ogg) falls.',
   '',
   '[A far track](https://example.com/far.mp3)',
   '',
@@ -38,6 +41,14 @@ beforeEach(() => {
             type: 'town',
             tags: [],
           },
+          {
+            path: 'rain.ogg',
+            name: 'rain',
+            label: 'Rain',
+            kind: 'ambience',
+            type: '',
+            tags: [],
+          },
         ])
       return new Response('{}', { status: 404 })
     }),
@@ -49,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   trackSelection.value = null
+  soundIndex.value = null
   contextMenu.value = null
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -101,10 +113,12 @@ describe('music links in documents', () => {
     )
     const columns = state.columns.value.length
     fireEvent.click(link)
-    expect(soundPlayer.play).toHaveBeenCalledWith({
-      path: 'market-day.mp3',
-      label: 'the market theme',
-    })
+    await waitFor(() =>
+      expect(soundPlayer.play).toHaveBeenCalledWith(
+        { path: 'market-day.mp3', label: 'the market theme' },
+        'music',
+      ),
+    )
     // Playing opens nothing.
     expect(state.columns.value).toHaveLength(columns)
   })
@@ -119,12 +133,30 @@ describe('music links in documents', () => {
       'Edit details',
     ])
     items[0].run()
-    expect(soundPlayer.play).toHaveBeenCalledWith({
-      path: 'boss-dagon.ogg',
-      label: 'Boss Dagon',
-    })
+    await waitFor(() =>
+      expect(soundPlayer.play).toHaveBeenCalledWith(
+        { path: 'boss-dagon.ogg', label: 'Boss Dagon' },
+        'music',
+      ),
+    )
     items[1].run()
     expect(soundPlayer.stop).toHaveBeenCalledWith('music')
+  })
+
+  test('a link to a brew plays it on the brew channel and its menu stops the brew', async () => {
+    const { view } = await open()
+    fireEvent.click(view.getByText('the rain'))
+    await waitFor(() =>
+      expect(soundPlayer.play).toHaveBeenCalledWith(
+        { path: 'rain.ogg', label: 'the rain' },
+        'brew',
+      ),
+    )
+    fireEvent.contextMenu(view.getByText('the rain'))
+    const stop = contextMenu.value.items.find((item) => item.id === 'stop')
+    expect(stop.label).toBe('Stop brew')
+    stop.run()
+    expect(soundPlayer.stop).toHaveBeenCalledWith('brew')
   })
 
   test('Edit details opens the Sound column on that track', async () => {
