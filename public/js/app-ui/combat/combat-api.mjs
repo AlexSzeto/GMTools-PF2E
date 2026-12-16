@@ -86,3 +86,18 @@ export function watchCombat(onState, onConnection = () => {}) {
 export function watchTurnOrder(onState, onConnection = () => {}) {
   return watch('/api/combat/turn-order/events', onState, onConnection)
 }
+
+/** A problem from adding to combat outside the panel, for the panel to show. */
+export const combatProblem = createStore(null)
+
+/**
+ * Loads the latest combat, applies `change` and saves it, for adds that
+ * come from outside the Initiative panel.
+ *
+ * @param {(combat: object) => object|Promise<object>} change
+ * @returns {Promise<object>} The state as saved
+ */
+export async function changeCombat(change) {
+  const next = await change(await fetchCombat())
+  return saveCombat(next)
+}

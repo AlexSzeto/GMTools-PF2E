@@ -261,3 +261,45 @@ export function turnOrder(combat) {
   })
   return { active: true, round: combat.round, rows }
 }
+
+/** The Perception an entry's notes start with (`Per +7`), or null. */
+export function perceptionFromNotes(notes) {
+  const match = String(notes ?? '').match(/\bper(?:ception)?\s*([+-]?\d+)/i)
+  return match ? Number(match[1]) : null
+}
+
+/**
+ * Rolls initiative (d20 + Perception) for NPC entries that have none.
+ *
+ * @param {object} combat
+ * @param {(entry: object) => number|null} perceptionOf - null means 0
+ * @param {() => number} [d20]
+ */
+export function rollForNpcs(
+  combat,
+  perceptionOf,
+  d20 = () => 1 + Math.floor(Math.random() * 20),
+) {
+  return {
+    ...combat,
+    entries: combat.entries.map((entry) =>
+      entry.kind === 'npc' && entry.initiative === null
+        ? { ...entry, initiative: d20() + (perceptionOf(entry) ?? 0) }
+        : entry,
+    ),
+  }
+}
+
+/** Adds party members not already in the fight (by name, case ignored). */
+export function addMembers(combat, members) {
+  const entries = [...combat.entries]
+  for (const member of members) {
+    const name = String(member.name ?? '').trim()
+    if (!name) continue
+    const taken = entries.some(
+      (entry) => entry.name.toLowerCase() === name.toLowerCase(),
+    )
+    if (!taken) entries.push(entryFromMember({ ...member, name }))
+  }
+  return { ...combat, entries }
+}

@@ -12,24 +12,34 @@ import { Icon } from '../../custom-ui/layout/icon.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
+import { cardPerception } from '../../shared/card-format.mjs'
 import {
+  addMembers,
   changeHp,
   endCombat,
   moveEntry,
   newEntry,
   nextTurn,
+  perceptionFromNotes,
   previousTurn,
   removeEntry,
+  rollForNpcs,
   sortEntries,
   startCombat,
   uniqueEntryName,
   updateEntry,
 } from '../../shared/combat-format.mjs'
-import { cardTarget } from '../cards/card-api.mjs'
+import { cardTarget, fetchCard } from '../cards/card-api.mjs'
+import { fetchParty } from '../party/party-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
-import { fetchCombat, saveCombat, watchCombat } from './combat-api.mjs'
+import {
+  combatProblem,
+  fetchCombat,
+  saveCombat,
+  watchCombat,
+} from './combat-api.mjs'
 
 /** The text a number field shows. */
 function numberText(value) {
@@ -111,9 +121,15 @@ export function InitiativePanel({ links = linkActions }) {
       .then((state) => live && setCombat(state))
       .catch((err) => live && setError(err.message))
     const stop = watchCombat((state) => live && setCombat(state))
+    // A card added from its menu that could not join says why here.
+    if (combatProblem.value) setError(combatProblem.value)
+    const stopProblems = combatProblem.subscribe(
+      (problem) => live && problem && setError(problem),
+    )
     return () => {
       live = false
       stop()
+      stopProblems()
     }
   }, [])
 
@@ -129,6 +145,38 @@ export function InitiativePanel({ links = linkActions }) {
     } catch (err) {
       setError(err.message)
     }
+  }
+
+  const addParty = async () => {
+    try {
+      const party = await fetchParty()
+      await apply((state) => addMembers(state, party.members))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  /** NPCs without initiative roll d20 + Perception (from the card, or notes). */
+  const rollNpcs = async () => {
+    const waiting = latest.current.entries.filter(
+      (entry) => entry.kind === 'npc' && entry.initiative === null,
+    )
+    const perception = new Map()
+    await Promise.all(
+      waiting
+        .filter((entry) => entry.card)
+        .map((entry) =>
+          fetchCard(entry.card)
+            .then((card) => perception.set(entry.id, cardPerception(card)))
+            .catch(() => {}),
+        ),
+    )
+    apply((state) =>
+      rollForNpcs(
+        state,
+        (entry) => perception.get(entry.id) ?? perceptionFromNotes(entry.notes),
+      ),
+    )
   }
 
   const draftKey = (entry, field) => `${entry.id}:${field}`
@@ -238,6 +286,13 @@ export function InitiativePanel({ links = linkActions }) {
           ],
         })),
       )}
+      ${button('Add party', 'group', addParty, { 'data-add-party': true })}
+      ${button('Roll for NPCs', 'dice-5', rollNpcs, {
+        disabled: !entries.some(
+          (entry) => entry.kind === 'npc' && entry.initiative === null,
+        ),
+        'data-roll': true,
+      })}
       ${button('Sort', 'swap-vertical', () => apply(sortEntries), {
         disabled: entries.length < 2,
       })}
@@ -245,12 +300,12 @@ export function InitiativePanel({ links = linkActions }) {
         combat.active
           ? html`
               ${button('Previous', 'skip-previous', () => apply(previousTurn), {
-              'data-previous': true,
-            })}
+                'data-previous': true,
+              })}
               ${button('Next turn', 'skip-next', () => apply(nextTurn), {
-              color: 'primary',
-              'data-next': true,
-            })}
+                color: 'primary',
+                'data-next': true,
+              })}
               ${button('End combat', 'stop', () => setEnding(true))}
             `
           : button('Start', 'play', () => apply(startCombat), {
@@ -366,15 +421,15 @@ export function InitiativePanel({ links = linkActions }) {
           entry.uses.length > 0 &&
           html`<div class="uses" data-uses>
             ${entry.uses.map(
-            (use, i) =>
-              html`<${Checkbox}
-                key=${i}
-                size="small"
-                widthScale="auto"
-                id=${`combat-${entry.id}-use-${i}`}
-                label=${use.label}
-                checked=${use.used}
-                onChange=${(e) =>
+              (use, i) =>
+                html`<${Checkbox}
+                  key=${i}
+                  size="small"
+                  widthScale="auto"
+                  id=${`combat-${entry.id}-use-${i}`}
+                  label=${use.label}
+                  checked=${use.used}
+                  onChange=${(e) =>
                   apply((state) => {
                     const target = state.entries.find((x) => x.id === entry.id)
                     if (!target) return state
@@ -383,8 +438,8 @@ export function InitiativePanel({ links = linkActions }) {
                     )
                     return updateEntry(state, entry.id, { uses })
                   })}
-              />`,
-          )}
+                />`,
+            )}
           </div>`
         }
       </div>`

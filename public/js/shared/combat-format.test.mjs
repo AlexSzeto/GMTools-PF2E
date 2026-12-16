@@ -157,3 +157,38 @@ describe('turn order for the players', () => {
     })
   })
 })
+
+describe('adding and rolling', async () => {
+  const { addMembers, perceptionFromNotes, rollForNpcs } =
+    await import('./combat-format.mjs')
+
+  test('the party joins once', () => {
+    const start = combat([newEntry({ name: 'Grom', kind: 'pc' })])
+    const next = addMembers(start, [
+      { name: 'grom', maxHp: 40 },
+      { name: 'Typha', maxHp: 30, perception: 6 },
+      { name: ' ' },
+    ])
+    expect(next.entries.map((e) => [e.name, e.kind, e.hp])).toEqual([
+      ['Grom', 'pc', null],
+      ['Typha', 'pc', 30],
+    ])
+  })
+
+  test('NPCs without initiative roll d20 + Perception', () => {
+    const start = combat([
+      newEntry({ name: 'Grom', kind: 'pc' }),
+      newEntry({ name: 'Hound', notes: 'Per +7' }),
+      newEntry({ name: 'Boss', initiative: 25 }),
+      newEntry({ name: 'Rat' }),
+    ])
+    const rolled = rollForNpcs(
+      start,
+      (e) => perceptionFromNotes(e.notes),
+      () => 10,
+    )
+    expect(rolled.entries.map((e) => e.initiative)).toEqual([null, 17, 25, 10])
+    expect(perceptionFromNotes('Perception -1; low-light')).toBe(-1)
+    expect(perceptionFromNotes('')).toBeNull()
+  })
+})

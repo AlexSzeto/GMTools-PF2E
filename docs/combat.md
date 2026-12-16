@@ -54,6 +54,12 @@ Adding a reference card lists its consumables as uses:
 
 Using one ticks it rather than removing it, so a mistake is undone with one click.
 
+## Adding to combat
+
+- **A reference card:** **Add to combat** in a card's right-click menu or its card panel adds it as an NPC: HP and max HP from its HP line, its Perception in the notes, its uses, and the card's name so the row can float it. A second copy gets a number; a card with no HP line joins with HP blank. The Initiative panel opens if it is closed, and shows a card that could not join.
+- **The party:** **Add party** in the Initiative panel adds each party member who is not in the fight yet (by name) as a PC, with HP from max HP and Perception in the notes. See [party.md](party.md).
+- **Initiative for NPCs:** **Roll for NPCs** rolls d20 + Perception for each NPC that has no initiative yet: Perception from its card, or from its notes when it has no card. Players roll their own.
+
 ## Turns
 
 - **Sorting:** highest initiative first, blanks last. On a tie, NPCs go before PCs, then the list keeps its order.
