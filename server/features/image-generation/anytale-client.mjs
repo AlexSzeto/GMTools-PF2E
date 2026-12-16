@@ -34,13 +34,25 @@ export class GenerationResponseError extends Error {
   }
 }
 
-/** Image types AnyTale may send back, by content type. */
+/** Image and audio types AnyTale may send back, by content type. */
 const EXTENSIONS = {
   'image/png': '.png',
   'image/jpeg': '.jpg',
   'image/webp': '.webp',
   'image/gif': '.gif',
   'image/avif': '.avif',
+  'audio/mpeg': '.mp3',
+  'audio/mp3': '.mp3',
+  'audio/ogg': '.ogg',
+  'audio/wav': '.wav',
+  'audio/x-wav': '.wav',
+  'audio/wave': '.wav',
+  'audio/flac': '.flac',
+  'audio/x-flac': '.flac',
+  'audio/mp4': '.m4a',
+  'audio/x-m4a': '.m4a',
+  'audio/webm': '.webm',
+  'audio/opus': '.opus',
 }
 
 /**
@@ -327,13 +339,15 @@ export function createAnyTaleClient({
     const pathname = String(fileUrl ?? '')
     if (!pathname.startsWith('/media/')) {
       throw new GenerationResponseError(
-        `AnyTale sent an image address DM Tools does not expect (${pathname || 'none'})`,
+        `AnyTale sent a file address DM Tools does not expect (${pathname || 'none'})`,
       )
     }
     const res = await call(pathname)
-    if (!res.ok) throw await failure(res, 'the image download')
+    if (!res.ok) throw await failure(res, 'the download')
     const type = (res.headers.get('content-type') ?? '').split(';')[0].trim()
-    const fromName = pathname.match(/\.(png|jpe?g|webp|gif|avif)$/i)?.[0]
+    const fromName = pathname.match(
+      /\.(png|jpe?g|webp|gif|avif|mp3|ogg|wav|flac|m4a|webm|opus)$/i,
+    )?.[0]
     const ext =
       EXTENSIONS[type] ?? fromName?.toLowerCase().replace('.jpeg', '.jpg')
     if (!ext) {

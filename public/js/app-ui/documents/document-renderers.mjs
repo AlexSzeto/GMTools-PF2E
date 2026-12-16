@@ -81,6 +81,47 @@ export function imageLinkPath(href) {
     : null
 }
 
+/** File extensions that make a link a music link. */
+export const AUDIO_LINK_EXTENSIONS = [
+  '.mp3',
+  '.ogg',
+  '.oga',
+  '.wav',
+  '.m4a',
+  '.flac',
+  '.webm',
+  '.opus',
+]
+
+/**
+ * The path under the campaign `audio/` folder that a link to an audio file
+ * names, decoded, or null. Like images, audio resolves by path from its own
+ * folder, not from the document: a bare name, `audio/…`, `../audio/…` and
+ * `/campaign-audio/…` all name the same file. External links and links to
+ * other files are not audio links.
+ *
+ * @param {string} href - The link target as written in the document
+ * @returns {string|null}
+ */
+export function campaignAudioPath(href) {
+  if (typeof href !== 'string') return null
+  const trimmed = href.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    return null
+  }
+  const relative = trimmed
+    .split(/[?#]/)[0]
+    .replace(/^\/campaign-audio\//, '')
+    .replace(/^\/+/, '')
+    .replace(/^(\.\/)+/, '')
+    .replace(/^(\.\.\/)*audio\//, '')
+  if (!relative) return null
+  const lower = relative.toLowerCase()
+  if (!AUDIO_LINK_EXTENSIONS.some((ext) => lower.endsWith(ext))) return null
+  return relative.split('/').map(decodeSegment).join('/')
+}
+
 /**
  * Where a document image lives. A relative path is a campaign image and
  * resolves to `/campaign-media/<path>` (the campaign `images/` folder), the
@@ -144,7 +185,8 @@ function missingClass(theme) {
  * A link to a document becomes a workspace link that opens beside; a link to
  * a document that does not exist is struck through. A link to a campaign
  * image, and an inline campaign image, are image links: a click views the
- * image (the full-sized preview) and a right-click lists its actions.
+ * image (the full-sized preview) and a right-click lists its actions. A link
+ * to a campaign audio file is a music link: a click plays it.
  *
  * @param {object} [options]
  * @param {(src: string, alt: string) => void} [options.onImage] - Replaces
@@ -173,6 +215,18 @@ export function documentRenderers({
           title=${token.text || imagePath}
           links=${model}
           data-image-link=${imagePath}
+          >${content}<//
+        >`
+      }
+      const audioPath = campaignAudioPath(token.href)
+      if (audioPath) {
+        const content = token.children ?? token.text
+        return html`<${WorkspaceLink}
+          key=${token.key}
+          target=${{ kind: 'music', path: audioPath }}
+          title=${token.text || audioPath}
+          links=${model}
+          data-music-link=${audioPath}
           >${content}<//
         >`
       }

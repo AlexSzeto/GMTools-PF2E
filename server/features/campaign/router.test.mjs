@@ -150,6 +150,28 @@ describe('campaign router', () => {
     expect(res.status).toBe(400)
   })
 
+  test('serves audio from the audio folder', async () => {
+    fs.writeFileSync(path.join(service.folderFor('audio'), 'calm.ogg'), 'ogg')
+    const res = await request(app).get('/campaign-audio/calm.ogg')
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toMatch(/^audio\/ogg/)
+  })
+
+  test('answers 404 for missing audio and refuses non-audio files', async () => {
+    fs.writeFileSync(path.join(service.folderFor('audio'), 'notes.txt'), 'x')
+    expect((await request(app).get('/campaign-audio/gone.mp3')).status).toBe(
+      404,
+    )
+    expect((await request(app).get('/campaign-audio/notes.txt')).status).toBe(
+      404,
+    )
+  })
+
+  test('refuses audio traversal', async () => {
+    const res = await request(app).get('/campaign-audio/..%2F..%2Fsecret.md')
+    expect(res.status).toBe(400)
+  })
+
   /** The version tag the GET of a document sends, without quotes. */
   async function versionOf(docPath) {
     const res = await request(app)

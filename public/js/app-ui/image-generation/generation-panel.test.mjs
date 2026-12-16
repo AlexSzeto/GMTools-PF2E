@@ -13,7 +13,9 @@ import {
   defaultInputs,
   readGenerationMemory,
   workflowForSubtype,
+  workflowsForSubtype,
 } from './generation-api.mjs'
+import { soundLibraryChanges } from '../sound/sound-library.mjs'
 import { GenerationPanel } from './generation-panel.mjs'
 import {
   ImageGenerationSettings,
@@ -44,6 +46,29 @@ const WORKFLOWS = [
     orientation: 'landscape',
     optionalPrompt: false,
     extraInputs: [],
+  },
+  {
+    name: 'Text to Sound (StableAudio3)',
+    media: 'audio',
+    orientation: 'portrait',
+    optionalPrompt: false,
+    extraInputs: [],
+  },
+  {
+    name: 'Text to Music (YuE2)',
+    media: 'audio',
+    orientation: 'portrait',
+    optionalPrompt: false,
+    extraInputs: [],
+  },
+  {
+    name: 'Text to Music (ACE-Step 1.5 XL)',
+    media: 'audio',
+    orientation: 'portrait',
+    optionalPrompt: false,
+    extraInputs: [
+      { id: 'lyrics', type: 'textarea', label: 'Lyrics', default: '' },
+    ],
   },
 ]
 
@@ -128,10 +153,27 @@ beforeEach(() => {
             progress: 0,
             prompt: body.prompt,
             name: body.prompt,
+            workflow: body.workflow,
+            subtype: body.subtype,
           }),
           { status: 201 },
         )
       }
+      if (u.pathname.endsWith('/job-music/keep'))
+        return Response.json(
+          {
+            track: {
+              path: 'tense-duel.ogg',
+              name: 'tense-duel',
+              label: 'Tense Duel',
+              kind: 'music',
+              type: 'combat',
+              tags: [],
+            },
+            context: null,
+          },
+          { status: 201 },
+        )
       if (u.pathname.endsWith('/keep'))
         return Response.json(
           {
@@ -187,6 +229,30 @@ describe('generation helpers', () => {
     )
   })
 
+  test('a music type picks a music workflow, Text to Music ones first by name', () => {
+    expect(workflowsForSubtype(WORKFLOWS, 'combat').map((w) => w.name)).toEqual(
+      [
+        'Text to Music (ACE-Step 1.5 XL)',
+        'Text to Music (YuE2)',
+        'Text to Sound (StableAudio3)',
+      ],
+    )
+    expect(workflowForSubtype(WORKFLOWS, 'combat', 'Fantasy Portrait')).toBe(
+      'Text to Music (ACE-Step 1.5 XL)',
+    )
+    expect(workflowForSubtype(WORKFLOWS, 'calm', 'Text to Music (YuE2)')).toBe(
+      'Text to Music (YuE2)',
+    )
+    // An image type never picks a music workflow.
+    expect(
+      workflowForSubtype(WORKFLOWS, 'portrait', 'Text to Music (YuE2)'),
+    ).toBe('Fantasy Portrait')
+    expect(workflowsForSubtype(WORKFLOWS, '').map((w) => w.name)).toEqual([
+      'Fantasy Portrait',
+      'Fantasy Landscape',
+    ])
+  })
+
   test('extra inputs start at their defaults', () => {
     expect(defaultInputs(WORKFLOWS[0])).toEqual({
       steps: 20,
@@ -224,13 +290,13 @@ describe('Image Generation panel', () => {
     expect(view.queryByRole('alert')).toBe(null)
   })
 
-  test('the form asks for a workflow by name, with no subtype, and remembers it', async () => {
+  test('the form asks for a type and a workflow by name, and remembers the workflow', async () => {
     const storage = memoryStorage()
     const view = render(
       html`<${GenerationPanel} watch=${watch} storage=${storage} />`,
     )
     await view.findByLabelText('Prompt')
-    expect(view.container.querySelector('#image-generation-subtype')).toBe(null)
+    expect(view.getByLabelText('Type').textContent).toContain('Image')
     expect(view.getByText('Steps')).toBeTruthy()
     pick(view.container, 'image-generation-workflow', 'Fantasy Landscape')
     await waitFor(() => expect(view.queryByText('Steps')).toBe(null))
@@ -367,6 +433,84 @@ describe('Image Generation panel', () => {
         tags: ['tower', 'mist'],
       }),
     )
+  })
+
+  test('a music type lists only music workflows and generates music', async () => {
+    const view = render(
+      html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
+    )
+    await view.findByLabelText('Prompt')
+    pick(view.container, 'image-generation-type', 'Music: Combat')
+    await waitFor(() =>
+      expect(view.getByLabelText('Workflow').textContent).toContain(
+        'Text to Music (ACE-Step 1.5 XL)',
+      ),
+    )
+    fireEvent.click(view.getByLabelText('Workflow'))
+    const options = [
+      ...document
+        .querySelector('[data-select-popover]')
+        .querySelectorAll('[role="option"]'),
+    ].map((o) => o.textContent.trim())
+    expect(options).toEqual([
+      'Text to Music (ACE-Step 1.5 XL)',
+      'Text to Music (YuE2)',
+      'Text to Sound (StableAudio3)',
+    ])
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
+    expect(view.getByText('Lyrics')).toBeTruthy()
+    fireEvent.input(view.getByLabelText('Prompt'), {
+      target: { value: 'A tense duel' },
+    })
+    fireEvent.click(view.getByText('Generate').closest('button'))
+    await waitFor(() =>
+      expect(requests.find((r) => r.method === 'POST')?.body).toMatchObject({
+        workflow: 'Text to Music (ACE-Step 1.5 XL)',
+        prompt: 'A tense duel',
+        subtype: 'combat',
+      }),
+    )
+  })
+
+  test('a finished track plays in the list, and Keep puts it in the music library', async () => {
+    jobs = [
+      job({
+        id: 'job-music',
+        status: 'done',
+        progress: 100,
+        media: 'audio',
+        workflow: 'Text to Music (YuE2)',
+        subtype: 'combat',
+        audioUrl: '/api/image-generation/jobs/job-music/audio',
+        caption: { name: 'Tense Duel' },
+      }),
+    ]
+    const before = soundLibraryChanges.value
+    const view = render(
+      html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
+    )
+    await view.findByText('Tense Duel')
+    const audio = view.container.querySelector('[data-generation-audio]')
+    expect(audio.getAttribute('src')).toBe(
+      '/api/image-generation/jobs/job-music/audio',
+    )
+    expect(audio.hasAttribute('controls')).toBe(true)
+    expect(view.container.querySelector('[data-generation] img')).toBe(null)
+
+    fireEvent.click(view.getByText('Keep').closest('button'))
+    const modal = await waitFor(() => {
+      const el = document.querySelector('[data-track-details="tense-duel.ogg"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(
+      requests.find((r) => r.path.endsWith('/job-music/keep')).body,
+    ).toEqual({})
+    expect(soundLibraryChanges.value).toBe(before + 1)
+    expect(modal.querySelector('#sound-edit-label').value).toBe('Tense Duel')
+    expect(document.querySelector('[data-image-details]')).toBe(null)
   })
 
   test('Cancel and Discard reach the server', async () => {

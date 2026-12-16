@@ -1,5 +1,6 @@
 // Image generation on the client: AnyTale's reachability and workflows, the
 // generations the server holds, and the server's event stream of them.
+import { MUSIC_TYPES } from '../../shared/music-types.mjs'
 
 /** The image subtypes the column offers, each with the orientation it wants. */
 export const SUBTYPE_ORIENTATIONS = {
@@ -116,7 +117,7 @@ export function keepGeneration(id, details) {
   return send(`/api/image-generation/jobs/${encodeURIComponent(id)}/keep`, {
     method: 'POST',
     body: details,
-    fallback: 'Could not keep the image',
+    fallback: 'Could not keep the result',
   })
 }
 
@@ -141,20 +142,42 @@ export function watchGenerations(onJobs) {
 }
 
 /**
- * The workflow to use for a subtype: `current` when its orientation fits,
- * otherwise the first workflow that fits, otherwise `current`.
+ * The workflow to use for a subtype: `current` when it suits the subtype (it
+ * makes the right media and, for an image subtype with an orientation, has
+ * that orientation), else the first workflow that does, else the first one
+ * of the right media.
  *
- * @param {object[]} workflows
+ * @param {object[]} workflows - `[{ name, media, orientation }]`
  * @param {string} subtype
- * @param {string} current - Name of the chosen workflow
- * @returns {string}
+ * @param {string} current - The workflow chosen now
+ * @returns {string} A workflow name (`current` when nothing suits better)
  */
 export function workflowForSubtype(workflows, subtype, current) {
+  const suitable = workflowsForSubtype(workflows, subtype)
+  const chosen = suitable.find((w) => w.name === current)
   const wanted = SUBTYPE_ORIENTATIONS[subtype]
-  if (!wanted) return current
-  const chosen = workflows.find((w) => w.name === current)
-  if (chosen?.orientation === wanted) return current
-  return workflows.find((w) => w.orientation === wanted)?.name ?? current
+  if (chosen && (!wanted || chosen.orientation === wanted)) return current
+  const fits = wanted && suitable.find((w) => w.orientation === wanted)
+  return fits?.name ?? chosen?.name ?? suitable[0]?.name ?? current
+}
+
+/**
+ * The workflows that suit a subtype: AnyTale's music workflows for a music
+ * type, Text to Music ones first and then by name; its image workflows for
+ * anything else.
+ *
+ * @param {object[]} workflows - `[{ name, media, … }]`
+ * @param {string} subtype
+ * @returns {object[]}
+ */
+export function workflowsForSubtype(workflows, subtype) {
+  if (!MUSIC_TYPES.includes(subtype)) {
+    return workflows.filter((w) => (w.media ?? 'image') === 'image')
+  }
+  const music = (w) => /^text to music\b/i.test(w.name)
+  return workflows
+    .filter((w) => w.media === 'audio')
+    .sort((a, b) => music(b) - music(a) || a.name.localeCompare(b.name))
 }
 
 /** Each extra input of a workflow at its default value. */
