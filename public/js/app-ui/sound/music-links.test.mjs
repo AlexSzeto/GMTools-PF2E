@@ -165,7 +165,7 @@ describe('music links in documents', () => {
     contextMenu.value.items.find((item) => item.label === 'Edit details').run()
     await waitFor(() => {
       const panel = state.floating.value.find((p) => p.target.kind === 'sound')
-      expect(panel.title).toBe('Sound')
+      expect(panel.title).toBe('Audio')
     })
     expect(trackSelection.value).toBe('market-day.mp3')
     const form = await waitFor(() => {

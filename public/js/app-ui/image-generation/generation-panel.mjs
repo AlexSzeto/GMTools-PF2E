@@ -290,6 +290,8 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
               url=${job.audioUrl}
               type=${previewType(job)}
               category=${MUSIC_TYPE_LABELS[job.subtype] ?? ''}
+              kind=${job.subtype === BREW_SUBTYPE ? 'ambience' : 'music'}
+              musicType=${job.subtype === BREW_SUBTYPE ? '' : job.subtype}
               name=${name}
               data-generation-audio
             />`

@@ -59,6 +59,31 @@ describe('sound library routes', () => {
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
+  test('serves the preview backgrounds it was given', async () => {
+    const appearance = {
+      previewBackgrounds: {
+        types: { music: { light: '#fff', dark: '#000' } },
+        categoryBrightness: { combat: 80 },
+      },
+    }
+    const configured = express()
+    configured.use(express.json())
+    configured.use(
+      createSoundRouter({
+        service: createSoundLibraryService({
+          campaign: createCampaignService({
+            campaignsRoot: root,
+            getCampaignId: () => 'shadow-of-ashes',
+          }),
+        }),
+        appearance,
+      }),
+    )
+    const res = await request(configured).get('/api/audio/appearance')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual(appearance)
+  })
+
   test('deleting details removes the entry and keeps the file', async () => {
     const res = await request(app)
       .delete('/api/campaign/audio/details')

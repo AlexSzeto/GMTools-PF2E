@@ -1,4 +1,4 @@
-// The Sound column: the campaign's sound library, laid out like the Images
+// The Audio panel (the Sound column): the campaign's audio library, laid out like the Images
 // panel. One filter line, Upload and Generate in the panel menu, and a grid
 // of music previews with a favorite heart on each (favorites first).
 // Clicking a track opens its properties; uploading opens them at once. With
@@ -240,9 +240,9 @@ export function SoundPanel({
         autoFocus=${autoFocus}
         onInput=${(e) => setText(e.target.value)}
       />
-      <${PanelActions} label="Sound library actions">
+      <${PanelActions} label="Audio library actions">
         <${PanelMenuButton}
-          label="Sound library actions"
+          label="Audio library actions"
           items=${menuItems}
           loading=${uploading}
           data-sound-menu
@@ -250,10 +250,10 @@ export function SoundPanel({
       <//>
     <//>
     <${ErrorPanel} error=${error} />
-    ${tracks === null && !error && html`<${Caption}>Loading sounds…<//>`}
+    ${tracks === null && !error && html`<${Caption}>Loading audio…<//>`}
     ${
       tracks?.length === 0 &&
-      html`<${Caption}>This campaign has no sounds yet. Upload some.<//>`
+      html`<${Caption}>This campaign has no audio yet. Upload some.<//>`
     }
     ${
       tracks?.length > 0 &&
@@ -262,7 +262,7 @@ export function SoundPanel({
     }
     ${
       shown.length > 0 &&
-      html`<ul class="grid" aria-label="Sounds">
+      html`<ul class="grid" aria-label="Audio">
         ${shown.map((track) => {
           const { type, category } = trackTypeAndCategory(track)
           return html`<li
@@ -279,6 +279,8 @@ export function SoundPanel({
               url=${audioUrl(track.path)}
               type=${type}
               category=${category}
+              kind=${track.kind}
+              musicType=${track.type}
               name=${track.label}
             >
               <${FavoriteButton}

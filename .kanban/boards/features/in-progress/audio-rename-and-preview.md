@@ -26,7 +26,7 @@ Sound is called Audio everywhere the GM reads it, and every music preview shows 
 
 ### Phase 1 — Audio name, scrubber and preview backgrounds
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Rename the Sound column and its top-menu entry to "Audio" (`public/js/app-ui/sound/index.mjs` `openSoundColumn`, `registerColumnView('sound')`, `registerMenuEntry({ id: 'sound' })`), the track picker modal to "Select Audio" (`sound-picker` panel title, and the titles `onOpen` passes in the `mixer` view), and the panel's own wording ("Audio library actions", "Loading audio…", "This campaign has no audio yet") in `sound-panel.mjs`. Update `docs/sound.md`.
   - `public/js/app-ui/sound/music-preview.mjs`: the SeekBar sits in its own full-width row between the time and the buttons (wrapped in a `div.timeline` with `display: flex; width: 100%`, so its `flex: 1` track has a height), as AnyTale's global BGM player wraps its timeline.
   - Config `audio.previewBackgrounds` (`server/resource/schemas/config.schema.json`, `server/config.default.json`): per type (`music`, `ambience`) a `light` and `dark` colour; per music category (`exploration`, `combat`, `boss`, `town`, `tension`, `calm`) a brightness percent.

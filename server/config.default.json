@@ -27,5 +27,27 @@
       "monthly": 6
     }
   },
+  "audio": {
+    "previewBackgrounds": {
+      "types": {
+        "music": {
+          "light": "#dce6f2",
+          "dark": "#263446"
+        },
+        "ambience": {
+          "light": "#dcecdf",
+          "dark": "#26392d"
+        }
+      },
+      "categoryBrightness": {
+        "exploration": 100,
+        "combat": 88,
+        "boss": 76,
+        "town": 108,
+        "tension": 82,
+        "calm": 116
+      }
+    }
+  },
   "version": 1
 }

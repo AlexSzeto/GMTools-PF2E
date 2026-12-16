@@ -1,6 +1,7 @@
 // A square music preview, the size of an image thumbnail: the track's type
-// and category at the top left, and at the bottom left its time, a scrubber
-// and play/stop and loop buttons. It rearranges custom-ui's AudioPlayer
+// and category at the top left, and at the bottom its time, a full-width
+// scrubber and play/stop and loop buttons, over a background coloured by its
+// type and shaded by its category (config's `audio.previewBackgrounds`). It rearranges custom-ui's AudioPlayer
 // (the same build as AnyTale main) to fit a square, and plays on the shared
 // globalAudioPlayer, so starting one preview stops any other.
 import { html } from 'htm/preact'
@@ -10,6 +11,7 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { SeekBar } from '../../custom-ui/media/seek-bar.mjs'
 import { globalAudioPlayer } from '../../custom-ui/global-audio-player.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { previewAppearance, previewBackground } from './preview-appearance.mjs'
 
 /** The side of a preview, the same as an image thumbnail. */
 export const MUSIC_PREVIEW_SIZE = '96px'
@@ -29,9 +31,10 @@ export function formatPreviewTime(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
-function previewClass(theme, size) {
+function previewClass(theme, size, background) {
   return css`
     position: relative;
+    isolation: isolate;
     box-sizing: border-box;
     width: ${size};
     height: ${size};
@@ -47,6 +50,15 @@ function previewClass(theme, size) {
     line-height: 1.2;
     text-align: left;
     overflow: hidden;
+    /* The type's colour, shaded by the category, under the content only. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: ${background.color ?? theme.colors.background.tertiary};
+      filter: brightness(${background.brightness}%);
+    }
     & .names,
     & .playback {
       display: flex;
@@ -66,6 +78,11 @@ function previewClass(theme, size) {
     & .time {
       font-family: monospace;
     }
+    & .timeline {
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
     & .buttons {
       display: flex;
       gap: ${theme.spacing.small.gap};
@@ -83,6 +100,9 @@ function previewClass(theme, size) {
  * @param {string} props.url - The audio file's URL
  * @param {string} [props.type] - Row 1 at the top left (Music, Ambience)
  * @param {string} [props.category] - Row 2 at the top left (Combat…)
+ * @param {'music'|'ambience'} [props.kind] - Picks the background colour
+ * @param {string} [props.musicType] - A music category (`combat`…), which
+ *   shades the background
  * @param {string} [props.name] - Names the buttons for assistive technology
  * @param {string} [props.size] - The side of the square (default 96px)
  * @param {number} [props.channel=0] - The globalAudioPlayer channel
@@ -102,11 +122,13 @@ export class MusicPreview extends Component {
 
   componentDidMount() {
     this.unsubscribe = globalAudioPlayer.subscribe(this.sync)
+    this.unsubscribeLook = previewAppearance.subscribe(() => this.forceUpdate())
     this.loadDuration(this.props.url)
   }
 
   componentWillUnmount() {
     this.unsubscribe?.()
+    this.unsubscribeLook?.()
     this.detach()
     this.cancelDuration()
     if (this.owns()) globalAudioPlayer.stop(this.channel())
@@ -239,6 +261,8 @@ export class MusicPreview extends Component {
     const {
       type = '',
       category = '',
+      kind = 'music',
+      musicType = '',
       name = '',
       size = MUSIC_PREVIEW_SIZE,
       children,
@@ -249,8 +273,14 @@ export class MusicPreview extends Component {
     const { playing, duration, time, loop } = this.state
     const theme = currentTheme.value
     const what = name ? ` ${name}` : ''
+    const background = previewBackground(
+      previewAppearance.value,
+      kind,
+      musicType,
+      theme.name,
+    )
     return html`<div
-      class=${previewClass(theme, size)}
+      class=${previewClass(theme, size, background)}
       data-music-preview
       ...${rest}
     >
@@ -265,11 +295,13 @@ export class MusicPreview extends Component {
         <span class="time" data-preview-time
           >${formatPreviewTime(playing ? time : duration)}</span
         >
-        <${SeekBar}
-          progress=${duration > 0 && playing ? Math.min(1, time / duration) : 0}
-          onSeek=${this.seek}
-          disabled=${!url || !duration}
-        />
+        <div class="timeline" data-preview-timeline>
+          <${SeekBar}
+            progress=${duration > 0 && playing ? Math.min(1, time / duration) : 0}
+            onSeek=${this.seek}
+            disabled=${!url || !duration}
+          />
+        </div>
         <div class="buttons">
           <${Button}
             type="button"

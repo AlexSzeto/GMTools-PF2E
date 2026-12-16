@@ -32,6 +32,24 @@ describe('MusicPreview', () => {
     ).toBe('00:00')
   })
 
+  test('the scrubber has its own row between the time and the buttons', () => {
+    const view = render(
+      html`<${MusicPreview} url="/campaign-audio/duel.mp3" name="Duel" />`,
+    )
+    const rows = [...view.container.querySelector('.playback').children].map(
+      (row) =>
+        row.hasAttribute('data-preview-time')
+          ? 'time'
+          : row.hasAttribute('data-preview-timeline')
+            ? 'timeline'
+            : row.className,
+    )
+    expect(rows).toEqual(['time', 'timeline', 'buttons'])
+    expect(
+      view.container.querySelector('[data-preview-timeline]').children.length,
+    ).toBe(1)
+  })
+
   test('play starts the track on the shared player with the loop choice', () => {
     const toggle = vi
       .spyOn(globalAudioPlayer, 'toggle')

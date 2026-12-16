@@ -160,6 +160,8 @@ export function TrackDetailsModal({
         url=${audioUrl(track.path)}
         type=${named.type}
         category=${named.category}
+        kind=${draft.kind}
+        musicType=${draft.kind === 'music' ? draft.type : ''}
         name=${track.label}
         size=${PREVIEW_SIZE}
       />

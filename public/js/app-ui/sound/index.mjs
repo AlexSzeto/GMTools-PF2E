@@ -33,7 +33,7 @@ export const trackSelection = createStore(null)
  */
 export function openSoundColumn(state, path) {
   if (path) trackSelection.value = path
-  return state.openFloating(SOUND_TARGET, { title: 'Sound' })
+  return state.openFloating(SOUND_TARGET, { title: 'Audio' })
 }
 
 /**
@@ -92,11 +92,11 @@ export function soundFor({
     'sound',
     ({ links: columnLinks }) =>
       html`<${SoundColumn} links=${columnLinks ?? links} state=${state} />`,
-    { title: 'Sound' },
+    { title: 'Audio' },
   )
   state.registerMenuEntry({
     id: 'sound',
-    label: 'Sound',
+    label: 'Audio',
     icon: 'music',
     onClick: () => openSoundColumn(state),
   })
@@ -104,7 +104,7 @@ export function soundFor({
   // The Sound panel as a modal that picks a track for a Mixer channel.
   registry.registerPanel({
     id: 'sound-picker',
-    title: 'Choose a track',
+    title: 'Select Audio',
     kind: 'modal',
     icon: 'music',
     width: '640px',
@@ -136,7 +136,7 @@ export function soundFor({
             'sound-picker',
             {
               channel,
-              title: channel === 'brew' ? 'Choose an ambience' : 'Choose music',
+              title: 'Select Audio',
             },
             { key: channel },
           )}

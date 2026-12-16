@@ -132,7 +132,7 @@ function pick(view, label, option) {
 /** The paths in the grid, in order. */
 function rows(view) {
   return [
-    ...view.container.querySelectorAll('ul[aria-label="Sounds"] [data-track]'),
+    ...view.container.querySelectorAll('ul[aria-label="Audio"] [data-track]'),
   ].map((row) => row.dataset.track)
 }
 
@@ -167,14 +167,14 @@ describe('Sound column', () => {
     const state = createWorkspaceState()
     soundFor({ state, links: createLinkActions(), player })
     const entry = state.menuEntries.value.find((e) => e.id === 'sound')
-    expect(entry.label).toBe('Sound')
+    expect(entry.label).toBe('Audio')
     entry.onClick()
     entry.onClick()
     const floating = state.floating.value.filter(
       (p) => p.target.kind === 'sound',
     )
     expect(floating).toHaveLength(1)
-    expect(floating[0].title).toBe('Sound')
+    expect(floating[0].title).toBe('Audio')
     expect(state.columns.value.some((c) => c.target.kind === 'sound')).toBe(
       false,
     )
@@ -184,7 +184,7 @@ describe('Sound column', () => {
     expect(state.floating.value).toHaveLength(0)
     const docked = state.columns.value.filter((c) => c.target.kind === 'sound')
     expect(docked).toHaveLength(1)
-    expect(docked[0].title).toBe('Sound')
+    expect(docked[0].title).toBe('Audio')
     expect(player.state.value.music.label).toBe('Market Day')
 
     // Opening it again focuses the docked panel instead of floating a second.
@@ -241,7 +241,7 @@ describe('Sound column', () => {
   test('the menu holds Upload and Generate', async () => {
     const generate = vi.fn()
     const view = await open(createLinkActions(), { onGenerate: generate })
-    fireEvent.click(view.getByRole('button', { name: 'Sound library actions' }))
+    fireEvent.click(view.getByRole('button', { name: 'Audio library actions' }))
     expect(contextMenu.value.items.map((item) => item.label)).toEqual([
       'Upload',
       'Generate',

@@ -151,7 +151,9 @@ app.use(createGmDataRouter({ service: gmDataService }))
 app.use(createPlayerDisplayRouter({ service: playerDisplayService }))
 app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
-app.use(createSoundRouter({ service: soundLibraryService }))
+app.use(
+  createSoundRouter({ service: soundLibraryService, appearance: config.audio }),
+)
 app.use(createSessionsRouter({ service: sessionService }))
 app.use(createNamesRouter({ service: nameService }))
 app.use(createImageGenerationRouter({ service: imageGenerationService }))
