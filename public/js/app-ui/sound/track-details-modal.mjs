@@ -85,9 +85,10 @@ function sameDetails(a, b) {
  * the file. Key it by path so each track starts fresh.
  *
  * @param {{ track: object, onSaved?: (entry: object) => void,
- *   onDeleted?: (entry: object) => void, onClose: () => void }} props
+ *   onDeleted?: (entry: object) => void, onClose: (track: object) => void }} props
  *   `onDeleted` hears the track as it is after a delete; the modal closes
- *   without calling `onClose`.
+ *   without calling `onClose`. `onClose` hears the track with its details as
+ *   they stand on closing.
  */
 export function TrackDetailsModal({
   track,
@@ -124,7 +125,8 @@ export function TrackDetailsModal({
 
   const close = () => {
     commit()
-    onClose()
+    const details = detailsOf(latest.current)
+    onClose({ ...track, ...details, label: details.label || track.label })
   }
 
   const remove = async () => {

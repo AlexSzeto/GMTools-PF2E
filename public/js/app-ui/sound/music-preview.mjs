@@ -31,12 +31,12 @@ export function formatPreviewTime(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
-function previewClass(theme, size, background) {
+function previewClass(theme, size, background, fullWidth) {
   return css`
     position: relative;
     isolation: isolate;
     box-sizing: border-box;
-    width: ${size};
+    width: ${fullWidth ? '100%' : size};
     height: ${size};
     flex: none;
     display: flex;
@@ -105,6 +105,8 @@ function previewClass(theme, size, background) {
  *   shades the background
  * @param {string} [props.name] - Names the buttons for assistive technology
  * @param {string} [props.size] - The side of the square (default 96px)
+ * @param {boolean} [props.fullWidth] - Fills its container's width, keeping
+ *   `size` as the height (a preview in a document)
  * @param {number} [props.channel=0] - The globalAudioPlayer channel
  * @param {any} [props.children] - Shown over the top right (a Favorite button)
  *
@@ -265,6 +267,7 @@ export class MusicPreview extends Component {
       musicType = '',
       name = '',
       size = MUSIC_PREVIEW_SIZE,
+      fullWidth = false,
       children,
       url,
       channel,
@@ -280,7 +283,7 @@ export class MusicPreview extends Component {
       theme.name,
     )
     return html`<div
-      class=${previewClass(theme, size, background)}
+      class=${previewClass(theme, size, background, fullWidth)}
       data-music-preview
       ...${rest}
     >

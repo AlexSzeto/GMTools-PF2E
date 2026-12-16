@@ -26,7 +26,7 @@ import {
   replaceSnippet,
   splitSnippets,
 } from './snippets.mjs'
-import { imageMarkdown } from '../helpers/image-helper-panel.mjs'
+import { imageMarkdown } from '../media-markdown.mjs'
 import {
   endImageDrag,
   isImageDrag,

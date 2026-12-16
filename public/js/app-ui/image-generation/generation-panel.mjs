@@ -403,8 +403,9 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
  *   links?: object }} props
  *   `request` fills the form when it changes: `{ prompt, subtype, context }`;
  *   its subtype picks a workflow that suits it and becomes the kept image's
- *   subtype. `onKept` hears `{ image, context }` once the details modal
- *   after a Keep closes, with the image's details as they stand then.
+ *   subtype. `onKept` hears `{ image, context }` (or `{ track, context }`)
+ *   once the details modal after a Keep closes, with the details as they
+ *   stand then.
  */
 export function GenerationPanel({
   request = null,
@@ -597,6 +598,12 @@ export function GenerationPanel({
     onKept(result)
   }
 
+  const finishEditingTrack = (track) => {
+    const result = { ...editing, track }
+    setEditing(null)
+    onKept(result)
+  }
+
   const view = (job) =>
     openImageSourcePreview(registry, {
       src: job.imageUrl,
@@ -772,7 +779,7 @@ export function GenerationPanel({
           key=${editing.track.path}
           track=${editing.track}
           onSaved=${announceSoundLibraryChange}
-          onClose=${() => setEditing(null)}
+          onClose=${finishEditingTrack}
         />`
       }
       ${

@@ -47,6 +47,10 @@ A link in a document to a campaign audio file is a music link (see [documents.md
 - **Play in Channel 1**, **Play in Channel 2**, **Play in Channel 3**: one per channel of the player (`CHANNELS`), so a new channel gets its own.
 - **Edit details**: opens the Sound column with the track's details modal (`trackSelection` in `public/js/app-ui/sound/index.mjs`).
 
+### Audio links
+
+A link with the `audio` scheme, `[Label](audio:path)` with the path under the campaign `audio/` folder, is an audio link (the scheme is registered through `registerLinkScheme` in `public/js/app-ui/workspace/link-schemes.mjs`, the same mechanism as Release 5's `card:` links). In a document's formatted view it is drawn by `AudioLinkPreview` (`sound/audio-link-preview.mjs`): the link text on its own line, then a `MusicPreview` with `fullWidth` (the document's width, 96px high) showing the track's Type and Category from the library. The preview's own play and loop buttons play it as the Audio panel's previews do; clicking the name plays it like a music link (Channel 2 for a brew, else Channel 1), and right-clicking anywhere on it lists the same actions as a music link, above. Insert audio (see [helpers.md](helpers.md)) writes these links. A plain link to an audio file stays an inline music link.
+
 ## The sound player
 
 `public/js/app-ui/sound/sound-player.mjs` holds the page's one player, `soundPlayer`, and `useSoundState()` for components that show it.

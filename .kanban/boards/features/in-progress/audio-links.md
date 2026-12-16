@@ -26,7 +26,7 @@ A document can hold audio links, written like reference links (`[Rain](audio:rai
 
 ### Phase 1 — audio: links and Insert audio
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/workspace/link-schemes.mjs`, the same file as Release 5's (`registerLinkScheme`, `schemeTarget`, `schemeRenderer`), and the same scheme hunk in `documents/document-renderers.mjs`, so the branches merge cleanly.
   - `public/js/app-ui/sound/index.mjs` registers the `audio` scheme: `audio:<path>` names `{ kind: 'music', path }` and renders `AudioLinkPreview` (`sound/audio-link-preview.mjs`): a `MusicPreview` the document's full width (new `fullWidth` prop), named by the link text, typed from `soundIndex`, whose right-click lists the music link actions (Play in Channel N, Edit details).
   - New `public/js/app-ui/media-markdown.mjs`: `imageTitle`, `imageText`, `imageMarkdown` (moved from `helpers/image-helper-panel.mjs`, which re-exports them) and `audioMarkdown(track)` → `[Label](audio:path)`.

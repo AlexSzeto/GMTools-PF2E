@@ -3,7 +3,7 @@
 import { html } from 'htm/preact'
 import { documentSessionFor } from '../documents/document-session.mjs'
 import { hasEditor, insertIntoEditor } from '../helpers/editor-targets.mjs'
-import { imageMarkdown } from '../helpers/image-helper-panel.mjs'
+import { audioMarkdown, imageMarkdown } from '../media-markdown.mjs'
 import { registerColumnView } from '../workspace/column-views.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
@@ -44,9 +44,12 @@ export function openGenerationColumn(state, request) {
  * @param {{ editor?: string, path?: string }|null} context
  * @returns {Promise<'inserted'|'appended'|null>}
  */
-export async function placeKeptImage(state, image, context) {
+export function placeKeptImage(state, image, context) {
+  return placeMarkdown(state, imageMarkdown(image), context)
+}
+
+async function placeMarkdown(state, markdown, context) {
   if (!context) return null
-  const markdown = imageMarkdown(image)
   if (context.editor && hasEditor(context.editor)) {
     if (insertIntoEditor(context.editor, markdown)) return 'inserted'
   }
@@ -60,11 +63,31 @@ export async function placeKeptImage(state, image, context) {
 }
 
 /**
- * After Keep, once the image's details modal closes: the image goes into the
- * document it was made for, if any. (The Images column already shows it, if
+ * After Keep, once the details modal closes: the image (or track, as an
+ * audio link) goes into the document it was made for, if any. (The Images column already shows it, if
  * its filter allows.)
  */
-export async function afterKeep(state, { image, context }) {
+export async function afterKeep(state, { image, track, context }) {
+  // A kept track goes in as an audio link when a helper asked for it; with
+  // no document it only joins the library, as before.
+  if (track) {
+    if (!context) return
+    try {
+      const placed = await placeMarkdown(state, audioMarkdown(track), context)
+      if (placed) {
+        state.notify(
+          `Kept ${track.label || track.path} and added it to ${state.documentTitle(context.path)}.`,
+          { level: 'success' },
+        )
+      }
+    } catch (error) {
+      state.notify(
+        `Kept ${track.label || track.path}, but could not add it to the document: ${error.message}`,
+        { level: 'error' },
+      )
+    }
+    return
+  }
   try {
     const placed = await placeKeptImage(state, image, context)
     const where = context?.path ? state.documentTitle(context.path) : ''

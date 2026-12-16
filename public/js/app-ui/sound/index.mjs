@@ -4,6 +4,8 @@
 import { html } from 'htm/preact'
 import { trackLabelFromName } from '../../shared/music-types.mjs'
 import { registerColumnView } from '../workspace/column-views.mjs'
+import { registerLinkScheme } from '../workspace/link-schemes.mjs'
+import { AudioLinkPreview } from './audio-link-preview.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
@@ -60,6 +62,16 @@ export function trackLabelFor(path, title) {
     .pop()
     .replace(/\.[^.]+$/, '')
   return trackLabelFromName(name)
+}
+
+/**
+ * The track an `audio:` link names: the path under `audio/` after the colon.
+ *
+ * @param {string} value - Decoded text after `audio:`
+ */
+export function audioSchemeTarget(value) {
+  const path = value.replace(/^\/+/, '').replace(/^audio\//, '')
+  return path ? { kind: 'music', path } : null
 }
 
 function SoundColumn({ links, state }) {
@@ -172,6 +184,18 @@ export function soundFor({
       run: (target) => playLink(target, undefined, channel),
     })
   }
+
+  // `[Rain](audio:ambience/rain.ogg)` in a document is a music preview the
+  // document's width, with the music link actions.
+  registerLinkScheme('audio', audioSchemeTarget, {
+    render: ({ token, target, links: model }) =>
+      html`<${AudioLinkPreview}
+        key=${token.key}
+        target=${target}
+        label=${token.text}
+        links=${model}
+      />`,
+  })
 
   links.registerLinkAction('music', {
     id: 'edit-details',

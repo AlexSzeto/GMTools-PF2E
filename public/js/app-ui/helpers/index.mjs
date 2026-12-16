@@ -4,6 +4,7 @@ import { panels } from '../workspace/panel-registry.mjs'
 import { registerShortcut } from '../workspace/shortcuts.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { registerHelper } from './helper-registry.mjs'
+import { AudioHelperPanel } from './audio-helper-panel.mjs'
 import { ImageHelperPanel } from './image-helper-panel.mjs'
 import { LinkHelperPanel } from './link-helper-panel.mjs'
 import { NameLinkingPanel } from './name-linking-panel.mjs'
@@ -55,6 +56,24 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
   })
 
   registry.registerPanel({
+    id: 'audio-helper',
+    title: 'Insert audio',
+    kind: 'modal',
+    icon: 'music',
+    width: '640px',
+    component: (props) =>
+      html`<${AudioHelperPanel}
+        state=${state}
+        onGenerate=${(editor) =>
+          openGenerationColumn(state, {
+            subtype: 'exploration',
+            context: { editor, path: editorPath(editor) },
+          })}
+        ...${props}
+      />`,
+  })
+
+  registry.registerPanel({
     id: 'link-helper',
     title: 'Link to document',
     kind: 'modal',
@@ -97,6 +116,14 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     dividerBefore: true,
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('image-helper', { target: editor }),
+  })
+
+  registerHelper({
+    id: 'insert-audio',
+    label: 'Insert audio…',
+    icon: 'music',
+    run: ({ editor, registry: panelRegistry = registry }) =>
+      panelRegistry.openPanel('audio-helper', { target: editor }),
   })
 
   registerHelper({

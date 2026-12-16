@@ -12,29 +12,10 @@ import {
   settleEditor,
 } from './editor-targets.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { imageMarkdown } from '../media-markdown.mjs'
 
-/** "portrait-iga" → "Portrait Iga". */
-export function imageTitle(name) {
-  return String(name ?? '')
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((word) => word[0].toUpperCase() + word.slice(1))
-    .join(' ')
-}
-
-/** An image's text: its library label, or a title from its file name. */
-export function imageText(image) {
-  return (image.label || imageTitle(image.name)).replace(/[[\]]/g, '')
-}
-
-/**
- * The markdown for an image, with each path segment URL-encoded: an inline
- * image, or with `asLink` a link to it.
- */
-export function imageMarkdown(image, { asLink = false } = {}) {
-  const path = image.path.split('/').map(encodeURIComponent).join('/')
-  return `${asLink ? '' : '!'}[${imageText(image)}](${path})`
-}
+// The markdown helpers moved to media-markdown.mjs; these names stay here.
+export { imageMarkdown, imageText, imageTitle } from '../media-markdown.mjs'
 
 /**
  * The Insert image helper: the Images panel picking an image. Choosing one
