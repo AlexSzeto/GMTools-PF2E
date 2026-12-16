@@ -21,6 +21,7 @@ import {
   imageLabelFromName,
 } from '../../../public/js/shared/image-subtypes.mjs'
 import { cleanTags, sanitizeImageDetails } from './sanitizer.mjs'
+import { createCampaignDataFile } from '../campaign/data-file.mjs'
 
 /** Largest image the upload route takes. */
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
@@ -39,61 +40,12 @@ export function normalizeEntryPath(entryPath) {
 }
 
 /**
- * The indentation a JSON text uses, so a rewrite keeps the file's look.
- * @param {string} text
- * @returns {string|number}
- */
-function indentationOf(text) {
-  const match = text.match(/\n([ \t]+)"/)
-  return match ? match[1] : 2
-}
-
-/**
  * @param {{ campaign: ReturnType<import('../campaign/service.mjs').createCampaignService> }} deps
  */
 export function createImageLibraryService({ campaign }) {
-  function dataPath() {
-    return path.join(campaign.getFolder(), 'data.json')
-  }
-
-  /**
-   * The campaign's data.json and how it was written.
-   * @param {{ forWrite?: boolean }} [options] - A write refuses an unreadable
-   *   file rather than replacing it.
-   */
-  function readData({ forWrite = false } = {}) {
-    const file = dataPath()
-    if (!fs.existsSync(file)) return { data: {}, indent: 2, newline: '\n' }
-    const text = fs.readFileSync(file, 'utf8')
-    try {
-      const data = JSON.parse(text)
-      if (!data || typeof data !== 'object' || Array.isArray(data)) {
-        throw new Error('not a JSON object')
-      }
-      return {
-        data,
-        indent: indentationOf(text),
-        newline: text.endsWith('\n') ? '\n' : '',
-      }
-    } catch (error) {
-      if (forWrite) {
-        throw new CampaignPathError(
-          `The campaign's data.json cannot be read (${error.message}), so image details were not saved`,
-          500,
-        )
-      }
-      log('images', 'warn', `Unreadable data.json: ${error.message}`)
-      return { data: {}, indent: 2, newline: '\n' }
-    }
-  }
-
-  function writeData({ data, indent, newline }) {
-    fs.writeFileSync(
-      dataPath(),
-      JSON.stringify(data, null, indent) + newline,
-      'utf8',
-    )
-  }
+  const dataFile = createCampaignDataFile(campaign, 'images')
+  const readData = dataFile.read
+  const writeData = dataFile.write
 
   /** The `images` entries of data.json by their path under images/. */
   function entriesByPath(data) {

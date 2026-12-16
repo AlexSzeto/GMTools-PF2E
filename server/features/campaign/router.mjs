@@ -157,5 +157,13 @@ export function createCampaignRouter({ service }) {
     })
   })
 
+  // Audio played from documents and the Sound column. sendFile answers range
+  // requests, so the browser can seek and loop.
+  router.get('/campaign-audio/*audioPath', (req, res) => {
+    withPathErrors(res, () => {
+      res.sendFile(service.audioFile(req.params.audioPath.join('/')))
+    })
+  })
+
   return router
 }

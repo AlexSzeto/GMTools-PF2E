@@ -26,7 +26,7 @@ The server knows the campaign's music: every audio file under `audio/` with a la
 
 ### Phase 1 — Audio files, details and upload on the server
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `server/features/campaign/service.mjs`: add `AUDIO_EXTENSIONS` (`.mp3`, `.ogg`, `.wav`, `.m4a`, `.flac`, `.webm`, `.opus`), `listAudio()` (every audio file under `audio/`, recursive, `{ path, name }` sorted by path, like `listImages`) and `audioFile(path)` (the absolute file inside `audio/`, 404 when missing). Add `audio` to `CAMPAIGN_SUBFOLDERS` if it is not there.
   - `server/features/campaign/router.mjs`: `GET /campaign-audio/*audioPath` sends the file (Express `sendFile` answers range requests, so the browser can seek and loop).
   - New `public/js/shared/music-types.mjs`: `MUSIC_TYPES` (see Implementation Details), `inferMusicType(path, tags)` (a type named in a tag or in a word of the file name, e.g. `bgm-engarde-or-die` → none, `boss-…` → boss, `battle`/`fight` → combat) and `trackLabelFromName(name)` (file name words, title case, without `bgm`).

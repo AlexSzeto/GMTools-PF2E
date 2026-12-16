@@ -16,6 +16,8 @@ import { createCampaignService } from './features/campaign/service.mjs'
 import { createCampaignRouter } from './features/campaign/router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
+import { createSoundLibraryService } from './features/sound/service.mjs'
+import { createSoundRouter } from './features/sound/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
 import { createFallbackLlm } from './features/llm/fallback.mjs'
 import { createNameService } from './features/names/service.mjs'
@@ -83,6 +85,10 @@ const imageLibraryService = createImageLibraryService({
   campaign: campaignService,
 })
 
+const soundLibraryService = createSoundLibraryService({
+  campaign: campaignService,
+})
+
 // Image generation and AnyTale's language model both go to the AnyTale host
 // chosen in `anytale.host` (switchable from the Image Generation column).
 const anytaleHosts = createAnyTaleHosts({
@@ -137,6 +143,7 @@ app.use(createGmDataRouter({ service: gmDataService }))
 app.use(createPlayerDisplayRouter({ service: playerDisplayService }))
 app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
+app.use(createSoundRouter({ service: soundLibraryService }))
 app.use(createNamesRouter({ service: nameService }))
 app.use(createImageGenerationRouter({ service: imageGenerationService }))
 app.use(createBackupRouter({ status: () => backupStatus(config) }))

@@ -27,6 +27,10 @@
 | PUT    | `/api/campaign/images/details?path=`                | Set an image's `{ label, subtype, tags }` in `data.json`; returns the image's entry; 400 on bad details, 404 for a missing image, 500 when `data.json` cannot be read                                                                                                                                                     |
 | POST   | `/api/campaign/images?name=`                        | Upload an image (`image/*` body, 25 MB at most) with optional `label`, `subtype` and `tags` (comma-separated) in the query; returns the new entry with 201; the file name is slugged and never replaces a file                                                                                                            |
 | GET    | `/campaign-media/<path>`                            | A file from the campaign's `images/` folder                                                                                                                                                                                                                                                                               |
+| GET    | `/api/campaign/audio`                               | `[{ path, name, label, kind, type, tags }]`: every audio file under `audio/` (mp3, ogg, oga, wav, m4a, flac, webm, opus), recursive, sorted by path; `kind` is `ambience` for a file in `data.json`'s `ambiences`, else `music` (see Sound library)                                                                       |
+| PUT    | `/api/campaign/audio/details?path=`                 | Set a music track's `{ label, type, tags }` in `data.json`'s `bgms`; returns the track's entry; 400 on bad details, 404 for a missing file, 500 when `data.json` cannot be read                                                                                                                                           |
+| POST   | `/api/campaign/audio?name=`                         | Upload a track (`audio/*` body, 50 MB at most, 413 over it) with optional `label`, `type` and `tags` (comma-separated) in the query; returns the new entry with 201; the file name is slugged and never replaces a file                                                                                                   |
+| GET    | `/campaign-audio/<path>`                            | An audio file from the campaign's `audio/` folder                                                                                                                                                                                                                                                                         |
 | GET    | `/api/image-generation/status`                      | `{ reachable, url, message? }`: whether AnyTale answers at `imageGeneration.url`                                                                                                                                                                                                                                          |
 | GET    | `/api/image-generation/workflows`                   | `[{ name, orientation, optionalPrompt, extraInputs }]`: AnyTale's visible text-to-image workflows; 503 when AnyTale is unreachable                                                                                                                                                                                        |
 | GET    | `/api/image-generation/jobs`                        | The generation jobs, newest first (see Image generation)                                                                                                                                                                                                                                                                  |
@@ -66,6 +70,24 @@ The `images` domain (`server/features/images/`) keeps each image's details in th
 - Subtypes are location, portrait, item and map (`public/js/shared/image-subtypes.mjs`). An image with no stored subtype gets one from a tag that names one, else from the first word of its file name (`npc-`, `character-` and `pc-` mean portrait, `battlemap-` means map).
 - An image with no entry is still listed, with a label from its file name.
 - Uploads take the raw image as the request body, so no multipart library is needed. The file name is the slug of the uploaded name, with `-2`, `-3`… added when it is taken.
+
+## Sound library
+
+The `sound` domain (`server/features/sound/`) keeps track details where the old DM tools app kept them in the campaign's `data.json`: music in `bgms` and ambient loops in `ambiences`, each `{ label, path }`. Music entries may also hold a music `type` and `tags`:
+
+```json
+{
+  "label": "En Garde or Die",
+  "path": "audio/bgm-engarde-or-die.mp3",
+  "type": "combat",
+  "tags": ["duel"]
+}
+```
+
+- Old entries' paths start with `audio/`; new ones are relative to `audio/`. Both are read. Only the `bgms` list is rewritten; every other key and entry field is kept, and so is the file's indentation. An unreadable `data.json` is never replaced (it shares `server/features/campaign/data-file.mjs` with the image library).
+- Music types are exploration, combat, boss, town, tension and calm (`public/js/shared/music-types.mjs`). A track with no stored type gets one from a tag that names one, else from any word of its file name.
+- A file with no entry is still listed as music, labelled from its file name without `bgm`, `music` or `ost`.
+- Uploads take the raw audio as the request body and are recorded in `bgms`.
 
 ## Image generation
 

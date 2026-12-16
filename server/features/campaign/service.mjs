@@ -45,6 +45,18 @@ export const IMAGE_EXTENSIONS = new Set([
   '.avif',
 ])
 
+/** File extensions listed as campaign audio. */
+export const AUDIO_EXTENSIONS = new Set([
+  '.mp3',
+  '.ogg',
+  '.oga',
+  '.wav',
+  '.m4a',
+  '.flac',
+  '.webm',
+  '.opus',
+])
+
 /**
  * A document's version tag: the first 16 hex characters of the SHA-256 of
  * its text, so it changes whenever the text does.
@@ -544,9 +556,14 @@ export function createCampaignService({
    * Every image under images/, as `{ path, name }` sorted by path. `name` is
    * the file name without its extension.
    */
-  function listImages() {
-    const imagesDir = folderFor('images')
-    if (!fs.existsSync(imagesDir)) return []
+  /**
+   * Every file under a campaign subfolder with one of `extensions`,
+   * recursive, as `{ path, name }` sorted by path (path relative to the
+   * subfolder, with forward slashes; name without its extension).
+   */
+  function listFiles(sub, extensions) {
+    const base = folderFor(sub)
+    if (!fs.existsSync(base)) return []
     const results = []
     const walk = (dir) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -554,17 +571,39 @@ export function createCampaignService({
         if (entry.isDirectory()) walk(full)
         else if (
           entry.isFile() &&
-          IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
+          extensions.has(path.extname(entry.name).toLowerCase())
         ) {
           results.push({
-            path: path.relative(imagesDir, full).split(path.sep).join('/'),
+            path: path.relative(base, full).split(path.sep).join('/'),
             name: path.basename(entry.name, path.extname(entry.name)),
           })
         }
       }
     }
-    walk(imagesDir)
+    walk(base)
     return results.sort((a, b) => a.path.localeCompare(b.path))
+  }
+
+  function listImages() {
+    return listFiles('images', IMAGE_EXTENSIONS)
+  }
+
+  /** Every audio file under `audio/`, like `listImages`. */
+  function listAudio() {
+    return listFiles('audio', AUDIO_EXTENSIONS)
+  }
+
+  /** The absolute path of an audio file inside `audio/`; 404 when missing. */
+  function audioFile(audioPath) {
+    const file = resolveInside(folderFor('audio'), audioPath)
+    if (
+      !AUDIO_EXTENSIONS.has(path.extname(file).toLowerCase()) ||
+      !fs.existsSync(file) ||
+      !fs.statSync(file).isFile()
+    ) {
+      throw new CampaignPathError('No such audio file', 404)
+    }
+    return file
   }
 
   /**
@@ -599,5 +638,7 @@ export function createCampaignService({
     getLocation,
     listImages,
     mediaFile,
+    listAudio,
+    audioFile,
   }
 }

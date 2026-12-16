@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Track details",
+  "description": "What the GM can set on one campaign music track: the body of PUT /api/campaign/audio/details and the details of an upload.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "label": {
+      "type": "string",
+      "maxLength": 200,
+      "default": ""
+    },
+    "type": {
+      "type": "string",
+      "enum": ["", "exploration", "combat", "boss", "town", "tension", "calm"],
+      "default": ""
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 50,
+      "default": [],
+      "items": {
+        "type": "string",
+        "maxLength": 60
+      }
+    }
+  }
+}
