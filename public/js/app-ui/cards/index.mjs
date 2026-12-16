@@ -9,6 +9,7 @@ import { targetId, workspace } from '../workspace/workspace-state.mjs'
 import { cardTarget } from './card-api.mjs'
 import { CardEditor, CARD_EDITOR_KIND, openCardEditor } from './card-editor.mjs'
 import { CardView } from './card-view.mjs'
+import { CardBuilderTools } from './creature-builder-panel.mjs'
 import { CardsPanel } from './cards-panel.mjs'
 
 /** The Cards panel's target: there is one library, so one panel. */
@@ -29,7 +30,9 @@ export function floatCard(state, name) {
  * Pathbuilder import): functions of `{ draft, setDraft, registry }` that
  * return buttons.
  */
-const editorTools = []
+const editorTools = [
+  (props) => html`<${CardBuilderTools} key="builder" ...${props} />`,
+]
 
 /** Adds buttons to the card editor's toolbar. */
 export function registerCardEditorTool(tool) {

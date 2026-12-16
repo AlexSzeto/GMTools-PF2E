@@ -290,14 +290,14 @@ export function IllustrationPicker({ onPick, onClose }) {
         shown.length > 0 &&
         html`<${ResultList} label="Pictures" rows=${8}>
           ${shown.map(
-          (path) =>
-            html`<${ResultItem}
-              key=${path}
-              data-picture=${path}
-              onClick=${() => onPick(path)}
-              >${path}<//
-            >`,
-        )}
+            (path) =>
+              html`<${ResultItem}
+                key=${path}
+                data-picture=${path}
+                onClick=${() => onPick(path)}
+                >${path}<//
+              >`,
+          )}
         <//>`
       }
     </div>
@@ -528,9 +528,9 @@ export function CardEditor({ column, state = workspace, tools }) {
       html`<${IllustrationPicker}
         onClose=${() => setPicking(false)}
         onPick=${(path) => {
-        setPicking(false)
-        patch({ illustration: path })
-      }}
+          setPicking(false)
+          patch({ illustration: path })
+        }}
       />`
     }
     ${
@@ -541,33 +541,33 @@ export function CardEditor({ column, state = workspace, tools }) {
         title=${asking === 'delete' ? `Delete ${originalName}?` : 'Close without saving?'}
         size="small"
         footer=${html`<${HorizontalLayout}
-        gap="small"
-        justifyContent="flex-end"
-      >
-        <${Button}
-          type="button"
-          size="small"
-          color="secondary"
-          onClick=${() => setAsking(null)}
-          >Keep editing<//
+          gap="small"
+          justifyContent="flex-end"
         >
-        <${Button}
-          type="button"
-          size="small"
-          data-confirm=${asking}
-          onClick=${
+          <${Button}
+            type="button"
+            size="small"
+            color="secondary"
+            onClick=${() => setAsking(null)}
+            >Keep editing<//
+          >
+          <${Button}
+            type="button"
+            size="small"
+            data-confirm=${asking}
+            onClick=${
             asking === 'delete' ? remove : () => closePanel(state, column.id)
           }
-          >${asking === 'delete' ? 'Delete card' : 'Close'}<//
-        >
-      <//>`}
+            >${asking === 'delete' ? 'Delete card' : 'Close'}<//
+          >
+        <//>`}
       >
         <${Caption}
           >${
-          asking === 'delete'
-            ? 'Links to this card in documents will find nothing.'
-            : 'Your changes to this card will be lost.'
-        }<//
+            asking === 'delete'
+              ? 'Links to this card in documents will find nothing.'
+              : 'Your changes to this card will be lost.'
+          }<//
         >
       <//>`
     }

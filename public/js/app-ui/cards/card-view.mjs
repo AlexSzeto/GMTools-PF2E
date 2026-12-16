@@ -65,17 +65,17 @@ export function CardView({ column, links = linkActions }) {
       actions.length > 0 &&
       html`<${PanelActions} label="Card actions">
         ${actions.map(
-        (action) =>
-          html`<${Button}
-            key=${action.id}
-            type="button"
-            size="small"
-            color="secondary"
-            icon=${action.icon}
-            onClick=${action.run}
-            >${action.label}<//
-          >`,
-      )}
+          (action) =>
+            html`<${Button}
+              key=${action.id}
+              type="button"
+              size="small"
+              color="secondary"
+              icon=${action.icon}
+              onClick=${action.run}
+              >${action.label}<//
+            >`,
+        )}
       <//>`
     }
     <${ErrorPanel} error=${error} />
