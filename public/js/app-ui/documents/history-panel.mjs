@@ -29,6 +29,17 @@ async function getOk(url, as) {
 }
 
 /** A document's kept versions, newest first. */
+/** A version's detail line: reason · characters · size. */
+export function historyDetail(entry) {
+  return [
+    HISTORY_REASON_TEXT[entry.reason] ?? entry.reason,
+    typeof entry.chars === 'number' ? `${entry.chars}ch` : null,
+    formatFileSize(entry.size),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 export function fetchDocumentHistory(path) {
   return getOk(
     `/api/campaign/documents/history?path=${encodeURIComponent(path)}`,
@@ -181,7 +192,7 @@ export function HistoryPanel({ path, state }) {
             html`<${ResultItem}
               key=${entry.id}
               aria-pressed=${chosen?.id === entry.id}
-              detail=${`${HISTORY_REASON_TEXT[entry.reason] ?? entry.reason} · ${formatFileSize(entry.size)}`}
+              detail=${historyDetail(entry)}
               onClick=${() => setChosen(entry)}
               >${when(entry.savedAt)}<//
             >`,

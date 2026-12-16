@@ -71,17 +71,22 @@ export function createDocumentHistory({ getFolder, now = () => new Date() }) {
   }
 
   /**
-   * A document's kept versions, newest first.
-   * @returns {{ id: string, savedAt: string, reason: string, size: number }[]}
+   * A document's kept versions, newest first. `size` is in bytes; `chars`
+   * counts characters (code points), so an accented letter or emoji is one.
+   * @returns {{ id: string, savedAt: string, reason: string, size: number, chars: number }[]}
    */
   function list(docPath) {
     const dir = folderOf(docPath)
-    return ids(docPath).map((id) => ({
-      id,
-      savedAt: savedAtOf(id),
-      reason: ID_PATTERN.exec(id)[3],
-      size: fs.statSync(path.join(dir, `${id}.md`)).size,
-    }))
+    return ids(docPath).map((id) => {
+      const file = path.join(dir, `${id}.md`)
+      return {
+        id,
+        savedAt: savedAtOf(id),
+        reason: ID_PATTERN.exec(id)[3],
+        size: fs.statSync(file).size,
+        chars: [...fs.readFileSync(file, 'utf8')].length,
+      }
+    })
   }
 
   /** The text of one kept version. */

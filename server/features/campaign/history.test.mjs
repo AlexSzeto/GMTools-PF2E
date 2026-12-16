@@ -41,6 +41,14 @@ describe('document history store', () => {
     ).toEqual([`${entries[1].id}.md`, `${entries[0].id}.md`].sort())
   })
 
+  test('counts characters, not bytes', () => {
+    history.snapshot('iga.md', 'Café 🐉', 'earlier')
+    const [entry] = history.list('iga.md')
+    expect(entry.chars).toBe(6)
+    expect(entry.size).toBe(Buffer.byteLength('Café 🐉'))
+    expect(entry.size).toBeGreaterThan(entry.chars)
+  })
+
   test('does not keep the same text twice in a row', () => {
     const first = history.snapshot('iga.md', 'same', 'earlier')
     clock = new Date(clock.getTime() + 1000)

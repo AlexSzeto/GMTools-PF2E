@@ -62,7 +62,12 @@ beforeEach(() => {
         })
       }
       if (u.pathname === '/api/campaign/documents/history') {
-        return Response.json(history.map(({ text, ...entry }) => entry))
+        return Response.json(
+          history.map(({ text, ...entry }) => ({
+            ...entry,
+            chars: [...text].length,
+          })),
+        )
       }
       if (u.pathname === '/api/campaign/documents/history/content') {
         const entry = history.find((e) => e.id === u.searchParams.get('id'))
@@ -122,8 +127,9 @@ describe('document history', () => {
     await openHistory(view)
     const list = await view.findByRole('list', { name: 'Kept versions' })
     const rows = [...list.querySelectorAll('small')].map((s) => s.textContent)
-    expect(rows[0]).toMatch(/^Before a restore/)
-    expect(rows[1]).toMatch(/^Earlier version/)
+    // Reason · characters · size.
+    expect(rows[0]).toBe('Before a restore · 18ch · 20b')
+    expect(rows[1]).toMatch(/^Earlier version · 18ch · /)
   })
 
   test('Restore puts the chosen version back in the document', async () => {

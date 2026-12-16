@@ -39,6 +39,10 @@ Each document keeps its own recent history, which the GM can look through and re
   - `public/js/app-ui/workspace/column-views.mjs`: `registerColumnView` also takes `menu: (column) => items`; `public/js/app-ui/workspace/panel-menu.mjs` `panelMenu(event, close, items)` shows those items above **Close panel**. Document columns add **History…**, which opens the modal.
   - `public/js/app-ui/documents/document-session.mjs`: `restore(path, id)` saves pending edits first, posts the restore, and loads the restored text and version into the document.
   - Tests: the column menu of a document shows History…; the modal lists versions newest first; Restore posts the right id and the document shows the restored text; Undo restore posts the `undo` id.
+- [x] Show each version's character count
+  - `server/features/campaign/history.mjs` (`list`): each entry also has `chars`, the number of characters in that version's text (Unicode code points, `[...text].length`, so an accented letter or emoji counts once). `docs/server.md`'s history route row lists it.
+  - `public/js/app-ui/documents/history-panel.mjs` (`HistoryPanel`): each row's detail reads `<reason> · <chars>ch · <size>`, e.g. `Before a restore · 1337ch · 1.8kb`.
+  - Tests: `server/features/campaign/history.test.mjs` checks `chars` counts characters, not bytes (an accented letter or emoji is one); `public/js/app-ui/documents/history-panel.test.mjs` checks a row's detail shows the reason, the character count and the size in that order.
 
 ## Implementation Details
 
