@@ -1,0 +1,69 @@
+# Combat
+
+Combat is the initiative list the GM runs at the table: who is in the fight, whose turn it is, each creature's hit points and what it has used up. The players see only the turn order.
+
+## Combat format
+
+Combat lives in GM data under `combat`, so a fight comes back after a reload or a restart:
+
+```json
+{
+  "combat": {
+    "active": true,
+    "round": 2,
+    "turn": 1,
+    "entries": [
+      {
+        "id": "m5x1a2b3c4d",
+        "name": "Abyssal Hound 2",
+        "kind": "npc",
+        "initiative": 15,
+        "hp": 12,
+        "maxHp": 18,
+        "notes": "Per +7",
+        "card": "Abyssal Hound",
+        "uses": [
+          { "label": "healing potion", "used": true },
+          { "label": "healing potion", "used": false }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- `active`: whether the fight has started. Before it starts, entries can be added and given initiative; `round` and `turn` are 0.
+- `round`: counts from 1 when the fight starts.
+- `turn`: the index of the entry whose turn it is.
+- `entries`: the fight in turn order, up to 100.
+  - `id`: made when the entry is added; it keeps the turn on the right entry when the list is sorted or changed.
+  - `name`: unique in the fight. A second copy of a card is numbered: `Abyssal Hound 2`.
+  - `kind`: `pc` for a party member, `npc` for everything else.
+  - `initiative`: a number, or `null` before it is rolled.
+  - `hp` and `maxHp`: whole numbers, or `null` when unknown.
+  - `notes`: the GM's notes, starting with the entry's Perception.
+  - `card`: the reference card the entry came from, if any.
+  - `uses`: what the entry can use up, each ticked when used.
+
+## Uses from a card
+
+Adding a reference card lists its consumables as uses:
+
+- **Items:** each item, split at commas. `healing potion (2)` is two uses.
+- **Spells:** each spell in a rank group (`**2nd** heal (2), bless`), with the same counting. Cantrips, constant and at-will spells and rituals are not tracked, because they do not run out.
+
+Using one ticks it rather than removing it, so a mistake is undone with one click.
+
+## Turns
+
+- **Sorting:** highest initiative first, blanks last. On a tie, NPCs go before PCs, then the list keeps its order.
+- **Start:** sorts the list and starts round 1 on the first entry.
+- **Next turn:** moves down the list; after the last entry, the round goes up by one and the turn goes back to the top. Previous turn steps back the same way.
+- **Changing the list:** sorting, moving or removing entries keeps the turn on the entry it was on. Removing that entry passes the turn to the one after it.
+- **End combat:** NPCs leave; PCs stay with their initiative cleared, ready for the next fight.
+
+## What the players see
+
+The players' screen shows the turn order alone: PC names, each run of NPCs as one "NPCs" row, and which row's turn it is. HP, notes and uses never leave the GM's screen.
+
+`public/js/shared/combat-format.mjs` holds these rules for the server and the client. [server.md](server.md) lists the routes.

@@ -32,6 +32,7 @@ describe('gm-data service', () => {
       layout: { columns: [], panels: [] },
       favorites: [],
       display: { background: '', left: '', right: '', cover: false },
+      combat: { active: false, round: 0, turn: 0, entries: [] },
       version: 1,
     })
   })
@@ -46,6 +47,7 @@ describe('gm-data service', () => {
       layout: { columns: [], panels: [] },
       favorites: [],
       display: { background: '', left: '', right: '', cover: false },
+      combat: { active: false, round: 0, turn: 0, entries: [] },
     })
   })
 

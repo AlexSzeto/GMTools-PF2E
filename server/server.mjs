@@ -12,6 +12,8 @@ import { createGmDataService } from './features/gm-data/service.mjs'
 import { createGmDataRouter } from './features/gm-data/router.mjs'
 import { createPlayerDisplayService } from './features/player-display/service.mjs'
 import { createPlayerDisplayRouter } from './features/player-display/router.mjs'
+import { createCombatService } from './features/combat/service.mjs'
+import { createCombatRouter } from './features/combat/router.mjs'
 import { createCampaignService } from './features/campaign/service.mjs'
 import { createCampaignRouter } from './features/campaign/router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
@@ -85,6 +87,8 @@ const playerDisplayService = createPlayerDisplayService({
   gmData: gmDataService,
 })
 
+const combatService = createCombatService({ gmData: gmDataService })
+
 const imageLibraryService = createImageLibraryService({
   campaign: campaignService,
 })
@@ -152,6 +156,7 @@ app.locals.config = config
 // ---------------------------------------------------------------------------
 app.use(createGmDataRouter({ service: gmDataService }))
 app.use(createPlayerDisplayRouter({ service: playerDisplayService }))
+app.use(createCombatRouter({ service: combatService }))
 app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(createSoundRouter({ service: soundLibraryService }))

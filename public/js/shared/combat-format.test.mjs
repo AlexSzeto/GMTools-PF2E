@@ -1,0 +1,159 @@
+import { describe, expect, test } from 'vitest'
+import {
+  changeHp,
+  emptyCombat,
+  endCombat,
+  entryFromCard,
+  entryFromMember,
+  moveEntry,
+  newEntry,
+  nextTurn,
+  previousTurn,
+  removeEntry,
+  sortEntries,
+  startCombat,
+  turnOrder,
+  uniqueEntryName,
+  usesFromCard,
+} from './combat-format.mjs'
+
+const HOUND = {
+  name: 'Abyssal Hound',
+  type: 'Creature 1',
+  stats: [
+    { name: 'Perception', text: '+7; darkvision' },
+    { name: 'Items', text: 'collar, healing potion (2)' },
+    { name: 'HP', text: '18; Immunities fire' },
+    {
+      name: 'Spells',
+      text: 'DC 17; **2nd** heal (2), *invisibility*; **1st** bless; **Cantrips** daze, shield; **Constant** see invisibility',
+    },
+  ],
+}
+
+const combat = (entries, more = {}) => ({ ...emptyCombat(), entries, ...more })
+
+describe('uses from a card', () => {
+  test('items and spells, counted, without cantrips or constant spells', () => {
+    expect(usesFromCard(HOUND).map((use) => use.label)).toEqual([
+      'collar',
+      'healing potion',
+      'healing potion',
+      'heal',
+      'heal',
+      'invisibility',
+      'bless',
+    ])
+    expect(usesFromCard({ stats: [] })).toEqual([])
+  })
+})
+
+describe('entries', () => {
+  test('from a card: HP, perception and a number for a second copy', () => {
+    const first = entryFromCard(emptyCombat(), HOUND)
+    expect(first).toMatchObject({
+      name: 'Abyssal Hound',
+      kind: 'npc',
+      hp: 18,
+      maxHp: 18,
+      notes: 'Per +7',
+      card: 'Abyssal Hound',
+    })
+    const second = entryFromCard(combat([first]), HOUND)
+    expect(second.name).toBe('Abyssal Hound 2')
+    expect(second.id).not.toBe(first.id)
+    expect(uniqueEntryName(combat([first, second]), 'abyssal hound')).toBe(
+      'abyssal hound 3',
+    )
+  })
+
+  test('from a party member', () => {
+    expect(
+      entryFromMember({ name: 'Grom', maxHp: 40, perception: 9, card: 'Grom' }),
+    ).toMatchObject({ kind: 'pc', hp: 40, maxHp: 40, notes: 'Per +9' })
+  })
+})
+
+describe('turns', () => {
+  const a = newEntry({ name: 'A', kind: 'pc', initiative: 12 })
+  const b = newEntry({ name: 'B', initiative: 20 })
+  const c = newEntry({ name: 'C', initiative: 12 })
+  const d = newEntry({ name: 'D' })
+
+  test('sorting: highest first, NPCs win ties, blanks last', () => {
+    const sorted = sortEntries(combat([d, a, b, c]))
+    expect(sorted.entries.map((e) => e.name)).toEqual(['B', 'C', 'A', 'D'])
+  })
+
+  test('start, next and previous turn with rounds', () => {
+    let state = startCombat(combat([a, b, c]))
+    expect(state).toMatchObject({ active: true, round: 1, turn: 0 })
+    state = nextTurn(nextTurn(state))
+    expect(state.turn).toBe(2)
+    state = nextTurn(state)
+    expect(state).toMatchObject({ turn: 0, round: 2 })
+    state = previousTurn(state)
+    expect(state).toMatchObject({ turn: 2, round: 1 })
+    expect(previousTurn(startCombat(combat([a])))).toMatchObject({
+      turn: 0,
+      round: 1,
+    })
+  })
+
+  test('sorting, moving and removing keep the turn on its entry', () => {
+    let state = startCombat(combat([a, b, c]))
+    state = nextTurn(state) // C's turn
+    state = moveEntry(state, c.id, -1)
+    expect(state.entries[state.turn].name).toBe('C')
+    state = removeEntry(state, b.id)
+    expect(state.entries[state.turn].name).toBe('C')
+    state = removeEntry(state, c.id)
+    expect(state.entries[state.turn].name).toBe('A')
+  })
+
+  test('end combat keeps PCs only, without initiative', () => {
+    const ended = endCombat(startCombat(combat([a, b, c])))
+    expect(ended).toMatchObject({ active: false, round: 0, turn: 0 })
+    expect(ended.entries).toEqual([{ ...a, initiative: null }])
+  })
+})
+
+describe('HP', () => {
+  test('damage and healing stay between 0 and max', () => {
+    const entry = newEntry({ hp: 10, maxHp: 18 })
+    expect(changeHp(entry, 4).hp).toBe(6)
+    expect(changeHp(entry, 30).hp).toBe(0)
+    expect(changeHp(entry, -30).hp).toBe(18)
+    expect(changeHp(newEntry({ maxHp: 18 }), 5).hp).toBe(13)
+    expect(changeHp(newEntry(), 5).hp).toBeNull()
+  })
+})
+
+describe('turn order for the players', () => {
+  test('groups runs of NPCs and marks the current line', () => {
+    const state = startCombat(
+      combat([
+        newEntry({ name: 'Grom', kind: 'pc', initiative: 20, hp: 3 }),
+        newEntry({ name: 'Hound', initiative: 15, notes: 'secret' }),
+        newEntry({ name: 'Hound 2', initiative: 14 }),
+        newEntry({ name: 'Typha', kind: 'pc', initiative: 10 }),
+      ]),
+    )
+    const order = turnOrder(nextTurn(nextTurn(state)))
+    expect(order).toEqual({
+      active: true,
+      round: 1,
+      rows: [
+        { name: 'Grom', current: false, npc: false },
+        { name: 'NPCs', current: true, npc: true },
+        { name: 'Typha', current: false, npc: false },
+      ],
+    })
+    expect(JSON.stringify(order)).not.toContain('secret')
+    expect(turnOrder(emptyCombat())).toEqual({
+      active: false,
+      round: 0,
+      rows: [],
+    })
+  })
+})

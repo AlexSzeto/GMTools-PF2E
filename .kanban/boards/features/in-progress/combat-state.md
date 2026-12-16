@@ -2,7 +2,7 @@
 version: 1
 id: 'combat-state'
 boardId: 'features'
-status: 'groomed'
+status: 'in-progress'
 priority: 'high'
 assignee: null
 dueDate: null
@@ -26,7 +26,7 @@ Combat lives on the server, so it survives a reload, shows the same in every GM 
 
 ### Phase 1 — Combat in GM data, its routes and streams
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `gm-data.schema.json`: a `combat` property (default inactive and empty): `active` (boolean), `round` (integer ≥ 0), `turn` (index into `entries`), `entries` (up to 100): `id` (string), `name`, `kind` (`pc` or `npc`), `initiative` (number or null), `hp` and `maxHp` (integers or null), `notes`, `card` (a reference card's name, or ""), `uses` (`{ label, used }`, up to 100).
   - New `public/js/shared/combat-format.mjs`: `emptyCombat()`, `newEntry(fields)` (makes an id), `usesFromCard(card)` (Items and Spells, `name (2)` twice, no cantrips, at-will or constant spells), `uniqueEntryName(combat, name)`, `sortEntries`, `startCombat`, `nextTurn` (wraps and counts rounds), `previousTurn`, `endCombat` (drops NPCs, clears initiative, keeps PCs), `turnOrder(combat)` (the players' view: PC names, runs of NPCs as one "NPCs" row, the current row marked).
   - New `server/features/combat/` (service, router): `GET /api/combat`, `PUT /api/combat` (replaces it after validation; `turn` kept inside the list), `GET /api/combat/events` (the full state, for GM windows) and `GET /api/combat/turn-order/events` (only `turnOrder`, for the players' screen: no HP, notes or uses), Server-Sent Events like the player display.
