@@ -22,9 +22,14 @@ A round of small, ad-hoc UI adjustments, given one at a time and tweaked as we g
 
 ## Stories
 
+- [ ] `campaign-sessions.md` — Campaign Sessions
+- [ ] `generate-media.md` — Generate Media
+- [ ] `images-panel-template.md` — Images Panel Template
 - [ ] `misc-ui-adjustments.md` — Misc UI Adjustments
-- [ ] `player-display-adjustments.md` — Player Display Adjustments
+- [ ] `mixer-panel.md` — Mixer Panel
+- [ ] `music-preview.md` — Music Preview
 - [ ] `sound-panel-adjustments.md` — Sound Panel Adjustments
+- [ ] `player-display-adjustments.md` — Player Display Adjustments
 
 ## Tickets
 
