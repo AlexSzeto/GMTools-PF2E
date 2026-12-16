@@ -76,6 +76,11 @@ describe('document types', () => {
     ])
   })
 
+  test('within a group, favorites come before the other documents', () => {
+    const groups = groupDocuments(DOCS, ['npcs/iga.md'])
+    expect(labels(groups)[1]).toEqual(['Characters', ['Iga', 'Brisa']])
+  })
+
   test('leaves out empty groups', () => {
     expect(labels(groupDocuments([DOCS[4]]))).toEqual([
       ['Uncategorized', ['Notes']],

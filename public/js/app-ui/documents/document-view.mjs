@@ -434,10 +434,10 @@ export function DocumentView({ column, state, registry, links }) {
           icon="heart"
           color=${favorite ? 'primary' : 'secondary'}
           aria-pressed=${favorite}
+          aria-label="Favorite"
           title=${favorite ? 'Remove from favorites' : 'Add to favorites'}
           onClick=${() => toggleFavorite(state, path)}
-          >Favorite<//
-        >
+        />
         <${Button}
           size="small"
           icon="menu"

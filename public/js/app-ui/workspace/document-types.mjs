@@ -88,8 +88,9 @@ export function typeOptions(current) {
  * Groups documents for the file browser: Favorites first, then one group per
  * type (suggested types in their fixed order, other types alphabetically),
  * then Uncategorized. A favorite is listed under Favorites and also in its
- * own type's group (or Uncategorized), in the order of the document list.
- * Empty groups are left out.
+ * own type's group (or Uncategorized). Within each group favorites come
+ * first, then the rest, each in the order of the document list. Empty groups
+ * are left out.
  *
  * @param {{ path: string, label: string, type?: string|null }[]} documents
  * @param {string[]} [favorites] - Document paths
@@ -107,6 +108,11 @@ export function groupDocuments(documents, favorites = []) {
       byType.get(doc.type).push(doc)
     } else untyped.push(doc)
   }
+  // A stable split, so each half keeps the document list's order.
+  const favoritesFirst = (docs) => [
+    ...docs.filter((doc) => starred.has(doc.path)),
+    ...docs.filter((doc) => !starred.has(doc.path)),
+  ]
   const order = DOCUMENT_TYPES.map((t) => t.value)
   const types = [...byType.keys()].sort((a, b) => {
     const ia = order.indexOf(a)
@@ -129,14 +135,14 @@ export function groupDocuments(documents, favorites = []) {
         id: `type:${type}`,
         label: info.plural,
         icon: info.icon,
-        documents: byType.get(type),
+        documents: favoritesFirst(byType.get(type)),
       }
     }),
     {
       id: 'uncategorized',
       label: 'Uncategorized',
       icon: 'file',
-      documents: untyped,
+      documents: favoritesFirst(untyped),
     },
   ]
   return groups.filter((group) => group.documents.length > 0)
