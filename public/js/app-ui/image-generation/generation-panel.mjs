@@ -13,6 +13,7 @@ import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
+import { CollapsiblePanel } from '../../custom-ui/layout/collapsible-panel.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H2, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { IMAGE_THUMB_SIZE, ImageDetailsModal } from '../images/images-panel.mjs'
@@ -423,6 +424,9 @@ export function GenerationPanel({
   // again); a music type makes music.
   const [subtype, setSubtypeState] = useState('')
   const [inputs, setInputs] = useState({})
+  // The workflow's inputs beyond the prompt sit under Additional Options,
+  // closed until the GM opens them.
+  const [moreOpen, setMoreOpen] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [context, setContext] = useState(null)
   const [jobs, setJobs] = useState([])
@@ -700,16 +704,24 @@ export function GenerationPanel({
           />
           ${
             chosen?.extraInputs?.length > 0 &&
-            html`<div class="inputs">
-              ${chosen.extraInputs.map(
-                (input) =>
-                  html`<${ExtraInput}
-                    key=${input.id}
-                    input=${input}
-                    value=${inputs[input.id] ?? ''}
-                    onChange=${(value) => setInput(input.id, value)}
-                  />`,
-              )}
+            html`<div data-additional-options>
+              <${CollapsiblePanel}
+                header="Additional Options"
+                size="medium"
+                expanded=${moreOpen}
+                onExpand=${() => setMoreOpen((open) => !open)}
+                content=${html`<div class="inputs">
+                  ${chosen.extraInputs.map(
+                    (input) =>
+                      html`<${ExtraInput}
+                        key=${input.id}
+                        input=${input}
+                        value=${inputs[input.id] ?? ''}
+                        onChange=${(value) => setInput(input.id, value)}
+                      />`,
+                  )}
+                </div>`}
+              />
             </div>`
           }
           ${

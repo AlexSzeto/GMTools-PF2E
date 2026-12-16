@@ -987,6 +987,29 @@ describe('MultiSelect', () => {
 import { CollapsiblePanel } from './layout/collapsible-panel.mjs'
 
 describe('CollapsiblePanel', () => {
+  test('a size sets the header font size and marks the chevron', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { getByText, getByRole } = render(html`
+      <${CollapsiblePanel}
+        header="Additional Options"
+        content=${html`<p>Content</p>`}
+        expanded=${false}
+        size="medium"
+        onExpand=${() => {}}
+      />
+    `)
+    expect(getByText('Additional Options').style.fontSize).toBe(
+      currentTheme.value.typography.fontSize.medium,
+    )
+    expect(
+      getByRole('button', { name: 'Additional Options' }).getAttribute(
+        'aria-expanded',
+      ),
+    ).toBe('false')
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
   test('renders collapsed without errors', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     render(html`

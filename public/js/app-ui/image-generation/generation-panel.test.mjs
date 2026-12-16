@@ -321,6 +321,25 @@ describe('Image Generation panel', () => {
     expect(generate.getAttribute('type')).toBe('submit')
   })
 
+  test('the inputs after the prompt sit in a closed Additional Options panel', async () => {
+    const view = render(html`<${GenerationPanel} watch=${watch} />`)
+    const prompt = await view.findByLabelText('Prompt')
+    const options = view.container.querySelector('[data-additional-options]')
+    expect(options.textContent).toContain('Additional Options')
+    expect(options.textContent).toContain('Steps')
+    // After the prompt in the form.
+    expect(
+      prompt.compareDocumentPosition(options) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    const toggle = view.getByRole('button', { name: 'Additional Options' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    // The toggle opens the panel; it does not submit the form.
+    expect(toggle.getAttribute('type')).toBe('button')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  })
+
   test('generates, shows the progress, then the result', async () => {
     const view = render(
       html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
