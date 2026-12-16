@@ -474,6 +474,37 @@ describe('Image Generation panel', () => {
     )
   })
 
+  test('Brew lists Text to Sound first and generates a brew', async () => {
+    expect(workflowsForSubtype(WORKFLOWS, 'brew').map((w) => w.name)).toEqual([
+      'Text to Sound (StableAudio3)',
+      'Text to Music (ACE-Step 1.5 XL)',
+      'Text to Music (YuE2)',
+    ])
+    const view = render(
+      html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
+    )
+    await view.findByLabelText('Prompt')
+    pick(view.container, 'image-generation-type', 'Brew')
+    await waitFor(() =>
+      expect(view.getByLabelText('Workflow').textContent).toContain(
+        'Text to Sound (StableAudio3)',
+      ),
+    )
+    expect(view.getByLabelText('Prompt').getAttribute('placeholder')).toMatch(
+      /rain/i,
+    )
+    fireEvent.input(view.getByLabelText('Prompt'), {
+      target: { value: 'Rain on a roof' },
+    })
+    fireEvent.click(view.getByText('Generate').closest('button'))
+    await waitFor(() =>
+      expect(requests.find((r) => r.method === 'POST')?.body).toMatchObject({
+        workflow: 'Text to Sound (StableAudio3)',
+        subtype: 'brew',
+      }),
+    )
+  })
+
   test('a finished track plays in the list, and Keep puts it in the music library', async () => {
     jobs = [
       job({

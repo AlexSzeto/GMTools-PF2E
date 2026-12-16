@@ -107,10 +107,13 @@ export function createSoundLibraryService({ campaign }) {
   }
 
   /**
-   * Store a music track's label, type and tags in data.json's `bgms`.
+   * Store a track's details in data.json: a music track's label, type and
+   * tags in `bgms`, a brew's label and tags in `ambiences`. `kind` moves the
+   * track from one list to the other, keeping the entry's other fields;
+   * without it the track stays where it is.
    *
    * @param {string} audioPath - Path under audio/
-   * @param {*} body - `{ label?, type?, tags? }`
+   * @param {*} body - `{ label?, type?, tags?, kind? }`
    * @returns {object} The updated library entry
    */
   function setDetails(audioPath, body) {
@@ -119,21 +122,42 @@ export function createSoundLibraryService({ campaign }) {
     const key = normalizeAudioPath(audioPath)
     const file = dataFile.read({ forWrite: true })
     const bgms = Array.isArray(file.data.bgms) ? file.data.bgms : []
-    const existing = entriesByPath(bgms).get(key)
+    const ambiences = Array.isArray(file.data.ambiences)
+      ? file.data.ambiences
+      : []
+    const inMusic = entriesByPath(bgms).get(key)
+    const inBrews = entriesByPath(ambiences).get(key)
+    // The list() rule: a file in both lists is music.
+    const current = inBrews && !inMusic ? 'ambience' : 'music'
+    const kind = details.kind ?? current
+    const [list, other] =
+      kind === 'music' ? [bgms, ambiences] : [ambiences, bgms]
+    const moving =
+      kind === current ? null : kind === 'music' ? inBrews : inMusic
+    const existing = (kind === 'music' ? inMusic : inBrews) ?? moving
     const name = path.basename(key, path.extname(key))
     const next = {
       label: details.label || trackLabelFromName(name),
       path: existing?.path ?? key,
-      type: details.type,
+      ...(kind === 'music' ? { type: details.type } : {}),
       tags: details.tags,
     }
-    if (existing) {
-      // Keep any other field the entry carries.
-      Object.assign(existing, next)
-    } else {
-      bgms.push(next)
+    if (moving) {
+      // Out of the other list, keeping any other field the entry carries.
+      other.splice(other.indexOf(moving), 1)
     }
-    file.data.bgms = bgms
+    if (existing) {
+      Object.assign(existing, next)
+      if (kind === 'ambience') delete existing.type
+      if (!list.includes(existing)) list.push(existing)
+    } else {
+      list.push(next)
+    }
+    // Write each list back, but add no empty list the file did not have.
+    if (bgms.length || Array.isArray(file.data.bgms)) file.data.bgms = bgms
+    if (ambiences.length || Array.isArray(file.data.ambiences)) {
+      file.data.ambiences = ambiences
+    }
     dataFile.write(file)
     return get(key)
   }
@@ -161,7 +185,8 @@ export function createSoundLibraryService({ campaign }) {
   }
 
   /**
-   * Save an uploaded audio file in audio/ and record it as music.
+   * Save an uploaded audio file in audio/ and record it as music, or as a
+   * brew when `details.kind` is `ambience`.
    *
    * @param {{ name: string, data: Buffer, details?: object }} upload
    * @returns {object} The new library entry
@@ -179,7 +204,11 @@ export function createSoundLibraryService({ campaign }) {
     const stem = path.basename(fileName, path.extname(fileName))
     return setDetails(fileName, {
       ...clean,
-      type: clean.type || inferMusicType(fileName, clean.tags),
+      kind: clean.kind ?? 'music',
+      type:
+        clean.kind === 'ambience'
+          ? ''
+          : clean.type || inferMusicType(fileName, clean.tags),
       label: clean.label || trackLabelFromName(stem),
     })
   }

@@ -213,6 +213,96 @@ describe('sound library routes', () => {
     expect(fs.readFileSync(path.join(audio, 'rain.ogg'), 'utf8')).toBe('audio')
   })
 
+  test('making a music track a brew moves it to ambiences, and back', async () => {
+    const toBrew = await request(app)
+      .put('/api/campaign/audio/details')
+      .query({ path: 'bgm-engarde-or-die.mp3' })
+      .send({ label: 'Duel Wind', tags: ['wind'], kind: 'ambience' })
+    expect(toBrew.status).toBe(200)
+    expect(toBrew.body).toMatchObject({
+      kind: 'ambience',
+      label: 'Duel Wind',
+      type: '',
+      tags: ['wind'],
+    })
+    let data = readData()
+    expect(data.bgms).toEqual([{ label: 'Gone', path: 'audio/deleted.mp3' }])
+    expect(data.ambiences).toEqual([
+      { label: 'Rain', path: 'audio/rain.ogg' },
+      {
+        label: 'Duel Wind',
+        path: 'audio/bgm-engarde-or-die.mp3',
+        note: 'kept',
+        tags: ['wind'],
+      },
+    ])
+
+    const back = await request(app)
+      .put('/api/campaign/audio/details')
+      .query({ path: 'bgm-engarde-or-die.mp3' })
+      .send({ label: 'Duel', type: 'combat', tags: [], kind: 'music' })
+    expect(back.body).toMatchObject({ kind: 'music', type: 'combat' })
+    data = readData()
+    expect(data.ambiences).toEqual([{ label: 'Rain', path: 'audio/rain.ogg' }])
+    expect(data.bgms.at(-1)).toEqual({
+      label: 'Duel',
+      path: 'audio/bgm-engarde-or-die.mp3',
+      note: 'kept',
+      type: 'combat',
+      tags: [],
+    })
+  })
+
+  test('a brew keeps its kind and tags when its details change', async () => {
+    const res = await request(app)
+      .put('/api/campaign/audio/details')
+      .query({ path: 'rain.ogg' })
+      .send({ label: 'Heavy Rain', tags: ['Storm'], type: 'calm' })
+    expect(res.body).toMatchObject({
+      kind: 'ambience',
+      label: 'Heavy Rain',
+      type: '',
+      tags: ['storm'],
+    })
+    expect(readData().ambiences).toEqual([
+      { label: 'Heavy Rain', path: 'audio/rain.ogg', tags: ['storm'] },
+    ])
+    const listed = await request(app).get('/api/campaign/audio')
+    expect(listed.body.find((t) => t.path === 'rain.ogg').tags).toEqual([
+      'storm',
+    ])
+  })
+
+  test('an upload with kind=ambience is a brew', async () => {
+    const res = await request(app)
+      .post('/api/campaign/audio')
+      .query({ name: 'Campfire.ogg', kind: 'ambience', tags: 'fire' })
+      .set('Content-Type', 'audio/ogg')
+      .send(Buffer.from('ogg'))
+    expect(res.status).toBe(201)
+    expect(res.body).toMatchObject({
+      path: 'campfire.ogg',
+      kind: 'ambience',
+      label: 'Campfire',
+      type: '',
+      tags: ['fire'],
+    })
+    expect(readData().ambiences.at(-1)).toEqual({
+      label: 'Campfire',
+      path: 'campfire.ogg',
+      tags: ['fire'],
+    })
+    expect(readData().bgms.some((e) => e.path === 'campfire.ogg')).toBe(false)
+  })
+
+  test('an unknown kind is refused', async () => {
+    const res = await request(app)
+      .put('/api/campaign/audio/details')
+      .query({ path: 'rain.ogg' })
+      .send({ label: 'Rain', kind: 'jingle' })
+    expect(res.status).toBe(400)
+  })
+
   test('uploads refuse other files, empty bodies and bad details', async () => {
     const post = (query, body, type = 'audio/mpeg') =>
       request(app)

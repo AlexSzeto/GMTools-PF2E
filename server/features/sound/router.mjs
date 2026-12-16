@@ -26,11 +26,12 @@ function withTrackErrors(res, fn) {
   })
 }
 
-/** Upload details from the query string: `label`, `type`, `tags` (comma-separated). */
+/** Upload details from the query string: `label`, `type`, `kind`, `tags` (comma-separated). */
 function detailsFromQuery(query) {
   const details = {}
   if (typeof query.label === 'string') details.label = query.label
   if (typeof query.type === 'string') details.type = query.type
+  if (typeof query.kind === 'string') details.kind = query.kind
   if (typeof query.tags === 'string') {
     details.tags = query.tags.split(',').filter((tag) => tag.trim())
   }

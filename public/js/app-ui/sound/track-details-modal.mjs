@@ -1,9 +1,11 @@
-// A music track's details, in a modal: label, music type and tags, each
-// saved as it is changed, the way the image details modal saves.
+// A track's details, in a modal: label, kind (music or brew), music type
+// and tags, each saved as it is changed, the way the image details modal
+// saves.
 import { html } from 'htm/preact'
 import { useRef, useState } from 'preact/hooks'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
+import { Select } from '../../custom-ui/io/select.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import {
   Caption,
@@ -15,9 +17,16 @@ import { parseTags } from '../images/image-library.mjs'
 import { saveTrackDetails } from './sound-library.mjs'
 import { MusicTypeSelect } from './music-type-select.mjs'
 
+/** The Kind choices: music, or a brew (an ambience). */
+const KIND_OPTIONS = [
+  { label: 'Music', value: 'music' },
+  { label: 'Brew', value: 'ambience' },
+]
+
 function draftOf(track) {
   return {
     label: track?.label ?? '',
+    kind: track?.kind === 'ambience' ? 'ambience' : 'music',
     type: track?.type ?? '',
     tags: (track?.tags ?? []).join(', '),
   }
@@ -26,7 +35,8 @@ function draftOf(track) {
 function detailsOf(draft) {
   return {
     label: draft.label.trim(),
-    type: draft.type,
+    kind: draft.kind,
+    type: draft.kind === 'music' ? draft.type : '',
     tags: parseTags(draft.tags),
   }
 }
@@ -36,6 +46,7 @@ function sameDetails(a, b) {
     !!a &&
     !!b &&
     a.label === b.label &&
+    a.kind === b.kind &&
     a.type === b.type &&
     a.tags.join(',') === b.tags.join(',')
   )
@@ -107,18 +118,34 @@ export function TrackDetailsModal({
         onInput=${(e) => setDraft({ ...draft, label: e.target.value })}
         onFocusOut=${() => commit()}
       />
-      <${MusicTypeSelect}
-        id="sound-edit-type"
-        label="Type"
-        emptyLabel="None"
+      <${Select}
+        id="sound-edit-kind"
+        label="Kind"
+        size="small"
         widthScale="full"
-        value=${draft.type}
-        onChange=${(type) => {
-          const next = { ...draft, type }
+        options=${KIND_OPTIONS}
+        value=${draft.kind}
+        onChange=${(e) => {
+          const next = { ...draft, kind: e.target.value }
           setDraft(next)
           commit(next)
         }}
       />
+      ${
+        draft.kind === 'music' &&
+        html`<${MusicTypeSelect}
+          id="sound-edit-type"
+          label="Type"
+          emptyLabel="None"
+          widthScale="full"
+          value=${draft.type}
+          onChange=${(type) => {
+            const next = { ...draft, type }
+            setDraft(next)
+            commit(next)
+          }}
+        />`
+      }
       <${Input}
         label="Tags (comma-separated)"
         id="sound-edit-tags"
