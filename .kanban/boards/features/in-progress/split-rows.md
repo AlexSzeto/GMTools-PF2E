@@ -1,0 +1,42 @@
+---
+version: 1
+id: 'split-rows'
+boardId: 'features'
+status: 'in-progress'
+priority: 'medium'
+assignee: null
+dueDate: null
+created: '2026-12-16T00:33:00Z'
+modified: '2026-12-16T00:33:00Z'
+completedAt: null
+labels: ['feature']
+attachments: []
+order: 'e0'
+---
+
+# Split Rows
+
+## Goal
+
+Any workspace column can split into a top and a bottom row, so the GM can keep two panels stacked in one column. A button in every panel's header splits the column and joins it again, a divider between the rows sets their heights, and the next panel opened fills the leftmost empty bottom row before a new column is added.
+
+## Stories
+
+- [ ] `column-row-split.md` — Column Row Split
+
+## Tickets
+
+## Notes
+
+- Spec from Alex (main chat, 2026-12-16), with the defaults Alex accepted for the open questions.
+- **Button.** In every panel header, left of the Close button and right of the save status icon, using the Material Symbol `split_scene_2` (Alex: "icon rows/split scene 2"). On a full column it splits the column; on a split column whose bottom is empty it joins the column back into one; it is hidden while both rows hold a panel.
+- **Splitting.** A new split leaves the bottom row empty. Only the bottom can be empty: closing the top panel moves the bottom panel up to fill the column.
+- **Two rows at most.** A bottom panel cannot split again.
+- **Where new panels go.** Every newly opened panel (a document, a link, or a column-style panel such as Images, Image Generation or Player Display) fills the leftmost empty bottom row. When there is none, it opens as it does today (a new column, or the document column for New document). A panel that is already open is only focused, as today.
+- **Dragging.** A document or a panel can be dropped on an empty bottom row (the shared dashed drop outline), and a panel can be swapped with another panel in either row. Drops on a column divider or the open space still make a new column.
+- **Divider.** The bar between the rows drags to resize the row heights.
+- **Closing.** Closing either row makes the other row fill the column.
+- **Saved layout.** The layout is kept between sessions as before, including which columns are split, an empty bottom row, and the current row heights. Column widths are still remembered per panel after closing (both rows of a split column remember the column's width); row heights are not remembered once a column is joined or closed.
+- **Panels stay unaware of rows.** Rows, the split button, the divider and placement all live in the workspace layout (`workspace-state.mjs`, `columns.mjs`); column views registered with `registerColumnView` only fill and scroll inside the box they get.
+- **UI rules for DM Tools apply:** modals, not floating panels; no pills; any drop area uses the shared dashed outline.
+- **Review:** cards, then build, then put the branch on the Jarvis review server, and Alex approves the PR.
