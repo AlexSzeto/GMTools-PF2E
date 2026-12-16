@@ -7,7 +7,11 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
-import { clampToViewport, hideContextMenu } from './context-menu.mjs'
+import {
+  clampToViewport,
+  hideContextMenu,
+  menuOrigin,
+} from './context-menu.mjs'
 import { createLinkActions } from './link-actions.mjs'
 import { createPanelRegistry } from './panel-registry.mjs'
 import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
@@ -131,6 +135,19 @@ describe('link model', () => {
       x: 596,
       y: 496,
     })
+  })
+
+  test('menuOrigin opens a right-aligned menu to the left of x', () => {
+    const size = { width: 180, height: 120 }
+    expect(menuOrigin({ x: 500, y: 40, align: 'right' }, size)).toEqual({
+      x: 320,
+      y: 40,
+    })
+    expect(menuOrigin({ x: 500, y: 40, align: 'left' }, size)).toEqual({
+      x: 500,
+      y: 40,
+    })
+    expect(menuOrigin({ x: 500, y: 40 }, size)).toEqual({ x: 500, y: 40 })
   })
 })
 

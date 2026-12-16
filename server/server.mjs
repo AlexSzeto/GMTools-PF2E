@@ -24,6 +24,8 @@ import { createImageGenerationService } from './features/image-generation/servic
 import { createImageGenerationRouter } from './features/image-generation/router.mjs'
 import { createAnyTaleHosts } from './features/anytale/hosts.mjs'
 import { createAnyTaleHostsRouter } from './features/anytale/router.mjs'
+import { backupStatus } from './features/backup/service.mjs'
+import { createBackupRouter } from './features/backup/router.mjs'
 
 const app = express()
 
@@ -137,6 +139,7 @@ app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(createNamesRouter({ service: nameService }))
 app.use(createImageGenerationRouter({ service: imageGenerationService }))
+app.use(createBackupRouter({ status: () => backupStatus(config) }))
 app.use(
   createAnyTaleHostsRouter({
     hosts: anytaleHosts,

@@ -8,6 +8,9 @@ import {
   documentLabel,
   documentMeta,
   documentExcerpt,
+  documentVersion,
+  copyHeading,
+  DocumentConflictError,
   titleFromName,
 } from './service.mjs'
 
@@ -125,5 +128,95 @@ describe('campaign service', () => {
       'Iga is here.',
     )
     expect(documentExcerpt('# Only a heading\n', ['x'])).toBe('')
+  })
+})
+
+describe('versioned document saves', () => {
+  let root
+  let service
+  let docs
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'campaigns-'))
+    service = createCampaignService({
+      campaignsRoot: root,
+      getCampaignId: () => 'saves',
+    })
+    service.ensureFolder()
+    docs = service.folderFor('docs')
+    fs.writeFileSync(path.join(docs, 'notes.md'), '# Notes\n')
+  })
+
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+
+  test('the version tag changes with the text and only with it', () => {
+    expect(documentVersion('a')).toMatch(/^[0-9a-f]{16}$/)
+    expect(documentVersion('a')).toBe(documentVersion('a'))
+    expect(documentVersion('a')).not.toBe(documentVersion('a '))
+  })
+
+  test('a save from the current version writes; the info carries the new version', async () => {
+    const { version } = service.readDocumentWithVersion('notes.md')
+    await service.writeDocument('notes.md', '# Notes\n\nMore\n', {
+      expectedVersion: version,
+    })
+    expect(service.readDocument('notes.md')).toBe('# Notes\n\nMore\n')
+    expect(service.documentInfo('notes.md').version).toBe(
+      documentVersion('# Notes\n\nMore\n'),
+    )
+    expect(fs.readdirSync(docs).sort()).toEqual([
+      'getting-started.md',
+      'notes.md',
+    ])
+  })
+
+  test('of two saves from the same version, the second is refused', async () => {
+    const { version } = service.readDocumentWithVersion('notes.md')
+    const first = service.writeDocument('notes.md', 'Tab one', {
+      expectedVersion: version,
+    })
+    const second = service.writeDocument('notes.md', 'Tab two', {
+      expectedVersion: version,
+    })
+    await expect(first).resolves.toBeUndefined()
+    const error = await second.catch((e) => e)
+    expect(error).toBeInstanceOf(DocumentConflictError)
+    expect(error.status).toBe(409)
+    expect(error.text).toBe('Tab one')
+    expect(error.version).toBe(documentVersion('Tab one'))
+    expect(service.readDocument('notes.md')).toBe('Tab one')
+  })
+
+  test('a forced save overwrites without a version', async () => {
+    await service.writeDocument('notes.md', 'Forced', { force: true })
+    expect(service.readDocument('notes.md')).toBe('Forced')
+  })
+
+  test('a save naming no version is refused with 428', async () => {
+    const error = await service
+      .writeDocument('notes.md', 'Stale page')
+      .catch((e) => e)
+    expect(error.status).toBe(428)
+    expect(service.readDocument('notes.md')).toBe('# Notes\n')
+  })
+
+  test('copies take the next free -copy name and a (copy) heading', () => {
+    const one = service.saveDocumentCopy('notes.md', '# Notes\n\nMine\n')
+    const two = service.saveDocumentCopy('notes.md', 'No heading here\n')
+    expect(one.path).toBe('notes-copy.md')
+    expect(one.label).toBe('Notes (copy)')
+    expect(service.readDocument('notes-copy.md')).toBe(
+      '# Notes (copy)\n\nMine\n',
+    )
+    expect(two.path).toBe('notes-copy-2.md')
+    expect(service.readDocument('notes-copy-2.md')).toBe('No heading here\n')
+  })
+
+  test('copyHeading keeps front matter and marks the first heading once', () => {
+    expect(copyHeading('---\ntype: npc\n---\n# Iga\n\n# Second\n')).toBe(
+      '---\ntype: npc\n---\n# Iga (copy)\n\n# Second\n',
+    )
+    expect(copyHeading('# Iga (copy)\n')).toBe('# Iga (copy)\n')
+    expect(copyHeading('## Only a subheading\n')).toBe('## Only a subheading\n')
   })
 })

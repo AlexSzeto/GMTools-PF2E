@@ -21,6 +21,12 @@ import {
 } from './image-helper-panel.mjs'
 import { helpersFor } from './index.mjs'
 
+/** Picks an item from a document column's actions menu. */
+async function chooseAction(view, name) {
+  fireEvent.click(await view.findByRole('button', { name: 'Document actions' }))
+  fireEvent.click(await view.findByRole('menuitem', { name }))
+}
+
 const IMAGES = [
   { path: 'maps/Keep Map.png', name: 'Keep Map' },
   { path: 'portrait-auric.jpg', name: 'portrait-auric' },
@@ -111,7 +117,7 @@ describe('insert image helper', () => {
     const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
     app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
-    fireEvent.click(await view.findByText('Edit'))
+    await chooseAction(view, /Edit$/)
     const editor = view.getByLabelText('Document markdown')
     editor.setSelectionRange(7, 7) // start of "A dwarf priest."
     fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })
@@ -138,7 +144,7 @@ describe('insert image helper', () => {
         '# Iga\n\n![Portrait Iga](portrait-iga.jpg)A dwarf priest.\n',
       ),
     )
-    fireEvent.click(view.getByText('Done'))
+    await chooseAction(view, /Done editing$/)
     const img = await view.findByAltText('Portrait Iga')
     expect(img.getAttribute('src')).toBe('/campaign-media/portrait-iga.jpg')
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
@@ -161,7 +167,7 @@ describe('insert image helper', () => {
     const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
     app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
-    fireEvent.click(await view.findByText('Edit'))
+    await chooseAction(view, /Edit$/)
     const editor = view.getByLabelText('Document markdown')
     editor.setSelectionRange(7, 7)
     fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })

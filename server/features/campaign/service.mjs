@@ -2,9 +2,15 @@
  * Campaign service: resolves the campaign folder named in GM data and reads
  * from it in place, in the pf2e-drakonis-data layout.
  */
+import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { log } from '../../core/logger.mjs'
+import { createFileQueue, writeFileAtomic } from '../../core/safe-write.mjs'
+import { CampaignPathError, DocumentConflictError } from './errors.mjs'
+import { createDocumentHistory } from './history.mjs'
+
+export { CampaignPathError, DocumentConflictError }
 import {
   parseFrontMatter,
   setFrontMatterField,
@@ -28,7 +34,6 @@ This campaign folder was created by GMTools. Documents live in its \`docs\` fold
 To load an existing campaign instead, set \`campaign\` in \`server/database/gm-data.json\` to its folder name, and \`campaignsRoot\` in \`server/config.json\` to the folder that holds your campaigns.
 `
 
-/** Thrown when a request names a path outside the campaign folder or a missing file. */
 /** File extensions listed as campaign images. */
 export const IMAGE_EXTENSIONS = new Set([
   '.png',
@@ -40,15 +45,37 @@ export const IMAGE_EXTENSIONS = new Set([
   '.avif',
 ])
 
-export class CampaignPathError extends Error {
-  /**
-   * @param {string} message
-   * @param {number} status - HTTP status the router should answer with
-   */
-  constructor(message, status = 400) {
-    super(message)
-    this.status = status
-  }
+/**
+ * A document's version tag: the first 16 hex characters of the SHA-256 of
+ * its text, so it changes whenever the text does.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function documentVersion(text) {
+  return crypto
+    .createHash('sha256')
+    .update(text, 'utf8')
+    .digest('hex')
+    .slice(0, 16)
+}
+
+/**
+ * The text with ` (copy)` after its first `# ` heading, front matter kept.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function copyHeading(text) {
+  const match = text.match(/^(---\r?\n[\s\S]*?\r?\n---\r?\n?)?([\s\S]*)$/)
+  const frontMatter = match?.[1] ?? ''
+  const body = match?.[2] ?? text
+  return (
+    frontMatter +
+    body.replace(/^(\s*#\s+)(.+?)(\s*#*\s*)$/m, (whole, mark, title, tail) =>
+      title.endsWith('(copy)') ? whole : `${mark}${title} (copy)${tail}`,
+    )
+  )
 }
 
 /**
@@ -160,12 +187,24 @@ export function slugify(title) {
     .replace(/^-+|-+$/g, '')
 }
 
+/** A save keeps the version it replaces when that was saved this long ago. */
+export const HISTORY_AFTER_MS = 60 * 60 * 1000
+
 /**
- * @param {{ campaignsRoot: string, getCampaignId: () => string }} deps
+ * @param {{ campaignsRoot: string, getCampaignId: () => string, now?: () => Date }} deps
  *   campaignsRoot is absolute; getCampaignId reads GM data on each call so a
  *   hand edit takes effect without a restart.
  */
-export function createCampaignService({ campaignsRoot, getCampaignId }) {
+export function createCampaignService({
+  campaignsRoot,
+  getCampaignId,
+  now = () => new Date(),
+}) {
+  // Saves to one document run one at a time, so a version check and the
+  // write after it cannot interleave with another save of the same file.
+  const writes = createFileQueue()
+  const history = createDocumentHistory({ getFolder: () => getFolder(), now })
+
   function getFolder() {
     return resolveInside(path.resolve(campaignsRoot), getCampaignId())
   }
@@ -316,16 +355,128 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
   }
 
   /**
-   * Overwrite an existing document.
+   * A document's text and version tag.
+   *
+   * @param {string} docPath - Relative to docs/
+   * @returns {{ text: string, version: string }}
+   */
+  function readDocumentWithVersion(docPath) {
+    const text = readDocument(docPath)
+    return { text, version: documentVersion(text) }
+  }
+
+  /**
+   * Overwrite an existing document, safely and one save at a time.
+   *
+   * The save is refused with a `DocumentConflictError` when the document on
+   * disk is no longer the version the text was edited from
+   * (`expectedVersion`), unless `force` is set. A save that names no version
+   * and is not forced is refused too, so a page that does not know about
+   * versions cannot overwrite newer work.
    *
    * @param {string} docPath
    * @param {string} text
+   * @param {{ expectedVersion?: string|null, force?: boolean }} [options]
+   * @returns {Promise<void>}
    */
-  function writeDocument(docPath, text) {
+  async function writeDocument(
+    docPath,
+    text,
+    { expectedVersion = null, force = false } = {},
+  ) {
     if (typeof text !== 'string') {
       throw new CampaignPathError('Document text must be a string')
     }
-    fs.writeFileSync(documentFile(docPath), text, 'utf8')
+    const file = documentFile(docPath)
+    if (!force && !expectedVersion) {
+      throw new CampaignPathError(
+        'This page is out of date: reload it before saving',
+        428,
+      )
+    }
+    await writes.run(file, () => {
+      const current = fs.readFileSync(documentFile(docPath), 'utf8')
+      const version = documentVersion(current)
+      if (!force && version !== expectedVersion) {
+        throw new DocumentConflictError({ text: current, version })
+      }
+      if (current === text) return
+      if (force) {
+        // The GM chose to overwrite another save: keep it, or do nothing.
+        history.snapshot(docPath, current, 'before-overwrite')
+      } else if (now() - fs.statSync(file).mtime >= HISTORY_AFTER_MS) {
+        // First save after a quiet hour: keep the version from before it.
+        // Failing to keep it must not cost the GM the save itself.
+        try {
+          history.snapshot(docPath, current, 'earlier')
+        } catch (error) {
+          log(
+            'campaign',
+            'warn',
+            `Could not keep history of ${docPath}: ${error}`,
+          )
+        }
+      }
+      writeFileAtomic(file, text)
+    })
+  }
+
+  /**
+   * Put a kept version back. The current text is kept first, so the restore
+   * can be undone by restoring that version (`undo`).
+   *
+   * @param {string} docPath
+   * @param {string} id - A version id from `documentHistory`
+   * @returns {Promise<object>} The document's info, its restored `text` and `undo`
+   */
+  async function restoreDocument(docPath, id) {
+    const file = documentFile(docPath)
+    return writes.run(file, () => {
+      const text = history.read(docPath, id)
+      const current = fs.readFileSync(file, 'utf8')
+      const undo = history.snapshot(docPath, current, 'before-restore')
+      if (current !== text) writeFileAtomic(file, text)
+      return { ...documentInfo(docPath), text, undo }
+    })
+  }
+
+  /** A document's kept versions, newest first. */
+  function documentHistory(docPath) {
+    documentFile(docPath)
+    return history.list(docPath)
+  }
+
+  /** The text of one kept version of a document. */
+  function readHistoryVersion(docPath, id) {
+    documentFile(docPath)
+    return history.read(docPath, id)
+  }
+
+  /**
+   * Save `text` as a new document beside `docPath`: `<name>-copy.md`, then
+   * `<name>-copy-2.md` and so on, with ` (copy)` after its first heading.
+   *
+   * @param {string} docPath
+   * @param {string} text
+   * @returns {{ path: string, label: string, size: number, modified: string, version: string }}
+   */
+  function saveDocumentCopy(docPath, text) {
+    if (typeof text !== 'string') {
+      throw new CampaignPathError('Document text must be a string')
+    }
+    const original = documentFile(docPath)
+    const dir = path.dirname(original)
+    const base = path.basename(original, path.extname(original))
+    let file = path.join(dir, `${base}-copy.md`)
+    for (let n = 2; fs.existsSync(file); n += 1) {
+      file = path.join(dir, `${base}-copy-${n}.md`)
+    }
+    writeFileAtomic(file, copyHeading(text))
+    const copyPath = path
+      .relative(folderFor('docs'), file)
+      .split(path.sep)
+      .join('/')
+    return documentInfo(copyPath)
   }
 
   /**
@@ -364,7 +515,7 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
    * Path, label, size in bytes and last modified time of one document.
    *
    * @param {string} docPath
-   * @returns {{ path: string, label: string, size: number, modified: string }}
+   * @returns {{ path: string, label: string, size: number, modified: string, version: string }}
    */
   function documentInfo(docPath) {
     const file = documentFile(docPath)
@@ -376,6 +527,7 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
       ...documentMeta(text),
       size: stat.size,
       modified: stat.mtime.toISOString(),
+      version: documentVersion(text),
     }
   }
 
@@ -436,7 +588,12 @@ export function createCampaignService({ campaignsRoot, getCampaignId }) {
     searchDocuments,
     documentFile,
     readDocument,
+    readDocumentWithVersion,
     writeDocument,
+    saveDocumentCopy,
+    restoreDocument,
+    documentHistory,
+    readHistoryVersion,
     createDocument,
     documentInfo,
     getLocation,

@@ -23,7 +23,12 @@ Other fields are kept as written. The formatted view does not show the block. `p
 The document's action buttons sit at the top right of its column (`PanelActions` in `workspace/panel-actions.mjs`, shared with the Images column and the player display):
 
 - **Favorite:** a heart button labelled Favorite that adds the document to Favorites or removes it (pressed while it is a favorite).
-- **Edit / Done:** opens the whole-document markdown editor, or closes it.
+- **Document actions:** an icon-only menu button (`menu`). It opens the document's actions menu, the shared context menu, opened a small gap under the button and to its left, with its right edge lined up with the button's (`showContextMenu`'s `align: 'right'`) (`documentMenuItems` in `document-view.mjs`):
+  - **Edit** opens the whole-document markdown editor; while it is open the item reads **Done editing** and closes it.
+  - **Link names** opens the name-linking modal (see [helpers.md](helpers.md)).
+  - **History…** opens the document's history (see History below).
+
+New document actions go in this menu, not in the button row, so the row stays two buttons wide. Right-clicking the column's open area shows only **Close panel**.
 
 While the whole-document editor is open, a row between the action buttons and the editor holds the **Document type** dropdown: No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document. Outside the editor the type is not shown.
 
@@ -68,7 +73,31 @@ Every open document has one shared text in the **document session** (`document-s
 
 - `update(path, text)` replaces the text and saves one second after the last change (`AUTOSAVE_DELAY_MS`) with `PUT /api/campaign/documents/content`.
 - A document is also saved when its last column closes (and then forgotten, so the next open reads the file) and on page unload (`flushAll()`).
-- Each save shows `Saved <title>` in the footer; a failed save shows the server's error.
+- Saves of one document go one at a time, and an edit made during a save is saved right after it.
+
+## Safe saves
+
+Every save is checked and written so that nothing is lost silently (`server/core/safe-write.mjs`, `server/features/campaign/service.mjs`):
+
+- **Atomic writes.** The server writes a temporary file in the same folder, flushes it to disk and renames it over the document, so a crash mid-save leaves the old file or the new one, never half of each. Writes to one file are queued.
+- **Versions.** A document's version is the first 16 hex digits of the SHA-256 of its text. Opening a document reads it from the `ETag`, and each save sends it as `If-Match`. When the file changed since (another tab, another computer, an edit on disk), the server answers 409 with its text and the save stops.
+- **Conflicts.** A 409 opens the **Save conflict** modal (`save-conflict-panel.mjs`): **Keep the saved version** drops your edits and shows the file as it is; **Save mine as a copy** writes your text to `<name>-copy.md` beside it and opens the copy; **Overwrite with mine** saves anyway (the saved version goes into history first).
+- **Save status.** The column header shows an icon (`save-status.mjs`): **Saved** (`check-circle`), **Saving** (`sync`), **Unsaved**, edits waiting for the autosave (`dots-circle`), **Save failed**, a refused save or a conflict (`exclamation-circle`), and **Offline** (`unlink`). Save failed and Offline are drawn in the danger colour; the others in the secondary text colour. The word is the icon's accessible name and the tooltip says what it means. A save that fails on the network or a server error (5xx, 408, 429) is retried after 2, 4, 8, 16, then every 30 seconds, and at once when the browser comes back online; the error is shown once per run of failures. Other refusals are not retried.
+- **Leaving the page.** On unload, pending edits are sent (with `keepalive` when they are under 60,000 characters), and the browser asks before leaving while anything is unsaved.
+
+## History
+
+Earlier versions of each document are kept in the campaign's hidden `.history/` folder, at `.history/<document path without .md>/<time>--<reason>.md` (`server/features/campaign/history.mjs`). A version is kept:
+
+- on the first save after an hour without one (`earlier`), so a session's worth of edits can be undone;
+- before a conflict is overwritten (`before-overwrite`);
+- before a restore (`before-restore`).
+
+The newest 10 per document are kept, and a version the same as the newest kept one is skipped. **History…** in the document's actions menu opens a modal listing the versions (`history-panel.mjs`) with a preview of the chosen one and **Restore this version**. A restore saves pending edits first, keeps the current text as a version, and offers **Undo restore**.
+
+Nightly backups of the whole campaign are separate: see [backups.md](backups.md).
+
+## Editing views
 
 The document view has two ways to edit:
 
@@ -77,7 +106,7 @@ The document view has two ways to edit:
 - **Checkboxes:** a GFM task item (`- [ ] item` or `- [x] item`) shows as a custom-ui `Checkbox`, and so does a line that starts with a loosely written box: `[ ] item`, `[] item`, `[   ] item`, `[x] item` or `[  x   ] item` (spaces anywhere inside the brackets, an x or none). The item's text is the checkbox's label, so clicking the text ticks it too (a link in it keeps its own click, and a nested list stays outside the label). Ticking or clearing one in the formatted view rewrites just that box in the markdown, as `[x]` or `[ ]`, and saves at once, without opening the editor (`task-items.mjs`). Nested task items work the same way; boxes inside code blocks stay text.
 - **Adding a paragraph:** below the last snippet, a blank slot (labeled "Add a paragraph" for screen readers and on hover) opens the same editor for a new snippet, appended to the end of the document as you type. Ctrl+Enter accepts it the same way. Leaving it empty adds nothing.
 - **Dropping an image:** a thumbnail dragged from the Images column can be dropped on the document. Dropped on a paragraph, the image becomes a new paragraph just above it, and the paragraph shows the drop-area outline (a 2px dashed border in the highlight colour, from `workspace/drop-area.mjs`) while the image is over it; dropped in the gap between two paragraphs, it goes above the lower one; dropped in the empty space under the last paragraph (which fills the rest of the column), it goes at the end. The document saves at once. Drops are ignored while a paragraph is being edited. The drag carries `application/x-gmtools-image` (`images/image-drag.mjs`); other drags are left alone.
-- **Whole-document editing:** the **Edit** button at the top of the column shows the full markdown, front matter included; **Done** returns to the formatted view.
+- **Whole-document editing:** **Edit** in the actions menu shows the full markdown, front matter included; **Done editing** in the same menu, or Escape, returns to the formatted view.
 
 `document-editor.mjs` holds the shared `MarkdownEditor` textarea. Escape inside it is stopped there, so it never closes an open panel.
 

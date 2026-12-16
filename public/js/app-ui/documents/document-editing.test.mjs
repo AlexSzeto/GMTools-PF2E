@@ -17,6 +17,12 @@ import {
 import { createWorkspaceState } from '../workspace/workspace-state.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 
+/** Picks an item from a document column's actions menu. */
+async function chooseAction(view, name) {
+  fireEvent.click(await view.findByRole('button', { name: 'Document actions' }))
+  fireEvent.click(await view.findByRole('menuitem', { name }))
+}
+
 const DOC = ['# Iga', '', 'A dwarf priest.', '', 'Lives in Uruzad.', ''].join(
   '\n',
 )
@@ -91,7 +97,10 @@ describe('snippet editing', () => {
       path: 'iga.md',
       text: '# Iga\n\nA dwarf priest of Torag.\n\nLives in Uruzad.\n',
     })
-    await view.findByText(/Saved Iga$/)
+    // The column header says so (the old "Saved" toast is gone).
+    await waitFor(() =>
+      expect(view.getByRole('status').getAttribute('aria-label')).toBe('Saved'),
+    )
   })
 
   test('Escape finishes editing and keeps the change', async () => {
@@ -300,13 +309,13 @@ describe('adding a paragraph', () => {
 })
 
 describe('whole-document editing', () => {
-  test('Edit shows the markdown, Done shows it formatted, and the change saves', async () => {
+  test('Edit shows the markdown, Done editing shows it formatted, and the change saves', async () => {
     const { view } = await open()
-    fireEvent.click(view.getByText('Edit'))
+    await chooseAction(view, /Edit$/)
     const editor = view.getByLabelText('Document markdown')
     expect(editor.value).toBe(DOC)
     fireEvent.input(editor, { target: { value: '# Iga\n\nRetired.\n' } })
-    fireEvent.click(view.getByText('Done'))
+    await chooseAction(view, /Done editing$/)
     await view.findByText('Retired.')
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
     expect(files['iga.md']).toBe('# Iga\n\nRetired.\n')

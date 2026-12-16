@@ -38,6 +38,24 @@ export async function fetchDocumentText(path) {
 }
 
 /**
+ * The raw markdown of one document and its version tag (from the `ETag`
+ * header), which a save sends back to show which copy it was edited from.
+ *
+ * @param {string} path
+ * @returns {Promise<{ text: string, version: string|null }>}
+ */
+export async function fetchDocumentVersioned(path) {
+  const res = await fetch(
+    `/api/campaign/documents/content?path=${encodeURIComponent(path)}`,
+    { cache: 'no-store' },
+  )
+  if (!res.ok) throw await failure(res)
+  const etag = res.headers?.get?.('ETag') ?? null
+  const version = etag ? etag.replace(/^W\//, '').replace(/"/g, '') : null
+  return { text: await res.text(), version }
+}
+
+/**
  * Loads the campaign info and document list into a workspace state.
  * Failures become notifications rather than exceptions.
  *

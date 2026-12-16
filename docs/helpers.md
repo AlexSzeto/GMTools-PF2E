@@ -50,7 +50,7 @@ The generator is not in the top menu. Opened with no editor (`panels.openPanel('
 
 ## Link known names
 
-**Link names**, in a document's action row beside Edit, opens a modal for the whole document, editing or not. It lists the names of typed documents (labels and aliases) that appear in the text without a link (`findLinkSuggestions` in `documents/link-suggestions.mjs`):
+**Link names**, in a document's actions menu, opens a modal for the whole document, editing or not. It lists the names of typed documents (labels and aliases) that appear in the text without a link (`findLinkSuggestions` in `documents/link-suggestions.mjs`):
 
 - Matches are whole words and case-sensitive, so "brisa" or "Igathon" never match "Brisa" or "Iga".
 - A longer name wins over a name inside it ("Ash Keep" before "Keep" and "Ash").

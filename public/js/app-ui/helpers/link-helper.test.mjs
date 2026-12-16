@@ -11,6 +11,12 @@ import { helpers } from './helper-registry.mjs'
 import { documentLinkMarkdown } from './link-helper-panel.mjs'
 import { helpersFor } from './index.mjs'
 
+/** Picks an item from a document column's actions menu. */
+async function chooseAction(view, name) {
+  fireEvent.click(await view.findByRole('button', { name: 'Document actions' }))
+  fireEvent.click(await view.findByRole('menuitem', { name }))
+}
+
 const FOUND = [
   { path: 'npcs/iga.md', label: 'Iga', type: 'character', excerpt: '' },
   {
@@ -92,7 +98,7 @@ describe('link to document helper', () => {
       { kind: 'document', path: 'npcs/iga.md' },
       { title: 'Iga', placement: 'document' },
     )
-    fireEvent.click(await view.findByText('Edit'))
+    await chooseAction(view, /Edit$/)
     const editor = view.getByLabelText('Document markdown')
     editor.setSelectionRange(22, 22) // end of "A dwarf priest."
     fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })
@@ -117,7 +123,7 @@ describe('link to document helper', () => {
         '# Iga\n\nA dwarf priest.[The Ferry](../places/ferry.md)\n',
       ),
     )
-    fireEvent.click(view.getByText('Done'))
+    await chooseAction(view, /Done editing$/)
     const link = await waitFor(() => {
       const found = view.container.querySelector(
         '[data-snippet] [data-target="document:places/ferry.md"]',

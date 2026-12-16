@@ -11,8 +11,13 @@ import { documentSessionFor } from './document-session.mjs'
 import { DocumentView } from './document-view.mjs'
 import { NewDocumentPanel } from './new-document-panel.mjs'
 import { PreviewPanel, openPreview } from './preview-panel.mjs'
+import { SaveConflictPanel } from './save-conflict-panel.mjs'
+import { SaveStatus } from './save-status.mjs'
+import { HistoryPanel } from './history-panel.mjs'
 
-registerColumnView('document', DocumentView)
+// The document's own actions live in its actions menu (`DocumentView`), so
+// right-clicking the column body shows only Close panel.
+registerColumnView('document', DocumentView, { status: SaveStatus })
 
 /**
  * Registers the document panels for a workspace and saves pending edits when
@@ -60,8 +65,47 @@ export function documentsFor({
     description: 'Finish editing a snippet (changes are kept)',
   })
   const session = documentSessionFor(state)
+  registry.registerPanel({
+    id: 'document-history',
+    title: 'History',
+    kind: 'modal',
+    icon: 'time',
+    width: '640px',
+    component: (props) => html`<${HistoryPanel} state=${state} ...${props} />`,
+  })
+  registry.registerPanel({
+    id: 'save-conflict',
+    title: 'Changed somewhere else',
+    kind: 'modal',
+    icon: 'save',
+    width: '520px',
+    component: (props) =>
+      html`<${SaveConflictPanel}
+        state=${state}
+        session=${session}
+        ...${props}
+      />`,
+  })
+  // A refused save asks the GM what to keep; editing on while the question is
+  // unanswered (the modal was closed) asks again.
+  session.onConflict((path) =>
+    registry.openPanel(
+      'save-conflict',
+      { path, title: `${state.documentTitle(path)} changed somewhere else` },
+      { key: path },
+    ),
+  )
   if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', () => session.flushAll())
+    // Pending edits are sent as the page goes; while anything is not saved
+    // yet, the browser asks before closing the tab.
+    window.addEventListener('beforeunload', (event) => {
+      const unsaved = session.hasUnsaved()
+      session.flushAll({ keepalive: true })
+      if (unsaved) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+    })
   }
   return session
 }

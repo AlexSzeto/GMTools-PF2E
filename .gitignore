@@ -169,5 +169,9 @@ scripts/migrate/backups/
 scratch/
 .kanban-serve.log
 
+# Nightly restic backups (config.backup.path) and the repository's password
+backups/
+server/backup-password
+
 # Default campaigns root (point config.json's campaignsRoot elsewhere to use another folder)
 campaigns/
