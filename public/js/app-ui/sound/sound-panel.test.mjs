@@ -1,0 +1,181 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from '@testing-library/preact'
+import { html } from 'htm/preact'
+import { contextMenu } from '../workspace/context-menu.mjs'
+import { createLinkActions } from '../workspace/link-actions.mjs'
+import { createWorkspaceState } from '../workspace/workspace-state.mjs'
+import { soundFor } from './index.mjs'
+import { filterTracks } from './sound-library.mjs'
+import { SoundPanel } from './sound-panel.mjs'
+import { createSoundPlayer } from './sound-player.mjs'
+
+function library() {
+  return [
+    {
+      path: 'bgm-engarde-or-die.mp3',
+      name: 'bgm-engarde-or-die',
+      label: 'En Garde or Die',
+      kind: 'music',
+      type: 'combat',
+      tags: ['duel'],
+    },
+    {
+      path: 'market-day.mp3',
+      name: 'market-day',
+      label: 'Market Day',
+      kind: 'music',
+      type: 'town',
+      tags: ['otari'],
+    },
+    {
+      path: 'rain.ogg',
+      name: 'rain',
+      label: 'Rain',
+      kind: 'ambience',
+      type: '',
+      tags: [],
+    },
+  ]
+}
+
+function fakeAudio() {
+  return {
+    volume: 1,
+    loop: false,
+    src: '',
+    play: vi.fn(() => Promise.resolve()),
+    pause: vi.fn(),
+    removeAttribute: vi.fn(),
+  }
+}
+
+let player
+
+beforeEach(() => {
+  player = createSoundPlayer({
+    createAudio: fakeAudio,
+    fadeMs: 0,
+    storage: null,
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => {
+      const u = new URL(url, 'http://localhost')
+      if (u.pathname === '/api/campaign/audio') return Response.json(library())
+      return Response.json({}, { status: 404 })
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  contextMenu.value = null
+  vi.unstubAllGlobals()
+})
+
+/** Opens the dropdown labelled `label` and picks `option`. */
+function pick(view, label, option) {
+  fireEvent.click(view.getByLabelText(label))
+  const popover = document.querySelector('[data-select-popover]')
+  fireEvent.click(within(popover).getByRole('option', { name: option }))
+}
+
+function rows(view) {
+  return [...view.container.querySelectorAll('[data-track]')].map(
+    (row) => row.dataset.track,
+  )
+}
+
+async function open(links = createLinkActions()) {
+  const view = render(html`<${SoundPanel} links=${links} player=${player} />`)
+  await view.findByText('Market Day')
+  return view
+}
+
+describe('sound library helpers', () => {
+  test('the filter matches every word and the type', () => {
+    expect(filterTracks(library(), { text: 'otari market' })).toHaveLength(1)
+    expect(
+      filterTracks(library(), { type: 'combat' }).map((t) => t.label),
+    ).toEqual(['En Garde or Die'])
+    expect(filterTracks(library(), { text: 'nothing' })).toEqual([])
+  })
+})
+
+describe('Sound column', () => {
+  test('the menu entry opens one Sound column', () => {
+    const state = createWorkspaceState()
+    soundFor({ state, links: createLinkActions(), player })
+    const entry = state.menuEntries.value.find((e) => e.id === 'sound')
+    expect(entry.label).toBe('Sound')
+    entry.onClick()
+    entry.onClick()
+    const sound = state.columns.value.filter((c) => c.target.kind === 'sound')
+    expect(sound).toHaveLength(1)
+    expect(sound[0].title).toBe('Sound')
+  })
+
+  test('lists the music, not the ambiences, and filters by text and type', async () => {
+    const view = await open()
+    expect(rows(view)).toEqual(['bgm-engarde-or-die.mp3', 'market-day.mp3'])
+    expect(view.getByText('Combat · duel')).toBeTruthy()
+    fireEvent.input(view.getByLabelText('Filter music'), {
+      target: { value: 'otari' },
+    })
+    expect(rows(view)).toEqual(['market-day.mp3'])
+    fireEvent.input(view.getByLabelText('Filter music'), {
+      target: { value: '' },
+    })
+    pick(view, 'Type', 'Combat')
+    expect(rows(view)).toEqual(['bgm-engarde-or-die.mp3'])
+    fireEvent.input(view.getByLabelText('Filter music'), {
+      target: { value: 'otari' },
+    })
+    expect(view.getByText('No track matches.')).toBeTruthy()
+  })
+
+  test('choosing a track plays it, Now playing shows it, and Stop stops', async () => {
+    const view = await open()
+    const label = () =>
+      view.container.querySelector('[data-now-playing-label]').textContent
+    expect(label()).toBe('Nothing playing')
+    fireEvent.click(view.getByText('Market Day'))
+    await waitFor(() => expect(label()).toBe('Market Day'))
+    const row = view.container.querySelector('[data-track="market-day.mp3"]')
+    expect(row.getAttribute('aria-current')).toBe('true')
+    expect(row.textContent).toContain('playing · Town · otari')
+    fireEvent.click(view.getByText('Stop'))
+    await waitFor(() => expect(label()).toBe('Nothing playing'))
+    expect(player.state.value.music).toBe(null)
+  })
+
+  test('the duck switch and the volume slider reach the player', async () => {
+    const view = await open()
+    fireEvent.click(document.getElementById('sound-duck'))
+    expect(player.state.value.ducked).toBe(true)
+    const range = view.container.querySelector('input[type="range"]')
+    fireEvent.input(range, { target: { value: '40' } })
+    expect(player.state.value.volume.music).toBeCloseTo(0.4)
+  })
+
+  test('right-clicking a track lists its link actions', async () => {
+    const links = createLinkActions()
+    soundFor({
+      state: createWorkspaceState(),
+      links,
+      player,
+    })
+    const view = await open(links)
+    fireEvent.contextMenu(view.getByText('En Garde or Die'))
+    expect(contextMenu.value.items.map((i) => i.label)).toEqual([
+      'Play',
+      'Stop music',
+    ])
+  })
+})

@@ -2,6 +2,16 @@
 
 Music plays in the GM's browser only, as it did in the old DM tools app; the player screen stays silent.
 
+## The Sound column
+
+The top menu's **Sound** button opens the Sound column beside the documents, or focuses it; there is one, since there is one library (target `{ kind: 'sound', path: 'audio' }`, `openSoundColumn(state)` in `public/js/app-ui/sound/index.mjs`).
+
+- **Now playing** shows the track's label (or "Nothing playing") with **Stop**, the **Music volume** slider and the **Duck to 20%** switch. A play the browser refused shows in an error panel.
+- Below it, a text filter (every word must match the label, path or a tag) and a **Type** dropdown (All or one music type) narrow the campaign's music. Ambiences are not listed.
+- Each track is a row: its label, then its type and tags as plain text. The one playing says "playing". Clicking a row plays it; right-clicking lists the music link actions.
+
+`public/js/app-ui/sound/sound-library.mjs` is the client for the library routes (`fetchSoundLibrary`, `saveTrackDetails`, `uploadTrack`, `filterTracks`), and `announceSoundLibraryChange()` makes an open Sound column load the library again.
+
 ## Music links
 
 A link in a document to a campaign audio file is a music link (see [documents.md](documents.md)). Clicking it plays the track, labelled with the link text; a link that shows only its path is labelled from the file name, without `bgm`, `music` or `ost`. Right-clicking it lists:

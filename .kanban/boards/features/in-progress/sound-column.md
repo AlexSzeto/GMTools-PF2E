@@ -26,7 +26,7 @@ A Sound column, opened from the top menu, shows what is playing with Stop, its v
 
 ### Phase 1 — Now playing and the library list
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/sound/sound-library.mjs`: `fetchSoundLibrary()`, `saveTrackDetails(path, details)`, `uploadTrack(file, details)`, `filterTracks(tracks, { text, type })` (every word in label, path and tags; type `''` for all), `announceSoundLibraryChange()` with a `soundLibraryChanges` store, `MUSIC_TYPE_LABELS`.
   - New `public/js/app-ui/sound/sound-panel.mjs` `SoundPanel`: a **Now playing** block (the track's label or "Nothing playing", a **Stop** button, a music volume `Slider`, a **Duck to 20%** `ToggleSwitch`); then a filter row (text `Input`, type `Select` with All and each music type); then the music tracks in a `ResultList` (label, then type and tags as plain text); choosing a row plays it, and the playing one is marked "playing" in plain text. Errors use `ErrorPanel`.
   - `public/js/app-ui/sound/index.mjs`: `registerColumnView('sound', SoundColumn, { title: 'Sound' })`, a top menu entry **Sound** (icon `music`, added to `ICON_MAP` if missing) that opens or focuses the column beside the documents (`openSoundColumn(state)`), as `openImagesColumn` does.
