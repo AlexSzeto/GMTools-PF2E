@@ -1,5 +1,5 @@
-// Image generation: the Image Generation column, its top-menu entry, and what
-// happens to an image the GM keeps.
+// Generate Media: the Generate Media column and what happens to a kept
+// image or track.
 import { html } from 'htm/preact'
 import { documentSessionFor } from '../documents/document-session.mjs'
 import { hasEditor, insertIntoEditor } from '../helpers/editor-targets.mjs'
@@ -22,7 +22,7 @@ export const GENERATION_TARGET = Object.freeze({
 export const generationRequest = createStore(null)
 
 /**
- * Opens the Image Generation panel floating over the columns, or focuses it
+ * Opens the Generate Media panel floating over the columns, or focuses it
  * where it is, filling its form from `request` when one is given.
  *
  * @param {object} state - Workspace state
@@ -31,7 +31,7 @@ export const generationRequest = createStore(null)
 export function openGenerationColumn(state, request) {
   if (request) generationRequest.value = { ...request }
   return state.openFloating(GENERATION_TARGET, {
-    title: 'Image Generation',
+    title: 'Generate Media',
   })
 }
 
@@ -99,7 +99,7 @@ export function imageGenerationFor({ state = workspace } = {}) {
   }
 
   registerColumnView('image-generation', GenerationColumn, {
-    title: 'Image Generation',
+    title: 'Generate Media',
   })
   return { state }
 }

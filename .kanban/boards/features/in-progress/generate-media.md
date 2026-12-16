@@ -26,7 +26,7 @@ Generate Image becomes Generate Media, with Type and Category side by side, and 
 
 ### Phase 1 — Generate Media
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/image-generation/index.mjs` and `generation-panel.mjs`: the panel title is "Generate Media".
   - The Type select (Image / Music / Ambience) and a Category select (image categories for Image, music types for Music, none for Ambience) share a row; together they give the same `subtype` the server takes today.
   - A finished music or ambience result shows `MusicPreview` in the thumbnail's place. Keep already adds it to the library and opens its properties.
