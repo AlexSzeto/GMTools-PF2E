@@ -11,6 +11,7 @@ import { partyFor } from './app-ui/party/index.mjs'
 import { combatFor } from './app-ui/combat/index.mjs'
 import { helpersFor } from './app-ui/helpers/index.mjs'
 import { imageGenerationFor } from './app-ui/image-generation/index.mjs'
+import { rulesFor } from './app-ui/rules/index.mjs'
 import { playerDisplayFor } from './app-ui/player-display/index.mjs'
 import { builtinsFor } from './app-ui/workspace/builtins.mjs'
 import { WorkspaceShell } from './app-ui/workspace/workspace-shell.mjs'
@@ -21,6 +22,7 @@ cardsFor()
 partyFor()
 combatFor()
 helpersFor()
+rulesFor()
 imageGenerationFor()
 playerDisplayFor()
 

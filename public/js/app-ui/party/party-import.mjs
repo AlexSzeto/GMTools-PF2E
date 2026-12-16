@@ -107,10 +107,10 @@ export function PartyImport({ rows, onImport, onClose }) {
         paste?.member &&
         html`<${Caption} data-import-plan
           >${
-          existing
-            ? `This updates ${existing.name}'s numbers.`
-            : `This adds ${paste.member.name} to the party.`
-        }<//
+            existing
+              ? `This updates ${existing.name}'s numbers.`
+              : `This adds ${paste.member.name} to the party.`
+          }<//
         >`
       }
       <${ErrorPanel} error=${error} />

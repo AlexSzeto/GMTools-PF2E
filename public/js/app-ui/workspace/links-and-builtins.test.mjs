@@ -124,6 +124,24 @@ describe('link model', () => {
     expect(links.getLinkActions({ kind: 'image', path: 'x' })).toEqual([])
   })
 
+  test('an action with when is listed only for the targets it accepts', () => {
+    const state = createWorkspaceState()
+    const links = createLinkActions({
+      state,
+      registry: createPanelRegistry({ state }),
+    })
+    links.registerLinkAction('rules', {
+      id: 'make-card',
+      label: 'Make a card',
+      when: (target) => target.path.startsWith('creature/'),
+      run: () => {},
+    })
+    const ids = (path) =>
+      links.getLinkActions({ kind: 'rules', path }).map((action) => action.id)
+    expect(ids('creature/goblin-warrior')).toEqual(['make-card'])
+    expect(ids('spell/fireball')).toEqual([])
+  })
+
   test('clampToViewport keeps the menu on screen', () => {
     const viewport = { width: 800, height: 600 }
     const size = { width: 200, height: 100 }

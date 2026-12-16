@@ -1,0 +1,366 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from '@testing-library/preact'
+import { html } from 'htm/preact'
+import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
+import { cardsFor } from '../cards/index.mjs'
+import { documentRenderers } from '../documents/document-renderers.mjs'
+import {
+  registerEditorTarget,
+  newEditorId,
+} from '../helpers/editor-targets.mjs'
+import { contextMenu } from '../workspace/context-menu.mjs'
+import {
+  WorkspaceShell,
+  createWorkspace,
+} from '../workspace/workspace-shell.mjs'
+import { RulesLinkHelperPanel, rulesFor } from './index.mjs'
+import { clearSummaries, rulesTarget } from './rules-api.mjs'
+import { rulesLinkMarkdown, resultDetail } from './rules-search.mjs'
+import { RulesSettings, kindCounts } from './rules-settings.mjs'
+import { rulesTitle } from './rules-view.mjs'
+
+const FIREBALL = {
+  id: 'spell/fireball',
+  kind: 'spell',
+  name: 'Fireball',
+  rank: 3,
+  subkind: 'spell',
+  traits: ['concentrate', 'fire', 'manipulate'],
+  traditions: ['arcane', 'primal'],
+  actions: '2',
+  stats: { range: '500 feet', area: '20-foot burst', defense: 'basic Reflex' },
+  scaling: { by: 'rank', base: 3, interval: 1, add: { d0: '2d6' } },
+  body: 'A roaring blast of fire deals [6d6 fire](roll:d0) damage.',
+  rolls: {
+    d0: { type: 'damage', parts: [{ formula: '6d6', types: ['fire'] }] },
+  },
+  source: { book: 'Pathfinder Player Core', foundry: { pack: 'spells-srd' } },
+}
+
+const GOBLIN = {
+  id: 'creature/goblin-warrior',
+  kind: 'creature',
+  name: 'Goblin Warrior',
+  level: -1,
+  size: 'sm',
+  traits: ['goblin', 'humanoid'],
+  perception: 2,
+  ac: 16,
+  saves: { fort: 5, ref: 7, will: 3 },
+  hp: 6,
+  speeds: { land: 25 },
+  body: 'Goblins are small and fierce. They fear [fire](rules:spell/fireball).',
+  source: {
+    book: 'Monster Core',
+    foundry: { pack: 'pathfinder-monster-core' },
+  },
+}
+
+const ENTRIES = { [FIREBALL.id]: FIREBALL, [GOBLIN.id]: GOBLIN }
+
+function summary(entry) {
+  const out = { id: entry.id, kind: entry.kind, name: entry.name }
+  if (Number.isFinite(entry.rank)) out.rank = entry.rank
+  if (Number.isFinite(entry.level)) out.level = entry.level
+  if (entry.traits) out.traits = entry.traits
+  if (entry.actions) out.actions = entry.actions
+  return out
+}
+
+let searches
+let cardPuts
+
+beforeEach(() => {
+  searches = []
+  cardPuts = []
+  vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init = {}) => {
+      const u = new URL(url, 'http://localhost')
+      const path = decodeURIComponent(u.pathname)
+      if (path.startsWith('/api/rules/entries/')) {
+        const entry = ENTRIES[path.slice('/api/rules/entries/'.length)]
+        return entry
+          ? Response.json({ entry })
+          : Response.json({ error: 'No rules entry' }, { status: 404 })
+      }
+      if (path === '/api/rules/summaries') {
+        const summaries = {}
+        for (const id of u.searchParams.get('ids').split(','))
+          summaries[id] = ENTRIES[id] ? summary(ENTRIES[id]) : null
+        return Response.json({ summaries })
+      }
+      if (path === '/api/rules/search') {
+        const query = Object.fromEntries(u.searchParams)
+        searches.push(query)
+        const words = (query.q ?? '').toLowerCase()
+        const results = Object.values(ENTRIES)
+          .filter(
+            (entry) =>
+              entry.name.toLowerCase().includes(words) &&
+              (!query.kind || entry.kind === query.kind),
+          )
+          .map(summary)
+        return Response.json({ total: results.length, results })
+      }
+      if (path.startsWith('/api/rules/backlinks/'))
+        return Response.json({
+          id: path.slice('/api/rules/backlinks/'.length),
+          entries: [summary(GOBLIN)],
+        })
+      if (path === '/api/rules/status')
+        return Response.json({
+          imported: true,
+          loading: false,
+          entries: 2,
+          kinds: { spell: 1, creature: 1 },
+          ref: '312d70f4b2800b9ecf99e4fafab164eb904ca72b',
+          importedAt: '2026-12-16T05:00:00Z',
+        })
+      if (path === '/api/campaign/cards' && init.method === 'PUT') {
+        const body = JSON.parse(init.body)
+        cardPuts.push(body)
+        return Response.json({ ...body, id: 'card/goblin-warrior' })
+      }
+      if (path === '/api/campaign/cards') return Response.json([])
+      return new Response('{}', { status: 404 })
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  clearSummaries()
+  contextMenu.value = null
+  vi.unstubAllGlobals()
+})
+
+function renderApp() {
+  const app = createWorkspace({ extensions: [cardsFor, rulesFor] })
+  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+  return { ...app, view }
+}
+
+describe('rules helpers', () => {
+  test('titles, link markdown and result lines', () => {
+    expect(rulesTitle('spell/fireball?rank=5')).toBe('Fireball (rank 5)')
+    expect(rulesTitle('condition/frightened?value=2')).toBe('Frightened 2')
+    expect(rulesLinkMarkdown({ id: 'spell/fireball', name: 'Fireball' })).toBe(
+      '[Fireball](rules:spell/fireball)',
+    )
+    expect(resultDetail(summary(FIREBALL))).toBe(
+      'Spell 3 · concentrate, fire, manipulate',
+    )
+    expect(resultDetail({ kind: 'spell', rank: 0, name: 'Shield' })).toBe(
+      'Spell cantrip',
+    )
+    expect(kindCounts({ creature: 1, spell: 1520 })).toBe(
+      '1,520 Spell, 1 Creature',
+    )
+  })
+})
+
+describe('rules links in documents', () => {
+  test('a link to an entry opens it; a link to a missing entry is struck through', async () => {
+    const { links } = renderApp()
+    const doc = render(
+      html`<${Markdown}
+        content=${'Cast [Fireball](rules:spell/fireball?rank=5) or [Nope](rules:spell/no-such-spell).'}
+        renderers=${documentRenderers({ links })}
+      />`,
+    )
+    const link = await waitFor(() => {
+      const el = doc.container.querySelector(
+        '[data-rules-link="spell/fireball?rank=5"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    await waitFor(() =>
+      expect(
+        doc.container.querySelector(
+          '[data-missing-rules="spell/no-such-spell"]',
+        ),
+      ).toBeTruthy(),
+    )
+    fireEvent.click(link)
+    const block = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-rules-view="spell/fireball?rank=5"] [data-stat-block]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(block.textContent).toContain('Spell 5')
+    expect(block.textContent).toContain('10d6 fire')
+  })
+})
+
+describe('rules column', () => {
+  test('shows an entry at its rank and the rank picker changes it', async () => {
+    const { state } = renderApp()
+    state.openColumn(rulesTarget('spell/fireball'), { title: 'Fireball' })
+    const view = await waitFor(() => {
+      const el = document.querySelector('[data-rules-view="spell/fireball"]')
+      expect(el.querySelector('[data-stat-block]')).toBeTruthy()
+      return el
+    })
+    expect(view.textContent).toContain('Spell 3')
+    expect(view.textContent).toContain('6d6 fire')
+    fireEvent.click(document.getElementById('rank-spell/fireball'))
+    const popover = document.querySelector('[data-select-popover]')
+    fireEvent.click(within(popover).getByRole('option', { name: '6th' }))
+    await waitFor(() => expect(view.textContent).toContain('12d6 fire'))
+    expect(within(view).queryByText('Make a card')).toBeNull()
+  })
+
+  test('What links here lists the entries that link to it', async () => {
+    const { state } = renderApp()
+    state.openColumn(rulesTarget('spell/fireball'), { title: 'Fireball' })
+    const view = await waitFor(() => {
+      const el = document.querySelector('[data-rules-view="spell/fireball"]')
+      expect(within(el).getByText('What links here')).toBeTruthy()
+      return el
+    })
+    fireEvent.click(within(view).getByText('What links here'))
+    const list = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-rules-backlinks="spell/fireball"]',
+      )
+      expect(within(el).getByText('Goblin Warrior')).toBeTruthy()
+      return el
+    })
+    expect(list.textContent).toContain('1 entry links')
+  })
+
+  test('Make a card fills the new-card editor from a creature', async () => {
+    const { state } = renderApp()
+    state.openColumn(rulesTarget('creature/goblin-warrior'), {
+      title: 'Goblin Warrior',
+    })
+    const view = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-rules-view="creature/goblin-warrior"]',
+      )
+      expect(el.querySelector('[data-stat-block]')).toBeTruthy()
+      return el
+    })
+    fireEvent.click(within(view).getByText('Make a card'))
+    const editor = await waitFor(() => {
+      const el = document.querySelector('[data-card-editor]')
+      expect(el.querySelector('#card-editor-name').value).toBe('Goblin Warrior')
+      return el
+    })
+    expect(editor.querySelector('#card-editor-hp').value).toBe('6')
+    expect(editor.querySelector('#card-editor-level').value).toBe('-1')
+    fireEvent.click(within(editor).getByText('Save'))
+    await waitFor(() => expect(cardPuts).toHaveLength(1))
+    expect(cardPuts[0]).toMatchObject({
+      name: 'Goblin Warrior',
+      basedOn: 'creature/goblin-warrior',
+      hp: 6,
+    })
+    expect(cardPuts[0].source).toBeUndefined()
+    expect(cardPuts[0].kind).toBeUndefined()
+  })
+})
+
+describe('Rules panel', () => {
+  test('searches with filters and floats the entry chosen', async () => {
+    const { state } = renderApp()
+    state.menuEntries.value.find((entry) => entry.id === 'rules').onClick()
+    const panel = await waitFor(() => {
+      const el = document.querySelector('[data-rules-search]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.input(panel.querySelector('#rules-search-query'), {
+      target: { value: 'fire' },
+    })
+    const result = await waitFor(() => {
+      const el = panel.querySelector('[data-rules-result="spell/fireball"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(searches.at(-1)).toMatchObject({ q: 'fire', remaster: 'true' })
+    fireEvent.click(result)
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-rules-view="spell/fireball"]'),
+      ).toBeTruthy(),
+    )
+  })
+})
+
+describe('Link to rules helper', () => {
+  test('puts a rules link at the editor cursor', async () => {
+    const id = newEditorId()
+    const textarea = document.createElement('textarea')
+    textarea.value = 'Cast '
+    textarea.setSelectionRange(5, 5)
+    document.body.append(textarea)
+    let text = textarea.value
+    const remove = registerEditorTarget(id, {
+      textarea: () => textarea,
+      input: (value) => {
+        text = value
+      },
+    })
+    const close = vi.fn()
+    const view = render(
+      html`<${RulesLinkHelperPanel} target=${id} close=${close} />`,
+    )
+    fireEvent.input(view.container.querySelector('#rules-link-helper-query'), {
+      target: { value: 'fireball' },
+    })
+    const result = await waitFor(() => {
+      const el = view.container.querySelector(
+        '[data-rules-result="spell/fireball"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.click(result)
+    expect(text).toBe('Cast [Fireball](rules:spell/fireball)')
+    expect(close).toHaveBeenCalled()
+    remove()
+    textarea.remove()
+  })
+})
+
+describe('Rules library settings', () => {
+  test('shows the counts, the import commit and the credit', async () => {
+    const view = render(html`<${RulesSettings} />`)
+    await waitFor(() =>
+      expect(
+        view.container.querySelector('[data-rules-status]').textContent,
+      ).toContain('2 entries: 1 Spell, 1 Creature.'),
+    )
+    expect(
+      view.container.querySelector('[data-rules-import]').textContent,
+    ).toContain('312d70f4b2')
+    expect(
+      view.container.querySelector('[data-rules-credit]').textContent,
+    ).toContain('Community Use Policy')
+  })
+
+  test('says how to import when the library is missing', async () => {
+    const view = render(
+      html`<${RulesSettings}
+        load=${async () => ({ imported: false, loading: false })}
+      />`,
+    )
+    await waitFor(() =>
+      expect(
+        view.container.querySelector('[data-rules-status]').textContent,
+      ).toContain('npm run rules:import'),
+    )
+  })
+})

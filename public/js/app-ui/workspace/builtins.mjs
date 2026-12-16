@@ -14,6 +14,7 @@ import { useStore } from './store.mjs'
 import { workspace } from './workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ImageGenerationSettings } from '../image-generation/generation-settings.mjs'
+import { RulesSettings } from '../rules/rules-settings.mjs'
 import { BackupSettings } from './backup-settings.mjs'
 
 const Facts = styled('dl')`
@@ -123,6 +124,10 @@ export function SettingsPanel() {
     <section aria-labelledby="settings-image-generation">
       <${H2} id="settings-image-generation">Image generation<//>
       <${ImageGenerationSettings} />
+    </section>
+    <section aria-labelledby="settings-rules">
+      <${H2} id="settings-rules">Rules library<//>
+      <${RulesSettings} />
     </section>
     <section aria-labelledby="settings-backups">
       <${H2} id="settings-backups">Backups<//>

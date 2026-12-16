@@ -27,6 +27,7 @@ import { fetchImageLibrary } from '../images/image-library.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { findByName } from '../rules/rules-api.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
+import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
   CARD_ART_PREFIX,
@@ -58,6 +59,36 @@ export function cardEditorTarget(name = '') {
 /** The editor's title for a card. */
 export function cardEditorTitle(name) {
   return name ? `Edit ${name}` : 'New card'
+}
+
+/**
+ * A card the new-card editor starts from: set by `openCardEditorWith`, taken
+ * by the editor when it opens (or at once, when it is already open).
+ */
+export const startingCard = createStore(null)
+
+/**
+ * Opens the new-card editor filled in from `card` (a library creature made
+ * into a card), or puts `card` into the new-card editor already open.
+ */
+export function openCardEditorWith(state, card) {
+  startingCard.value = card
+  return openCardEditor(state)
+}
+
+/**
+ * The card a library entry makes: the entry's fields without its library id,
+ * kind, source and old names, with `basedOn` naming the entry.
+ */
+export function cardFromEntry(entry) {
+  const {
+    id,
+    kind: _kind,
+    source: _source,
+    aliases: _aliases,
+    ...rest
+  } = JSON.parse(JSON.stringify(entry))
+  return { ...rest, basedOn: id }
 }
 
 /**
@@ -652,6 +683,14 @@ export function CardEditor({
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState(null)
   const [picking, setPicking] = useState(false)
+  const starting = useStore(startingCard)
+
+  useEffect(() => {
+    if (originalName || !starting) return
+    startingCard.value = null
+    setDraftState(draftFromCard(starting))
+    setDirty(true)
+  }, [originalName, starting])
 
   useEffect(() => {
     if (!originalName) return

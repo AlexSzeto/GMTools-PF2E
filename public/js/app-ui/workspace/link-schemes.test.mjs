@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import {
   registerLinkScheme,
+  schemeRenderer,
   schemeTarget,
   unregisterLinkScheme,
 } from './link-schemes.mjs'
@@ -31,5 +32,16 @@ describe('link schemes', () => {
   test('a scheme can refuse a value', () => {
     registerLinkScheme('test', () => null)
     expect(schemeTarget('test:x')).toBeNull()
+  })
+
+  test('a scheme can bring its own renderer for documents', () => {
+    const render = () => 'drawn'
+    registerLinkScheme('test', (value) => ({ kind: 'thing', path: value }), {
+      render,
+    })
+    expect(schemeRenderer('test:Dagon')).toBe(render)
+    expect(schemeRenderer('other:Dagon')).toBeNull()
+    registerLinkScheme('test', (value) => ({ kind: 'thing', path: value }))
+    expect(schemeRenderer('test:Dagon')).toBeNull()
   })
 })

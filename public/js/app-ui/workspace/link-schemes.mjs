@@ -3,6 +3,7 @@
 // document renderer turns matching links into workspace links.
 
 const schemes = new Map()
+const renderers = new Map()
 
 /**
  * Makes `scheme:` links point at targets.
@@ -11,14 +12,28 @@ const schemes = new Map()
  * @param {(value: string) => { kind: string, path: string }|null} toTarget -
  *   Turns the decoded text after the colon into a target, or null when it
  *   names nothing
+ * @param {{ render?: (props: { token: object, target: object,
+ *   links: object }) => any }} [options] - `render` draws the link in
+ *   documents in place of the plain workspace link (rules links strike out
+ *   entries the library does not have)
  */
-export function registerLinkScheme(scheme, toTarget) {
+export function registerLinkScheme(scheme, toTarget, { render } = {}) {
   schemes.set(scheme.toLowerCase(), toTarget)
+  if (render) renderers.set(scheme.toLowerCase(), render)
+  else renderers.delete(scheme.toLowerCase())
 }
 
 /** Forgets a scheme (tests). */
 export function unregisterLinkScheme(scheme) {
   schemes.delete(scheme.toLowerCase())
+  renderers.delete(scheme.toLowerCase())
+}
+
+/** The renderer a scheme registered for a link, or null. */
+export function schemeRenderer(href) {
+  if (typeof href !== 'string') return null
+  const match = href.trim().match(/^([a-z][a-z0-9+.-]*):/i)
+  return (match && renderers.get(match[1].toLowerCase())) ?? null
 }
 
 function decode(value) {

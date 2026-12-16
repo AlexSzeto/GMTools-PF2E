@@ -6,7 +6,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { H1, H2, H3 } from '../../custom-ui/themed-base.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { schemeTarget } from '../workspace/link-schemes.mjs'
+import { schemeRenderer, schemeTarget } from '../workspace/link-schemes.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
 import { resolveDocumentLink } from './document-links.mjs'
 
@@ -224,6 +224,8 @@ export function documentRenderers({
       // A registered scheme (`card:Dagon`) names its target directly.
       const schemed = schemeTarget(token.href)
       if (schemed) {
+        const render = schemeRenderer(token.href)
+        if (render) return render({ token, target: schemed, links: model })
         const content = token.children ?? token.text
         return html`<${WorkspaceLink}
           key=${token.key}
