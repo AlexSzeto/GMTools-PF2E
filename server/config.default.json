@@ -17,6 +17,10 @@
     "url": "http://localhost:3000",
     "timeoutMs": 30000
   },
+  "rules": {
+    "rulesRoot": "rules",
+    "foundryRef": "312d70f4b2800b9ecf99e4fafab164eb904ca72b"
+  },
   "backup": {
     "path": "backups",
     "resticBinary": "restic",

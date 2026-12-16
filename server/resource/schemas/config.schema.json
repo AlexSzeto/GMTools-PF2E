@@ -105,6 +105,24 @@
         }
       }
     },
+    "rules": {
+      "type": "object",
+      "description": "The rules library: the folder of entry files (relative paths start at the project root), and the commit of the Foundry pf2e system that npm run rules:import reads.",
+      "default": {
+        "rulesRoot": "rules",
+        "foundryRef": "312d70f4b2800b9ecf99e4fafab164eb904ca72b"
+      },
+      "properties": {
+        "rulesRoot": {
+          "type": "string",
+          "default": "rules"
+        },
+        "foundryRef": {
+          "type": "string",
+          "default": "312d70f4b2800b9ecf99e4fafab164eb904ca72b"
+        }
+      }
+    },
     "backup": {
       "type": "object",
       "description": "Nightly restic backups: the folder holding the repository and the last run's status, the restic program, the repository's password file, and how many daily, weekly and monthly snapshots to keep. Relative paths start at the project root.",

@@ -23,3 +23,6 @@ public/lib/
 
 # Campaign data (GM-authored, read in place)
 campaigns/
+
+# Real Foundry pf2e files kept as they are
+server/features/rules/import/fixtures/

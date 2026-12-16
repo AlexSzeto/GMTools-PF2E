@@ -1,0 +1,25 @@
+{
+  "PF2E": {
+    "NPC": {
+      "Abilities": {
+        "Glossary": {
+          "FastHealing": "<p>A monster with this ability regains the given number of Hit Points each round at the beginning of its turn.</p>"
+        }
+      }
+    },
+    "TraitFire": "Fire",
+    "TraitDescriptionFire": "Effects with the fire trait deal fire damage, or either conjure or manipulate fire. Those that manipulate fire have no effect in an area without fire. Creatures with this trait consist primarily of fire or have a connection to magical fire.",
+    "TraitConcentrate": "Concentrate",
+    "TraitDescriptionConcentrate": "An action with this trait requires a degree of mental concentration and discipline.",
+    "TraitManipulate": "Manipulate",
+    "TraitDescriptionManipulate": "You must physically manipulate an item or make gestures to use an action with this trait. Creatures without a suitable appendage can't perform actions with this trait. Manipulate actions often trigger reactions.",
+    "TraitHealing": "Healing",
+    "TraitDescriptionHealing": "A healing effect restores a creature's body, typically by restoring Hit Points, but sometimes by removing diseases or other debilitating effects.",
+    "TraitVitality": "Vitality",
+    "TraitDescriptionVitality": "Effects with this trait heal living creatures with energy from the Forge of Creation, deal vitality energy damage to undead, or manipulate vitality energy.",
+    "TraitGoblin": "Goblin",
+    "TraitDescriptionGoblin": "A creature with this trait is a small, frantic goblinoid. Goblins tend to have darkvision. An ability with this trait can be used or chosen only by goblins. A weapon with this trait is created and used by goblins.",
+    "TraitHumanoid": "Humanoid",
+    "TraitDescriptionHumanoid": "Humanoid creatures reason and act much like humans. They typically stand upright and have two arms and two legs."
+  }
+}

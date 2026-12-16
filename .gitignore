@@ -175,3 +175,6 @@ server/backup-password
 
 # Default campaigns root (point config.json's campaignsRoot elsewhere to use another folder)
 campaigns/
+
+# Rules library imported from Foundry (config.rules.rulesRoot); npm run rules:import rebuilds it
+/rules/

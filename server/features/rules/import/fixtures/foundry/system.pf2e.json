@@ -1,0 +1,110 @@
+{
+  "id": "pf2e",
+  "version": "8.7.2",
+  "packs": [
+    {
+      "name": "pathfinder-monster-core",
+      "label": "Monster Core",
+      "path": "packs/pathfinder-monster-core",
+      "type": "Actor",
+      "banner": "systems/pf2e/assets/compendium-banner/red.webp",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "LIMITED",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    },
+    {
+      "name": "pathfinder-monster-core-2",
+      "label": "Monster Core 2",
+      "path": "packs/pathfinder-monster-core-2",
+      "type": "Actor",
+      "banner": "systems/pf2e/assets/compendium-banner/red.webp",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "LIMITED",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    },
+    {
+      "name": "pathfinder-npc-core",
+      "label": "NPC Core",
+      "path": "packs/pathfinder-npc-core",
+      "type": "Actor",
+      "banner": "systems/pf2e/assets/compendium-banner/red.webp",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "LIMITED",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    },
+    {
+      "name": "actionspf2e",
+      "label": "Actions",
+      "path": "packs/actions",
+      "type": "Item",
+      "banner": "systems/pf2e/assets/compendium-banner/green.webp",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    },
+    {
+      "name": "spells-srd",
+      "label": "Spells",
+      "path": "packs/spells",
+      "type": "Item",
+      "banner": "systems/pf2e/assets/compendium-banner/green.webp",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    },
+    {
+      "name": "conditionitems",
+      "label": "Conditions",
+      "path": "packs/conditions",
+      "type": "Item",
+      "banner": "systems/pf2e/assets/compendium-banner/blue.webp",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    },
+    {
+      "name": "spell-effects",
+      "label": "Spell Effects",
+      "path": "packs/spell-effects",
+      "type": "Item",
+      "banner": "systems/pf2e/assets/compendium-banner/blue.webp",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    },
+    {
+      "name": "journals",
+      "label": "PF2e Journals",
+      "path": "packs/journals",
+      "type": "JournalEntry",
+      "banner": "systems/pf2e/assets/compendium-banner/orange.webp",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    }
+  ]
+}

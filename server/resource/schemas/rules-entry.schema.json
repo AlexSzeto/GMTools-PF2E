@@ -1,0 +1,287 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Rules entry",
+  "description": "One rules library file (rules/<kind>/<slug>.json) or campaign reference card (cards/<slug>.json). See docs/rules.md. Fields not listed here are kept as they are, so a hand edit can add its own.",
+  "type": "object",
+  "required": ["id", "kind", "name"],
+  "definitions": {
+    "text": { "type": "string", "maxLength": 200000 },
+    "short": { "type": "string", "maxLength": 500 },
+    "strings": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "type": "string", "maxLength": 500 }
+    },
+    "actions": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "number": { "type": "number" },
+    "roll": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["damage", "check", "roll"] },
+        "parts": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": ["formula"],
+            "properties": {
+              "formula": { "type": "string", "maxLength": 200 },
+              "types": { "$ref": "#/definitions/strings" },
+              "category": { "type": "string", "maxLength": 40 }
+            }
+          }
+        },
+        "formula": { "type": "string", "maxLength": 200 },
+        "stat": { "type": "string", "maxLength": 80 },
+        "action": { "type": "string", "maxLength": 80 },
+        "basic": { "type": "boolean" },
+        "against": { "type": "string", "maxLength": 80 }
+      }
+    },
+    "amount": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "value": { "type": "number" },
+        "note": { "type": "string", "maxLength": 500 }
+      }
+    }
+  },
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z]+(/[a-z0-9]+(-[a-z0-9]+)*){1,2}$",
+      "maxLength": 200
+    },
+    "kind": {
+      "enum": [
+        "spell",
+        "condition",
+        "action",
+        "effect",
+        "trait",
+        "rule",
+        "creature"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "aliases": { "$ref": "#/definitions/strings" },
+    "rank": { "type": "integer", "minimum": 0, "maximum": 10 },
+    "level": { "type": "integer", "minimum": -1, "maximum": 30 },
+    "subkind": { "enum": ["spell", "cantrip", "focus", "ritual"] },
+    "rarity": { "enum": ["common", "uncommon", "rare", "unique"] },
+    "traits": { "$ref": "#/definitions/strings" },
+    "traditions": { "$ref": "#/definitions/strings" },
+    "actions": { "$ref": "#/definitions/actions" },
+    "category": { "type": "string", "maxLength": 80 },
+    "group": { "type": ["string", "null"], "maxLength": 200 },
+    "stats": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "maxLength": 2000 }
+    },
+    "body": { "$ref": "#/definitions/text" },
+    "rolls": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]*$" },
+      "additionalProperties": { "$ref": "#/definitions/roll" }
+    },
+    "scaling": {
+      "type": "object",
+      "required": ["by"],
+      "properties": {
+        "by": { "enum": ["rank", "level"] },
+        "base": { "type": "number" },
+        "interval": { "type": "number", "exclusiveMinimum": 0 },
+        "add": { "type": "object" },
+        "fixed": { "type": "object" }
+      }
+    },
+    "valued": { "type": "boolean" },
+    "modifiers": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["selector", "value"],
+        "properties": {
+          "type": { "type": "string", "maxLength": 40 },
+          "selector": { "type": "string", "maxLength": 200 },
+          "value": { "type": ["number", "string"] }
+        }
+      }
+    },
+    "overrides": { "$ref": "#/definitions/strings" },
+    "size": { "enum": ["tiny", "sm", "med", "lg", "huge", "grg"] },
+    "class": { "type": "string", "maxLength": 200 },
+    "perception": { "type": "number" },
+    "perceptionNote": { "$ref": "#/definitions/short" },
+    "senses": { "$ref": "#/definitions/strings" },
+    "languages": { "$ref": "#/definitions/strings" },
+    "languageNote": { "$ref": "#/definitions/short" },
+    "skills": {
+      "type": "object",
+      "additionalProperties": { "type": "number" }
+    },
+    "attributes": {
+      "type": "object",
+      "properties": {
+        "str": { "type": "number" },
+        "dex": { "type": "number" },
+        "con": { "type": "number" },
+        "int": { "type": "number" },
+        "wis": { "type": "number" },
+        "cha": { "type": "number" }
+      }
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "count": { "type": "integer", "minimum": 1 },
+          "id": { "type": "string", "maxLength": 200 }
+        }
+      }
+    },
+    "feats": { "$ref": "#/definitions/strings" },
+    "ac": { "type": "number" },
+    "acNote": { "$ref": "#/definitions/short" },
+    "saves": {
+      "type": "object",
+      "properties": {
+        "fort": { "type": "number" },
+        "ref": { "type": "number" },
+        "will": { "type": "number" }
+      }
+    },
+    "saveNote": { "$ref": "#/definitions/short" },
+    "hp": { "type": "number" },
+    "hpNote": { "$ref": "#/definitions/short" },
+    "immunities": { "$ref": "#/definitions/strings" },
+    "weaknesses": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/definitions/amount" }
+    },
+    "resistances": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/definitions/amount" }
+    },
+    "speeds": {
+      "type": "object",
+      "additionalProperties": { "type": "number" }
+    },
+    "speedNote": { "$ref": "#/definitions/short" },
+    "strikes": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "range": { "enum": ["melee", "ranged"] },
+          "actions": { "$ref": "#/definitions/actions" },
+          "bonus": { "type": "number" },
+          "traits": { "$ref": "#/definitions/strings" },
+          "damage": { "type": "string", "maxLength": 500 },
+          "effects": { "$ref": "#/definitions/strings" }
+        }
+      }
+    },
+    "abilities": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "actions": { "$ref": "#/definitions/actions" },
+          "category": { "enum": ["interaction", "defensive", "offensive"] },
+          "traits": { "$ref": "#/definitions/strings" },
+          "body": { "$ref": "#/definitions/text" }
+        }
+      }
+    },
+    "spellcasting": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "tradition": { "type": "string", "maxLength": 40 },
+          "type": {
+            "enum": ["prepared", "spontaneous", "innate", "focus", "ritual"]
+          },
+          "dc": { "type": "number" },
+          "attack": { "type": "number" },
+          "focusPoints": { "type": "integer", "minimum": 0 },
+          "ranks": {
+            "type": "array",
+            "maxItems": 11,
+            "items": {
+              "type": "object",
+              "required": ["rank", "spells"],
+              "properties": {
+                "rank": { "type": "integer", "minimum": 0, "maximum": 10 },
+                "slots": { "type": "integer", "minimum": 0 },
+                "spells": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "items": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "id": { "type": "string", "maxLength": 200 },
+                      "count": { "type": "integer", "minimum": 1 },
+                      "frequency": { "enum": ["constant", "at will"] },
+                      "note": { "type": "string", "maxLength": 200 }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "illustration": { "$ref": "#/definitions/short" },
+    "fullFrameImage": { "$ref": "#/definitions/short" },
+    "basedOn": {
+      "type": "string",
+      "pattern": "^[a-z]+(/[a-z0-9]+(-[a-z0-9]+)*){1,2}$"
+    },
+    "adjustments": { "type": "object" },
+    "source": {
+      "type": "object",
+      "properties": {
+        "book": { "type": "string", "maxLength": 200 },
+        "license": { "type": "string", "maxLength": 40 },
+        "remaster": { "type": "boolean" },
+        "foundry": { "type": "object" }
+      }
+    }
+  }
+}

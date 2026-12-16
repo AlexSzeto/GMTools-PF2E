@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node server/server.mjs",
     "libs": "node scripts/download-libs.mjs",
+    "rules:import": "node scripts/rules-import.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "kanban": "kanban-lite serve --no-browser",
