@@ -1,27 +1,52 @@
-// A track's details, in a modal: label, kind (music or brew), music type
-// and tags, each saved as it is changed, the way the image details modal
-// saves.
+// A track's properties, in a modal laid out like Image properties: the music
+// preview where the picture would be, then its Name, Type (music or
+// ambience), Category (the music type) and Tags, each saved as it is changed,
+// and Delete at the bottom right.
 import { html } from 'htm/preact'
 import { useRef, useState } from 'preact/hooks'
+import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
+import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
-import {
-  Caption,
-  HorizontalLayout,
-  VerticalLayout,
-} from '../../custom-ui/themed-base.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { parseTags } from '../images/image-library.mjs'
-import { saveTrackDetails } from './sound-library.mjs'
+import { MusicPreview } from './music-preview.mjs'
+import { audioUrl } from './sound-player.mjs'
+import {
+  KIND_LABELS,
+  deleteTrackDetails,
+  saveTrackDetails,
+  trackTypeAndCategory,
+} from './sound-library.mjs'
 import { MusicTypeSelect } from './music-type-select.mjs'
 
-/** The Kind choices: music, or a brew (an ambience). */
+/** The Type choices: music, or ambience (a brew). */
 const KIND_OPTIONS = [
-  { label: 'Music', value: 'music' },
-  { label: 'Brew', value: 'ambience' },
+  { label: KIND_LABELS.music, value: 'music' },
+  { label: KIND_LABELS.ambience, value: 'ambience' },
 ]
+
+/** The side of the preview, as large as Image properties' picture. */
+const PREVIEW_SIZE = '180px'
+
+function detailsClass(theme) {
+  return css`
+    display: flex;
+    flex-wrap: wrap;
+    gap: ${theme.spacing.medium.gap};
+    & .fields {
+      flex: 1;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: ${theme.spacing.small.gap};
+    }
+  `
+}
 
 function draftOf(track) {
   return {
@@ -53,21 +78,25 @@ function sameDetails(a, b) {
 }
 
 /**
- * There is no Save button: a text field saves when it loses focus, the type
- * when one is picked, and any unsaved change when the modal closes. Key it by
- * path so each track starts fresh.
+ * There is no Save button: a text field saves when it loses focus, the Type
+ * and Category when one is picked, and any unsaved change when the modal
+ * closes. Delete removes the track's details after a confirmation and leaves
+ * the file. Key it by path so each track starts fresh.
  *
- * @param {{ track: object, onPlay?: (track: object) => void,
- *   onSaved?: (entry: object) => void, onClose: () => void }} props
+ * @param {{ track: object, onSaved?: (entry: object) => void,
+ *   onDeleted?: (entry: object) => void, onClose: () => void }} props
+ *   `onDeleted` hears the track as it is after a delete; the modal closes
+ *   without calling `onClose`.
  */
 export function TrackDetailsModal({
   track,
-  onPlay = () => {},
   onSaved = () => {},
+  onDeleted = () => {},
   onClose,
 }) {
   const [draft, setDraftState] = useState(() => draftOf(track))
   const [status, setStatus] = useState(null)
+  const [deleting, setDeleting] = useState(false)
   const saved = useRef(detailsOf(draftOf(track)))
   // The newest typing, read when a field loses focus or the modal closes,
   // so a save never sees an older render's draft.
@@ -79,7 +108,7 @@ export function TrackDetailsModal({
 
   const commit = async (next = latest.current) => {
     const details = detailsOf(next)
-    if (!details.label) return setStatus({ error: 'A label is needed.' })
+    if (!details.label) return setStatus({ error: 'A name is needed.' })
     if (sameDetails(details, saved.current)) return
     saved.current = details
     setStatus({ text: 'Saving…' })
@@ -97,77 +126,110 @@ export function TrackDetailsModal({
     onClose()
   }
 
+  const remove = async () => {
+    const choice = await showDialog(
+      `Delete the details of ${track.label || track.path}? The audio file stays in the campaign folder.`,
+      'Delete track details',
+      ['Delete', 'Cancel'],
+    )
+    if (choice !== 'Delete') return
+    setDeleting(true)
+    try {
+      onDeleted(await deleteTrackDetails(track.path))
+    } catch (err) {
+      setStatus({ error: err.message })
+      setDeleting(false)
+    }
+  }
+
+  const named = trackTypeAndCategory({ ...track, ...detailsOf(draft) })
+  const theme = currentTheme.value
+
   return html`<${Modal}
     isOpen=${true}
     onClose=${close}
     title=${track.label || track.path}
-    width="480px"
+    size="large"
   >
-    <${VerticalLayout}
-      gap="small"
+    <section
+      class=${detailsClass(theme)}
       aria-label="Track details"
       data-track-details=${track.path}
     >
-      <${Caption}>${track.path}<//>
-      <${Input}
-        label="Label"
-        id="sound-edit-label"
-        widthScale="full"
-        size="small"
-        value=${draft.label}
-        onInput=${(e) => setDraft({ ...draft, label: e.target.value })}
-        onFocusOut=${() => commit()}
+      <${MusicPreview}
+        url=${audioUrl(track.path)}
+        type=${named.type}
+        category=${named.category}
+        name=${track.label}
+        size=${PREVIEW_SIZE}
       />
-      <${Select}
-        id="sound-edit-kind"
-        label="Kind"
-        size="small"
-        widthScale="full"
-        options=${KIND_OPTIONS}
-        value=${draft.kind}
-        onChange=${(e) => {
-          const next = { ...draft, kind: e.target.value }
-          setDraft(next)
-          commit(next)
-        }}
-      />
-      ${
-        draft.kind === 'music' &&
-        html`<${MusicTypeSelect}
-          id="sound-edit-type"
-          label="Type"
-          emptyLabel="None"
+      <div class="fields">
+        <${Caption} style=${{ margin: 0 }}>${track.path}<//>
+        <${Input}
+          label="Name"
+          id="sound-edit-label"
           widthScale="full"
-          value=${draft.type}
-          onChange=${(type) => {
-            const next = { ...draft, type }
+          size="small"
+          value=${draft.label}
+          onInput=${(e) => setDraft({ ...draft, label: e.target.value })}
+          onFocusOut=${() => commit()}
+        />
+        <${Select}
+          id="sound-edit-kind"
+          label="Type"
+          size="small"
+          widthScale="full"
+          options=${KIND_OPTIONS}
+          value=${draft.kind}
+          onChange=${(e) => {
+            const next = { ...draft, kind: e.target.value }
             setDraft(next)
             commit(next)
           }}
-        />`
-      }
-      <${Input}
-        label="Tags (comma-separated)"
-        id="sound-edit-tags"
-        widthScale="full"
-        size="small"
-        placeholder="otari, night"
-        value=${draft.tags}
-        onInput=${(e) => setDraft({ ...draft, tags: e.target.value })}
-        onFocusOut=${() => commit()}
-      />
-      ${status?.text && html`<${Caption} role="status">${status.text}<//>`}
-      <${ErrorPanel} error=${status?.error} />
-      <${HorizontalLayout} gap="small" justifyContent="flex-end">
-        <${Button}
-          type="button"
+        />
+        ${
+          draft.kind === 'music' &&
+          html`<${MusicTypeSelect}
+            id="sound-edit-type"
+            label="Category"
+            emptyLabel="None"
+            widthScale="full"
+            value=${draft.type}
+            onChange=${(type) => {
+              const next = { ...draft, type }
+              setDraft(next)
+              commit(next)
+            }}
+          />`
+        }
+        <${Input}
+          label="Tags (comma-separated)"
+          id="sound-edit-tags"
+          widthScale="full"
           size="small"
-          icon="play"
-          color="primary"
-          onClick=${() => onPlay({ ...track, ...detailsOf(latest.current) })}
-          >Play<//
-        >
-      <//>
+          placeholder="otari, night"
+          value=${draft.tags}
+          onInput=${(e) => setDraft({ ...draft, tags: e.target.value })}
+          onFocusOut=${() => commit()}
+        />
+        ${status?.text && html`<${Caption} role="status">${status.text}<//>`}
+        <${ErrorPanel} error=${status?.error} />
+      </div>
+    </section>
+    <${HorizontalLayout}
+      gap="small"
+      justifyContent="flex-end"
+      style=${{ marginTop: theme.spacing.medium.gap }}
+    >
+      <${Button}
+        type="button"
+        size="small"
+        icon="trash"
+        color="danger"
+        loading=${deleting}
+        onClick=${remove}
+        >Delete<//
+      >
     <//>
   <//>`
 }

@@ -4,16 +4,26 @@ Music plays in the GM's browser only, as it did in the old DM tools app; the pla
 
 ## The Sound column
 
-The top menu's **Sound** button opens the Sound panel floating over the columns, like the other special panels (Images, Player display, Image generation), or focuses it where it is; its dock button puts it in the first free place among the columns. There is one, since there is one library (target `{ kind: 'sound', path: 'audio' }`, `openSoundColumn(state)` in `public/js/app-ui/sound/index.mjs`, which calls `state.openFloating`). Music keeps playing while it floats, docks or closes.
+The top menu's **Sound** button opens the Sound panel floating over the columns, like the other special panels, or focuses it where it is (target `{ kind: 'sound', path: 'audio' }`, `openSoundColumn(state)` in `public/js/app-ui/sound/index.mjs`). It only manages the library, laid out like the Images panel (see [images.md](images.md)); live playback is in the Mixer.
 
-- **Now playing** shows the music track's label (or "Nothing playing") and the **Brew** line the brew's (or "No brew"), each with its own **Stop**, then the **Music volume** and **Brew volume** sliders and the **Duck to 20%** switch. A play the browser refused shows in an error panel.
-- Below it, a text filter (every word must match the label, path or a tag) and a **Type** dropdown (All or one music type) narrow the campaign's music. Ambiences are not listed.
-- Each track is a row: its label, then its type and tags as plain text. The one playing says "playing". Clicking a row plays it; right-clicking lists the music link actions.
-- Under the music, **Brews** lists the brews the same way, matched by the text filter (the type filter is for music only). Clicking one plays it on the brew channel.
-- **Upload** (in the column's action row) opens the file browser for audio. The chosen file uploads at once as music, labelled from its file name with a type guessed from it, and its details modal opens, where Kind can make it a brew.
-- The **track details** modal (`track-details-modal.mjs`) edits the label, the **Kind** (Music or Brew, saved as soon as it is picked: it moves the track between the music list and Brews, and its links play on the other channel), the music type (or None, for music only) and the tags (comma-separated). There is no Save button: a text field saves when it loses focus, the type when one is picked, and anything unsaved when the modal closes; a caption says Saving… then Saved., and errors show in an error panel. Its **Play** button plays the track.
+- **Filter:** one text box; every word must appear in the name, path, Type (music, ambience), Category (the music type) or a tag.
+- **Menu:** the menu button at the top right holds **Upload** and **Generate** (Generate Media set to music).
+- **Grid:** each track is a `MusicPreview` (`music-preview.mjs`): a 96px square with its Type and Category at the top left, and its time (the length, or the playhead while playing, `00:00`), a scrubber, play/stop and loop at the bottom left. Previews play on the shared `globalAudioPlayer`, so one plays at a time, apart from the Mixer. A heart over each preview's top right adds the track to the current session's favorites (`audio/<path>`); favorites come first. The name sits under the preview. Clicking a track (but not its controls) opens its properties; right-clicking lists the music link actions.
+- **Upload** opens the file browser for audio. The chosen file uploads at once as music, named from its file name with a category guessed from it, and its properties open.
+- **Picking:** with `onPick` the panel picks a track instead of opening it. The Mixer opens it this way in the `sound-picker` modal.
+- **Sound properties** (`track-details-modal.mjs`), laid out like Image properties with the music preview where the picture would be: **Name**, **Type** (Music or Ambience, saved as soon as it is picked: it moves the track between `bgms` and `ambiences`, and its links play on the other channel), **Category** (the music type, or None; music only) and **Tags** (comma-separated). There is no Save button: a text field saves when it loses focus, a select when one is picked, and anything unsaved when the modal closes. **Delete** at the bottom right asks to confirm, then removes the track's entry from `data.json` and leaves the file.
 
-`public/js/app-ui/sound/sound-library.mjs` is the client for the library routes (`fetchSoundLibrary`, `saveTrackDetails`, `uploadTrack`, `filterTracks`), and `announceSoundLibraryChange()` makes an open Sound column load the library again.
+## The Mixer
+
+The top menu's **Mixer** opens the live sound controls floating over the columns (target `{ kind: 'mixer', path: 'mixer' }`, `openMixer(state)`; `mixer-panel.mjs`). It has a row for the music channel, then one for ambience (the brew channel):
+
+- Row 1: the track's name ("Nothing playing" / "No ambience" before anything plays).
+- Row 2: its Type · Category ("Music · Combat", "Ambience"), from the cached library index.
+- Row 3: the channel's volume slider, an icon button that opens the Sound panel as a modal to choose a track (choosing it plays it on that channel), and **Play** / **Stop**. After a Stop the row keeps the track, so Play starts it again.
+
+Under the rows, the **Duck to 20%** switch lowers both channels. A play the browser refused shows in an error panel.
+
+`public/js/app-ui/sound/sound-library.mjs` is the client for the library routes (`fetchSoundLibrary`, `saveTrackDetails`, `deleteTrackDetails`, `uploadTrack`, `filterTracks`), and `announceSoundLibraryChange()` makes an open Sound column load the library again.
 
 ## Brews
 

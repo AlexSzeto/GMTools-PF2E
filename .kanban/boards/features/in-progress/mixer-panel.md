@@ -26,7 +26,7 @@ A Mixer panel holds the live sound controls, one channel row for music and one f
 
 ### Phase 1 — Mixer
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/sound/mixer-panel.mjs` and a "Mixer" top-menu entry and floating panel (`public/js/app-ui/sound/index.mjs`).
   - A channel row: row 1 the track name, row 2 "Type · Category", row 3 the volume slider, an icon button that opens the Sound panel as a selection modal (choosing a track plays it on that channel), and Play/Stop.
   - Row 1 is the music channel, row 2 the ambience (brew) channel.

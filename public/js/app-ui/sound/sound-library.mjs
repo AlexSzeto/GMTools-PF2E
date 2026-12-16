@@ -15,6 +15,23 @@ export const MUSIC_TYPE_LABELS = {
   calm: 'Calm',
 }
 
+/** A track's Type, by its kind: Music, or Ambience for a brew. */
+export const KIND_LABELS = { music: 'Music', ambience: 'Ambience' }
+
+/** The key a track's favorite is kept under: `audio/<path>`. */
+export function trackFavoriteKey(path) {
+  return `audio/${path}`
+}
+
+/** A track's Type and Category as plain words: "Music", "Combat" (or ''). */
+export function trackTypeAndCategory(track) {
+  return {
+    type: KIND_LABELS[track?.kind] ?? KIND_LABELS.music,
+    category:
+      track?.kind === 'ambience' ? '' : (MUSIC_TYPE_LABELS[track?.type] ?? ''),
+  }
+}
+
 async function errorFrom(res, fallback) {
   try {
     const body = await res.json()
@@ -55,6 +72,20 @@ export async function saveTrackDetails(path, details) {
 }
 
 /**
+ * Remove a track's details from the library, leaving its file.
+ * @param {string} path - Path under `audio/`
+ * @returns {Promise<object>} The track's entry as it is now
+ */
+export async function deleteTrackDetails(path) {
+  const res = await fetch(
+    `/api/campaign/audio/details?path=${encodeURIComponent(path)}`,
+    { method: 'DELETE' },
+  )
+  if (!res.ok) throw await errorFrom(res, 'Could not delete the track details')
+  return res.json()
+}
+
+/**
  * Upload an audio file with its details.
  * @param {File|Blob & { name: string }} file
  * @param {{ label?: string, type?: string, tags?: string[] }} [details]
@@ -78,23 +109,40 @@ export async function uploadTrack(
 }
 
 /**
- * Tracks matching every word of `text` (in the label, path or a tag) and,
- * when given, of one music type.
+ * Tracks matching a filter: every word must appear in the name, path, Type
+ * (music, ambience), Category (the music type) or tags. `type`, when given,
+ * keeps only that music type. Favorites, when given, come first, each half
+ * in library order.
  *
  * @param {object[]} tracks
- * @param {{ text?: string, type?: string }} [filter]
- * @returns {object[]}
+ * @param {{ text?: string, type?: string, favorites?: string[] }} [filter]
+ *   `favorites` are favorite keys (`audio/<path>`)
  */
-export function filterTracks(tracks, { text = '', type = '' } = {}) {
+export function filterTracks(
+  tracks,
+  { text = '', type = '', favorites = [] } = {},
+) {
   const words = String(text).toLowerCase().split(/\s+/).filter(Boolean)
-  return tracks.filter((track) => {
+  const kept = tracks.filter((track) => {
     if (type && track.type !== type) return false
     if (words.length === 0) return true
-    const haystack = [track.label, track.path, ...(track.tags ?? [])]
+    const named = trackTypeAndCategory(track)
+    const haystack = [
+      track.label,
+      track.path,
+      named.type,
+      named.category,
+      track.kind === 'ambience' ? 'brew' : '',
+      ...(track.tags ?? []),
+    ]
       .join(' ')
       .toLowerCase()
     return words.every((word) => haystack.includes(word))
   })
+  if (favorites.length === 0) return kept
+  const starred = new Set(favorites)
+  const isStarred = (track) => starred.has(trackFavoriteKey(track.path))
+  return [...kept.filter(isStarred), ...kept.filter((t) => !isStarred(t))]
 }
 
 /** The link target of a music track under `audio/`. */

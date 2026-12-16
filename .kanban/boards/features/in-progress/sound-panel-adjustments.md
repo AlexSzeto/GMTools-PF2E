@@ -26,7 +26,7 @@ The Sound panel only manages the library, laid out like the Images panel, and So
 
 ### Phase 1 — Sound panel and properties
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/sound/sound-panel.mjs`: the now-playing lines, volumes and duck switch move to the Mixer (`mixer-panel` story). One "Filter" input searches name, path, type, category and tags. The menu button holds Upload and Generate. Results are a grid of `MusicPreview` with a favorite heart over each; favorites first. Clicking a result opens its properties; uploading opens them at once.
   - `track-details-modal.mjs`: laid out like Image properties with `MusicPreview` where the image sits. Label → Name, Kind → Type (Music / Ambience), music type → Category. Delete as in Image properties, with `DELETE /api/campaign/audio/details` in `server/features/sound/{router,service}.mjs`.
   - A selection mode (`onPick`) for the Mixer.

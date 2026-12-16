@@ -54,6 +54,12 @@ export function createSoundRouter({ service }) {
     })
   })
 
+  router.delete('/api/campaign/audio/details', (req, res) => {
+    withTrackErrors(res, () => {
+      res.json(service.deleteDetails(req.query.path))
+    })
+  })
+
   router.post(
     '/api/campaign/audio',
     express.raw({ type: 'audio/*', limit: MAX_AUDIO_UPLOAD_BYTES }),

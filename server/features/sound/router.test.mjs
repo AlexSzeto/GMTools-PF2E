@@ -59,6 +59,32 @@ describe('sound library routes', () => {
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
+  test('deleting details removes the entry and keeps the file', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/audio/details')
+      .query({ path: 'rain.ogg' })
+    expect(res.status).toBe(200)
+    // Out of the ambiences, so it lists as music named from its file.
+    expect(res.body).toMatchObject({ path: 'rain.ogg', kind: 'music' })
+    const data = readData()
+    expect(data.ambiences).toEqual([])
+    expect(data.bgms.map((entry) => entry.label)).toEqual([
+      'En Garde or Die',
+      'Gone',
+    ])
+    expect(data.images).toEqual([
+      { label: 'Zekie', path: 'portrait-zekie.png' },
+    ])
+    expect(fs.existsSync(path.join(audio, 'rain.ogg'))).toBe(true)
+  })
+
+  test('deleting details of a missing track is a 404', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/audio/details')
+      .query({ path: 'nowhere.ogg' })
+    expect(res.status).toBe(404)
+  })
+
   test('lists audio files with their label, kind and music type', async () => {
     const res = await request(app).get('/api/campaign/audio')
     expect(res.status).toBe(200)

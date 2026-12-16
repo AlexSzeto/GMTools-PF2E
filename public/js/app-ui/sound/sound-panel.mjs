@@ -1,136 +1,127 @@
-// The Sound column: what is playing, with Stop, the music volume and the
-// duck switch, then the campaign's music to filter and play.
+// The Sound column: the campaign's sound library, laid out like the Images
+// panel. One filter line, Upload and Generate in the panel menu, and a grid
+// of music previews with a favorite heart on each (favorites first).
+// Clicking a track opens its properties; uploading opens them at once. With
+// `onPick` it picks a track instead, as the Mixer does. Live playback is the
+// Mixer's job.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { Button } from '../../custom-ui/io/button.mjs'
+import { css } from '../../custom-ui/goober-setup.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
-import { Slider } from '../../custom-ui/io/slider.mjs'
-import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
-import {
-  Caption,
-  H3,
-  HorizontalEdgesLayout,
-  HorizontalLayout,
-  VerticalLayout,
-} from '../../custom-ui/themed-base.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
-import { ResultItem, ResultList } from '../result-list.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
+import { FavoriteButton } from '../workspace/favorite-button.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
+import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
+import { workspace } from '../workspace/workspace-state.mjs'
 import {
   inferMusicType,
   trackLabelFromName,
 } from '../../shared/music-types.mjs'
-import { PanelActions } from '../workspace/panel-actions.mjs'
+import { MUSIC_PREVIEW_SIZE, MusicPreview } from './music-preview.mjs'
 import {
-  MUSIC_TYPE_LABELS,
   announceSoundLibraryChange,
   fetchSoundLibrary,
   filterTracks,
   musicTarget,
   soundLibraryChanges,
+  trackFavoriteKey,
+  trackTypeAndCategory,
   uploadTrack,
 } from './sound-library.mjs'
-import { MusicTypeSelect } from './music-type-select.mjs'
+import { audioUrl } from './sound-player.mjs'
 import { TrackDetailsModal } from './track-details-modal.mjs'
-import { DUCK_LEVEL, soundPlayer, useSoundState } from './sound-player.mjs'
 
-/** A track's second line: its type, then its tags, as plain text. */
+/** A track's type and category as one line: "Music · Combat". */
 export function trackDetail(track) {
-  return [MUSIC_TYPE_LABELS[track.type], ...(track.tags ?? [])]
-    .filter(Boolean)
-    .join(' · ')
+  const { type, category } = trackTypeAndCategory(track)
+  return [type, category].filter(Boolean).join(' · ')
 }
 
-/** One channel's line: what plays on it, with Stop. */
-function ChannelLine({ player, channel, heading, empty }) {
-  const sound = useSoundState(player)
-  const playing = sound[channel]
-  return html`<${HorizontalEdgesLayout} data-now-playing=${channel}>
-    <${VerticalLayout} gap="none">
-      <${Caption}>${heading}<//>
-      <${H3} data-now-playing-label=${channel}>${playing?.label ?? empty}<//>
-    <//>
-    <${Button}
-      type="button"
-      size="small"
-      icon="stop"
-      color="secondary"
-      disabled=${!playing}
-      title=${channel === 'brew' ? 'Stop the brew' : 'Stop the music'}
-      onClick=${() => player.stop(channel)}
-      >Stop<//
-    >
-  <//>`
+function panelClass(theme) {
+  return css`
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing.medium.gap};
+    width: 100%;
+    & .grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(
+          calc(${MUSIC_PREVIEW_SIZE} + 2 * ${theme.spacing.small.padding}),
+          1fr
+        )
+      );
+      gap: ${theme.spacing.small.gap};
+    }
+    & .grid li {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: ${theme.spacing.tiny.gap};
+      padding: ${theme.spacing.small.padding};
+      border: 2px solid transparent;
+      border-radius: ${theme.border.radius.small};
+      background: ${theme.colors.background.secondary};
+      cursor: pointer;
+    }
+    & .grid li:hover,
+    & .grid li:focus-within {
+      border-color: ${theme.colors.border.focus};
+    }
+    & .grid li[aria-current='true'] {
+      border-color: ${theme.colors.primary.background};
+    }
+    & .grid .pick {
+      width: 100%;
+      padding: 0;
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: ${theme.typography.fontSize.small};
+      color: ${theme.colors.text.primary};
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    & .grid .pick:focus {
+      outline: none;
+    }
+  `
 }
 
-/** A channel's volume slider, in percent. */
-function VolumeSlider({ player, channel, label }) {
-  const sound = useSoundState(player)
-  return html`<${Slider}
-    label=${label}
-    minAllowed=${0}
-    maxAllowed=${100}
-    snap=${5}
-    value=${Math.round((sound.volume[channel] ?? 0) * 100)}
-    widthScale="full"
-    size="small"
-    data-volume=${channel}
-    onChange=${(value) => player.setVolume(channel, value / 100)}
-  />`
-}
-
-/**
- * What is playing on each channel with Stop, the music and brew volumes and
- * the duck switch.
- */
-function NowPlaying({ player }) {
-  const sound = useSoundState(player)
-  return html`<${VerticalLayout} gap="small">
-    <${ChannelLine}
-      player=${player}
-      channel="music"
-      heading="Now playing"
-      empty="Nothing playing"
-    />
-    <${ChannelLine}
-      player=${player}
-      channel="brew"
-      heading="Brew"
-      empty="No brew"
-    />
-    <${HorizontalLayout} gap="small" alignItems="center">
-      <${VolumeSlider} player=${player} channel="music" label="Music volume" />
-      <${VolumeSlider} player=${player} channel="brew" label="Brew volume" />
-    <//>
-    <${ToggleSwitch}
-      id="sound-duck"
-      size="small"
-      label=${`Duck to ${Math.round(DUCK_LEVEL * 100)}%`}
-      checked=${sound.ducked}
-      onChange=${(e) => player.setDucked(e.target.checked)}
-    />
-    <${ErrorPanel} error=${sound.error} />
-  <//>`
-}
+/** Clicks on these parts of a tile play or favorite, not open the track. */
+const TILE_CONTROLS = '.playback, [data-favorite-button]'
 
 /**
- * @param {{ links?: object, player?: object, path?: string|null,
- *   onSelect?: (path: string|null) => void }} props - `path` is the track
- *   whose details modal is open; `onSelect` hears each change of it
+ * @param {{ links?: object, state?: object, path?: string|null,
+ *   onSelect?: (path: string|null) => void, onPick?: (track: object) => void,
+ *   onGenerate?: () => void, autoFocus?: boolean }} props
+ *   `path` is the track whose properties are open; `onSelect` hears each
+ *   change of it. With `onPick`, clicking a track picks it instead of opening
+ *   its properties. `onGenerate` is the menu's Generate.
  */
 export function SoundPanel({
   links = linkActions,
-  player = soundPlayer,
+  state = workspace,
   path = null,
   onSelect = () => {},
+  onPick = null,
+  onGenerate = () => {},
+  autoFocus = false,
 }) {
-  const sound = useSoundState(player)
+  const theme = currentTheme.value
   const [tracks, setTracks] = useState(null)
   const [error, setError] = useState(null)
   const [text, setText] = useState('')
-  const [type, setType] = useState('')
+  const favorites = useStore(state.favorites)
 
   // Load at first, and again when a track arrives from elsewhere, such as a
   // kept generation.
@@ -166,13 +157,19 @@ export function SoundPanel({
     setTracks((list) =>
       list.map((track) => (track.path === entry.path ? entry : track)),
     )
-    // A track that became a brew (or music) plays elsewhere from its links.
+    // A track that became ambience (or music) plays elsewhere from its links.
     if (before && before.kind !== entry.kind) announceSoundLibraryChange()
   }
 
+  const deleted = (entry) => {
+    setSelected(null)
+    if (entry) saved(entry)
+    announceSoundLibraryChange()
+  }
+
   // Upload opens the file browser at once. The chosen file is uploaded
-  // straight away with a label and type guessed from its name, then its
-  // details modal opens.
+  // straight away with a name and category guessed from its file name, then
+  // its properties open.
   const fileInput = useRef(null)
   const [uploading, setUploading] = useState(false)
   const upload = async (file) => {
@@ -185,7 +182,6 @@ export function SoundPanel({
         type: inferMusicType(file.name, []),
       })
       setText('')
-      setType('')
       await reload()
       setSelected(entry.path)
       announceSoundLibraryChange()
@@ -197,44 +193,12 @@ export function SoundPanel({
     }
   }
 
-  const music = useMemo(
-    () => (tracks ?? []).filter((track) => track.kind === 'music'),
-    [tracks],
-  )
   const shown = useMemo(
-    () => filterTracks(music, { text, type }),
-    [music, text, type],
+    () => filterTracks(tracks ?? [], { text, favorites }),
+    [tracks, text, favorites],
   )
-  const brews = useMemo(
-    () => (tracks ?? []).filter((track) => track.kind === 'ambience'),
-    [tracks],
-  )
-  // The type filter is for music only; brews have no type.
-  const shownBrews = useMemo(() => filterTracks(brews, { text }), [brews, text])
 
-  const play = (track) =>
-    player.play(
-      { path: track.path, label: track.label },
-      track.kind === 'ambience' ? 'brew' : 'music',
-    )
-
-  /** A row of the music or brew list. */
-  const row = (track, channel) => {
-    const playing = sound[channel]?.path === track.path
-    const detail = [playing ? 'playing' : '', trackDetail(track)]
-      .filter(Boolean)
-      .join(' · ')
-    return html`<${ResultItem}
-      key=${track.path}
-      title=${track.path}
-      detail=${detail || undefined}
-      aria-current=${playing ? 'true' : undefined}
-      data-track=${track.path}
-      onClick=${() => play(track)}
-      onContextMenu=${(event) => menu(event, track)}
-      >${track.label}<//
-    >`
-  }
+  const choose = (track) => (onPick ? onPick(track) : setSelected(track.path))
 
   const menu = (event, track) => {
     event.preventDefault()
@@ -246,89 +210,107 @@ export function SoundPanel({
     })
   }
 
-  return html`<${VerticalLayout} gap="medium" data-sound-panel>
-    <${PanelActions} label="Sound library actions">
-      <input
-        ref=${fileInput}
-        type="file"
-        accept="audio/*"
-        hidden
-        data-upload-file
-        onChange=${(e) => upload(e.target.files?.[0])}
-      />
-      <${Button}
-        type="button"
-        size="small"
-        icon="arrow-out-up-square-half"
-        color="secondary"
-        loading=${uploading}
-        onClick=${() => fileInput.current?.click()}
-        >Upload<//
-      >
-    <//>
-    <${NowPlaying} player=${player} />
+  const menuItems = [
+    {
+      id: 'upload',
+      label: 'Upload',
+      icon: 'arrow-out-up-square-half',
+      run: () => fileInput.current?.click(),
+    },
+    { id: 'generate', label: 'Generate', icon: 'sparkles', run: onGenerate },
+  ]
+
+  return html`<div class=${panelClass(theme)} data-sound-panel>
+    <input
+      ref=${fileInput}
+      type="file"
+      accept="audio/*"
+      hidden
+      data-upload-file
+      onChange=${(e) => upload(e.target.files?.[0])}
+    />
     <${HorizontalLayout} gap="small" alignItems="end">
       <${Input}
-        label="Filter music"
-        id="sound-panel-filter"
+        label="Filter"
+        id=${onPick ? 'sound-pick-filter' : 'sound-panel-filter'}
         widthScale="full"
         size="small"
-        placeholder="label, path or tag"
+        placeholder="name, type, category, path or tag"
         value=${text}
+        autoFocus=${autoFocus}
         onInput=${(e) => setText(e.target.value)}
       />
-      <${MusicTypeSelect}
-        id="sound-panel-type"
-        label="Type"
-        emptyLabel="All"
-        value=${type}
-        onChange=${setType}
-      />
+      <${PanelActions} label="Sound library actions">
+        <${PanelMenuButton}
+          label="Sound library actions"
+          items=${menuItems}
+          loading=${uploading}
+          data-sound-menu
+        />
+      <//>
     <//>
     <${ErrorPanel} error=${error} />
-    ${tracks === null && !error && html`<${Caption}>Loading music…<//>`}
+    ${tracks === null && !error && html`<${Caption}>Loading sounds…<//>`}
     ${
-      tracks !== null &&
-      music.length === 0 &&
-      html`<${Caption}>This campaign has no music yet. Upload some.<//>`
+      tracks?.length === 0 &&
+      html`<${Caption}>This campaign has no sounds yet. Upload some.<//>`
     }
     ${
-      music.length > 0 &&
+      tracks?.length > 0 &&
       shown.length === 0 &&
       html`<${Caption}>No track matches.<//>`
     }
     ${
       shown.length > 0 &&
-      html`<${ResultList} label="Music" rows=${8}>
-        ${shown.map((track) => row(track, 'music'))}
-      <//>`
-    }
-    ${
-      tracks !== null &&
-      html`<${VerticalLayout} gap="small" data-brews>
-        <${H3} id="sound-panel-brews" style=${{ margin: 0 }}>Brews<//>
-        ${
-          brews.length === 0
-            ? html`<${Caption}
-                >No brews yet. Make a track a brew in its details.<//
-              >`
-            : shownBrews.length === 0
-              ? html`<${Caption}>No brew matches.<//>`
-              : html`<${ResultList} label="Brews" rows=${5}>
-                  ${shownBrews.map((track) => row(track, 'brew'))}
-                <//>`
-        }
-      <//>`
+      html`<ul class="grid" aria-label="Sounds">
+        ${shown.map((track) => {
+          const { type, category } = trackTypeAndCategory(track)
+          return html`<li
+            key=${track.path}
+            data-track=${track.path}
+            aria-current=${!onPick && track.path === selected ? 'true' : undefined}
+            onClick=${(event) => {
+              if (event.target.closest?.(TILE_CONTROLS)) return
+              choose(track)
+            }}
+            onContextMenu=${(event) => menu(event, track)}
+          >
+            <${MusicPreview}
+              url=${audioUrl(track.path)}
+              type=${type}
+              category=${category}
+              name=${track.label}
+            >
+              <${FavoriteButton}
+                state=${state}
+                path=${trackFavoriteKey(track.path)}
+                name=${track.label}
+              />
+            <//>
+            <button
+              type="button"
+              class="pick"
+              title=${track.path}
+              onClick=${(event) => {
+                event.stopPropagation()
+                choose(track)
+              }}
+            >
+              ${track.label}
+            </button>
+          </li>`
+        })}
+      </ul>`
     }
     ${
       current &&
       html`<${TrackDetailsModal}
         key=${current.path}
         track=${current}
-        onPlay=${play}
         onSaved=${saved}
+        onDeleted=${deleted}
         onClose=${() => setSelected(null)}
       />`
     }
-  <//>`
+  </div>`
 }

@@ -30,7 +30,6 @@ import {
 } from '../sound/sound-library.mjs'
 import { TrackDetailsModal } from '../sound/track-details-modal.mjs'
 import { MusicPreview } from '../sound/music-preview.mjs'
-import { soundPlayer } from '../sound/sound-player.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
@@ -758,11 +757,6 @@ export function GenerationPanel({
         html`<${TrackDetailsModal}
           key=${editing.track.path}
           track=${editing.track}
-          onPlay=${(track) =>
-            soundPlayer.play(
-              { path: track.path, label: track.label },
-              track.kind === 'ambience' ? 'brew' : 'music',
-            )}
           onSaved=${announceSoundLibraryChange}
           onClose=${() => setEditing(null)}
         />`

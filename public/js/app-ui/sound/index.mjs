@@ -1,4 +1,5 @@
-// Sound: the Sound column with its menu entry, what music links do, and
+// Sound: the Sound column (the library) and the Mixer (live playback) with
+// their menu entries, the track picker modal, what music links do, and
 // their actions.
 import { html } from 'htm/preact'
 import { trackLabelFromName } from '../../shared/music-types.mjs'
@@ -8,11 +9,16 @@ import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { channelFor, soundIndexReady } from './sound-index.mjs'
+import { MixerPanel } from './mixer-panel.mjs'
 import { SoundPanel } from './sound-panel.mjs'
+import { openGenerationColumn } from '../image-generation/index.mjs'
 import { soundPlayer } from './sound-player.mjs'
 
 /** The Sound column's target: there is one library, so one column. */
 export const SOUND_TARGET = Object.freeze({ kind: 'sound', path: 'audio' })
+
+/** The Mixer's target: one mixer. */
+export const MIXER_TARGET = Object.freeze({ kind: 'mixer', path: 'mixer' })
 
 /** The track whose details the Sound column shows, so links can point it at one. */
 export const trackSelection = createStore(null)
@@ -28,6 +34,15 @@ export const trackSelection = createStore(null)
 export function openSoundColumn(state, path) {
   if (path) trackSelection.value = path
   return state.openFloating(SOUND_TARGET, { title: 'Sound' })
+}
+
+/**
+ * Opens the Mixer floating over the columns, or focuses it where it is.
+ *
+ * @param {object} state - Workspace state
+ */
+export function openMixer(state) {
+  return state.openFloating(MIXER_TARGET, { title: 'Mixer' })
 }
 
 /**
@@ -47,11 +62,12 @@ export function trackLabelFor(path, title) {
   return trackLabelFromName(name)
 }
 
-function SoundColumn({ links, player }) {
+function SoundColumn({ links, state }) {
   const path = useStore(trackSelection)
   return html`<${SoundPanel}
     links=${links}
-    player=${player}
+    state=${state}
+    onGenerate=${() => openGenerationColumn(state, { subtype: 'exploration' })}
     path=${path}
     onSelect=${(next) => {
       trackSelection.value = next
@@ -75,7 +91,7 @@ export function soundFor({
   registerColumnView(
     'sound',
     ({ links: columnLinks }) =>
-      html`<${SoundColumn} links=${columnLinks ?? links} player=${player} />`,
+      html`<${SoundColumn} links=${columnLinks ?? links} state=${state} />`,
     { title: 'Sound' },
   )
   state.registerMenuEntry({
@@ -83,6 +99,55 @@ export function soundFor({
     label: 'Sound',
     icon: 'music',
     onClick: () => openSoundColumn(state),
+  })
+
+  // The Sound panel as a modal that picks a track for a Mixer channel.
+  registry.registerPanel({
+    id: 'sound-picker',
+    title: 'Choose a track',
+    kind: 'modal',
+    icon: 'music',
+    width: '640px',
+    component: ({ channel = 'music', close }) =>
+      html`<${SoundPanel}
+        links=${links}
+        state=${state}
+        autoFocus
+        onGenerate=${() => {
+          close()
+          openGenerationColumn(state, {
+            subtype: channel === 'brew' ? 'brew' : 'exploration',
+          })
+        }}
+        onPick=${(track) => {
+          player.play({ path: track.path, label: track.label }, channel)
+          close()
+        }}
+      />`,
+  })
+
+  registerColumnView(
+    'mixer',
+    () =>
+      html`<${MixerPanel}
+        player=${player}
+        onOpen=${(channel) =>
+          registry.openPanel(
+            'sound-picker',
+            {
+              channel,
+              title: channel === 'brew' ? 'Choose an ambience' : 'Choose music',
+            },
+            { key: channel },
+          )}
+      />`,
+    { title: 'Mixer' },
+  )
+  state.registerMenuEntry({
+    id: 'mixer',
+    label: 'Mixer',
+    icon: 'equalizer',
+    onClick: () => openMixer(state),
   })
 
   // A link to an audio file plays on the brew channel when the library
