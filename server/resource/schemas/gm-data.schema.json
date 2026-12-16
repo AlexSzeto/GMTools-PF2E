@@ -49,6 +49,43 @@
               "width": {
                 "type": "number",
                 "minimum": 0
+              },
+              "row": {
+                "type": "string",
+                "enum": ["bottom"]
+              },
+              "split": {
+                "type": "boolean"
+              },
+              "rowHeight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "floating": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["target"],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "object",
+                "required": ["kind", "path"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
               }
             }
           }

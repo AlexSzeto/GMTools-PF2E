@@ -4,7 +4,7 @@ Music plays in the GM's browser only, as it did in the old DM tools app; the pla
 
 ## The Sound column
 
-The top menu's **Sound** button opens the Sound column beside the documents, or focuses it; there is one, since there is one library (target `{ kind: 'sound', path: 'audio' }`, `openSoundColumn(state)` in `public/js/app-ui/sound/index.mjs`).
+The top menu's **Sound** button opens the Sound panel floating over the columns, like the other special panels (Images, Player display, Image generation), or focuses it where it is; its dock button puts it in the first free place among the columns. There is one, since there is one library (target `{ kind: 'sound', path: 'audio' }`, `openSoundColumn(state)` in `public/js/app-ui/sound/index.mjs`, which calls `state.openFloating`). Music keeps playing while it floats, docks or closes.
 
 - **Now playing** shows the music track's label (or "Nothing playing") and the **Brew** line the brew's (or "No brew"), each with its own **Stop**, then the **Music volume** and **Brew volume** sliders and the **Duck to 20%** switch. A play the browser refused shows in an error panel.
 - Below it, a text filter (every word must match the label, path or a tag) and a **Type** dropdown (All or one music type) narrow the campaign's music. Ambiences are not listed.

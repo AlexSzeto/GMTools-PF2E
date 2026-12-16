@@ -43,7 +43,7 @@ External images and links to other hosts stay plain links.
 
 ## Images column
 
-**Images** in the top menu opens the library as a workspace column beside the documents (target `{ kind: 'images', path: 'images' }`, column view `images`), so it sizes, moves and closes like any other column and is restored with the layout:
+**Images** in the top menu opens the library as a floating panel over the columns (target `{ kind: 'images', path: 'images' }`, column view `images`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout:
 
 - **Filter:** a text box that matches every word in labels, paths and tags, and a subtype dropdown (All, Location, Portrait, Item, Map).
 - **Details:** choosing a thumbnail opens `ImageDetailsModal` (custom-ui `Modal`) with the image, cropped to a square like the grid, and its label, subtype (a dropdown, with None) and tags (typed comma-separated), all three fields the same width. There is no Save button: a text field saves when it loses focus, a subtype saves as soon as it is picked, and closing the modal (Escape, the close button or a click outside) saves whatever was still being typed. Nothing is sent when the details have not changed. A caption shows Saving… then Saved., or the error. A label is required. The **Edit details** image action opens the column with the modal on that image (the `imageSelection` store in `index.mjs` holds the chosen path) and closes the image preview if it is open.
@@ -60,7 +60,7 @@ Other features add image actions with `links.registerLinkAction('image', …)`; 
 
 ## Image generation
 
-**Generate image** in the top menu opens the Image Generation column (target `{ kind: 'image-generation', path: 'image-generation' }`, column view `image-generation`). The server talks to AnyTale (see [server.md](server.md#image-generation)); the browser only talks to the server. Code is in `public/js/app-ui/image-generation/`:
+**Generate image** in the top menu opens the Image Generation panel, floating over the columns (target `{ kind: 'image-generation', path: 'image-generation' }`, column view `image-generation`). The server talks to AnyTale (see [server.md](server.md#image-generation)); the browser only talks to the server. Code is in `public/js/app-ui/image-generation/`:
 
 | File                      | What it holds                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |

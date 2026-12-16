@@ -43,7 +43,7 @@ A Sound column, opened from the top menu, shows what is playing with Stop, its v
 
 ### Phase 3 — Spawn floating (after PR #12 lands)
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Waits for `split-rows` (PR #12) to merge into `main`; rebase `music` onto it first. Do not build floating support here: use what PR #12 provides.
   - Opening the Sound panel (the top menu entry, `openSoundColumn`, and the `music` link action **Edit details**) spawns it floating, the way PR #12 spawns the other special panels (images, player display), with its fixed size, float button and dock button. Docking drops it into the first free slot like any other panel.
   - Update the Phase 1 and Phase 2 tests that open the Sound column to expect a floating panel, and add one: docking the floating Sound panel puts it in the layout and it keeps playing.
