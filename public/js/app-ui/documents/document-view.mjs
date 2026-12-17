@@ -4,19 +4,15 @@ import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { AutocompleteInput } from '../../custom-ui/io/autocomplete-input.mjs'
+import { Input } from '../../custom-ui/io/input.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption } from '../../custom-ui/themed-base.mjs'
-import {
-  parseFrontMatter,
-  setFrontMatterField,
-} from '../../shared/front-matter.mjs'
+import { Caption, VerticalLayout } from '../../custom-ui/themed-base.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
-import { knownTypes } from '../workspace/document-types.mjs'
 import { toggleFavorite } from '../workspace/favorites.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
+import { renameDocument } from './document-details.mjs'
 import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
@@ -113,7 +109,7 @@ function addSlotClass(theme) {
   `
 }
 
-function typeRowClass(theme) {
+function nameRowClass(theme) {
   return css`
     margin-bottom: ${theme.spacing.small.gap};
   `
@@ -393,44 +389,50 @@ export function documentMenuItems({ editing, toggleEdit, linkNames, history }) {
 }
 
 /**
- * The edit-mode Document type: a free-text field suggesting the known types.
- * The type is written on Enter, or when the field loses focus.
+ * The edit-mode Name: the document's title (its first `# ` heading). The
+ * name is written on Enter, or when the field loses focus; an empty name is
+ * refused.
  *
- * @param {{ id: string, current: string, documents: object[],
- *   onCommit: (type: string) => void }} props
+ * @param {{ id: string, current: string, onCommit: (name: string) => Promise<void> }} props
  */
-function DocumentTypeField({ id, current, documents, onCommit }) {
+function DocumentNameField({ id, current, onCommit }) {
   const [value, setValueState] = useState(current)
+  const [error, setError] = useState(null)
   const latest = useRef(current)
   const setValue = (next) => {
     latest.current = next
     setValueState(next)
   }
   useEffect(() => setValue(current), [current])
-  const commit = () => {
-    const next = latest.current.trim().toLowerCase()
-    if (next !== current) onCommit(next)
+  const commit = async () => {
+    const next = latest.current.trim()
+    if (!next) return setError('A name is needed.')
+    setError(null)
+    if (next === current) return
+    try {
+      await onCommit(next)
+    } catch (err) {
+      setError(err.message)
+    }
   }
-  return html`<div
-    onKeyDown=${(event) => {
-      if (event.key === 'Enter') commit()
-    }}
-    onFocusOut=${(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) commit()
-    }}
-  >
-    <${AutocompleteInput}
+  return html`<${VerticalLayout} gap="small">
+    <${Input}
       id=${id}
-      label="Document type"
+      label="Name"
       size="small"
-      widthScale="normal"
-      placeholder="No type"
-      suggestions=${knownTypes(documents)}
-      showSearch=${false}
+      widthScale="wide"
       value=${value}
-      onValueChange=${setValue}
+      onInput=${(event) => setValue(event.target.value)}
+      onFocusOut=${commit}
+      onKeyDown=${(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          commit()
+        }
+      }}
     />
-  </div>`
+    <${ErrorPanel} error=${error} />
+  <//>`
 }
 
 /** Column view for `document` targets. */
@@ -438,12 +440,11 @@ export function DocumentView({ column, state, registry, links }) {
   const { text, error, update } = useDocument(column, state)
   const [whole, setWhole] = useState(false)
   const favorites = useStore(state.favorites)
-  const documents = useStore(state.documents)
+  // A rename (here or in the text) updates the list, and so the Name field.
+  useStore(state.documents)
   const path = column.target.path
   if (error) return html`<${ErrorPanel} error=${error} />`
   if (text === null) return html`<${Caption}>Loading…<//>`
-  const type = parseFrontMatter(text).data.type
-  const current = typeof type === 'string' ? type.trim().toLowerCase() : ''
   const favorite = favorites.includes(path)
   const linkNames = () =>
     registry.openPanel(
@@ -466,11 +467,6 @@ export function DocumentView({ column, state, registry, links }) {
         history: () => openHistory(registry, column),
       }),
     })
-  }
-  const changeType = (value) => {
-    update(setFrontMatterField(text, 'type', value || null))
-    // Save now so the file browser regroups the document.
-    documentSessionFor(state).save(path)
   }
   return html`
     <div class=${viewClass()} data-document-view>
@@ -501,12 +497,11 @@ export function DocumentView({ column, state, registry, links }) {
       <//>
       ${
         whole &&
-        html`<div class=${typeRowClass(currentTheme.value)} data-document-type>
-          <${DocumentTypeField}
-            id=${`document-type-${path}`}
-            current=${current}
-            documents=${documents}
-            onCommit=${changeType}
+        html`<div class=${nameRowClass(currentTheme.value)} data-document-name>
+          <${DocumentNameField}
+            id=${`document-name-${path}`}
+            current=${state.documentTitle(path)}
+            onCommit=${(name) => renameDocument(state, path, name)}
           />
         </div>`
       }

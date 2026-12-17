@@ -137,13 +137,13 @@ Favorites belong to a campaign session, kept in the campaign's `data.json` under
 
 `builtins.mjs` registers, for a workspace (`builtinsFor({ state, registry, links })`):
 
-| Name                                     | Kind              | What it does                                                                                                                      |
-| ---------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Open                                     | document action   | Opens the document in a new resource column                                                                                       |
-| Edit details                             | document action   | Modal (`documents/document-details.mjs`): **Name** renames the document, **Delete** removes it (see [documents.md](documents.md)) |
-| Add to favorites / Remove from favorites | document action   | Toggles the document in Favorites                                                                                                 |
-| Shortcuts                                | floating, in menu | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`)                                                          |
-| Settings                                 | full, in menu     | Campaign: the campaign id, its folder and the campaigns root. Image generation: the AnyTale host and Reconnect                    |
+| Name                                     | Kind              | What it does                                                                                                                        |
+| ---------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Open                                     | document action   | Opens the document in a new resource column                                                                                         |
+| Edit details                             | document action   | Modal (`documents/document-details.mjs`): **Document type** sets its type, **Delete** removes it (see [documents.md](documents.md)) |
+| Add to favorites / Remove from favorites | document action   | Toggles the document in Favorites                                                                                                   |
+| Shortcuts                                | floating, in menu | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`)                                                            |
+| Settings                                 | full, in menu     | Campaign: the campaign id, its folder and the campaigns root. Image generation: the AnyTale host and Reconnect                      |
 
 `createWorkspace()` in `workspace-shell.mjs` builds a separate state, registry and link model with the built-ins, for tests.
 

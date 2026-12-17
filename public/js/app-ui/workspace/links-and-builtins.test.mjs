@@ -188,25 +188,27 @@ describe('workspace links and built-in panels', () => {
     ])
   })
 
-  test('Edit details opens a modal whose Name renames the document', async () => {
-    const { state, view } = await shell()
+  test('Edit details opens a modal whose Document type sets the type', async () => {
+    const { view } = await shell()
     fireEvent.click(view.getByText('The World'))
     fireEvent.contextMenu(view.getByText('Iga'))
     const menu = await view.findByRole('menu')
     expect(within(menu).queryByText('Preview')).toBe(null)
     fireEvent.click(within(menu).getByText('Edit details'))
     await view.findByText('Edit details: Iga')
-    const name = document.getElementById('document-details-name')
-    expect(name.value).toBe('Iga')
-    fireEvent.input(name, { target: { value: 'Iga the Bold' } })
-    fireEvent.focusOut(name)
-    await waitFor(() =>
-      expect(
-        state.documents.value.find((d) => d.path === 'npcs/iga.md').label,
-      ).toBe('Iga the Bold'),
-    )
-    const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')
-    expect(put[1].body).toBe('# Iga the Bold\n\nSome words here.')
+    const details = document.querySelector('[data-document-details]')
+    // Renaming is in the edit form now, not here.
+    expect(within(details).queryByLabelText('Name')).toBe(null)
+    const type = within(details).getByLabelText('Document type')
+    expect(type.value).toBe('')
+    fireEvent.input(type, { target: { value: 'Character' } })
+    fireEvent.focusOut(type)
+    await waitFor(() => {
+      const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')
+      expect(put[1].body).toBe(
+        '---\ntype: character\n---\n# Text\n\nSome words here.',
+      )
+    })
   })
 
   test('Edit details deletes the document after a confirmation', async () => {

@@ -1,18 +1,22 @@
-// Edit details of a document, in a modal: its Name, which renames it (sets
-// its `# ` title through the document session, so open columns keep their
-// text), and Delete, which removes the file after a confirmation. The text
-// is kept in the document's history before it goes.
+// Edit details of a document, in a modal: its Document type (front matter,
+// written through the document session and saved at once, so the file
+// browser regroups it), and Delete, which removes the file after a
+// confirmation. The text is kept in the document's history before it goes.
+// Renaming lives in the whole-document edit form (`renameDocument`).
 import { html } from 'htm/preact'
-import { useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
+import { AutocompleteInput } from '../../custom-ui/io/autocomplete-input.mjs'
 import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import {
   Caption,
   HorizontalLayout,
   VerticalLayout,
 } from '../../custom-ui/themed-base.mjs'
+import { setFrontMatterField } from '../../shared/front-matter.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { knownTypes } from '../workspace/document-types.mjs'
+import { useStore } from '../workspace/store.mjs'
 import { isFavorite, toggleFavorite } from '../workspace/favorites.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { documentSessionFor } from './document-session.mjs'
@@ -42,6 +46,21 @@ export async function renameDocument(state, path, title) {
 }
 
 /**
+ * Sets a document's type: its front matter `type`, or none for an empty
+ * type. Saves at once, so the file browser regroups it.
+ *
+ * @param {object} state - Workspace state
+ * @param {string} path
+ * @param {string} type - Lower-case type, or '' for none
+ */
+export async function setDocumentType(state, path, type) {
+  const session = documentSessionFor(state)
+  const text = await session.load(path)
+  session.update(path, setFrontMatterField(text ?? '', 'type', type || null))
+  await session.save(path)
+}
+
+/**
  * Deletes a document on the server, then closes it everywhere, drops it from
  * the document list and from the session's favorites.
  *
@@ -60,30 +79,61 @@ export async function deleteDocument(state, path) {
 }
 
 /**
+ * The Document type field: a free-text field suggesting the known types.
+ * The type is written on Enter, or when the field loses focus.
+ *
+ * @param {{ id: string, current: string, documents: object[],
+ *   onCommit: (type: string) => void }} props
+ */
+function DocumentTypeField({ id, current, documents, onCommit }) {
+  const [value, setValueState] = useState(current)
+  const latest = useRef(current)
+  const setValue = (next) => {
+    latest.current = next
+    setValueState(next)
+  }
+  useEffect(() => setValue(current), [current])
+  const commit = () => {
+    const next = latest.current.trim().toLowerCase()
+    if (next !== current) onCommit(next)
+  }
+  return html`<div
+    onKeyDown=${(event) => {
+      if (event.key === 'Enter') commit()
+    }}
+    onFocusOut=${(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) commit()
+    }}
+  >
+    <${AutocompleteInput}
+      id=${id}
+      label="Document type"
+      size="small"
+      widthScale="normal"
+      placeholder="No type"
+      suggestions=${knownTypes(documents)}
+      showSearch=${false}
+      value=${value}
+      onValueChange=${setValue}
+    />
+  </div>`
+}
+
+/**
  * @param {{ path: string, state?: object, close: () => void }} props
  */
 export function DocumentDetailsModal({ path, state = workspace, close }) {
-  const [name, setNameState] = useState(() => state.documentTitle(path))
-  const latest = useRef(name)
-  const saved = useRef(name)
+  const documents = useStore(state.documents)
+  const current = documents.find((doc) => doc.path === path)?.type ?? ''
   const [status, setStatus] = useState(null)
   const [deleting, setDeleting] = useState(false)
-  const setName = (next) => {
-    latest.current = next
-    setNameState(next)
-  }
 
-  const commit = async () => {
-    const title = latest.current.trim()
-    if (!title) return setStatus({ error: 'A name is needed.' })
-    if (title === saved.current) return
-    saved.current = title
+  const changeType = async (type) => {
     setStatus({ text: 'Saving…' })
     try {
-      await renameDocument(state, path, title)
+      await setDocumentType(state, path, type)
       setStatus({ text: 'Saved.' })
     } catch (error) {
-      saved.current = null
       setStatus({ error: error.message })
     }
   }
@@ -107,21 +157,11 @@ export function DocumentDetailsModal({ path, state = workspace, close }) {
   }
 
   return html`<${VerticalLayout} gap="medium" data-document-details=${path}>
-    <${Input}
-      label="Name"
-      id="document-details-name"
-      widthScale="full"
-      size="small"
-      value=${name}
-      autoFocus
-      onInput=${(e) => setName(e.target.value)}
-      onFocusOut=${commit}
-      onKeyDown=${(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          commit()
-        }
-      }}
+    <${DocumentTypeField}
+      id=${`document-details-type-${path}`}
+      current=${current}
+      documents=${documents}
+      onCommit=${changeType}
     />
     ${status?.text && html`<${Caption} role="status">${status.text}<//>`}
     <${ErrorPanel} error=${status?.error} />

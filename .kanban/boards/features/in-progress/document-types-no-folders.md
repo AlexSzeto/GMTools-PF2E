@@ -34,3 +34,7 @@ Documents are organised by session favorites and type, not folders: New document
   - `public/js/custom-ui/io/autocomplete-input.mjs`: additive `id` prop passed to the inner `Input`, so the field has a label association.
   - `public/js/app-ui/workspace/builtins.mjs`: the `open-beside` action label "Open beside" becomes "Open".
   - Docs: `docs/documents.md`, `docs/workspace.md`.
+- [x] Name in the markdown edit form, Type in Edit details
+  - `public/js/app-ui/documents/document-view.mjs`: the whole-document edit form's top row holds a **Name** field (an `Input`, committed on Enter or when it loses focus, through `renameDocument`) in place of the Document type field; an empty name shows an error and is not saved.
+  - `public/js/app-ui/documents/document-details.mjs`: the Edit details modal holds the **Document type** autocomplete (the field moved from the edit form, written to front matter through the document session and saved at once) in place of the Name field; Delete stays.
+  - Tests: `document-types-ui.test.mjs` sets the type in Edit details; `document-editing.test.mjs` renames from the edit form. Docs: `docs/documents.md`.

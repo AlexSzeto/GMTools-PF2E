@@ -30,7 +30,7 @@ The document's action buttons sit at the top right of its column (`PanelActions`
 
 New document actions go in this menu, not in the button row, so the row stays two buttons wide. Right-clicking the column's open area shows only **Close panel**.
 
-While the whole-document editor is open, a row between the action buttons and the editor holds the **Document type** field: free text (custom-ui `AutocompleteInput`) suggesting the known types, which are the suggested types and then every other type the campaign's documents use (`knownTypes` in `workspace/document-types.mjs`). On Enter or when the field loses focus, the type, lower-cased, is written to `type:` (an empty field removes it, and an emptied block is removed) and saved at once, so the file browser regroups the document. Outside the editor the type is not shown.
+While the whole-document editor is open, a row between the action buttons and the editor holds the **Name** field. On Enter or when it loses focus it renames the document: it sets the document's first `# ` heading, which is its title (or adds one at the top, after any front matter), through the document session's save, so the editor shows the new heading and the save uses the usual version check (`renameDocument` in `document-details.mjs`, `setDocumentHeading` and `rename` in `document-session.mjs`). The file keeps its path, so links to it still work; open columns take the new title (`state.retitleDocument`). An empty name shows "A name is needed." and is not saved. The document's type is set in Edit details.
 
 Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
 
@@ -38,7 +38,7 @@ Every save updates the document's entry in the file browser from the server's an
 
 **Edit details** on a document link (right-click in the file browser or on a link) opens a modal (`documents/document-details.mjs`, registered by `builtins.mjs` as `document-details`):
 
-- **Name** renames the document when it loses focus or on Enter. It sets the document's first `# ` heading, which is its title (or adds one at the top, after any front matter), through the document session's save, so an open column keeps its text and the save uses the usual version check (`setDocumentHeading` and `rename` in `document-session.mjs`). The file keeps its path, so links to it still work; open columns take the new title (`state.retitleDocument`).
+- **Document type**: free text (custom-ui `AutocompleteInput`) suggesting the known types, which are the suggested types and then every other type the campaign's documents use (`knownTypes` in `workspace/document-types.mjs`). On Enter or when the field loses focus, the type, lower-cased, is written to `type:` (an empty field removes it, and an emptied block is removed) and saved at once (`setDocumentType`), so the file browser regroups the document. A caption shows Saving… then Saved., or the error. Renaming is in the whole-document editor, above.
 - **Delete** asks to confirm, then `DELETE /api/campaign/documents?path=` keeps the text in the document's history (`before-delete`) and removes the file. The page forgets the document's pending saves, closes its columns, drops it from the file browser (`state.removeDocument`) and from the session's favorites.
 
 ## Snippets
@@ -112,4 +112,4 @@ The document view has two ways to edit:
 
 ## New documents
 
-The **New document** menu panel (`new-document-panel.mjs`) takes a title and an optional type (free text suggesting the known types, like the edit-mode Document type). Documents have no folder: session favorites and types organise them, so a new document is always `docs/<slug>.md`. It calls `POST /api/campaign/documents` (`{ title, type? }`; any other field, such as `folder`, is refused with 400), adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label, in its type's group) and opens it in the document column. A name that already exists shows the server's error in the panel.
+The **New document** menu panel (`new-document-panel.mjs`) takes a title and an optional type (free text suggesting the known types, like Edit details' Document type). Documents have no folder: session favorites and types organise them, so a new document is always `docs/<slug>.md`. It calls `POST /api/campaign/documents` (`{ title, type? }`; any other field, such as `folder`, is refused with 400), adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label, in its type's group) and opens it in the document column. A name that already exists shows the server's error in the panel.

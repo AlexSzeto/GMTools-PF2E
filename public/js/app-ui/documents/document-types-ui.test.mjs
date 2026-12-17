@@ -91,19 +91,33 @@ async function open(path, title) {
   const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
   app.state.openColumn({ kind: 'document', path }, { title })
   await chooseAction(view, /Edit$/)
-  await view.findByLabelText('Document type')
+  await view.findByLabelText('Name')
   return { ...app, view }
 }
 
-/** Types a type into the edit-mode field, then leaves it. */
-function typeType(view, value) {
-  const field = view.getByLabelText('Document type')
+/** The type field in the open Edit details modal, looked up afresh. */
+function currentTypeField() {
+  const modal = document.querySelector('[data-document-details]')
+  return modal && within(modal).queryByLabelText('Document type')
+}
+
+/** Opens Edit details for a document and waits for its type field. */
+async function typeField(registry, path) {
+  registry.openPanel('document-details', { path }, { key: path })
+  await waitFor(() => expect(currentTypeField()).not.toBe(null))
+  // Let the modal finish mounting before the field is used.
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  return currentTypeField()
+}
+
+/** Types a type into the field, then leaves it. */
+function typeType(field, value) {
   fireEvent.input(field, { target: { value } })
   fireEvent.focusOut(field)
 }
 
-describe('document type picker', () => {
-  test('shows only while editing, in its own row under the actions', async () => {
+describe('document name in the edit form', () => {
+  test('shows only while editing, in its own row under the actions, with no type field', async () => {
     const app = createWorkspace({ extensions: [documentsFor] })
     app.state.documents.value = ['iga.md', 'keep.md'].map(details)
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
@@ -112,31 +126,59 @@ describe('document type picker', () => {
       { title: 'Keep' },
     )
     await view.findByRole('button', { name: 'Document actions' })
-    expect(view.queryByLabelText('Document type')).toBeNull()
+    expect(view.queryByLabelText('Name')).toBeNull()
     await chooseAction(view, /Edit$/)
-    const row = (await view.findByLabelText('Document type')).closest(
-      '[data-document-type]',
-    )
+    const name = await view.findByLabelText('Name')
+    expect(name.value).toBe('Keep')
+    const row = name.closest('[data-document-name]')
     const actions = document.querySelector('[data-document-actions]')
     expect(actions.nextElementSibling).toBe(row)
     expect(row.nextElementSibling.getAttribute('aria-label')).toBe(
       'Document markdown',
     )
+    expect(view.queryByLabelText('Document type')).toBeNull()
     await chooseAction(view, /Done editing$/)
+    await waitFor(() => expect(view.queryByLabelText('Name')).toBeNull())
+  })
+
+  test('a new name sets the title on leaving the field, saves and shows in the editor', async () => {
+    const { state, view } = await open('iga.md', 'Iga')
+    const name = view.getByLabelText('Name')
+    fireEvent.input(name, { target: { value: 'Iga the Bold' } })
+    fireEvent.focusOut(name)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe('# Iga the Bold\n\nA dwarf priest.\n')
     await waitFor(() =>
-      expect(view.queryByLabelText('Document type')).toBeNull(),
+      expect(view.getByLabelText('Document markdown').value).toBe(
+        '# Iga the Bold\n\nA dwarf priest.\n',
+      ),
+    )
+    expect(state.documents.value.find((d) => d.path === 'iga.md').label).toBe(
+      'Iga the Bold',
     )
   })
 
+  test('an empty name is refused', async () => {
+    const { view } = await open('iga.md', 'Iga')
+    const name = view.getByLabelText('Name')
+    fireEvent.input(name, { target: { value: '  ' } })
+    fireEvent.keyDown(name, { key: 'Enter' })
+    await view.findByText('A name is needed.')
+    expect(puts).toHaveLength(0)
+  })
+})
+
+describe('document type in Edit details', () => {
   test('shows the type from the front matter', async () => {
-    const { view } = await open('keep.md', 'Keep')
-    expect(view.getByLabelText('Document type').value).toBe('location')
+    const { registry } = await open('keep.md', 'Keep')
+    expect((await typeField(registry, 'keep.md')).value).toBe('location')
   })
 
   test('typing a type writes front matter on leaving the field, saves at once and regroups the document', async () => {
-    const { state, view } = await open('iga.md', 'Iga')
-    expect(view.getByLabelText('Document type').value).toBe('')
-    typeType(view, 'Character')
+    const { state, registry, view } = await open('iga.md', 'Iga')
+    const field = await typeField(registry, 'iga.md')
+    expect(field.value).toBe('')
+    typeType(field, 'Character')
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].text).toBe(
       '---\ntype: character\n---\n# Iga\n\nA dwarf priest.\n',
@@ -150,8 +192,8 @@ describe('document type picker', () => {
   })
 
   test('emptying the type removes the front matter', async () => {
-    const { view } = await open('keep.md', 'Keep')
-    typeType(view, '')
+    const { registry } = await open('keep.md', 'Keep')
+    typeType(await typeField(registry, 'keep.md'), '')
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].text).toBe('# Keep\n\nA ruin.\n')
   })
