@@ -22,10 +22,10 @@ The GM can lay a looping ambient sound, a brew, under the music. A link to a bre
 
 ## Stories
 
-- [ ] `brew-generation.md` — Brew Generation
-- [ ] `brew-library.md` — Brew Library
-- [ ] `brew-playback.md` — Brew Playback
-- [ ] `brews-in-sound-column.md` — Brews in the Sound Column
+- [x] `brew-generation.md` — Brew Generation
+- [x] `brew-library.md` — Brew Library
+- [x] `brew-playback.md` — Brew Playback
+- [x] `brews-in-sound-column.md` — Brews in the Sound Column
 
 ## Tickets
 

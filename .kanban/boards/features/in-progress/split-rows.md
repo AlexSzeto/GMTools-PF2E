@@ -22,8 +22,8 @@ Any workspace column can split into a top and a bottom row, so the GM can keep t
 
 ## Stories
 
-- [ ] `column-row-split.md` — Column Row Split
-- [ ] `floating-column-panels.md` — Floating Column Panels
+- [x] `column-row-split.md` — Column Row Split
+- [x] `floating-column-panels.md` — Floating Column Panels
 
 ## Tickets
 

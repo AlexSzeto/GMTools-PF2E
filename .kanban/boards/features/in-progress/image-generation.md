@@ -22,14 +22,13 @@ The GM generates images for the campaign without leaving DM Tools. An Image Gene
 
 ## Stories
 
-- [ ] `generation-server.md` — Image Generation Server
-- [ ] `generation-column.md` — Image Generation Column
-- [ ] `generate-image-helper.md` — Generate Image From a Document
-- [ ] `anytale-text-model.md` — AnyTale Text Model With Local Backup
+- [x] `anytale-text-model.md` — AnyTale Text Model With Local Backup
+- [x] `generate-image-helper.md` — Generate Image From a Document
+- [x] `generation-column.md` — Image Generation Column
+- [x] `generation-server.md` — Image Generation Server
+- [x] `release-3-review-round.md` — Release 3 Review Round
 
 ## Tickets
-
-- [ ] `release-3-review-round.md` — Release 3 Review Round
 
 ## Notes
 

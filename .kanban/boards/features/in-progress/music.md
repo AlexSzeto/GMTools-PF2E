@@ -22,10 +22,10 @@ The GM plays music during a session from DM Tools. A link to a track in a docume
 
 ## Stories
 
-- [ ] `music-generation.md` — Music Generation
-- [ ] `music-playback.md` — Music Playback
-- [ ] `sound-column.md` — Sound Column
-- [ ] `sound-library.md` — Sound Library
+- [x] `music-generation.md` — Music Generation
+- [x] `music-playback.md` — Music Playback
+- [x] `sound-column.md` — Sound Column
+- [x] `sound-library.md` — Sound Library
 
 ## Tickets
 
