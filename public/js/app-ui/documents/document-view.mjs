@@ -4,15 +4,20 @@ import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption, VerticalLayout } from '../../custom-ui/themed-base.mjs'
+import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { toggleFavorite } from '../workspace/favorites.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
-import { renameDocument } from './document-details.mjs'
+import {
+  DocumentNameField,
+  DocumentTypeField,
+  documentType,
+  renameDocument,
+  setDocumentType,
+} from './document-details.mjs'
 import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
@@ -388,60 +393,14 @@ export function documentMenuItems({ editing, toggleEdit, linkNames, history }) {
   ]
 }
 
-/**
- * The edit-mode Name: the document's title (its first `# ` heading). The
- * name is written on Enter, or when the field loses focus; an empty name is
- * refused.
- *
- * @param {{ id: string, current: string, onCommit: (name: string) => Promise<void> }} props
- */
-function DocumentNameField({ id, current, onCommit }) {
-  const [value, setValueState] = useState(current)
-  const [error, setError] = useState(null)
-  const latest = useRef(current)
-  const setValue = (next) => {
-    latest.current = next
-    setValueState(next)
-  }
-  useEffect(() => setValue(current), [current])
-  const commit = async () => {
-    const next = latest.current.trim()
-    if (!next) return setError('A name is needed.')
-    setError(null)
-    if (next === current) return
-    try {
-      await onCommit(next)
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-  return html`<${VerticalLayout} gap="small">
-    <${Input}
-      id=${id}
-      label="Name"
-      size="small"
-      widthScale="wide"
-      value=${value}
-      onInput=${(event) => setValue(event.target.value)}
-      onFocusOut=${commit}
-      onKeyDown=${(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          commit()
-        }
-      }}
-    />
-    <${ErrorPanel} error=${error} />
-  <//>`
-}
-
 /** Column view for `document` targets. */
 export function DocumentView({ column, state, registry, links }) {
   const { text, error, update } = useDocument(column, state)
   const [whole, setWhole] = useState(false)
   const favorites = useStore(state.favorites)
-  // A rename (here or in the text) updates the list, and so the Name field.
-  useStore(state.documents)
+  // A rename or a new type (here or in the text) updates the list, and so
+  // the fields.
+  const documents = useStore(state.documents)
   const path = column.target.path
   if (error) return html`<${ErrorPanel} error=${error} />`
   if (text === null) return html`<${Caption}>Loading…<//>`
@@ -498,11 +457,25 @@ export function DocumentView({ column, state, registry, links }) {
       ${
         whole &&
         html`<div class=${nameRowClass(currentTheme.value)} data-document-name>
-          <${DocumentNameField}
-            id=${`document-name-${path}`}
-            current=${state.documentTitle(path)}
-            onCommit=${(name) => renameDocument(state, path, name)}
-          />
+          <${HorizontalLayout} gap="small" alignItems="flex-start">
+            <${DocumentNameField}
+              id=${`document-name-${path}`}
+              current=${state.documentTitle(path)}
+              onCommit=${(name) => renameDocument(state, path, name)}
+            />
+            <${DocumentTypeField}
+              id=${`document-type-${path}`}
+              current=${documentType(documents, path)}
+              documents=${documents}
+              onCommit=${(type) =>
+                setDocumentType(state, path, type).catch((error) =>
+                  state.notify(
+                    `Could not set the type of ${state.documentTitle(path)}: ${error.message}`,
+                    { level: 'error' },
+                  ),
+                )}
+            />
+          <//>
         </div>`
       }
       ${

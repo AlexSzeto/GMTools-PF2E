@@ -116,8 +116,8 @@ function typeType(field, value) {
   fireEvent.focusOut(field)
 }
 
-describe('document name in the edit form', () => {
-  test('shows only while editing, in its own row under the actions, with no type field', async () => {
+describe('document name and type in the edit form', () => {
+  test('name and type show only while editing, in their own row under the actions', async () => {
     const app = createWorkspace({ extensions: [documentsFor] })
     app.state.documents.value = ['iga.md', 'keep.md'].map(details)
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
@@ -136,7 +136,8 @@ describe('document name in the edit form', () => {
     expect(row.nextElementSibling.getAttribute('aria-label')).toBe(
       'Document markdown',
     )
-    expect(view.queryByLabelText('Document type')).toBeNull()
+    // The type sits beside the name.
+    expect(within(row).getByLabelText('Document type').value).toBe('location')
     await chooseAction(view, /Done editing$/)
     await waitFor(() => expect(view.queryByLabelText('Name')).toBeNull())
   })
@@ -168,7 +169,41 @@ describe('document name in the edit form', () => {
   })
 })
 
-describe('document type in Edit details', () => {
+describe('document type typed in the edit form', () => {
+  test('writes front matter on leaving the field and saves at once', async () => {
+    const { view } = await open('iga.md', 'Iga')
+    const field = view
+      .getByLabelText('Name')
+      .closest('[data-document-name]')
+      .querySelector('input[id^="document-type-"]')
+    typeType(field, 'Character')
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      '---\ntype: character\n---\n# Iga\n\nA dwarf priest.\n',
+    )
+  })
+})
+
+describe('document name and type in Edit details', () => {
+  test('the Name renames the document', async () => {
+    const { registry, state } = await open('keep.md', 'Keep')
+    await typeField(registry, 'keep.md')
+    const modal = document.querySelector('[data-document-details]')
+    const name = within(modal).getByLabelText('Name')
+    expect(name.value).toBe('Keep')
+    fireEvent.input(name, { target: { value: 'Old Keep' } })
+    fireEvent.focusOut(name)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      '---\ntype: location\n---\n# Old Keep\n\nA ruin.\n',
+    )
+    await waitFor(() =>
+      expect(
+        state.documents.value.find((d) => d.path === 'keep.md').label,
+      ).toBe('Old Keep'),
+    )
+  })
+
   test('shows the type from the front matter', async () => {
     const { registry } = await open('keep.md', 'Keep')
     expect((await typeField(registry, 'keep.md')).value).toBe('location')

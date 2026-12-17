@@ -188,7 +188,7 @@ describe('workspace links and built-in panels', () => {
     ])
   })
 
-  test('Edit details opens a modal whose Document type sets the type', async () => {
+  test('Edit details opens a modal with the Name and a Document type that sets the type', async () => {
     const { view } = await shell()
     fireEvent.click(view.getByText('The World'))
     fireEvent.contextMenu(view.getByText('Iga'))
@@ -197,8 +197,7 @@ describe('workspace links and built-in panels', () => {
     fireEvent.click(within(menu).getByText('Edit details'))
     await view.findByText('Edit details: Iga')
     const details = document.querySelector('[data-document-details]')
-    // Renaming is in the edit form now, not here.
-    expect(within(details).queryByLabelText('Name')).toBe(null)
+    expect(within(details).getByLabelText('Name').value).toBe('Iga')
     const type = within(details).getByLabelText('Document type')
     expect(type.value).toBe('')
     fireEvent.input(type, { target: { value: 'Character' } })

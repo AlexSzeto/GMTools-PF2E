@@ -1,12 +1,13 @@
-// Edit details of a document, in a modal: its Document type (front matter,
-// written through the document session and saved at once, so the file
-// browser regroups it), and Delete, which removes the file after a
+// Edit details of a document, in a modal: its Name (its `# ` title), its
+// Document type (front matter), both written through the document session
+// and saved at once, and Delete, which removes the file after a
 // confirmation. The text is kept in the document's history before it goes.
-// Renaming lives in the whole-document edit form (`renameDocument`).
+// The Name and Document type fields are also the whole-document edit form's.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { AutocompleteInput } from '../../custom-ui/io/autocomplete-input.mjs'
+import { Input } from '../../custom-ui/io/input.mjs'
 import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import {
   Caption,
@@ -85,7 +86,7 @@ export async function deleteDocument(state, path) {
  * @param {{ id: string, current: string, documents: object[],
  *   onCommit: (type: string) => void }} props
  */
-function DocumentTypeField({ id, current, documents, onCommit }) {
+export function DocumentTypeField({ id, current, documents, onCommit }) {
   const [value, setValueState] = useState(current)
   const latest = useRef(current)
   const setValue = (next) => {
@@ -120,13 +121,75 @@ function DocumentTypeField({ id, current, documents, onCommit }) {
 }
 
 /**
+ * The Name field: the document's title (its first `# ` heading). The
+ * name is written on Enter, or when the field loses focus; an empty name is
+ * refused.
+ *
+ * @param {{ id: string, current: string, onCommit: (name: string) => Promise<void> }} props
+ */
+export function DocumentNameField({ id, current, onCommit }) {
+  const [value, setValueState] = useState(current)
+  const [error, setError] = useState(null)
+  const latest = useRef(current)
+  const setValue = (next) => {
+    latest.current = next
+    setValueState(next)
+  }
+  useEffect(() => setValue(current), [current])
+  const commit = async () => {
+    const next = latest.current.trim()
+    if (!next) return setError('A name is needed.')
+    setError(null)
+    if (next === current) return
+    try {
+      await onCommit(next)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+  return html`<${VerticalLayout} gap="small">
+    <${Input}
+      id=${id}
+      label="Name"
+      size="small"
+      widthScale="wide"
+      value=${value}
+      onInput=${(event) => setValue(event.target.value)}
+      onFocusOut=${commit}
+      onKeyDown=${(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          commit()
+        }
+      }}
+    />
+    <${ErrorPanel} error=${error} />
+  <//>`
+}
+
+/** A document's type from the document list, or '' for none. */
+export function documentType(documents, path) {
+  return documents.find((doc) => doc.path === path)?.type ?? ''
+}
+
+/**
  * @param {{ path: string, state?: object, close: () => void }} props
  */
 export function DocumentDetailsModal({ path, state = workspace, close }) {
   const documents = useStore(state.documents)
-  const current = documents.find((doc) => doc.path === path)?.type ?? ''
   const [status, setStatus] = useState(null)
   const [deleting, setDeleting] = useState(false)
+
+  const rename = async (name) => {
+    setStatus({ text: 'Saving…' })
+    try {
+      await renameDocument(state, path, name)
+      setStatus({ text: 'Saved.' })
+    } catch (error) {
+      setStatus(null)
+      throw error
+    }
+  }
 
   const changeType = async (type) => {
     setStatus({ text: 'Saving…' })
@@ -157,9 +220,14 @@ export function DocumentDetailsModal({ path, state = workspace, close }) {
   }
 
   return html`<${VerticalLayout} gap="medium" data-document-details=${path}>
+    <${DocumentNameField}
+      id=${`document-details-name-${path}`}
+      current=${state.documentTitle(path)}
+      onCommit=${rename}
+    />
     <${DocumentTypeField}
       id=${`document-details-type-${path}`}
-      current=${current}
+      current=${documentType(documents, path)}
       documents=${documents}
       onCommit=${changeType}
     />
