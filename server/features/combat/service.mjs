@@ -21,7 +21,7 @@ export class CombatError extends Error {
 export function createCombatService({ gmData }) {
   const listeners = new Set()
 
-  /** @returns {{ active: boolean, round: number, turn: number, entries: Object[] }} */
+  /** @returns {{ active: boolean, turn: number, entries: Object[] }} */
   function get() {
     return gmData.get().combat
   }
@@ -37,6 +37,8 @@ export function createCombatService({ gmData }) {
       throw new CombatError('A combat is an object.')
     }
     const next = JSON.parse(JSON.stringify(combat))
+    // A window opened before rounds were dropped still sends one.
+    delete next.round
     sanitize(next, gmDataSchema.properties.combat)
     const { valid, errors } = validateGmDataProperty('combat', next)
     if (!valid) {

@@ -1,14 +1,14 @@
 // Combat: the initiative list the GM runs and the players see, shared by the
 // server (validation, the players' turn order) and the client. See
 // docs/combat.md.
-import { cardHp, cardPerception } from './card-format.mjs'
+import { cardHp } from './card-format.mjs'
 
 /** The most entries a combat holds. */
 export const MAX_ENTRIES = 100
 
 /** Combat before it starts: nothing in it. */
 export function emptyCombat() {
-  return { active: false, round: 0, turn: 0, entries: [] }
+  return { active: false, turn: 0, entries: [] }
 }
 
 let idCounter = 0
@@ -96,16 +96,11 @@ export function uniqueEntryName(combat, name) {
 /** A combat entry for a reference card. */
 export function entryFromCard(combat, card) {
   const hp = cardHp(card)
-  const perception = cardPerception(card)
   return newEntry({
     name: uniqueEntryName(combat, card.name),
     kind: 'npc',
     hp,
     maxHp: hp,
-    notes:
-      perception === null
-        ? ''
-        : `Per ${perception < 0 ? perception : `+${perception}`}`,
     card: card.name,
     uses: usesFromCard(card),
   })
@@ -113,13 +108,11 @@ export function entryFromCard(combat, card) {
 
 /** A combat entry for a party member. */
 export function entryFromMember(member) {
-  const per = member.perception
   return newEntry({
     name: member.name,
     kind: 'pc',
     hp: member.maxHp ?? null,
     maxHp: member.maxHp ?? null,
-    notes: Number.isInteger(per) ? `Per ${per < 0 ? per : `+${per}`}` : '',
     card: member.card ?? '',
   })
 }
@@ -160,34 +153,30 @@ export function sortEntries(combat) {
   return withTurnOn(combat, entries, current)
 }
 
-/** Sorts and starts round 1 on the first entry. */
+/** Starts the encounter: sorted by initiative, the first entry's turn. */
 export function startCombat(combat) {
   const sorted = sortEntries({ ...combat, active: false })
-  return { ...sorted, active: true, round: 1, turn: 0 }
+  return { ...sorted, active: true, turn: 0 }
 }
 
-/** The next entry's turn; after the last, round + 1 and back to the first. */
+/** The next entry's turn; after the last, back to the first. */
 export function nextTurn(combat) {
   if (!combat.active || combat.entries.length === 0) return combat
   const turn = combat.turn + 1
-  return turn >= combat.entries.length
-    ? { ...combat, turn: 0, round: combat.round + 1 }
-    : { ...combat, turn }
+  return { ...combat, turn: turn >= combat.entries.length ? 0 : turn }
 }
 
-/** The previous entry's turn; before the first, the last of the round before. */
-export function previousTurn(combat) {
-  if (!combat.active || combat.entries.length === 0) return combat
-  if (combat.turn > 0) return { ...combat, turn: combat.turn - 1 }
-  if (combat.round <= 1) return combat
-  return { ...combat, turn: combat.entries.length - 1, round: combat.round - 1 }
+/** Jumps the turn to the entry with `id`. */
+export function turnTo(combat, id) {
+  if (!combat.active) return combat
+  const turn = combat.entries.findIndex((entry) => entry.id === id)
+  return turn === -1 || turn === combat.turn ? combat : { ...combat, turn }
 }
 
-/** Ends combat: NPCs leave, PCs stay with their initiative cleared. */
+/** Ends the encounter: NPCs leave, PCs stay with their initiative cleared. */
 export function endCombat(combat) {
   return {
     active: false,
-    round: 0,
     turn: 0,
     entries: combat.entries
       .filter((entry) => entry.kind === 'pc')
@@ -218,16 +207,83 @@ export function updateEntry(combat, id, patch) {
   }
 }
 
-/** Moves an entry up (-1) or down (+1); the turn stays on its entry. */
-export function moveEntry(combat, id, by) {
+/**
+ * Moves an entry so it lands at `to` (an index in the list as it is now,
+ * before the move: dropping on a row puts the entry where that row is). The
+ * turn stays on its entry.
+ */
+export function moveEntryTo(combat, id, to) {
   const index = combat.entries.findIndex((entry) => entry.id === id)
-  const to = index + by
-  if (index === -1 || to < 0 || to >= combat.entries.length) return combat
+  if (index === -1) return combat
+  const target = Math.max(0, Math.min(to, combat.entries.length))
+  // Removing the entry first shifts the rows below it up by one.
+  const at = target > index ? target - 1 : target
+  if (at === index) return combat
   const current = currentEntry(combat)?.id
   const entries = combat.entries.slice()
   const [entry] = entries.splice(index, 1)
-  entries.splice(to, 0, entry)
+  entries.splice(at, 0, entry)
   return withTurnOn(combat, entries, current)
+}
+
+/**
+ * Adds an entry. Before the encounter it goes to the end; during it, it goes
+ * in initiative order, before the first entry with a lower initiative (after
+ * any with the same), or at the end when it has none. The turn stays put.
+ */
+export function insertEntry(combat, entry) {
+  if (!combat.active) return { ...combat, entries: [...combat.entries, entry] }
+  const current = currentEntry(combat)?.id
+  const value = entry.initiative
+  let at = combat.entries.length
+  if (value !== null && value !== undefined) {
+    const lower = combat.entries.findIndex(
+      (other) => other.initiative === null || other.initiative < value,
+    )
+    if (lower !== -1) at = lower
+  }
+  const entries = combat.entries.slice()
+  entries.splice(at, 0, entry)
+  return withTurnOn(combat, entries, current)
+}
+
+/**
+ * Keeps the party's rows in step with the party: each member has a PC row
+ * (a new one joins as `insertEntry` places it) and a PC row whose member has
+ * left the party leaves. Rows match members by name, case ignored. Returns
+ * `combat` itself when nothing changes.
+ */
+export function syncParty(combat, members) {
+  const key = (name) =>
+    String(name ?? '')
+      .trim()
+      .toLowerCase()
+  const names = new Set(
+    members.map((member) => key(member.name)).filter(Boolean),
+  )
+  let next = combat
+  for (const entry of combat.entries) {
+    if (entry.kind === 'pc' && !names.has(key(entry.name)))
+      next = removeEntry(next, entry.id)
+  }
+  for (const member of members) {
+    const name = String(member.name ?? '').trim()
+    if (!name) continue
+    const has = next.entries.some(
+      (entry) => entry.kind === 'pc' && key(entry.name) === key(name),
+    )
+    if (!has) next = insertEntry(next, entryFromMember({ ...member, name }))
+  }
+  return next
+}
+
+/** HP after a change: `by` is added (negative is damage), kept between 0 and max. */
+export function adjustHp(entry, by) {
+  if (!Number.isInteger(entry.hp) && !Number.isInteger(entry.maxHp))
+    return entry
+  const hp = (Number.isInteger(entry.hp) ? entry.hp : entry.maxHp) + by
+  const top = Number.isInteger(entry.maxHp) ? entry.maxHp : Infinity
+  return { ...entry, hp: Math.max(0, Math.min(top, hp)) }
 }
 
 /** The most conditions an entry holds. */
@@ -287,23 +343,14 @@ export function lowerCondition(entry, id) {
   return setCondition(entry, id, found.value - 1)
 }
 
-/** HP after damage (positive) or healing (negative), kept between 0 and max. */
-export function changeHp(entry, damage) {
-  if (!Number.isInteger(entry.hp) && !Number.isInteger(entry.maxHp))
-    return entry
-  const hp = (Number.isInteger(entry.hp) ? entry.hp : entry.maxHp) - damage
-  const top = Number.isInteger(entry.maxHp) ? entry.maxHp : Infinity
-  return { ...entry, hp: Math.max(0, Math.min(top, hp)) }
-}
-
 /**
  * What the players see: PC names, each run of NPCs as one "NPCs" line, and
  * which line's turn it is. No HP, notes or uses.
  *
- * @returns {{ active: boolean, round: number, rows: { name: string, current: boolean, npc: boolean }[] }}
+ * @returns {{ active: boolean, rows: { name: string, current: boolean, npc: boolean }[] }}
  */
 export function turnOrder(combat) {
-  if (!combat?.active) return { active: false, round: 0, rows: [] }
+  if (!combat?.active) return { active: false, rows: [] }
   const rows = []
   combat.entries.forEach((entry, index) => {
     const current = index === combat.turn
@@ -318,47 +365,5 @@ export function turnOrder(combat) {
       npc: entry.kind === 'npc',
     })
   })
-  return { active: true, round: combat.round, rows }
-}
-
-/** The Perception an entry's notes start with (`Per +7`), or null. */
-export function perceptionFromNotes(notes) {
-  const match = String(notes ?? '').match(/\bper(?:ception)?\s*([+-]?\d+)/i)
-  return match ? Number(match[1]) : null
-}
-
-/**
- * Rolls initiative (d20 + Perception) for NPC entries that have none.
- *
- * @param {object} combat
- * @param {(entry: object) => number|null} perceptionOf - null means 0
- * @param {() => number} [d20]
- */
-export function rollForNpcs(
-  combat,
-  perceptionOf,
-  d20 = () => 1 + Math.floor(Math.random() * 20),
-) {
-  return {
-    ...combat,
-    entries: combat.entries.map((entry) =>
-      entry.kind === 'npc' && entry.initiative === null
-        ? { ...entry, initiative: d20() + (perceptionOf(entry) ?? 0) }
-        : entry,
-    ),
-  }
-}
-
-/** Adds party members not already in the fight (by name, case ignored). */
-export function addMembers(combat, members) {
-  const entries = [...combat.entries]
-  for (const member of members) {
-    const name = String(member.name ?? '').trim()
-    if (!name) continue
-    const taken = entries.some(
-      (entry) => entry.name.toLowerCase() === name.toLowerCase(),
-    )
-    if (!taken) entries.push(entryFromMember({ ...member, name }))
-  }
-  return { ...combat, entries }
+  return { active: true, rows }
 }

@@ -25,6 +25,8 @@ export function sanitizeGmData(data) {
   for (const key of Object.keys(copy)) {
     if (!known.includes(key)) delete copy[key]
   }
+  // Combat no longer counts rounds; a file saved before that still has one.
+  if (copy.combat && typeof copy.combat === 'object') delete copy.combat.round
   return copy
 }
 

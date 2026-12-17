@@ -14,7 +14,7 @@ async function errorFrom(res, fallback) {
 /** Combat as last loaded, saved or heard from the stream; null before. */
 export const combatStore = createStore(null)
 
-/** The combat state: `{ active, round, turn, entries }`. */
+/** The combat state: `{ active, turn, entries }`. */
 export async function fetchCombat() {
   const res = await fetch('/api/combat')
   if (!res.ok) throw await errorFrom(res, 'Could not load combat')
@@ -77,7 +77,7 @@ export function watchCombat(onState, onConnection = () => {}) {
 }
 
 /**
- * Follow what the players see: `{ active, round, rows }`.
+ * Follow what the players see: `{ active, rows }`.
  *
  * @param {(order: object) => void} onState
  * @param {(connected: boolean) => void} [onConnection]
@@ -86,6 +86,12 @@ export function watchCombat(onState, onConnection = () => {}) {
 export function watchTurnOrder(onState, onConnection = () => {}) {
   return watch('/api/combat/turn-order/events', onState, onConnection)
 }
+
+/**
+ * A card waiting to join an encounter that has started: `{ card }` or null.
+ * The Initiative panel asks for its initiative, then places it in order.
+ */
+export const addRequest = createStore(null)
 
 /** A problem from adding to combat outside the panel, for the panel to show. */
 export const combatProblem = createStore(null)

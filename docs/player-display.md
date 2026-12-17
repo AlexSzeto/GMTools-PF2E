@@ -9,7 +9,7 @@ Open `/player` on the server (on the GM's machine the Player Display column's **
 - **Background:** fills the screen area, contained with a small margin, or covering the whole screen when cover is on.
 - **Left and right:** each half of the screen holds a portrait at 75% of the half's size, with rounded corners, over the background.
 - **Changes:** a new image fades in over 500 ms while the old one fades out under it, in the background and both portrait slots, including the first image after a page load. Clearing a slot fades its image out. Each image is its own layer (`data-fade="in"` or `"out"`, CSS keyframe animations), removed once it has faded out.
-- **Turn order:** during combat, a panel at the top right lists the turn order with the round: each PC by name, each run of NPCs as one "NPCs" line, and the current line bold with a marker. It fades in when combat starts and out when it ends, and the images keep working under it. It follows `GET /api/combat/turn-order/events`, which carries no HP, notes or uses; see [combat.md](combat.md).
+- **Turn order:** during combat, a panel at the top right lists the turn order: each PC by name, each run of NPCs as one "NPCs" line, and the current line bold with a marker. It fades in when combat starts and out when it ends, and the images keep working under it. It follows `GET /api/combat/turn-order/events`, which carries no HP, notes or uses; see [combat.md](combat.md).
 - **Double-click** toggles full screen. The pointer hides after three seconds without moving.
 - With nothing to show and no combat it reads "Waiting for the GM" ("Connecting…" before the first state arrives).
 

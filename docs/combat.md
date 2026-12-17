@@ -10,7 +10,6 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
 {
   "combat": {
     "active": true,
-    "round": 2,
     "turn": 1,
     "entries": [
       {
@@ -20,7 +19,7 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
         "initiative": 15,
         "hp": 12,
         "maxHp": 18,
-        "notes": "Per +7",
+        "notes": "hiding behind the cart",
         "card": "Abyssal Hound",
         "uses": [
           { "label": "healing potion", "used": true },
@@ -36,16 +35,15 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
 }
 ```
 
-- `active`: whether the fight has started. Before it starts, entries can be added and given initiative; `round` and `turn` are 0.
-- `round`: counts from 1 when the fight starts.
+- `active`: whether the encounter has started. Before it starts, entries can be added and given initiative; `turn` is 0. There is no round count: GM data saved with a `round` loses it when loaded or saved.
 - `turn`: the index of the entry whose turn it is.
 - `entries`: the fight in turn order, up to 100.
   - `id`: made when the entry is added; it keeps the turn on the right entry when the list is sorted or changed.
   - `name`: unique in the fight. A second copy of a card is numbered: `Abyssal Hound 2`.
   - `kind`: `pc` for a party member, `npc` for everything else.
-  - `initiative`: a number, or `null` before it is rolled.
+  - `initiative`: a number the GM types, or `null`. The app never rolls it.
   - `hp` and `maxHp`: whole numbers, or `null` when unknown.
-  - `notes`: the GM's notes, starting with the entry's Perception.
+  - `notes`: the GM's notes; blank when the entry joins.
   - `card`: the reference card the entry came from, if any.
   - `uses`: what the entry can use up, each ticked when used. A use from the rules library has its `id`, with the rank a spell was prepared at.
   - `conditions`: up to 30, each a library condition's `id` and a `value` (1 to 99) for a valued condition such as Frightened, or `null`.
@@ -61,33 +59,38 @@ Using one ticks it rather than removing it, so a mistake is undone with one clic
 
 ## Adding to combat
 
-- **A reference card:** **Add to combat** in a card's right-click menu or its card panel adds it as an NPC: HP and max HP from its HP line, its Perception in the notes, its uses, and the card's name so the row can float it. A second copy gets a number; a card with no HP line joins with HP blank. The Initiative panel opens if it is closed, and shows a card that could not join.
-- **The party:** **Add party** in the Initiative panel adds each party member who is not in the fight yet (by name) as a PC, with HP from max HP and Perception in the notes. See [party.md](party.md).
-- **Initiative for NPCs:** **Roll for NPCs** rolls d20 + Perception for each NPC that has no initiative yet: Perception from its card, or from its notes when it has no card. Players roll their own.
+- **The party:** PC rows follow the party (see [party.md](party.md)). When the Initiative panel opens or the party changes, each member who has no row gets one (by name, case ignored), with HP from max HP, and a PC row whose name is no longer in the party goes. A party that cannot load leaves the rows as they are. PC rows have no trash button, because the party decides them.
+- **A reference card:** **Add to combat** in a card's right-click menu or its card panel adds it as an NPC: HP and max HP from its HP line, its uses, and the card's name so the row can float it. A second copy gets a number; a card with no HP line joins with HP blank. Before the encounter it joins at the end. Once the encounter has started, the Initiative panel asks for its initiative first (and its HP, filled from the card) and it joins in order. The panel opens if it is closed, and shows a card that could not join.
+- **A creature:** **Add a creature…** in the panel's menu asks for a name, an initiative and HP, all but the name optional.
+- **No rolls:** the app never rolls for anyone. Initiative is typed, by the GM or from what the players say.
 
 ## Turns
 
-- **Sorting:** highest initiative first, blanks last. On a tie, NPCs go before PCs, then the list keeps its order.
-- **Start:** sorts the list and starts round 1 on the first entry.
-- **Next turn:** moves down the list; after the last entry, the round goes up by one and the turn goes back to the top. Previous turn steps back the same way.
-- **Changing the list:** sorting, moving or removing entries keeps the turn on the entry it was on. Removing that entry passes the turn to the one after it.
-- **End combat:** NPCs leave; PCs stay with their initiative cleared, ready for the next fight.
+- **Start encounter:** sorts the list, highest initiative first and blanks last (on a tie, NPCs before PCs, then the list keeps its order), and puts the turn on the first entry.
+- **Next turn:** moves down the list, and after the last entry back to the top.
+- **Jumping:** once the encounter has started, a click on a row (not on one of its controls) makes it the current turn.
+- **Joining mid-encounter:** a new entry goes before the first entry with a lower or blank initiative, so a tie joins after the ones already there; without an initiative it goes to the end (`insertEntry`).
+- **Changing the list:** moving or removing entries keeps the turn on the entry it was on. Removing that entry passes the turn to the one after it.
+- **End encounter:** asks first. NPCs leave; PCs stay with their initiative cleared, ready for the next one.
 
 ## The Initiative panel
 
-**Initiative** in the top menu floats the Initiative panel, the GM's view of the fight. It follows the server's combat stream, so a second window or a second device stays in step.
+**Initiative** in the top menu floats the Initiative panel, the GM's view of the fight (`public/js/app-ui/combat/initiative-panel.mjs`). It follows the server's combat stream, so a second window or a second device stays in step. It is laid out for the panel's default width.
 
-- **Add row:** a blank creature, named `Creature` until the GM types a name.
-- **Sort:** orders the list by initiative, as Turns describes.
-- **Start:** sorts, starts round 1 and marks the first entry's turn. While combat runs, the toolbar shows the round with **Previous** and **Next turn**, and **End combat**, which asks first.
-- **Each row:** the turn marker, the name, the initiative, HP and max HP, an amount with **Damage** and **Heal**, the conditions, the notes and the uses as checkboxes. A use from the rules library has an info button that floats its entry at the rank it was prepared at. Its buttons float the reference card it came from, move it up or down, make it the current turn and remove it. HP at 0 shows in red.
+- **Top:** before the encounter, **Start encounter** (off while nobody is in it); during it, **Next turn**. Everything else is in the menu button: **Add a creature…**, **Start encounter** and **End encounter…**.
+- **Nobody yet:** a line saying how party members, creatures and cards join, and no table.
+- **The table:** a header row, then one line per entry: the turn marker (a chevron on the current turn), **Init** (only before the encounter; the label is the field's placeholder), the name, current HP, a ⋯ button and, for an NPC, the trash. The name is a label, a link to the card when the entry has one, and PC rows are marked PC. Max HP is not shown.
+- **HP:** a click opens a small number pop-up (`public/js/app-ui/workspace/number-prompt.mjs`). Enter adds the number to HP, so `-5` is damage and `5` or `+5` heals, kept between 0 and max HP. When HP is blank, the number sets HP and max HP. A number that is not whole stays in the pop-up, marked; Escape or a click outside closes it with no change. HP at 0 shows in red.
+- **Second line:** only when the entry has conditions, uses or notes: conditions as links by name, the uses as checkboxes (a use from the rules library has an info button that floats its entry at the rank it was prepared at), and the notes, which a click edits.
+- **Row menu** (the ⋯ button or a right-click): **Show the card**, **Add a condition…**, **Lower** and **Remove** for each condition, **Add notes** or **Edit notes**, and **Remove** for an NPC.
+- **Reordering:** drag a row (not by one of its controls) onto another; the drop line, above or below the row under the pointer, uses the shared dashed drop style. The panel takes only its own rows' drags.
 
-**Conditions** (`public/js/app-ui/combat/conditions.mjs`): each condition is a `rules:` link (Frightened 2) with a short note of what it does to the numbers, from its Foundry modifiers (`-2 status to checks and DCs`; `modifierText` in `public/js/shared/rules-format.mjs`). The note is a reminder; nothing changes the row's numbers. **Lower** takes one off a valued condition and removes it at 1; **Remove** takes it off. **Add condition** opens a picker of the library's conditions with a filter and, for a valued one, a value. Adding a condition the row already has replaces its value. The helpers are `setCondition`, `lowerCondition` and `removeCondition` in `combat-format.mjs`. Without an imported rules library the picker says how to import one.
+**Conditions** (`public/js/app-ui/combat/conditions.mjs`): the row shows each condition as a `rules:` link by name (Frightened 2); nothing changes the row's numbers. **Lower** takes one off a valued condition and removes it at 1; **Remove** takes it off. **Add a condition…** opens a picker of the library's conditions with a filter and, for a valued one, a value. Adding a condition the row already has replaces its value. The helpers are `setCondition`, `lowerCondition` and `removeCondition` in `combat-format.mjs`. Without an imported rules library the picker says how to import one.
 
 Typed fields save when they lose focus or the GM presses Enter; a value that is not a number goes back to what it was. A name already in the fight gets a number. Buttons and checkboxes save at once.
 
 ## What the players see
 
-The players' screen (`/player`) shows the turn order alone, in a panel at the top right: PC names, each run of NPCs as one "NPCs" row, the current row bold and marked, and the round. It fades in when combat starts and out when it ends. The page follows only the turn-order stream, so HP, notes and uses never reach it. [player-display.md](player-display.md) describes the rest of the screen.
+The players' screen (`/player`) shows the turn order alone, in a panel at the top right: PC names, each run of NPCs as one "NPCs" row, and the current row bold and marked. It fades in when the encounter starts and out when it ends. The page follows only the turn-order stream, so HP, notes and uses never reach it. [player-display.md](player-display.md) describes the rest of the screen.
 
 `public/js/shared/combat-format.mjs` holds these rules for the server and the client. [server.md](server.md) lists the routes.

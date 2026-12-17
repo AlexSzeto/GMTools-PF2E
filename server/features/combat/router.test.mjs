@@ -10,11 +10,10 @@ import { createGmDataService } from '../gm-data/service.mjs'
 import { createCombatRouter } from './router.mjs'
 import { createCombatService } from './service.mjs'
 
-const EMPTY = { active: false, round: 0, turn: 0, entries: [] }
+const EMPTY = { active: false, turn: 0, entries: [] }
 
 const FIGHT = {
   active: true,
-  round: 2,
   turn: 1,
   entries: [
     { id: 'a1', name: 'Grom', kind: 'pc', initiative: 18, hp: 30, maxHp: 40 },
@@ -121,6 +120,35 @@ describe('combat', () => {
     expect(stored.campaign).toBe('example-campaign')
   })
 
+  test('a round from before rounds were dropped is left out, saved or stored', async () => {
+    const res = await request(app)
+      .put('/api/combat')
+      .send({ ...FIGHT, round: 4 })
+    expect(res.status).toBe(200)
+    expect(res.body).not.toHaveProperty('round')
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({ combat: { ...EMPTY, round: 3 } }),
+      'utf8',
+    )
+    const fresh = express()
+    fresh.use(express.json())
+    fresh.use(
+      createCombatRouter({
+        service: createCombatService({
+          gmData: createGmDataService({
+            repository: createGmDataRepository({ filePath }),
+          }),
+        }),
+      }),
+    )
+    const loaded = (await request(fresh).get('/api/combat')).body
+    expect(loaded).toEqual(EMPTY)
+    expect((await request(fresh).put('/api/combat').send(loaded)).status).toBe(
+      200,
+    )
+  })
+
   test('keeps conditions by library id, with values', async () => {
     const fight = structuredClone(FIGHT)
     fight.entries[0].conditions = [
@@ -154,7 +182,7 @@ describe('combat', () => {
       expect(res.status, JSON.stringify(body)).toBe(400)
       expect(res.body.error).toMatch(/combat|entry|turn/i)
     }
-    expect((await request(app).get('/api/combat')).body.round).toBe(2)
+    expect((await request(app).get('/api/combat')).body.turn).toBe(1)
   })
 
   test('the GM stream sends the whole state; the players see only the turn order', async () => {
@@ -162,14 +190,13 @@ describe('combat', () => {
     const gm = openStream(port, '/api/combat/events')
     const players = openStream(port, '/api/combat/turn-order/events')
     expect(await gm.next(1)).toEqual(EMPTY)
-    expect(await players.next(1)).toEqual({ active: false, round: 0, rows: [] })
+    expect(await players.next(1)).toEqual({ active: false, rows: [] })
 
     await request(app).put('/api/combat').send(FIGHT)
     expect((await gm.next(2)).entries[1].notes).toBe('Per +7')
     const order = await players.next(2)
     expect(order).toEqual({
       active: true,
-      round: 2,
       rows: [
         { name: 'Grom', current: false, npc: false },
         { name: 'NPCs', current: true, npc: true },

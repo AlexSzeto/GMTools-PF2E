@@ -1,6 +1,6 @@
 // The turn order on the players' screen: PC names, runs of NPCs as "NPCs",
-// the current line marked, and the round. It fades in when combat starts and
-// out when it ends. It only ever gets the players' view of combat, so no HP
+// the current line marked. It fades in when an encounter starts and out
+// when it ends. It only ever gets the players' view of combat, so no HP
 // or notes reach the page.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -41,13 +41,6 @@ const orderClass = css`
   &[data-fade='out'] {
     animation: ${fadeOut} ${TURN_ORDER_FADE_MS}ms ease-in-out both;
   }
-  & .round {
-    margin-bottom: 0.4em;
-    font-size: 0.8em;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #999;
-  }
   & ol {
     margin: 0;
     padding: 0;
@@ -77,7 +70,7 @@ const orderClass = css`
 `
 
 /**
- * @param {{ order: { active: boolean, round: number, rows: object[] }|null }} props
+ * @param {{ order: { active: boolean, rows: object[] }|null }} props
  */
 export function TurnOrder({ order }) {
   // The last order shown, kept while it fades out after combat ends.
@@ -104,7 +97,6 @@ export function TurnOrder({ order }) {
     data-fade=${fade}
     aria-label="Turn order"
   >
-    <div class="round">Round ${shown.round}</div>
     <ol>
       ${shown.rows.map(
         (row, i) =>

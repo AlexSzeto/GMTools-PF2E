@@ -36,7 +36,7 @@ let combat
 let puts
 
 beforeEach(() => {
-  combat = { active: false, round: 0, turn: 0, entries: [] }
+  combat = { active: false, turn: 0, entries: [] }
   puts = []
   combatProblem.value = null
   vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0))
@@ -116,7 +116,7 @@ describe('Add to combat', () => {
       kind: 'npc',
       hp: 18,
       maxHp: 18,
-      notes: 'Per +7',
+      notes: '',
       card: 'Abyssal Hound',
       uses: [
         { label: 'healing potion', used: false },
@@ -150,44 +150,73 @@ describe('Add to combat', () => {
     expect(puts).toHaveLength(0)
   })
 
-  test('Add party skips members already in the fight', async () => {
-    combat.entries = [
-      {
-        id: 'g1',
-        name: 'grom',
-        kind: 'pc',
-        initiative: null,
-        hp: 12,
-        maxHp: 40,
-        notes: '',
-        card: '',
-        uses: [],
-      },
-    ]
+  test('PC rows follow the party: a match keeps its row, a member who left goes', async () => {
+    const pc = (id, name, hp) => ({
+      id,
+      name,
+      kind: 'pc',
+      initiative: null,
+      hp,
+      maxHp: 40,
+      notes: '',
+      card: '',
+      uses: [],
+    })
+    combat.entries = [pc('g1', 'grom', 12), pc('o1', 'Oswin', 20)]
     const app = open()
     app.state.menuEntries.value.find((e) => e.id === 'initiative').onClick()
     const el = await panel()
-    await waitFor(() => expect(names(el)).toEqual(['grom']))
-    fireEvent.click(el.querySelector('[data-add-party]'))
     await waitFor(() => expect(names(el)).toEqual(['grom', 'Typha']))
-    expect(puts[0].entries[1]).toMatchObject({
+    // Grom's row is kept as it was, HP included.
+    expect(puts.at(-1).entries[0]).toMatchObject({ id: 'g1', hp: 12 })
+    expect(puts.at(-1).entries[1]).toMatchObject({
       kind: 'pc',
       hp: 30,
       maxHp: 30,
-      notes: 'Per +6',
+      notes: '',
     })
+    expect(el.querySelector('[data-add-party], [data-roll]')).toBe(null)
   })
 
-  test('Roll for NPCs rolls d20 + Perception from the card', async () => {
+  test('a card added once the encounter started asks for initiative and joins in order', async () => {
+    const pc = (id, name, initiative) => ({
+      id,
+      name,
+      kind: 'pc',
+      initiative,
+      hp: 30,
+      maxHp: 30,
+      notes: '',
+      card: '',
+      uses: [],
+    })
+    combat = {
+      active: true,
+      turn: 1,
+      entries: [pc('g1', 'Grom', 20), pc('t1', 'Typha', 10)],
+    }
     const app = open()
     await addCardToCombat(app.state, 'Abyssal Hound')
-    await addCardToCombat(app.state, 'Shade')
     const el = await panel()
-    await waitFor(() => expect(names(el)).toEqual(['Abyssal Hound', 'Shade']))
-    vi.spyOn(Math, 'random').mockReturnValue(0.5) // d20 rolls 11
-    fireEvent.click(el.querySelector('[data-roll]'))
+    // Nothing joins until the initiative is typed.
+    const field = await waitFor(() => {
+      const input = document.querySelector('#combat-add-initiative')
+      expect(input).toBeTruthy()
+      return input
+    })
+    expect(puts).toHaveLength(0)
+    expect(document.querySelector('#combat-add-name')).toBe(null)
+    fireEvent.input(field, { target: { value: '15' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() =>
-      expect(puts.at(-1).entries.map((e) => e.initiative)).toEqual([18, 15]),
+      expect(names(el)).toEqual(['Grom', 'Abyssal Hound', 'Typha']),
     )
+    // The turn stays with Typha, who now sits third.
+    expect(puts.at(-1)).toMatchObject({ active: true, turn: 2 })
+    expect(puts.at(-1).entries[1]).toMatchObject({
+      initiative: 15,
+      hp: 18,
+      card: 'Abyssal Hound',
+    })
   })
 })

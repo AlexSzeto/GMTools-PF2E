@@ -4,9 +4,14 @@ import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
-import { entryFromCard } from '../../shared/combat-format.mjs'
+import { entryFromCard, insertEntry } from '../../shared/combat-format.mjs'
 import { fetchCard } from '../cards/card-api.mjs'
-import { changeCombat, combatProblem } from './combat-api.mjs'
+import {
+  addRequest,
+  changeCombat,
+  combatProblem,
+  fetchCombat,
+} from './combat-api.mjs'
 import { InitiativePanel } from './initiative-panel.mjs'
 
 /** The Initiative panel's target: one combat, so one panel. */
@@ -21,8 +26,10 @@ export function openInitiativePanel(state) {
 }
 
 /**
- * Adds a reference card to combat as an NPC (a second copy gets a number)
- * and opens the Initiative panel. A problem shows in the panel.
+ * Adds a reference card to the encounter as an NPC (a second copy gets a
+ * number) and opens the Initiative panel. Before the encounter starts it
+ * joins at the end; once it has started, the panel asks for its initiative
+ * and places it in order. A problem shows in the panel.
  *
  * @param {object} state - The workspace
  * @param {string} name - The card's name
@@ -30,10 +37,12 @@ export function openInitiativePanel(state) {
 export async function addCardToCombat(state, name) {
   try {
     const card = await fetchCard(name)
-    await changeCombat((combat) => ({
-      ...combat,
-      entries: [...combat.entries, entryFromCard(combat, card)],
-    }))
+    const combat = await fetchCombat()
+    if (combat.active) addRequest.value = { card }
+    else
+      await changeCombat((latest) =>
+        insertEntry(latest, entryFromCard(latest, card)),
+      )
     combatProblem.value = null
   } catch (err) {
     combatProblem.value = err.message

@@ -1,16 +1,14 @@
 // Conditions in the Initiative panel: each combatant's conditions from the
-// rules library, with their value and what they change, buttons to lower or
-// take one off, and a picker over the library's conditions.
+// rules library as links, with their value, and a picker over the library's
+// conditions.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { conditionHref } from '../../shared/combat-format.mjs'
-import { modifierText } from '../../shared/rules-format.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { RulesLink } from '../rules/entry-block.mjs'
@@ -63,85 +61,49 @@ function pickerClass(theme) {
 
 function lineClass(theme) {
   return css`
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: ${theme.spacing.small.gap} ${theme.spacing.medium.gap};
-    & .condition {
-      display: inline-flex;
-      align-items: center;
-      gap: ${theme.spacing.tiny.gap};
-    }
-    & .condition small {
-      color: ${theme.colors.text.secondary};
-      font-size: ${theme.typography.fontSize.small};
-    }
+    gap: 0 ${theme.spacing.small.gap};
   `
 }
 
 /**
- * One combatant's conditions, with the Add condition button.
+ * One combatant's conditions: each its name (with its value) as a link to
+ * its library entry. Lowering, removing and adding are in the row's menu.
  *
- * @param {{ entry: object, onLower: (id: string) => void,
- *   onRemove: (id: string) => void, onAdd: () => void, links?: object }} props
+ * @param {{ entry: object, links?: object }} props
  */
-export function ConditionsLine({
-  entry,
-  onLower,
-  onRemove,
-  onAdd,
-  links = linkActions,
-}) {
+export function ConditionsLine({ entry, links = linkActions }) {
   const theme = currentTheme.value
   const loaded = useStore(conditionEntries)
   const conditions = entry.conditions ?? []
   useEffect(() => {
     loadConditions(conditions.map((condition) => condition.id))
   }, [conditions.map((condition) => condition.id).join(',')])
+  if (conditions.length === 0) return null
 
-  const small = (title, icon, onClick, rest = {}) =>
-    html`<${Button}
-      type="button"
-      size="small"
-      color="secondary"
-      icon=${icon}
-      title=${title}
-      aria-label=${title}
-      onClick=${onClick}
-      ...${rest}
-    />`
+  return html`<span class=${lineClass(theme)} data-conditions>
+    ${conditions.map(
+      (condition) =>
+        html`<span key=${condition.id} data-condition=${condition.id}>
+          <${RulesLink} href=${conditionHref(condition)} links=${links}
+            >${conditionName(condition, loaded.get(condition.id))}<//
+          >
+        </span>`,
+    )}
+  </span>`
+}
 
-  return html`<div class=${lineClass(theme)} data-conditions>
-    ${conditions.map((condition) => {
-      const found = loaded.get(condition.id)
-      const name = conditionName(condition, found)
-      const note = found?.modifiers?.length
-        ? modifierText(found.modifiers, { value: condition.value ?? 1 })
-        : ''
-      return html`<span
-        class="condition"
-        key=${condition.id}
-        data-condition=${condition.id}
-      >
-        <${RulesLink} href=${conditionHref(condition)} links=${links}
-          >${name}<//
-        >
-        ${note && html`<small data-modifiers>${`(${note})`}</small>`}
-        ${
-          Number.isInteger(condition.value) &&
-          small(`Lower ${name}`, 'minus', () => onLower(condition.id), {
-            'data-lower': condition.id,
-          })
-        }
-        ${small(`Remove ${name}`, 'x', () => onRemove(condition.id), {
-          'data-remove-condition': condition.id,
-        })}
-      </span>`
-    })}
-    ${small(`Add a condition to ${entry.name}`, 'plus', onAdd, {
-      'data-add-condition': entry.id,
-    })}
-  </div>`
+/** The names of an entry's conditions as loaded so far, by id. */
+export function conditionNames(entry) {
+  const loaded = conditionEntries.value
+  return new Map(
+    (entry.conditions ?? []).map((condition) => [
+      condition.id,
+      conditionName(condition, loaded.get(condition.id)),
+    ]),
+  )
 }
 
 /**
