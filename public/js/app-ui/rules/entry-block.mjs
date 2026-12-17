@@ -42,6 +42,8 @@ const glyphClass = css`
   font-family: ${ACTION_FONT};
   font-weight: normal;
   font-style: normal;
+  /* The font's icons are drawn short, so scale them to about capital height. */
+  font-size: 1.3em;
   line-height: 1;
 `
 
