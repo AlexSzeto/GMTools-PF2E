@@ -1,7 +1,8 @@
 // An `audio:` link in a document, drawn as a music preview the document's
 // full width: the link text above it (a click plays the track on its usual
 // channel), and the music link actions (Play in Channel N, Edit details) on
-// a right-click anywhere on it.
+// a right-click anywhere on it. It drags like an Audio panel track (onto a
+// Mixer channel), except from the preview's controls.
 import { html } from 'htm/preact'
 import { useEffect } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -10,6 +11,7 @@ import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
+import { endAudioDrag, startAudioDrag } from './audio-drag.mjs'
 import { MUSIC_PREVIEW_SIZE, MusicPreview } from './music-preview.mjs'
 import { loadSoundIndex, soundIndex } from './sound-index.mjs'
 import { trackTypeAndCategory } from './sound-library.mjs'
@@ -21,6 +23,14 @@ import { audioUrl } from './sound-player.mjs'
  */
 function documentPreviewSize(theme) {
   return `calc(${MUSIC_PREVIEW_SIZE} + 2 * (${theme.spacing.medium.padding} - ${theme.spacing.small.padding}))`
+}
+
+// The preview's play and loop buttons and its scrubber stay usable: a press
+// on them does not start dragging the link.
+const PREVIEW_CONTROLS = '.playback'
+
+function holdControls(event) {
+  event.currentTarget.draggable = !event.target.closest?.(PREVIEW_CONTROLS)
 }
 
 function linkClass(theme) {
@@ -75,6 +85,17 @@ export function AudioLinkPreview({ target, label, links = linkActions }) {
     class=${linkClass(currentTheme.value)}
     data-audio-link=${target.path}
     onContextMenu=${onContextMenu}
+    draggable="true"
+    onPointerDown=${holdControls}
+    onMouseDown=${holdControls}
+    ondragstart=${(event) => {
+      if (event.target.closest?.(PREVIEW_CONTROLS)) {
+        event.preventDefault()
+        return
+      }
+      startAudioDrag(event, { path: target.path, label: name })
+    }}
+    ondragend=${endAudioDrag}
   >
     <${WorkspaceLink}
       as="button"

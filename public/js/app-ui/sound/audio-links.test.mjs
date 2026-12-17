@@ -156,6 +156,31 @@ describe('audio links in documents', () => {
     )
   })
 
+  test('drags as a track, but not from its controls', async () => {
+    const { view } = await open()
+    await view.findByText('Outside rain')
+    const link = document.querySelector('[data-audio-link]')
+    expect(link.getAttribute('draggable')).toBe('true')
+    const data = new Map()
+    const dragStart = (from) => {
+      const event = new Event('dragstart', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', {
+        value: { setData: (type, value) => data.set(type, value) },
+      })
+      from.dispatchEvent(event)
+      return event
+    }
+    dragStart(view.getByText('Outside rain'))
+    expect(JSON.parse(data.get('application/x-gmtools-audio'))).toEqual({
+      path: 'weather/rain.ogg',
+      label: 'Outside rain',
+    })
+    data.clear()
+    const play = view.getByRole('button', { name: 'Play Outside rain' })
+    expect(dragStart(play).defaultPrevented).toBe(true)
+    expect(data.size).toBe(0)
+  })
+
   test('Insert audio puts the link at the cursor', async () => {
     const { view, registry } = await open('iga.md')
     fireEvent.click(

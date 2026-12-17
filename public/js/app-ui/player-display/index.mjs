@@ -7,6 +7,7 @@ import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { SLOT_LABELS, updateDisplay } from './display-api.mjs'
 import { PlayerDisplayPanel } from './player-display-panel.mjs'
+import { ImagesPanel } from '../images/images-panel.mjs'
 
 /** The Player display column's target: one display, so one column. */
 export const PLAYER_DISPLAY_TARGET = Object.freeze({
@@ -85,9 +86,34 @@ export function playerDisplayFor({
   registry = panels,
   links = linkActions,
 } = {}) {
-  registerColumnView('player-display', () => html`<${PlayerDisplayPanel} />`, {
-    title: 'Player Display',
+  // The Images panel as a modal that picks the image for one region.
+  registry.registerPanel({
+    id: 'image-picker',
+    title: 'Select Image',
+    kind: 'modal',
+    icon: 'image',
+    width: '640px',
+    component: ({ slot = 'background', close }) =>
+      html`<${ImagesPanel}
+        state=${state}
+        autoFocus
+        onPick=${(image) => {
+          sendToDisplay(state, slot, image.path)
+          close()
+        }}
+      />`,
   })
+  const selectImage = (slot) =>
+    registry.openPanel(
+      'image-picker',
+      { slot, title: `Select Image: ${SLOT_LABELS[slot]}` },
+      { key: slot },
+    )
+  registerColumnView(
+    'player-display',
+    () => html`<${PlayerDisplayPanel} onSelect=${selectImage} />`,
+    { title: 'Player Display' },
+  )
   state.registerMenuEntry({
     id: 'player-display',
     label: 'Player display',

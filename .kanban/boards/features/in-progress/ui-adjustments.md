@@ -28,6 +28,7 @@ A round of small, ad-hoc UI adjustments, given one at a time and tweaked as we g
 - [ ] `campaign-sessions.md` — Campaign Sessions
 - [ ] `document-edit-details.md` — Document Edit Details
 - [ ] `document-link-placement.md` — Document Links Open Beside Their Document
+- [ ] `document-media-drag.md` — Document Media Drag and Player Display Drops
 - [ ] `document-types-no-folders.md` — Document Types Without Folders
 - [ ] `generate-media-options.md` — Generate Media Additional Options
 - [ ] `generate-media.md` — Generate Media

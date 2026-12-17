@@ -18,12 +18,15 @@ The page follows `GET /api/player-display/events` and the browser reconnects by 
 
 Every image link, inline image and Images column thumbnail (and the image in its details modal) has three image actions, in its right-click menu: **Show as background**, **Show on the left** and **Show on the right**. Each changes one slot and adds a notification to the footer log.
 
+An image can also be dragged onto a slot in the Player display column: an Images panel thumbnail or an inline image in a document's formatted view (both carry `application/x-gmtools-image`, `images/image-drag.mjs`). The slot shows the shared dashed drop outline (`dropAreaBorder`) while the image is over it, and shows the image when it is dropped.
+
 ## Player display column
 
 **Player display** in the top menu opens a floating panel over the columns (target `{ kind: 'player-display', path: 'player-display' }`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout. Its title is **Player Display**. It holds:
 
 - **Open** (opens `/player` in its own window) and **Clear all**, in the action row at the top right (`PanelActions`).
 - A thumbnail per slot (Background, Left, Right) with a clear button, and the image's label from the library under it (the file name only for an image the library does not list).
+- Each slot is a drop area for images (see Sending images). Right-clicking a slot lists **Select image**, which opens the **Select Image** modal (`image-picker`, registered in `player-display/index.mjs`: the Images panel in pick mode, titled with the slot); picking an image shows it in that slot (`sendToDisplay`).
 - **Background covers the screen**, the cover switch, below the slots.
 
 Changes made in another window or tab show at once.
