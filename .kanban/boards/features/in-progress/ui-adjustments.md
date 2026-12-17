@@ -22,27 +22,27 @@ A round of small, ad-hoc UI adjustments, given one at a time and tweaked as we g
 
 ## Stories
 
-- [ ] `audio-drag-drop.md` — Audio Drag and Drop
-- [ ] `audio-links.md` — Audio Links in Documents
-- [ ] `audio-rename-and-preview.md` — Audio Rename and Preview Look
-- [ ] `campaign-sessions.md` — Campaign Sessions
-- [ ] `column-min-width.md` — Column Minimum Width 275px
-- [ ] `document-edit-details.md` — Document Edit Details
-- [ ] `document-link-placement.md` — Document Links Open Beside Their Document
-- [ ] `document-media-drag.md` — Document Media Drag and Player Display Drops
-- [ ] `document-types-no-folders.md` — Document Types Without Folders
-- [ ] `generate-media-options.md` — Generate Media Additional Options
-- [ ] `generate-media.md` — Generate Media
-- [ ] `images-panel-template.md` — Images Panel Template
-- [ ] `media-names-above.md` — Media Names Above Previews
-- [ ] `media-panel-menus.md` — Media Panel Menu Row and Audio Sort
-- [ ] `media-prompt-section.md` — Media Prompt Section
-- [ ] `misc-ui-adjustments.md` — Misc UI Adjustments
-- [ ] `mixer-channels.md` — Mixer Channels
-- [ ] `mixer-panel.md` — Mixer Panel
-- [ ] `music-preview.md` — Music Preview
-- [ ] `sound-panel-adjustments.md` — Sound Panel Adjustments
-- [ ] `player-display-adjustments.md` — Player Display Adjustments
+- [x] `audio-drag-drop.md` — Audio Drag and Drop
+- [x] `audio-links.md` — Audio Links in Documents
+- [x] `audio-rename-and-preview.md` — Audio Rename and Preview Look
+- [x] `campaign-sessions.md` — Campaign Sessions
+- [x] `column-min-width.md` — Column Minimum Width 275px
+- [x] `document-edit-details.md` — Document Edit Details
+- [x] `document-link-placement.md` — Document Links Open Beside Their Document
+- [x] `document-media-drag.md` — Document Media Drag and Player Display Drops
+- [x] `document-types-no-folders.md` — Document Types Without Folders
+- [x] `generate-media-options.md` — Generate Media Additional Options
+- [x] `generate-media.md` — Generate Media
+- [x] `images-panel-template.md` — Images Panel Template
+- [x] `media-names-above.md` — Media Names Above Previews
+- [x] `media-panel-menus.md` — Media Panel Menu Row and Audio Sort
+- [x] `media-prompt-section.md` — Media Prompt Section
+- [x] `misc-ui-adjustments.md` — Misc UI Adjustments
+- [x] `mixer-channels.md` — Mixer Channels
+- [x] `mixer-panel.md` — Mixer Panel
+- [x] `music-preview.md` — Music Preview
+- [x] `player-display-adjustments.md` — Player Display Adjustments
+- [x] `sound-panel-adjustments.md` — Sound Panel Adjustments
 
 ## Tickets
 
