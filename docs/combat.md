@@ -20,7 +20,9 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
         "initiative": 15,
         "hp": 12,
         "maxHp": 18,
-        "notes": "Per +7",
+        "ac": 19,
+        "perception": 7,
+        "notes": "",
         "card": "Abyssal Hound",
         "uses": [
           { "label": "healing potion", "used": true },
@@ -45,7 +47,8 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
   - `kind`: `pc` for a party member, `npc` for everything else.
   - `initiative`: a number, or `null` before it is rolled.
   - `hp` and `maxHp`: whole numbers, or `null` when unknown.
-  - `notes`: the GM's notes, starting with the entry's Perception.
+  - `ac` and `perception`: whole numbers, or `null` when unknown. Entries saved before these fields kept Perception at the start of `notes` (`Per +7`); the panel and Roll for NPCs still read it there (`entryPerception` in `combat-format.mjs`).
+  - `notes`: the GM's notes.
   - `card`: the reference card the entry came from, if any.
   - `uses`: what the entry can use up, each ticked when used. A use from the rules library has its `id`, with the rank a spell was prepared at.
   - `conditions`: up to 30, each a library condition's `id` and a `value` (1 to 99) for a valued condition such as Frightened, or `null`.
@@ -61,9 +64,9 @@ Using one ticks it rather than removing it, so a mistake is undone with one clic
 
 ## Adding to combat
 
-- **A reference card:** **Add to combat** in a card's right-click menu or its card panel adds it as an NPC: HP and max HP from its HP line, its Perception in the notes, its uses, and the card's name so the row can float it. A second copy gets a number; a card with no HP line joins with HP blank. The Initiative panel opens if it is closed, and shows a card that could not join.
-- **The party:** **Add party** in the Initiative panel adds each party member who is not in the fight yet (by name) as a PC, with HP from max HP and Perception in the notes. See [party.md](party.md).
-- **Initiative for NPCs:** **Roll for NPCs** rolls d20 + Perception for each NPC that has no initiative yet: Perception from its card, or from its notes when it has no card. Players roll their own.
+- **A reference card:** **Add to combat** in a card's right-click menu or its card panel adds it as an NPC: HP and max HP from its HP line, its AC and Perception, its uses, and the card's name so the row can float it. A second copy gets a number; a card with no HP line joins with HP blank. The Initiative panel opens if it is closed, and shows a card that could not join.
+- **The party:** **Add party** in the Initiative panel adds each party member who is not in the fight yet (by name) as a PC, with HP from max HP, AC and Perception. See [party.md](party.md).
+- **Initiative for NPCs:** **Roll for NPCs** rolls d20 + Perception for each NPC that has no initiative yet: Perception from the row, then from its card, then from its notes. Players roll their own.
 
 ## Turns
 
@@ -80,7 +83,11 @@ Using one ticks it rather than removing it, so a mistake is undone with one clic
 - **Add row:** a blank creature, named `Creature` until the GM types a name.
 - **Sort:** orders the list by initiative, as Turns describes.
 - **Start:** sorts, starts round 1 and marks the first entry's turn. While combat runs, the toolbar shows the round with **Previous** and **Next turn**, and **End combat**, which asks first.
-- **Each row:** the turn marker, the name, the initiative, HP and max HP, an amount with **Damage** and **Heal**, the conditions, the notes and the uses as checkboxes. A use from the rules library has an info button that floats its entry at the rank it was prepared at. Its buttons float the reference card it came from, move it up or down, make it the current turn and remove it. HP at 0 shows in red.
+- **A table:** a header row names the columns, and each creature takes at most two lines. The table keeps a minimum width (640px) and scrolls sideways in a narrow panel.
+  - **First line:** the turn marker, initiative, name (with a button that floats the reference card it came from), HP / max HP, an amount with **Damage** and **Heal** buttons (Enter in the amount deals damage), AC and Perception, and a ⋯ button. HP at 0 shows in red.
+  - **Second line:** the conditions with **Add condition**, the uses as checkboxes and the notes. A use from the rules library has an info button that floats its entry at the rank it was prepared at.
+  - **Row menu:** the ⋯ button and a right-click on the row open the same menu: show the card, add a condition, make it the current turn, move up or down, and remove.
+- **Dropping a card:** a card dragged from the Cards panel or a document onto the panel joins as an NPC, as **Add to combat** does. The panel's dashed outline lights while it is over.
 
 **Conditions** (`public/js/app-ui/combat/conditions.mjs`): each condition is a `rules:` link (Frightened 2) with a short note of what it does to the numbers, from its Foundry modifiers (`-2 status to checks and DCs`; `modifierText` in `public/js/shared/rules-format.mjs`). The note is a reminder; nothing changes the row's numbers. **Lower** takes one off a valued condition and removes it at 1; **Remove** takes it off. **Add condition** opens a picker of the library's conditions with a filter and, for a valued one, a value. Adding a condition the row already has replaces its value. The helpers are `setCondition`, `lowerCondition` and `removeCondition` in `combat-format.mjs`. Without an imported rules library the picker says how to import one.
 

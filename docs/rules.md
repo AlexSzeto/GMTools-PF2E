@@ -80,12 +80,12 @@ The library folder is in the nightly backup (see [backups.md](backups.md)); the 
 
 `public/js/app-ui/rules/`:
 
-- **`rules:` links.** A `rules:` link in a document is a workspace link: a click floats the entry, and a right-click lists **Open in a column**, **What links here** and, for a creature, **Make a card**. While the library is imported, a link to an entry it does not have is struck through, like a link to a missing document. The scheme is registered with `registerLinkScheme(…, { render })`, which lets a scheme draw its own links in documents.
+- **`rules:` links.** A `rules:` link in a document is a workspace link: a click puts the entry in the Cards panel, a right-click lists **Open in a column**, **What links here** and, for a creature, **Make a card**. While the library is imported, a link to an entry it does not have is struck through, like a link to a missing document. The scheme is registered with `registerLinkScheme(…, { render })`, which lets a scheme draw its own links in documents.
 - **Rules column** (`rules` column view; its path is the link target, such as `spell/fireball?rank=5`): the entry as a stat block, with its actions as buttons. A spell that heightens gets a rank picker, and its dice follow the rank. A valued condition shows its value. Trait names link to their trait entries.
-- **Rules panel** (top menu **Rules**): search with a kind filter and a **Remaster only** switch (on by default). A click floats the entry.
+- **Find** (top menu **Find**): one search over the rules library and the campaign's cards, with a kind filter and a **Remaster only** switch (on by default). A pick puts the entry in the Cards panel, where it can be dragged into a document as a full entry, `![Fireball](rules:spell/fireball)`. See [cards.md](cards.md#in-the-workspace).
 - **Link to rules…** (writing helper, Ctrl+Space in an editor): the same search; a click puts `[Name](rules:id)` at the cursor.
 - **What links here** (`rules-links` column view): the entries that link to one, each opening on a click.
-- **Make a card** (creatures): opens the new-card editor filled from the creature, with `basedOn` naming it. Nothing is saved before **Save**.
+- **Make a card** (creatures): saves a new card filled from the creature, with `basedOn` naming it, under a free name, and puts it in the Cards panel with its heading open for editing.
 - **Settings → Rules library:** how many entries of each kind, the Foundry commit and date of the import, how to import or update, and the credit below.
 
 **Action icons.** Action costs draw with the PF2E Actions font from the old DM tools (`public/fonts/pf2e-actions/`, declared in `public/css/fonts.css`): `a` one action, `d` two, `t` three, `f` free, `r` reaction (`ACTIONS` in `rules-format.mjs`). Rules text keeps the symbols ◆, ◆◆, ◆◆◆, ◇ and ⟲, which stay readable in a hand-edited file; `EntryText` draws them as icons (`splitActionSymbols`). Each icon is named for screen readers.
