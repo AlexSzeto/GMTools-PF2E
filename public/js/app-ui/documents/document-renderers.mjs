@@ -6,7 +6,11 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { H1, H2, H3 } from '../../custom-ui/themed-base.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { schemeRenderer, schemeTarget } from '../workspace/link-schemes.mjs'
+import {
+  schemeEmbed,
+  schemeRenderer,
+  schemeTarget,
+} from '../workspace/link-schemes.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
 import { endImageDrag, startImageDrag } from '../images/image-drag.mjs'
 import { targetId } from '../workspace/workspace-state.mjs'
@@ -290,6 +294,11 @@ export function documentRenderers({
         data-wrapped-code
       ><code>${token.text ?? ''}</code></pre>`,
     image: (token) => {
+      // A scheme link written as an image (`![Dagon](card:Dagon)`) shows what
+      // it names in full, when its scheme draws one.
+      const embed = schemeEmbed(token.href)
+      const embedded = embed && schemeTarget(token.href)
+      if (embedded) return embed({ token, target: embedded, links: model })
       const src = campaignImageSrc(token.href)
       if (!src) return defaultRenderers.image(token)
       const alt = token.text ?? ''

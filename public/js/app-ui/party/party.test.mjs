@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { clearTray, trayStore } from '../workspace/tray-store.mjs'
 import {
   cleanup,
   fireEvent,
@@ -65,6 +66,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clearTray()
   vi.unstubAllGlobals()
 })
 
@@ -158,12 +160,13 @@ describe('Party panel', () => {
     expect(puts[0].members).toEqual([])
   })
 
-  test('the card button floats the member card', async () => {
+  test('the card button puts the member card in the Cards panel', async () => {
     const { state, panel } = await openParty()
     fireEvent.click(within(panel).getByTitle('Show the card'))
     await waitFor(() =>
-      expect(state.floating.value.map((p) => p.id)).toContain('card:Grom'),
+      expect(state.floating.value.map((p) => p.id)).toContain('cards:cards'),
     )
+    expect(trayStore.value.items).toEqual([{ kind: 'card', path: 'Grom' }])
   })
 })
 

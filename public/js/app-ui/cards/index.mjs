@@ -1,5 +1,5 @@
 // Reference cards: the card column, `card:` links and their actions, the
-// Cards panel with its menu entry, and the card editor.
+// Cards panel (a reading tray) with its menu entry, and the card editor.
 import { html } from 'htm/preact'
 import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
@@ -10,25 +10,23 @@ import { cardTarget } from './card-api.mjs'
 import { CardEditor, CARD_EDITOR_KIND, openCardEditor } from './card-editor.mjs'
 import { CardView } from './card-view.mjs'
 import { CardBuilderTools } from './creature-builder-panel.mjs'
-import { CardsPanel } from './cards-panel.mjs'
+import { CardTray } from './card-tray.mjs'
+import { CARDS_TARGET, openCardsPanel, sendToTray } from './tray-actions.mjs'
 import { DcPanel, DCS_TARGET } from './dc-panel.mjs'
+import { FindPanel } from './reference-search.mjs'
+import { referenceEmbed } from './reference-embed.mjs'
+import { registerHelper } from '../helpers/helper-registry.mjs'
 
-/** The Cards panel's target: there is one library, so one panel. */
-export const CARDS_TARGET = Object.freeze({ kind: 'cards', path: 'cards' })
-
-/** Opens the Cards panel floating over the columns, or focuses it. */
-export function openCardsPanel(state) {
-  return state.openFloating(CARDS_TARGET, { title: 'Cards' })
-}
+export { CARDS_TARGET, openCardsPanel, sendToTray }
 
 /** Opens the DCs panel floating over the columns, or focuses it. */
 export function openDcPanel(state) {
   return state.openFloating(DCS_TARGET, { title: 'DCs' })
 }
 
-/** Floats a card over the columns, or focuses it where it is. */
-export function floatCard(state, name) {
-  return state.openFloating(cardTarget(name), { title: name })
+/** Puts a card at the top of the Cards panel and shows the panel. */
+export function showCard(state, name) {
+  return sendToTray(state, { kind: 'card', path: name })
 }
 
 /**
@@ -72,14 +70,49 @@ export function cardsFor({
     { title: 'Card editor' },
   )
   registerColumnView(
-    'cards',
+    CARDS_TARGET.kind,
     () =>
-      html`<${CardsPanel}
+      html`<${CardTray}
+        state=${state}
         links=${links}
+        onFind=${() => registry.openPanel('reference-search', {})}
         onNew=${() => openCardEditor(state)}
       />`,
     { title: 'Cards' },
   )
+
+  registry.registerPanel({
+    id: 'reference-search',
+    title: 'Find cards and rules',
+    kind: 'modal',
+    icon: 'search',
+    width: '560px',
+    component: (props) =>
+      html`<${FindPanel}
+        state=${state}
+        onShow=${(item) => sendToTray(state, item)}
+        ...${props}
+      />`,
+  })
+
+  registerHelper({
+    id: 'insert-reference',
+    label: 'Insert card or rules…',
+    icon: 'file-detail',
+    run: ({ editor, registry: panelRegistry = registry }) =>
+      panelRegistry.openPanel(
+        'reference-search',
+        { target: editor, title: 'Insert card or rules' },
+        { key: editor },
+      ),
+  })
+
+  state.registerMenuEntry({
+    id: 'find',
+    label: 'Find',
+    icon: 'search',
+    onClick: () => registry.openPanel('reference-search', {}),
+  })
 
   state.registerMenuEntry({
     id: 'cards',
@@ -97,9 +130,11 @@ export function cardsFor({
     onClick: () => openDcPanel(state),
   })
 
-  registerLinkScheme('card', (name) => cardTarget(name))
+  registerLinkScheme('card', (name) => cardTarget(name), {
+    embed: referenceEmbed('card'),
+  })
 
-  links.registerViewer('card', (target) => floatCard(state, target.path))
+  links.registerViewer('card', (target) => showCard(state, target.path))
 
   links.registerLinkAction('card', {
     id: 'open-column',

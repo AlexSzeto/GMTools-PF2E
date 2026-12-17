@@ -124,6 +124,37 @@
             "type": "number",
             "minimum": 0
           }
+        },
+        "tray": {
+          "type": "object",
+          "description": "The Cards panel's reading tray: the cards and rules entries the GM opened there, newest first, and how they are laid out",
+          "additionalProperties": false,
+          "properties": {
+            "items": {
+              "type": "array",
+              "maxItems": 40,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["kind", "path"],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["card", "rules"]
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            },
+            "layout": {
+              "type": "string",
+              "enum": ["grid", "stack"]
+            }
+          }
         }
       }
     },

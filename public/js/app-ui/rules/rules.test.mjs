@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { clearTray, trayStore } from '../workspace/tray-store.mjs'
 import {
   cleanup,
   fireEvent,
@@ -138,6 +139,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clearTray()
   clearSummaries()
   contextMenu.value = null
   vi.unstubAllGlobals()
@@ -208,9 +210,12 @@ describe('rules links in documents', () => {
       ).toBeTruthy(),
     )
     fireEvent.click(link)
+    expect(trayStore.value.items).toEqual([
+      { kind: 'rules', path: 'spell/fireball?rank=5' },
+    ])
     const block = await waitFor(() => {
       const el = document.querySelector(
-        '[data-rules-view="spell/fireball?rank=5"] [data-stat-block]',
+        '[data-tray-item="rules:spell/fireball?rank=5"] [data-stat-block]',
       )
       expect(el).toBeTruthy()
       return el
@@ -290,27 +295,35 @@ describe('rules column', () => {
 })
 
 describe('Rules panel', () => {
-  test('searches with filters and floats the entry chosen', async () => {
+  test('Find searches the rules and sends the entry chosen to the Cards panel', async () => {
     const { state } = renderApp()
-    state.menuEntries.value.find((entry) => entry.id === 'rules').onClick()
-    const panel = await waitFor(() => {
-      const el = document.querySelector('[data-rules-search]')
+    expect(state.menuEntries.value.map((entry) => entry.id)).not.toContain(
+      'rules',
+    )
+    state.menuEntries.value.find((entry) => entry.id === 'find').onClick()
+    const query = await waitFor(() => {
+      const el = document.querySelector('#find-query')
       expect(el).toBeTruthy()
       return el
     })
-    fireEvent.input(panel.querySelector('#rules-search-query'), {
-      target: { value: 'fire' },
-    })
+    fireEvent.input(query, { target: { value: 'fire' } })
     const result = await waitFor(() => {
-      const el = panel.querySelector('[data-rules-result="spell/fireball"]')
+      const el = document.querySelector(
+        '[data-find-result="rules:spell/fireball"]',
+      )
       expect(el).toBeTruthy()
       return el
     })
     expect(searches.at(-1)).toMatchObject({ q: 'fire', remaster: 'true' })
     fireEvent.click(result)
+    expect(trayStore.value.items).toEqual([
+      { kind: 'rules', path: 'spell/fireball' },
+    ])
     await waitFor(() =>
       expect(
-        document.querySelector('[data-rules-view="spell/fireball"]'),
+        document.querySelector(
+          '[data-tray-item="rules:spell/fireball"] [data-stat-block]',
+        ),
       ).toBeTruthy(),
     )
   })

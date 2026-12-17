@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { clearTray, trayStore } from '../workspace/tray-store.mjs'
 import {
   cleanup,
   fireEvent,
@@ -137,6 +138,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clearTray()
   clearConditions()
   clearSummaries()
   vi.unstubAllGlobals()
@@ -265,9 +267,9 @@ describe('Initiative panel', () => {
       }),
     )
     await waitFor(() =>
-      expect(
-        document.querySelector('[data-rules-view="spell/fear?rank=1"]'),
-      ).toBeTruthy(),
+      expect(trayStore.value.items).toEqual([
+        { kind: 'rules', path: 'spell/fear?rank=1' },
+      ]),
     )
   })
 
@@ -374,15 +376,15 @@ describe('Initiative panel', () => {
     await waitFor(() => expect(names(panel)).toEqual(['Grom']))
   })
 
-  test('the card button floats the card', async () => {
-    const { state, panel } = await openInitiative()
+  test('the card button puts the card in the Cards panel', async () => {
+    const { panel } = await openInitiative()
     fireEvent.click(
       within(row(panel, 'Abyssal Hound')).getByTitle('Show the card'),
     )
     await waitFor(() =>
-      expect(state.floating.value.map((p) => p.id)).toContain(
-        'card:Abyssal Hound',
-      ),
+      expect(trayStore.value.items).toEqual([
+        { kind: 'card', path: 'Abyssal Hound' },
+      ]),
     )
   })
 })

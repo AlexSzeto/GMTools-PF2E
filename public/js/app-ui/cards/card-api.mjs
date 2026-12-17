@@ -125,3 +125,10 @@ export function filterCards(cards, text) {
     return words.every((word) => haystack.includes(word))
   })
 }
+
+/** The second line of a card's result: its type and traits. */
+export function cardDetail(card) {
+  return [creatureType(card), (card.traits ?? []).join(', ')]
+    .filter(Boolean)
+    .join(' · ')
+}

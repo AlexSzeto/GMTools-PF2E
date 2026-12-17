@@ -38,6 +38,13 @@ import {
   isImageDrag,
   readImageDrag,
 } from '../images/image-drag.mjs'
+import {
+  endReferenceDrag,
+  insertReferenceAfter,
+  isReferenceDrag,
+  readReferenceDrag,
+  referenceMarkdown,
+} from '../cards/reference-drag.mjs'
 import { taskView } from './task-items.mjs'
 import { openHistory } from './history-panel.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
@@ -243,9 +250,10 @@ export function FormattedDocument({
     [snippets, text, onChange, onSave],
   )
 
-  // Dropping an image from the Images column, or a track from the Audio
-  // panel (as an audio link): on a paragraph it goes just above that paragraph, in the gap between two it goes above the lower one,
-  // and under the last one it goes at the end.
+  // Dropping an image from the Images column, a track from the Audio panel
+  // (as an audio link), or a card or rules entry (shown in full): on a
+  // paragraph it goes just above that paragraph, in the gap between two it
+  // goes above the lower one, and under the last one it goes at the end.
   const [dropAt, setDropAt] = useState(null)
   const canDrop = Boolean(onChange) && !editing
   const dropTarget = (event) => {
@@ -263,28 +271,79 @@ export function FormattedDocument({
     }
     return 'end'
   }
-  const isMediaDrag = (event) => isImageDrag(event) || isAudioDrag(event)
+  const isMediaDrag = (event) =>
+    isImageDrag(event) || isAudioDrag(event) || isReferenceDrag(event)
+  // A card or rules entry dropped on a card already shown in the document
+  // goes to that card's right, in the same paragraph. That card lights up.
+  const embedTarget = (event) => {
+    if (!isReferenceDrag(event)) return null
+    const embed = event.target?.closest?.('[data-reference-embed]')
+    const hit = embed?.closest('[data-snippet]')
+    if (!hit || !event.currentTarget.contains(hit)) return null
+    const index = Array.from(
+      hit.querySelectorAll('[data-reference-embed]'),
+    ).indexOf(embed)
+    return {
+      node: embed,
+      snippet: Number(hit.getAttribute('data-snippet')),
+      index,
+    }
+  }
+  const litEmbed = useRef(null)
+  const lightEmbed = (node) => {
+    if (litEmbed.current === node) return
+    litEmbed.current?.removeAttribute('data-drop-after')
+    node?.setAttribute('data-drop-after', '')
+    litEmbed.current = node
+  }
   const dragOver = (event) => {
     if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
-    const at = dropTarget(event)
+    const beside = embedTarget(event)
+    lightEmbed(beside?.node ?? null)
+    const at = beside ? null : dropTarget(event)
     if (at !== dropAt) setDropAt(at)
     event.dataTransfer.dropEffect = 'copy'
   }
   const dragLeave = (event) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null)
+    if (event.currentTarget.contains(event.relatedTarget)) return
+    setDropAt(null)
+    lightEmbed(null)
   }
   const drop = (event) => {
     if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
-    const audio = isAudioDrag(event)
-    const item = audio ? readAudioDrag(event) : readImageDrag(event)
+    const beside = embedTarget(event)
     const at = dropTarget(event)
     setDropAt(null)
-    if (audio) endAudioDrag()
-    else endImageDrag()
-    if (!item) return
-    const markdown = audio ? audioMarkdown(item) : imageMarkdown(item)
+    lightEmbed(null)
+    let markdown = null
+    if (isReferenceDrag(event)) {
+      const item = readReferenceDrag(event)
+      endReferenceDrag()
+      if (item) markdown = referenceMarkdown(item)
+    } else if (isAudioDrag(event)) {
+      const item = readAudioDrag(event)
+      endAudioDrag()
+      if (item) markdown = audioMarkdown(item)
+    } else {
+      const item = readImageDrag(event)
+      endImageDrag()
+      if (item) markdown = imageMarkdown(item)
+    }
+    if (!markdown) return
+    if (beside && snippets[beside.snippet]) {
+      const snippet = snippets[beside.snippet]
+      onChange(
+        replaceSnippet(
+          text,
+          snippet,
+          insertReferenceAfter(snippet.text, beside.index, markdown),
+        ),
+      )
+      onSave?.()
+      return
+    }
     const snippet = at === 'end' ? null : snippets[at]
     onChange(
       snippet

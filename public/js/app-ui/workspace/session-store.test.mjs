@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createSessionStore, snapshotLayout } from './session-store.mjs'
+import { createStore } from './store.mjs'
+import { addToTray } from './tray-store.mjs'
 import { createWorkspace } from './workspace-shell.mjs'
 
 const DOCS = [
@@ -34,8 +36,9 @@ afterEach(() => {
 function setup() {
   const app = createWorkspace()
   app.state.documents.value = DOCS
-  const session = createSessionStore({ ...app, delay: 1000 })
-  return { ...app, session }
+  const tray = createStore({ items: [], layout: 'grid' })
+  const session = createSessionStore({ ...app, tray, delay: 1000 })
+  return { ...app, tray, session }
 }
 
 describe('session store', () => {
@@ -78,6 +81,7 @@ describe('session store', () => {
         { id: 'shortcuts', key: '', pinned: true, minimized: false, props: {} },
       ],
       widths: { 'document:world.md': 560, 'document:npcs/iga.md': 300 },
+      tray: { items: [], layout: 'grid' },
     })
     session.stop()
   })
@@ -111,8 +115,15 @@ describe('session store', () => {
         'document:npcs/iga.md': 280,
         'document:keep.md': 420,
       },
+      tray: {
+        items: [
+          { kind: 'card', path: 'Dagon' },
+          { kind: 'rules', path: 'spell/fireball' },
+        ],
+        layout: 'stack',
+      },
     }
-    const { state, registry, session } = setup()
+    const { state, registry, tray, session } = setup()
     await session.restore()
     expect(state.columns.value.map((c) => [c.title, c.role, c.width])).toEqual([
       ['The World', 'document', 700],
@@ -125,13 +136,27 @@ describe('session store', () => {
       pinned: true,
       minimized: true,
     })
-    expect(snapshotLayout(state, registry)).toEqual(saved)
+    expect(tray.value.layout).toBe('stack')
+    expect(snapshotLayout(state, registry, tray)).toEqual(saved)
     // A document closed before the save reopens at its saved width.
     state.openColumn(
       { kind: 'document', path: 'keep.md' },
       { placement: 'beside' },
     )
     expect(state.columns.value[2].width).toBe(420)
+  })
+
+  test('a card sent to the Cards panel is saved with the layout', async () => {
+    vi.useFakeTimers()
+    const { tray, session } = setup()
+    session.start()
+    addToTray({ kind: 'card', path: 'Dagon' }, tray)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(puts.at(-1).tray).toEqual({
+      items: [{ kind: 'card', path: 'Dagon' }],
+      layout: 'grid',
+    })
+    session.stop()
   })
 
   test('a missing document is skipped with a notification', async () => {

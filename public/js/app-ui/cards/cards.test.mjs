@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -16,11 +17,16 @@ import {
 import { clearSummaries } from '../rules/rules-api.mjs'
 import { cardsFor } from './index.mjs'
 import { cardFromDraft, draftFromCard } from './card-editor.mjs'
+import { clearTray, trayStore } from '../workspace/tray-store.mjs'
+import { REFERENCE_DRAG_TYPE } from './reference-drag.mjs'
+import { clearReferenceCache } from './reference-block.mjs'
 
 const DOC = [
   '# Ambush',
   '',
   'The [priest](card:Dagon) and [two hounds](<card:Abyssal Hound>) wait.',
+  '',
+  'Lineup: ![Dagon](card:Dagon) ![Hound](card:Abyssal%20Hound)',
   '',
 ].join('\n')
 
@@ -99,6 +105,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  clearTray()
+  clearReferenceCache()
   clearSummaries()
   contextMenu.value = null
   vi.unstubAllGlobals()
@@ -121,7 +129,7 @@ describe('card links in documents', () => {
     return app
   }
 
-  test('a card link floats the card', async () => {
+  test('a card link puts the card in the Cards panel', async () => {
     const { state, view } = await openDoc()
     const link = view.getByText('priest')
     expect(link.closest('[data-scheme-link]').dataset.schemeLink).toBe(
@@ -129,11 +137,13 @@ describe('card links in documents', () => {
     )
     fireEvent.click(link)
     await waitFor(() =>
-      expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon'),
+      expect(state.floating.value.map((p) => p.id)).toContain('cards:cards'),
     )
+    expect(trayStore.value.items).toEqual([{ kind: 'card', path: 'Dagon' }])
+    expect(state.floating.value.map((p) => p.id)).not.toContain('card:Dagon')
     const block = await waitFor(() => {
       const el = document.querySelector(
-        '[data-card-view="Dagon"] [data-stat-block]',
+        '[data-tray-item="card:Dagon"] [data-stat-block]',
       )
       expect(el).toBeTruthy()
       return el
@@ -160,16 +170,68 @@ describe('card links in documents', () => {
     expect(state.columns.value.map((c) => c.id)).toContain('card:Dagon')
   })
 
-  test('Open in a column docks a floating card', async () => {
-    const { state, view } = await openDoc()
-    fireEvent.click(view.getByText('priest'))
-    await waitFor(() =>
-      expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon'),
+  test('a card written as an image shows in full, side by side', async () => {
+    const { view } = await openDoc()
+    const embeds = await waitFor(() => {
+      const found = view.container.querySelectorAll('[data-reference-embed]')
+      expect(found).toHaveLength(2)
+      expect(found[1].textContent).toContain('Abyssal Hound')
+      return found
+    })
+    expect(embeds[0].dataset.referenceEmbed).toBe('card:Dagon')
+    expect(embeds[0].closest('[data-snippet]')).toBe(
+      embeds[1].closest('[data-snippet]'),
     )
-    fireEvent.contextMenu(view.getByText('priest'))
-    contextMenu.value.items.find((i) => i.id === 'open-column').run()
-    expect(state.floating.value.map((p) => p.id)).not.toContain('card:Dagon')
-    expect(state.columns.value.map((c) => c.id)).toContain('card:Dagon')
+    await waitFor(() => expect(embeds[0].textContent).toContain('HP 28'))
+    fireEvent.contextMenu(embeds[0])
+    expect(contextMenu.value.items.map((item) => item.label)).toEqual(
+      expect.arrayContaining(['Edit card']),
+    )
+  })
+
+  test('a card dropped on a shown card goes to its right', async () => {
+    const { view } = await openDoc()
+    const embeds = await waitFor(() => {
+      const found = view.container.querySelectorAll('[data-reference-embed]')
+      expect(found).toHaveLength(2)
+      return found
+    })
+    const data = new Map([
+      [
+        REFERENCE_DRAG_TYPE,
+        JSON.stringify({ kind: 'card', path: 'Abyssal Hound', name: 'Hound' }),
+      ],
+    ])
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      dropEffect: 'none',
+    }
+    const drag = (type) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+      act(() => {
+        embeds[0].dispatchEvent(event)
+      })
+    }
+    drag('dragover')
+    expect(embeds[0].hasAttribute('data-drop-after')).toBe(true)
+    drag('drop')
+    expect(embeds[0].hasAttribute('data-drop-after')).toBe(false)
+    const put = await waitFor(() => {
+      const found = requests.find(
+        (r) =>
+          r.method === 'PUT' &&
+          r.url.pathname === '/api/campaign/documents/content',
+      )
+      expect(found).toBeTruthy()
+      return found
+    })
+    expect(put.init.body).toContain(
+      'Lineup: ![Dagon](card:Dagon) ![Hound](card:Abyssal%20Hound) ![Hound](card:Abyssal%20Hound)',
+    )
   })
 
   test('a missing card shows an error', async () => {
@@ -182,24 +244,73 @@ describe('card links in documents', () => {
 })
 
 describe('Cards panel', () => {
-  test('the Cards menu entry floats the panel, which lists and filters', async () => {
+  test('the Cards menu entry floats the tray, which grids or stacks', async () => {
     const { state } = open()
     state.menuEntries.value.find((entry) => entry.id === 'cards').onClick()
     expect(state.floating.value.map((p) => p.id)).toContain('cards:cards')
     const panel = await waitFor(() => {
       const el = document.querySelector('[data-cards-panel]')
-      expect(el.querySelectorAll('[data-card]')).toHaveLength(2)
+      expect(el).toBeTruthy()
       return el
     })
-    expect(within(panel).getByText('Creature 1 · fiend')).toBeTruthy()
-    fireEvent.input(panel.querySelector('#cards-panel-filter'), {
-      target: { value: 'cleric' },
+    expect(panel.querySelectorAll('[data-tray-item]')).toHaveLength(0)
+    // Let the panel start listening to the tray before it changes.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    act(() => {
+      trayStore.value = {
+        ...trayStore.value,
+        items: [
+          { kind: 'card', path: 'Dagon' },
+          { kind: 'card', path: 'Abyssal Hound' },
+        ],
+      }
     })
     await waitFor(() =>
-      expect(panel.querySelectorAll('[data-card]')).toHaveLength(1),
+      expect(
+        document.querySelectorAll('[data-cards-panel] [data-tray-item]'),
+      ).toHaveLength(2),
     )
-    fireEvent.click(panel.querySelector('[data-card="Dagon"]'))
-    expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon')
+    const tray = () => document.querySelector('[data-cards-panel]')
+    fireEvent.click(tray().querySelector('[data-tray-layout="stack"]'))
+    expect(trayStore.value.layout).toBe('stack')
+    await waitFor(() =>
+      expect(tray().querySelector('[data-layout]').dataset.layout).toBe(
+        'stack',
+      ),
+    )
+    fireEvent.click(
+      tray().querySelector('[data-tray-item="card:Dagon"] [data-tray-remove]'),
+    )
+    expect(trayStore.value.items).toEqual([
+      { kind: 'card', path: 'Abyssal Hound' },
+    ])
+  })
+
+  test('Find searches cards and sends the pick to the tray', async () => {
+    const { state, registry } = open()
+    state.menuEntries.value.find((entry) => entry.id === 'find').onClick()
+    const modal = await waitFor(() => {
+      const el = document.querySelector('#find-query')
+      expect(el).toBeTruthy()
+      return el.closest('[role="dialog"]') ?? document.body
+    })
+    fireEvent.input(modal.querySelector('#find-query'), {
+      target: { value: 'cleric' },
+    })
+    const row = await waitFor(() => {
+      const el = modal.querySelector('[data-find-result="card:Dagon"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(modal.querySelector('[data-find-result="card:Abyssal Hound"]')).toBe(
+      null,
+    )
+    fireEvent.click(row)
+    expect(trayStore.value.items).toEqual([{ kind: 'card', path: 'Dagon' }])
+    expect(state.floating.value.map((p) => p.id)).toContain('cards:cards')
+    expect(registry.open.value.map((p) => p.id)).not.toContain(
+      'reference-search',
+    )
   })
 
   test('New card opens the editor beside', async () => {

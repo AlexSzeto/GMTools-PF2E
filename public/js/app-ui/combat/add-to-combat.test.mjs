@@ -96,20 +96,13 @@ const names = (el) =>
   [...el.querySelectorAll('[data-entry]')].map((e) => e.dataset.entry)
 
 describe('Add to combat', () => {
-  test('a card joins from its card panel and opens the Initiative panel', async () => {
+  test('a card joins from its Add to combat action and opens the Initiative panel', async () => {
     const app = open()
-    expect(
-      app.links.getLinkActions(cardTarget('Abyssal Hound')).map((a) => a.label),
-    ).toContain('Add to combat')
-    app.links.viewTarget(cardTarget('Abyssal Hound'), {
-      title: 'Abyssal Hound',
-    })
-    const view = await waitFor(() => {
-      const el = document.querySelector('[data-card-view="Abyssal Hound"]')
-      expect(el).toBeTruthy()
-      return el
-    })
-    fireEvent.click(await within(view).findByText('Add to combat'))
+    const action = app.links
+      .getLinkActions(cardTarget('Abyssal Hound'))
+      .find((a) => a.label === 'Add to combat')
+    expect(action).toBeTruthy()
+    action.run()
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].entries[0]).toMatchObject({
       name: 'Abyssal Hound',

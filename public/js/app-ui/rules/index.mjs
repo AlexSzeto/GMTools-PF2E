@@ -1,8 +1,11 @@
-// The rules reference: the rules column, `rules:` links and their actions,
-// the Rules search panel with its menu entry, What links here, the Link to
-// rules writing helper, and making a card from a library creature.
+// The rules reference: the rules column, `rules:` links and their actions
+// (a click shows the entry in the Cards panel), What links here, the Link to
+// rules writing helper, and making a card from a library creature. Searching
+// the rules is the Find modal, shared with cards.
 import { html } from 'htm/preact'
 import { openCardEditorWith, cardFromEntry } from '../cards/card-editor.mjs'
+import { sendToTray } from '../cards/tray-actions.mjs'
+import { referenceEmbed } from '../cards/reference-embed.mjs'
 import { registerHelper } from '../helpers/helper-registry.mjs'
 import {
   holdEditor,
@@ -50,14 +53,9 @@ export function entryTitle(href) {
     : known.name
 }
 
-/** Floats a rules entry over the columns, or focuses it where it is. */
-export function floatRules(state, href) {
-  return state.openFloating(rulesTarget(href), { title: entryTitle(href) })
-}
-
-/** Opens the Rules search panel floating, or focuses it. */
-export function openRulesSearch(state) {
-  return state.openFloating(RULES_SEARCH_TARGET, { title: 'Rules' })
+/** Puts a rules entry at the top of the Cards panel and shows the panel. */
+export function showRules(state, href) {
+  return sendToTray(state, { kind: 'rules', path: href })
 }
 
 /** Floats What links here for an entry. */
@@ -115,11 +113,12 @@ export function rulesFor({
     ({ column }) => html`<${RulesView} column=${column} links=${links} />`,
     { title: 'Rules' },
   )
+  // A layout saved before Find replaced the Rules panel can still name it.
   registerColumnView(
     RULES_SEARCH_TARGET.kind,
     () =>
       html`<${RulesSearch}
-        onChoose=${(summary) => floatRules(state, summary.id)}
+        onChoose=${(summary) => showRules(state, summary.id)}
       />`,
     { title: 'Rules' },
   )
@@ -128,17 +127,10 @@ export function rulesFor({
     ({ column }) =>
       html`<${BacklinksView}
         column=${column}
-        open=${(summary) => floatRules(state, summary.id)}
+        open=${(summary) => showRules(state, summary.id)}
       />`,
     { title: 'What links here' },
   )
-
-  state.registerMenuEntry({
-    id: 'rules',
-    label: 'Rules',
-    icon: 'search',
-    onClick: () => openRulesSearch(state),
-  })
 
   registerLinkScheme(
     'rules',
@@ -148,10 +140,11 @@ export function rulesFor({
         html`<${RulesLink} key=${token.key} href=${target.path} links=${model}
           >${token.children ?? token.text}<//
         >`,
+      embed: referenceEmbed('rules'),
     },
   )
 
-  links.registerViewer(RULES_KIND, (target) => floatRules(state, target.path))
+  links.registerViewer(RULES_KIND, (target) => showRules(state, target.path))
 
   links.registerLinkAction(RULES_KIND, {
     id: 'open-column',

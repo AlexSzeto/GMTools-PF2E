@@ -2,6 +2,7 @@
 import { columnTitle } from './column-views.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
+import { restoreTray, trayStore } from './tray-store.mjs'
 import { workspace } from './workspace-state.mjs'
 
 export const SAVE_DELAY_MS = 1000
@@ -9,14 +10,15 @@ export const SAVE_DELAY_MS = 1000
 /**
  * The layout to save: every panel in order (a bottom row's panel marked
  * `row: 'bottom'`, a split column's top marked `split` with its `rowHeight`),
- * the panels floating over the columns, the pinned registry panels and the
- * last width of every panel ever opened.
+ * the panels floating over the columns, the pinned registry panels, the
+ * last width of every panel ever opened and the Cards panel's tray.
  *
  * @param {object} state - Workspace state
  * @param {object} registry - Panel registry
- * @returns {{ columns: object[], floating: object[], panels: object[], widths: object }}
+ * @param {object} [tray] - The Cards panel's reading tray
+ * @returns {{ columns: object[], floating: object[], panels: object[], widths: object, tray: object }}
  */
-export function snapshotLayout(state, registry) {
+export function snapshotLayout(state, registry, tray = trayStore) {
   return {
     columns: state.columns.value.map((column) => ({
       target: { kind: column.target.kind, path: column.target.path },
@@ -38,6 +40,10 @@ export function snapshotLayout(state, registry) {
         props: panel.props,
       })),
     widths: { ...state.columnWidths.value },
+    tray: {
+      items: tray.value.items.map(({ kind, path }) => ({ kind, path })),
+      layout: tray.value.layout,
+    },
   }
 }
 
@@ -48,6 +54,7 @@ export function createSessionStore({
   state = workspace,
   registry = panels,
   links = linkActions,
+  tray = trayStore,
   delay = SAVE_DELAY_MS,
 } = {}) {
   let timer = null
@@ -56,7 +63,7 @@ export function createSessionStore({
 
   async function save() {
     timer = null
-    const layout = snapshotLayout(state, registry)
+    const layout = snapshotLayout(state, registry, tray)
     const body = JSON.stringify(layout)
     if (body === lastSaved) return
     try {
@@ -90,6 +97,7 @@ export function createSessionStore({
       state.columns.subscribe(schedule),
       state.floating.subscribe(schedule),
       registry.open.subscribe(schedule),
+      tray.subscribe(schedule),
     ]
   }
 
@@ -128,6 +136,7 @@ export function createSessionStore({
       return
     }
     state.columnWidths.value = { ...state.columnWidths.value, ...layout.widths }
+    restoreTray(layout.tray, tray)
     const known = new Set(state.documents.value.map((doc) => doc.path))
     const missing = []
     const entries = []
@@ -173,7 +182,7 @@ export function createSessionStore({
       if (!panel.pinned) registry.togglePin(panel.instanceId)
       if (saved.minimized) registry.minimizePanel(panel.instanceId)
     }
-    lastSaved = JSON.stringify(snapshotLayout(state, registry))
+    lastSaved = JSON.stringify(snapshotLayout(state, registry, tray))
     if (missing.length) {
       state.notify(
         `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} no longer in the campaign, so ${missing.length === 1 ? 'it was' : 'they were'} not reopened.`,
