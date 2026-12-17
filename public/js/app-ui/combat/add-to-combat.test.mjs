@@ -109,7 +109,8 @@ describe('Add to combat', () => {
       kind: 'npc',
       hp: 18,
       maxHp: 18,
-      notes: 'Per +7',
+      perception: 7,
+      notes: '',
       card: 'Abyssal Hound',
       uses: [
         { label: 'healing potion', used: false },
@@ -167,7 +168,8 @@ describe('Add to combat', () => {
       kind: 'pc',
       hp: 30,
       maxHp: 30,
-      notes: 'Per +6',
+      perception: 6,
+      notes: '',
     })
   })
 

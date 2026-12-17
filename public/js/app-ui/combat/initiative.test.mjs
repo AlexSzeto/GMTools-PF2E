@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { clearTray, trayStore } from '../workspace/tray-store.mjs'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
+  screen,
   waitFor,
   within,
 } from '@testing-library/preact'
@@ -18,6 +20,7 @@ import { combatFor } from './index.mjs'
 import { clearSummaries } from '../rules/rules-api.mjs'
 import { clearConditions } from './conditions.mjs'
 import { parseNumber } from './initiative-panel.mjs'
+import { REFERENCE_DRAG_TYPE } from '../cards/reference-drag.mjs'
 
 const FRIGHTENED = {
   id: 'condition/frightened',
@@ -159,6 +162,39 @@ async function openInitiative() {
 }
 
 const row = (panel, name) => panel.querySelector(`[data-entry="${name}"]`)
+
+// Picks an item from a row's ⋯ menu, or with `rightClick` from its
+// right-click menu.
+async function menuPick(entryRow, label, rightClick = false) {
+  if (rightClick) fireEvent.contextMenu(entryRow)
+  else fireEvent.click(entryRow.querySelector('[data-row-menu]'))
+  fireEvent.click(await screen.findByText(label))
+}
+
+function dropCard(target, path) {
+  const data = new Map([
+    [REFERENCE_DRAG_TYPE, JSON.stringify({ kind: 'card', path, name: path })],
+  ])
+  const dataTransfer = {
+    get types() {
+      return [...data.keys()]
+    },
+    getData: (type) => data.get(type) ?? '',
+    dropEffect: 'none',
+  }
+  const fire = (type) => {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    act(() => {
+      target.dispatchEvent(event)
+    })
+  }
+  fire('dragover')
+  expect(
+    target.closest('[data-initiative-panel]').hasAttribute('data-drop-over'),
+  ).toBe(true)
+  fire('drop')
+}
 const names = (panel) =>
   [...panel.querySelectorAll('[data-entry]')].map((el) => el.dataset.entry)
 
@@ -341,17 +377,17 @@ describe('Initiative panel', () => {
     const { panel } = await openInitiative()
     fireEvent.click(within(panel).getByText('Add row'))
     await waitFor(() => expect(names(panel)).toContain('Creature'))
-    fireEvent.click(within(row(panel, 'Creature')).getByLabelText('Move up'))
+    await menuPick(row(panel, 'Creature'), 'Move up')
     await waitFor(() =>
       expect(names(panel)).toEqual(['Grom', 'Creature', 'Abyssal Hound']),
     )
     fireEvent.click(panel.querySelector('[data-start]'))
     await waitFor(() => expect(puts.at(-1)?.active).toBe(true))
-    fireEvent.click(row(panel, 'Grom').querySelector('[data-make-current]'))
+    await menuPick(row(panel, 'Grom'), 'Make current turn')
     await waitFor(() =>
       expect(row(panel, 'Grom').hasAttribute('data-current')).toBe(true),
     )
-    fireEvent.click(within(row(panel, 'Grom')).getByLabelText('Remove Grom'))
+    await menuPick(row(panel, 'Grom'), 'Remove Grom', true)
     await waitFor(() => expect(names(panel)).not.toContain('Grom'))
     expect(puts.at(-1).entries.map((e) => e.name)).not.toContain('Grom')
   })
@@ -386,6 +422,62 @@ describe('Initiative panel', () => {
         { kind: 'card', path: 'Abyssal Hound' },
       ]),
     )
+  })
+})
+
+describe('the table', () => {
+  test('has a header and the two lines of each row', async () => {
+    const { panel } = await openInitiative()
+    expect(
+      [...panel.querySelectorAll('[role="columnheader"]')].map(
+        (el) => el.textContent,
+      ),
+    ).toEqual(['', 'Init', 'Name', 'HP', 'Damage / heal', 'AC', 'Per', ''])
+    const hound = within(row(panel, 'Abyssal Hound'))
+    // Perception written in notes before entries had the number still shows.
+    expect(hound.getByLabelText('Perception').value).toBe('7')
+    expect(hound.getByLabelText('Max HP').value).toBe('18')
+    expect(
+      row(panel, 'Abyssal Hound').querySelector('.second [data-uses]'),
+    ).toBeTruthy()
+  })
+
+  test('AC and Perception save as numbers', async () => {
+    const { panel } = await openInitiative()
+    const grom = within(row(panel, 'Grom'))
+    fireEvent.input(grom.getByLabelText('AC'), { target: { value: '18' } })
+    fireEvent.focusOut(grom.getByLabelText('AC'))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    fireEvent.input(grom.getByLabelText('Perception'), {
+      target: { value: '9' },
+    })
+    fireEvent.focusOut(grom.getByLabelText('Perception'))
+    await waitFor(() => expect(puts).toHaveLength(2))
+    expect(puts[1].entries[0]).toMatchObject({ ac: 18, perception: 9 })
+  })
+
+  test('the row menu adds a condition', async () => {
+    const { panel } = await openInitiative()
+    await menuPick(row(panel, 'Grom'), 'Add a condition…')
+    await waitFor(() =>
+      expect(document.querySelector('[data-condition-picker]')).toBeTruthy(),
+    )
+  })
+
+  test('a card dropped on the panel joins the fight', async () => {
+    const { panel } = await openInitiative()
+    dropCard(row(panel, 'Grom'), 'Abyssal Hound')
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].entries.map((e) => e.name)).toEqual([
+      'Grom',
+      'Abyssal Hound',
+      'Abyssal Hound 2',
+    ])
+    expect(puts[0].entries[2]).toMatchObject({
+      kind: 'npc',
+      card: 'Abyssal Hound',
+    })
+    expect(panel.hasAttribute('data-drop-over')).toBe(false)
   })
 })
 

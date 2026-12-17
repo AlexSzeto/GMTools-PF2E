@@ -82,7 +82,8 @@ describe('entries', () => {
       kind: 'npc',
       hp: 18,
       maxHp: 18,
-      notes: 'Per +7',
+      perception: 7,
+      notes: '',
       card: 'Abyssal Hound',
     })
     const second = entryFromCard(combat([first]), HOUND)
@@ -96,7 +97,7 @@ describe('entries', () => {
   test('from a party member', () => {
     expect(
       entryFromMember({ name: 'Grom', maxHp: 40, perception: 9, card: 'Grom' }),
-    ).toMatchObject({ kind: 'pc', hp: 40, maxHp: 40, notes: 'Per +9' })
+    ).toMatchObject({ kind: 'pc', hp: 40, maxHp: 40, perception: 9, notes: '' })
   })
 })
 

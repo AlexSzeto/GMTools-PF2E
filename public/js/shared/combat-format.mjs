@@ -31,6 +31,8 @@ export function newEntry(fields = {}) {
     initiative: null,
     hp: null,
     maxHp: null,
+    ac: null,
+    perception: null,
     notes: '',
     card: '',
     uses: [],
@@ -96,16 +98,13 @@ export function uniqueEntryName(combat, name) {
 /** A combat entry for a reference card. */
 export function entryFromCard(combat, card) {
   const hp = cardHp(card)
-  const perception = cardPerception(card)
   return newEntry({
     name: uniqueEntryName(combat, card.name),
     kind: 'npc',
     hp,
     maxHp: hp,
-    notes:
-      perception === null
-        ? ''
-        : `Per ${perception < 0 ? perception : `+${perception}`}`,
+    ac: wholeOrNull(card.ac),
+    perception: wholeOrNull(cardPerception(card)),
     card: card.name,
     uses: usesFromCard(card),
   })
@@ -113,15 +112,29 @@ export function entryFromCard(combat, card) {
 
 /** A combat entry for a party member. */
 export function entryFromMember(member) {
-  const per = member.perception
   return newEntry({
     name: member.name,
     kind: 'pc',
     hp: member.maxHp ?? null,
     maxHp: member.maxHp ?? null,
-    notes: Number.isInteger(per) ? `Per ${per < 0 ? per : `+${per}`}` : '',
+    ac: wholeOrNull(member.ac),
+    perception: wholeOrNull(member.perception),
     card: member.card ?? '',
   })
+}
+
+function wholeOrNull(value) {
+  return Number.isInteger(value) ? value : null
+}
+
+/**
+ * An entry's Perception: its own number, or one its notes start with
+ * (`Per +7`, from before entries had the number), or null.
+ */
+export function entryPerception(entry) {
+  return Number.isInteger(entry?.perception)
+    ? entry.perception
+    : perceptionFromNotes(entry?.notes)
 }
 
 /** The entry whose turn it is, or null. */

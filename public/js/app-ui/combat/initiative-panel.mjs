@@ -1,7 +1,12 @@
-// The Initiative panel: the GM's view of combat. It follows the server's
-// combat stream, so a second window stays in step, and saves every change
-// as the whole state. Text fields keep what the GM types until the field
-// loses focus; buttons save at once.
+// The Initiative panel: the GM's view of combat, laid out as a table. Each
+// creature takes at most two lines under a header row: initiative, name,
+// HP, damage and heal, AC and Perception on the first; conditions, uses
+// and notes on the second. A row's other actions are in its ⋯ menu and its
+// right-click menu. A card dropped on the panel joins the fight.
+//
+// The panel follows the server's combat stream, so a second window stays in
+// step, and saves every change as the whole state. Text fields keep what
+// the GM types until the field loses focus; buttons save at once.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -17,11 +22,12 @@ import {
   addMembers,
   changeHp,
   endCombat,
+  entryFromCard,
+  entryPerception,
   lowerCondition,
   moveEntry,
   newEntry,
   nextTurn,
-  perceptionFromNotes,
   previousTurn,
   removeCondition,
   removeEntry,
@@ -33,6 +39,13 @@ import {
   updateEntry,
 } from '../../shared/combat-format.mjs'
 import { cardTarget, fetchCard } from '../cards/card-api.mjs'
+import {
+  endReferenceDrag,
+  isReferenceDrag,
+  readReferenceDrag,
+} from '../cards/reference-drag.mjs'
+import { showContextMenu } from '../workspace/context-menu.mjs'
+import { dropAreaBorder } from '../workspace/drop-area.mjs'
 import { fetchParty } from '../party/party-api.mjs'
 import { rulesTarget } from '../rules/rules-api.mjs'
 import { rulesTitle } from '../rules/rules-view.mjs'
@@ -66,18 +79,48 @@ export function parseNumber(text, whole) {
   return value
 }
 
+/**
+ * The table's columns: turn marker, initiative, name, HP, damage and heal,
+ * AC, Perception and the row menu. Below the narrowest it scrolls sideways.
+ */
+const COLUMNS = '1.5em 4.5em minmax(9em, 1fr) 8.5em 10.5em 4em 4em 2.5em'
+const TABLE_MIN_WIDTH = '640px'
+
 function panelClass(theme) {
   return css`
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
     width: 100%;
+    min-height: 100%;
+    box-sizing: border-box;
+    border: ${dropAreaBorder(theme, false)};
+    &[data-drop-over] {
+      border: ${dropAreaBorder(theme, true)};
+    }
+    & .table {
+      overflow-x: auto;
+    }
+    & .header,
     & .entry {
-      display: flex;
-      flex-direction: column;
-      gap: ${theme.spacing.small.gap};
-      padding: ${theme.spacing.small.padding};
-      border-top: ${theme.border.width} ${theme.border.style}
+      display: grid;
+      grid-template-columns: ${COLUMNS};
+      column-gap: ${theme.spacing.small.gap};
+      align-items: center;
+      min-width: ${TABLE_MIN_WIDTH};
+      padding: ${theme.spacing.tiny.padding} ${theme.spacing.small.padding};
+      box-sizing: border-box;
+    }
+    & .header {
+      color: ${theme.colors.text.secondary};
+      font-size: 0.85em;
+      font-weight: 600;
+      border-bottom: ${theme.border.width} ${theme.border.style}
+        ${theme.colors.border.secondary};
+    }
+    & .entry {
+      row-gap: ${theme.spacing.tiny.gap};
+      border-bottom: ${theme.border.width} ${theme.border.style}
         ${theme.colors.border.secondary};
       border-left: 4px solid transparent;
     }
@@ -88,21 +131,37 @@ function panelClass(theme) {
     & .entry[data-down] input[id$='-hp'] {
       color: ${theme.colors.danger.background};
     }
-    & .line {
+    & .cell {
+      display: flex;
+      align-items: center;
+      gap: ${theme.spacing.tiny.gap};
+      min-width: 0;
+    }
+    & .slash {
+      color: ${theme.colors.text.secondary};
+    }
+    & .second {
+      grid-column: 3 / -1;
       display: flex;
       flex-wrap: wrap;
-      align-items: end;
-      gap: ${theme.spacing.small.gap};
+      align-items: center;
+      gap: ${theme.spacing.small.gap} ${theme.spacing.medium.gap};
+      min-width: 0;
+    }
+    & .second:empty {
+      display: none;
+    }
+    & .notes {
+      flex: 1 1 10em;
+      min-width: 8em;
     }
     & .marker {
-      width: 1.5em;
-      align-self: center;
       color: ${theme.colors.primary.highlight};
     }
     & .uses {
       display: flex;
       flex-wrap: wrap;
-      gap: ${theme.spacing.small.gap} ${theme.spacing.medium.gap};
+      gap: ${theme.spacing.tiny.gap} ${theme.spacing.medium.gap};
     }
     & .use {
       display: inline-flex;
@@ -125,6 +184,7 @@ export function InitiativePanel({ links = linkActions }) {
   const [ending, setEnding] = useState(false)
   // The entry the condition picker adds to, by id.
   const [picking, setPicking] = useState(null)
+  const [dropOver, setDropOver] = useState(false)
   const latest = useRef(null)
   latest.current = combat
 
@@ -177,7 +237,7 @@ export function InitiativePanel({ links = linkActions }) {
     const perception = new Map()
     await Promise.all(
       waiting
-        .filter((entry) => entry.card)
+        .filter((entry) => entry.card && entryPerception(entry) === null)
         .map((entry) =>
           fetchCard(entry.card)
             .then((card) => perception.set(entry.id, cardPerception(card)))
@@ -187,7 +247,7 @@ export function InitiativePanel({ links = linkActions }) {
     apply((state) =>
       rollForNpcs(
         state,
-        (entry) => perception.get(entry.id) ?? perceptionFromNotes(entry.notes),
+        (entry) => entryPerception(entry) ?? perception.get(entry.id) ?? null,
       ),
     )
   }
@@ -229,18 +289,21 @@ export function InitiativePanel({ links = linkActions }) {
     apply((state) => updateEntry(state, entry.id, { [field]: value }))
   }
 
-  const field = (entry, name, label, widthScale, text, inputMode) =>
+  // A table cell's field: no label of its own (the header names it), so
+  // it carries the name for screen readers.
+  const field = (entry, name, label, text, inputMode, rest = {}) =>
     html`<${Input}
-      label=${label}
+      aria-label=${label}
       id=${`combat-${entry.id}-${name}`}
       size="small"
-      widthScale=${widthScale}
+      widthScale="full"
       inputMode=${inputMode}
       value=${shown(entry, name, text)}
       onInput=${(e) =>
         setDrafts((d) => ({ ...d, [draftKey(entry, name)]: e.target.value }))}
       onFocusOut=${() => commit(entry, name)}
       onKeyDown=${(e) => e.key === 'Enter' && e.target.blur?.()}
+      ...${rest}
     />`
 
   /** Applies a condition change from combat-format to one entry. */
@@ -294,149 +357,103 @@ export function InitiativePanel({ links = linkActions }) {
     </div>`
   }
 
-  const { entries } = combat
-  return html`<div class=${panelClass(theme)} data-initiative-panel>
-    <${PanelActions} label="Combat actions">
-      ${button('Add row', 'plus', () =>
-        apply((state) => ({
-          ...state,
-          entries: [
-            ...state.entries,
-            newEntry({ name: uniqueEntryName(state, 'Creature') }),
-          ],
-        })),
-      )}
-      ${button('Add party', 'group', addParty, { 'data-add-party': true })}
-      ${button('Roll for NPCs', 'dice-5', rollNpcs, {
-        disabled: !entries.some(
-          (entry) => entry.kind === 'npc' && entry.initiative === null,
-        ),
-        'data-roll': true,
-      })}
-      ${button('Sort', 'swap-vertical', () => apply(sortEntries), {
-        disabled: entries.length < 2,
-      })}
-      ${
-        combat.active
-          ? html`
-              ${button('Previous', 'skip-previous', () => apply(previousTurn), {
-                'data-previous': true,
-              })}
-              ${button('Next turn', 'skip-next', () => apply(nextTurn), {
-                color: 'primary',
-                'data-next': true,
-              })}
-              ${button('End combat', 'stop', () => setEnding(true))}
-            `
-          : button('Start', 'play', () => apply(startCombat), {
-              color: 'primary',
-              disabled: entries.length === 0,
-              'data-start': true,
-            })
-      }
-      ${combat.active && html`<${Caption} data-round>Round ${combat.round}<//>`}
-    <//>
-    <${ErrorPanel} error=${error} />
-    ${
-      entries.length === 0 &&
-      html`<${Caption}
-        >Nobody is in the fight yet. Add a row, add the party, or add a card
-        from its menu.<//
-      >`
-    }
-    ${entries.map((entry, index) => {
-      const current = combat.active && index === combat.turn
-      const down = Number.isInteger(entry.hp) && entry.hp <= 0
-      return html`<div
-        class="entry"
-        key=${entry.id}
-        data-entry=${entry.name}
-        data-current=${current || undefined}
-        data-down=${down || undefined}
+  const entryRow = (entry, index) => {
+    const current = combat.active && index === combat.turn
+    const down = Number.isInteger(entry.hp) && entry.hp <= 0
+    return html`<div
+      class="entry"
+      role="row"
+      key=${entry.id}
+      data-entry=${entry.name}
+      data-current=${current || undefined}
+      data-down=${down || undefined}
+      onContextMenu=${(event) => {
+        if (event.target.closest('input')) return
+        event.preventDefault()
+        rowMenu(entry, index, event.clientX, event.clientY)
+      }}
+    >
+      <span
+        class="cell marker"
+        aria-label=${current ? 'Current turn' : undefined}
       >
-        <div class="line">
-          <span
-            class="marker"
-            aria-label=${current ? 'Current turn' : undefined}
-          >
-            ${current && html`<${Icon} name="play" />`}
-          </span>
-          ${field(entry, 'name', 'Name', 'normal', entry.name)}
-          ${field(
-            entry,
-            'initiative',
-            'Init',
-            'compact',
-            numberText(entry.initiative),
-            'decimal',
-          )}
-          ${
-            entry.card &&
-            iconButton('Show the card', 'file-detail', () =>
-              links.viewTarget(cardTarget(entry.card), { title: entry.card }),
-            )
-          }
-          ${iconButton(
-            'Move up',
-            'chevron-up',
-            () => apply((state) => moveEntry(state, entry.id, -1)),
-            { disabled: index === 0 },
-          )}
-          ${iconButton(
-            'Move down',
-            'chevron-down',
-            () => apply((state) => moveEntry(state, entry.id, 1)),
-            { disabled: index === entries.length - 1 },
-          )}
-          ${
-            combat.active &&
-            !current &&
-            iconButton(
-              'Make current turn',
-              'flag',
-              () =>
-                apply((state) => {
-                  const turn = state.entries.findIndex((e) => e.id === entry.id)
-                  return turn === -1 ? state : { ...state, turn }
-                }),
-              { 'data-make-current': true },
-            )
-          }
-          ${iconButton(
-            `Remove ${entry.name}`,
-            'trash',
-            () => apply((state) => removeEntry(state, entry.id)),
-            { 'data-remove': true },
-          )}
-        </div>
-        <div class="line">
-          ${field(entry, 'hp', 'HP', 'compact', numberText(entry.hp), 'numeric')}
-          ${field(
-            entry,
-            'maxHp',
-            'Max HP',
-            'compact',
-            numberText(entry.maxHp),
-            'numeric',
-          )}
-          <${Input}
-            label="Amount"
-            id=${`combat-${entry.id}-amount`}
-            size="small"
-            widthScale="compact"
-            inputMode="numeric"
-            value=${amounts[entry.id] ?? ''}
-            onInput=${(e) =>
-              setAmounts((a) => ({ ...a, [entry.id]: e.target.value }))}
-          />
-          ${button('Damage', 'minus', () => changeBy(entry, 1), {
-            'data-damage': true,
-          })}
-          ${button('Heal', 'heart', () => changeBy(entry, -1), {
-            'data-heal': true,
-          })}
-          ${field(entry, 'notes', 'Notes', 'normal', entry.notes)}
-        </div>
+        ${current && html`<${Icon} name="play" />`}
+      </span>
+      <span class="cell">
+        ${field(
+          entry,
+          'initiative',
+          'Init',
+          numberText(entry.initiative),
+          'decimal',
+        )}
+      </span>
+      <span class="cell">
+        ${field(
+          entry,
+          'name',
+          'Name',
+          entry.name,
+          undefined,
+          entry.card
+            ? {
+                buttonProps: {
+                  icon: 'file-detail',
+                  title: 'Show the card',
+                  onClick: () => showCard(entry),
+                },
+              }
+            : {},
+        )}
+      </span>
+      <span class="cell">
+        ${field(entry, 'hp', 'HP', numberText(entry.hp), 'numeric')}
+        <span class="slash">/</span>
+        ${field(entry, 'maxHp', 'Max HP', numberText(entry.maxHp), 'numeric')}
+      </span>
+      <span class="cell">
+        <${Input}
+          aria-label="Amount"
+          id=${`combat-${entry.id}-amount`}
+          size="small"
+          widthScale="full"
+          inputMode="numeric"
+          value=${amounts[entry.id] ?? ''}
+          onInput=${(e) =>
+            setAmounts((a) => ({ ...a, [entry.id]: e.target.value }))}
+          onKeyDown=${(e) => e.key === 'Enter' && changeBy(entry, 1)}
+        />
+        ${iconButton('Damage', 'minus', () => changeBy(entry, 1), {
+          'data-damage': true,
+        })}
+        ${iconButton('Heal', 'heart', () => changeBy(entry, -1), {
+          'data-heal': true,
+        })}
+      </span>
+      <span class="cell">
+        ${field(entry, 'ac', 'AC', numberText(entry.ac), 'numeric')}
+      </span>
+      <span class="cell">
+        ${field(
+          entry,
+          'perception',
+          'Perception',
+          numberText(entryPerception(entry)),
+          'numeric',
+        )}
+      </span>
+      <span class="cell">
+        ${iconButton(
+          `More for ${entry.name}`,
+          'dots-horizontal',
+          (event) => {
+            const box = event.currentTarget.getBoundingClientRect()
+            rowMenu(entry, index, box.left, box.bottom)
+          },
+          { 'data-row-menu': true },
+        )}
+      </span>
+      <div class="second">
         <${ConditionsLine}
           entry=${entry}
           links=${links}
@@ -481,8 +498,187 @@ export function InitiativePanel({ links = linkActions }) {
             )}
           </div>`
         }
-      </div>`
-    })}
+        <span class="notes">
+          ${field(entry, 'notes', 'Notes', entry.notes, undefined, {
+            placeholder: 'Notes',
+          })}
+        </span>
+      </div>
+    </div>`
+  }
+
+  const showCard = (entry) =>
+    links.viewTarget(cardTarget(entry.card), { title: entry.card })
+
+  const rowMenu = (entry, index, x, y) => {
+    const current = combat.active && index === combat.turn
+    showContextMenu({
+      x,
+      y,
+      items: [
+        ...(entry.card
+          ? [
+              {
+                id: 'show-card',
+                label: 'Show the card',
+                icon: 'file-detail',
+                run: () => showCard(entry),
+              },
+            ]
+          : []),
+        {
+          id: 'add-condition',
+          label: 'Add a condition…',
+          icon: 'plus',
+          run: () => setPicking(entry.id),
+        },
+        ...(combat.active && !current
+          ? [
+              {
+                id: 'make-current',
+                label: 'Make current turn',
+                icon: 'flag',
+                run: () =>
+                  apply((state) => {
+                    const turn = state.entries.findIndex(
+                      (e) => e.id === entry.id,
+                    )
+                    return turn === -1 ? state : { ...state, turn }
+                  }),
+              },
+            ]
+          : []),
+        ...(index > 0
+          ? [
+              {
+                id: 'move-up',
+                label: 'Move up',
+                icon: 'chevron-up',
+                dividerBefore: true,
+                run: () => apply((state) => moveEntry(state, entry.id, -1)),
+              },
+            ]
+          : []),
+        ...(index < latest.current.entries.length - 1
+          ? [
+              {
+                id: 'move-down',
+                label: 'Move down',
+                icon: 'chevron-down',
+                dividerBefore: index === 0,
+                run: () => apply((state) => moveEntry(state, entry.id, 1)),
+              },
+            ]
+          : []),
+        {
+          id: 'remove',
+          label: `Remove ${entry.name}`,
+          icon: 'trash',
+          dividerBefore: true,
+          run: () => apply((state) => removeEntry(state, entry.id)),
+        },
+      ],
+    })
+  }
+
+  // A card dropped on the panel joins the fight as an NPC.
+  const dragOver = (event) => {
+    if (!isReferenceDrag(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+    setDropOver(true)
+  }
+  const dragLeave = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setDropOver(false)
+  }
+  const drop = async (event) => {
+    if (!isReferenceDrag(event)) return
+    event.preventDefault()
+    setDropOver(false)
+    const item = readReferenceDrag(event)
+    endReferenceDrag()
+    if (item?.kind !== 'card') return
+    try {
+      const card = await fetchCard(item.path)
+      await apply((state) => ({
+        ...state,
+        entries: [...state.entries, entryFromCard(state, card)],
+      }))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const { entries } = combat
+  return html`<div
+    class=${panelClass(theme)}
+    data-initiative-panel
+    data-drop-over=${dropOver ? '' : undefined}
+    ondragover=${dragOver}
+    ondragleave=${dragLeave}
+    ondrop=${drop}
+  >
+    <${PanelActions} label="Combat actions">
+      ${button('Add row', 'plus', () =>
+        apply((state) => ({
+          ...state,
+          entries: [
+            ...state.entries,
+            newEntry({ name: uniqueEntryName(state, 'Creature') }),
+          ],
+        })),
+      )}
+      ${button('Add party', 'group', addParty, { 'data-add-party': true })}
+      ${button('Roll for NPCs', 'dice-5', rollNpcs, {
+        disabled: !entries.some(
+          (entry) => entry.kind === 'npc' && entry.initiative === null,
+        ),
+        'data-roll': true,
+      })}
+      ${button('Sort', 'swap-vertical', () => apply(sortEntries), {
+        disabled: entries.length < 2,
+      })}
+      ${
+        combat.active
+          ? html`
+              ${button('Previous', 'skip-previous', () => apply(previousTurn), {
+                'data-previous': true,
+              })}
+              ${button('Next turn', 'skip-next', () => apply(nextTurn), {
+                color: 'primary',
+                'data-next': true,
+              })}
+              ${button('End combat', 'stop', () => setEnding(true))}
+            `
+          : button('Start', 'play', () => apply(startCombat), {
+              color: 'primary',
+              disabled: entries.length === 0,
+              'data-start': true,
+            })
+      }
+      ${combat.active && html`<${Caption} data-round>Round ${combat.round}<//>`}
+    <//>
+    <${ErrorPanel} error=${error} />
+    ${
+      entries.length === 0
+        ? html`<${Caption}
+            >Nobody is in the fight yet. Add a row, add the party, or drop a
+            card here.<//
+          >`
+        : html`<div class="table" role="table" aria-label="Initiative">
+            <div class="header" role="row">
+              <span role="columnheader"></span>
+              <span role="columnheader">Init</span>
+              <span role="columnheader">Name</span>
+              <span role="columnheader">HP</span>
+              <span role="columnheader">Damage / heal</span>
+              <span role="columnheader">AC</span>
+              <span role="columnheader">Per</span>
+              <span role="columnheader"></span>
+            </div>
+            ${entries.map((entry, index) => entryRow(entry, index))}
+          </div>`
+    }
     <${ConditionPicker}
       isOpen=${picking !== null}
       who=${entries.find((entry) => entry.id === picking)?.name ?? ''}

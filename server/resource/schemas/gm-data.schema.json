@@ -275,6 +275,18 @@
                 "minimum": -9999,
                 "maximum": 99999
               },
+              "ac": {
+                "type": ["integer", "null"],
+                "default": null,
+                "minimum": -99,
+                "maximum": 999
+              },
+              "perception": {
+                "type": ["integer", "null"],
+                "default": null,
+                "minimum": -99,
+                "maximum": 999
+              },
               "notes": {
                 "type": "string",
                 "maxLength": 2000,

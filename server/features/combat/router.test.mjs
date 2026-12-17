@@ -110,6 +110,8 @@ describe('combat', () => {
       initiative: 18,
       hp: 30,
       maxHp: 40,
+      ac: null,
+      perception: null,
       notes: '',
       card: '',
       uses: [],
