@@ -61,3 +61,45 @@ export function memberSummary(member) {
   }
   return parts.join(' · ')
 }
+
+/**
+ * A party member made from a reference card: its name, class, HP, AC,
+ * Perception and saves, linked to the card.
+ *
+ * @param {object} card
+ */
+export function memberFromCard(card) {
+  const whole = (value) => (Number.isInteger(value) ? value : null)
+  return {
+    ...blankMember(),
+    name: String(card?.name ?? '').trim(),
+    class: String(card?.class ?? '').trim(),
+    maxHp: whole(card?.hp),
+    ac: whole(card?.ac),
+    perception: whole(card?.perception),
+    fort: whole(card?.saves?.fort),
+    ref: whole(card?.saves?.ref),
+    will: whole(card?.saves?.will),
+    card: String(card?.name ?? '').trim(),
+  }
+}
+
+/**
+ * The party with a card's character added, or, when a member already has
+ * that name, with that member linked to the card.
+ */
+export function addCardMember(party, card) {
+  const member = memberFromCard(card)
+  if (!member.name) return party
+  const found = party.members.find((other) =>
+    sameMemberName(other.name, member.name),
+  )
+  return {
+    ...party,
+    members: found
+      ? party.members.map((other) =>
+          other === found ? { ...other, card: member.card } : other,
+        )
+      : [...party.members, member],
+  }
+}
