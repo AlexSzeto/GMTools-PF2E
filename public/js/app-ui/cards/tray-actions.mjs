@@ -20,3 +20,18 @@ export function sendToTray(state, item, tray = trayStore) {
   addToTray(item, tray)
   return openCardsPanel(state)
 }
+
+/**
+ * A card name not yet taken: `base`, or `base 2`, `base 3` and on.
+ *
+ * @param {string} base
+ * @param {string[]} taken - Names of the campaign's cards
+ */
+export function freeCardName(base, taken) {
+  const used = new Set(taken.map((name) => name.toLowerCase()))
+  const name = base.trim() || 'New card'
+  if (!used.has(name.toLowerCase())) return name
+  for (let n = 2; ; n++) {
+    if (!used.has(`${name} ${n}`.toLowerCase())) return `${name} ${n}`
+  }
+}

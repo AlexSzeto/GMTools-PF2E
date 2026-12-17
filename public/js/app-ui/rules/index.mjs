@@ -3,7 +3,8 @@
 // rules writing helper, and making a card from a library creature. Searching
 // the rules is the Find modal, shared with cards.
 import { html } from 'htm/preact'
-import { openCardEditorWith, cardFromEntry } from '../cards/card-editor.mjs'
+import { cardFromEntry } from '../cards/card-fields.mjs'
+import { createCard } from '../cards/card-create.mjs'
 import { sendToTray } from '../cards/tray-actions.mjs'
 import { referenceEmbed } from '../cards/reference-embed.mjs'
 import { registerHelper } from '../helpers/helper-registry.mjs'
@@ -178,7 +179,7 @@ export function rulesFor({
       const id = parseRulesHref(target.path)?.id
       if (!id) return
       const { entry } = await fetchRulesEntry(id)
-      openCardEditorWith(state, cardFromEntry(entry))
+      await createCard(state, cardFromEntry(entry))
     },
   })
 

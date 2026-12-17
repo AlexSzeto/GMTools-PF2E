@@ -14,6 +14,7 @@ import {
   referenceTitle,
 } from './reference-block.mjs'
 import { endReferenceDrag, startReferenceDrag } from './reference-drag.mjs'
+import { withCardMenu } from './editable-card.mjs'
 
 /** How wide a card in a document is. */
 export const EMBED_WIDTH = '340px'
@@ -59,7 +60,7 @@ export function ReferenceEmbed({
     showContextMenu({
       x: event.clientX,
       y: event.clientY,
-      items: links.getLinkActions(referenceTarget(item)),
+      items: withCardMenu(event, links.getLinkActions(referenceTarget(item))),
     })
   }
   return html`<div

@@ -16,8 +16,10 @@ import {
 } from '../workspace/workspace-shell.mjs'
 import { clearSummaries } from '../rules/rules-api.mjs'
 import { cardsFor } from './index.mjs'
-import { cardFromDraft, draftFromCard } from './card-editor.mjs'
-import { clearTray, trayStore } from '../workspace/tray-store.mjs'
+import { cardFromDraft, draftFromCard } from './card-fields.mjs'
+import { addToTray, clearTray, trayStore } from '../workspace/tray-store.mjs'
+import { EditableCard, cardMenuItems, sectionAt } from './editable-card.mjs'
+import { cardTarget } from './card-api.mjs'
 import { REFERENCE_DRAG_TYPE } from './reference-drag.mjs'
 import { clearReferenceCache } from './reference-block.mjs'
 
@@ -254,8 +256,6 @@ describe('Cards panel', () => {
       return el
     })
     expect(panel.querySelectorAll('[data-tray-item]')).toHaveLength(0)
-    // Let the panel start listening to the tray before it changes.
-    await new Promise((resolve) => setTimeout(resolve, 20))
     act(() => {
       trayStore.value = {
         ...trayStore.value,
@@ -313,131 +313,84 @@ describe('Cards panel', () => {
     )
   })
 
-  test('New card opens the editor beside', async () => {
+  test('New card saves a free name and opens it for editing in the panel', async () => {
+    cards.push({ name: 'New card', level: 1 })
     const { state } = open()
     state.openFloating({ kind: 'cards', path: 'cards' }, { title: 'Cards' })
     const button = await waitFor(() => {
-      const el = [
-        ...document.querySelectorAll('[data-cards-panel] button'),
-      ].find((b) => b.textContent.includes('New card'))
+      const el = document.querySelector('[data-cards-panel] [data-tray-new]')
       expect(el).toBeTruthy()
       return el
     })
     fireEvent.click(button)
-    const editor = state.columns.value.find(
-      (c) => c.target.kind === 'card-editor',
-    )
-    expect(editor.title).toBe('New card')
-  })
-})
-
-describe('card editor', () => {
-  async function editDagon() {
-    const app = open()
-    app.state.openColumn(
-      { kind: 'card-editor', path: 'Dagon' },
-      { title: 'Edit Dagon' },
-    )
-    const editor = await waitFor(() => {
-      const el = document.querySelector('[data-card-editor="Dagon"]')
-      expect(el.querySelector('#card-editor-name').value).toBe('Dagon')
+    const put = await waitFor(() => {
+      const found = requests.find((r) => r.method === 'PUT')
+      expect(found).toBeTruthy()
+      return found
+    })
+    expect(JSON.parse(put.init.body)).toMatchObject({ name: 'New card 2' })
+    expect(trayStore.value.items[0]).toEqual({
+      kind: 'card',
+      path: 'New card 2',
+    })
+    const name = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-tray-item="card:New card 2"] [data-section-editor="heading"] input[id$="-name"]',
+      )
+      expect(el).toBeTruthy()
       return el
     })
-    return { ...app, editor }
-  }
-
-  test('loads the card and updates the preview as fields change', async () => {
-    const { editor } = await editDagon()
-    expect(editor.querySelector('#card-editor-traits').value).toBe('dwarf')
-    expect(editor.querySelector('#card-editor-class').value).toBe('Cleric')
-    fireEvent.input(editor.querySelector('#card-editor-hp'), {
-      target: { value: '35' },
-    })
-    fireEvent.input(editor.querySelector('#card-editor-skills'), {
-      target: { value: 'Religion +9, Athletics +4' },
-    })
-    await waitFor(() => {
-      const block = editor.querySelector('[data-stat-block]')
-      expect(block.querySelector('[data-stat="HP"]').textContent).toContain(
-        '35',
-      )
-      expect(block.querySelector('[data-stat="Skills"]').textContent).toContain(
-        'Religion +9, Athletics +4',
-      )
-    })
+    expect(name.value).toBe('New card 2')
   })
 
-  test('adds, moves and removes strikes', async () => {
-    const { editor } = await editDagon()
-    fireEvent.click(within(editor).getByText('Add strike'))
-    fireEvent.click(within(editor).getByText('Add strike'))
+  test('Edit card opens the card at its name in the panel', async () => {
+    const { state, links } = open()
+    act(() => {
+      links
+        .getLinkActions(cardTarget('Dagon'))
+        .find((action) => action.id === 'edit')
+        .run()
+    })
+    expect(state.floating.value.map((p) => p.id)).toContain('cards:cards')
     await waitFor(() =>
       expect(
-        editor.querySelectorAll('[data-rows="strikes"] [data-row]'),
-      ).toHaveLength(2),
-    )
-    fireEvent.input(editor.querySelector('#card-strike-0-name'), {
-      target: { value: 'mace' },
-    })
-    fireEvent.input(editor.querySelector('#card-strike-1-name'), {
-      target: { value: 'sling' },
-    })
-    fireEvent.click(
-      editor
-        .querySelector('[data-rows="strikes"] [data-row="1"]')
-        .querySelector('[aria-label="Move up"]'),
-    )
-    await waitFor(() =>
-      expect(editor.querySelector('#card-strike-0-name').value).toBe('sling'),
-    )
-    fireEvent.click(
-      editor
-        .querySelector('[data-rows="strikes"] [data-row="0"]')
-        .querySelector('[aria-label="Remove strike"]'),
-    )
-    await waitFor(() =>
-      expect(editor.querySelector('#card-strike-0-name').value).toBe('mace'),
-    )
-    expect(
-      editor.querySelector('[data-stat-block] [data-strike="mace"]'),
-    ).toBeTruthy()
-  })
-
-  test('saves with the original name and follows a rename', async () => {
-    const { state, editor } = await editDagon()
-    fireEvent.input(editor.querySelector('#card-editor-name'), {
-      target: { value: 'Dagon the Grey' },
-    })
-    fireEvent.click(within(editor).getByText('Save'))
-    await waitFor(() =>
-      expect(
-        state.columns.value.find((c) => c.target.kind === 'card-editor').target
-          .path,
-      ).toBe('Dagon the Grey'),
-    )
-    const put = requests.find((r) => r.method === 'PUT')
-    expect(put.url.searchParams.get('name')).toBe('Dagon')
-    const body = JSON.parse(put.init.body)
-    expect(body.name).toBe('Dagon the Grey')
-    expect(body.entry).toBe('kept')
-    expect(body.base).toBeUndefined()
-    expect(body.traits).toEqual(['dwarf'])
-  })
-
-  test('shows a taken name as an error', async () => {
-    const { editor } = await editDagon()
-    fireEvent.input(editor.querySelector('#card-editor-name'), {
-      target: { value: 'abyssal hound' },
-    })
-    fireEvent.click(within(editor).getByText('Save'))
-    await waitFor(() =>
-      expect(editor.textContent).toContain('There is already a card named'),
+        document.querySelector(
+          '[data-tray-item="card:Dagon"] [data-section-editor="heading"]',
+        ),
+      ).toBeTruthy(),
     )
   })
 
-  test('asks before deleting', async () => {
-    const { state, editor } = await editDagon()
-    fireEvent.click(within(editor).getByText('Delete'))
+  test('a card in the panel is deleted from its menu, after asking', async () => {
+    const { state } = open()
+    act(() => {
+      trayStore.value = {
+        ...trayStore.value,
+        items: [{ kind: 'card', path: 'Dagon' }],
+      }
+    })
+    state.openFloating({ kind: 'cards', path: 'cards' }, { title: 'Cards' })
+    const block = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-tray-item="card:Dagon"] [data-stat-block]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.contextMenu(block)
+    const labels = contextMenu.value.items.map((item) => item.label)
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'Edit strikes',
+        'Build from tables…',
+        'Delete card…',
+        'Remove from the panel',
+      ]),
+    )
+    expect(labels).not.toContain('Edit card')
+    act(() => {
+      contextMenu.value.items.find((item) => item.id === 'delete-card').run()
+    })
     const confirm = await waitFor(() => {
       const el = document.querySelector('[data-confirm="delete"]')
       expect(el).toBeTruthy()
@@ -448,16 +401,136 @@ describe('card editor', () => {
     await waitFor(() =>
       expect(cards.map((c) => c.name)).toEqual(['Abyssal Hound']),
     )
+    await waitFor(() => expect(trayStore.value.items).toEqual([]))
+  })
+})
+
+describe('editing a card in place', () => {
+  let lastMenu = []
+  function showDagon({ save = vi.fn(async (card) => card) } = {}) {
+    addToTray({ kind: 'card', path: 'Dagon' })
+    const view = render(
+      html`<div
+        onContextMenu=${(event) => {
+          lastMenu = cardMenuItems(event)
+        }}
+      >
+        <${EditableCard}
+          card=${seed()[1]}
+          find=${async () => null}
+          save=${save}
+          delay=${10}
+        />
+      </div>`,
+    )
+    const card = view.container.querySelector('[data-editable-card]')
+    return { view, save, card }
+  }
+  const field = (card, id) =>
+    card.querySelector(`[data-section-editor] [id$="-${id}"]`)
+
+  test('double-clicking a section opens its fields there and saves on its own', async () => {
+    const { card, save } = showDagon()
+    fireEvent.dblClick(
+      card.querySelector('[data-stat="Skills"]') ??
+        card.querySelector('[data-stat="Perception"]'),
+    )
+    expect(card.querySelector('[data-section-editor="senses"]')).toBeTruthy()
+    fireEvent.input(field(card, 'skills'), {
+      target: { value: 'Religion +9, Athletics +4' },
+    })
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    const [saved, from] = save.mock.calls[0]
+    expect(from).toBe('Dagon')
+    expect(saved.skills).toEqual({ Religion: 9, Athletics: 4 })
+    expect(saved.entry).toBe('kept')
+    // Another section opens in its place; the first shows its new text.
+    fireEvent.dblClick(card.querySelector('[data-stat="HP"]'))
+    expect(card.querySelector('[data-section-editor="defenses"]')).toBeTruthy()
+    expect(card.querySelector('[data-section-editor="senses"]')).toBeNull()
+    expect(card.querySelector('[data-stat="Skills"]').textContent).toContain(
+      'Religion +9, Athletics +4',
+    )
+    fireEvent.input(field(card, 'hp'), { target: { value: '35' } })
+    fireEvent.click(card.querySelector('[data-section-done]'))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(save.mock.calls[1][0].hp).toBe(35)
     await waitFor(() =>
-      expect(
-        state.columns.value.some((c) => c.target.kind === 'card-editor'),
-      ).toBe(false),
+      expect(card.querySelector('[data-section-editor]')).toBeNull(),
     )
   })
 
+  test('a new name is saved when the section closes', async () => {
+    const { card, save } = showDagon()
+    fireEvent.dblClick(card.querySelector('[data-section="heading"]'))
+    fireEvent.input(field(card, 'name'), {
+      target: { value: 'Dagon the Grey' },
+    })
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
+    expect(save.mock.calls[0][0].name).toBe('Dagon')
+    fireEvent.keyDown(field(card, 'name'), { key: 'Escape' })
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(save.mock.calls[1][0].name).toBe('Dagon the Grey')
+    expect(save.mock.calls[1][1]).toBe('Dagon')
+    expect(trayStore.value.items).toEqual([
+      { kind: 'card', path: 'Dagon the Grey' },
+    ])
+  })
+
+  test('a taken name shows as an error and the section stays open', async () => {
+    const save = vi.fn(async (card, from) => {
+      if (card.name !== from)
+        throw new Error('There is already a card named "Abyssal Hound"')
+      return card
+    })
+    const { card } = showDagon({ save })
+    fireEvent.dblClick(card.querySelector('[data-section="heading"]'))
+    fireEvent.input(field(card, 'name'), { target: { value: 'abyssal hound' } })
+    fireEvent.click(card.querySelector('[data-section-done]'))
+    await waitFor(() =>
+      expect(card.textContent).toContain('There is already a card named'),
+    )
+    expect(card.querySelector('[data-section-editor="heading"]')).toBeTruthy()
+  })
+
+  test('strikes add, move and remove from the menu', async () => {
+    const { card } = showDagon()
+    fireEvent.contextMenu(card.querySelector('[data-stat-block]'))
+    act(() => {
+      lastMenu.find((item) => item.id === 'edit-strikes').run()
+    })
+    const editor = card.querySelector('[data-section-editor="strikes"]')
+    fireEvent.click(within(editor).getByText('Add strike'))
+    fireEvent.click(within(editor).getByText('Add strike'))
+    await waitFor(() =>
+      expect(
+        editor.querySelectorAll('[data-rows="strikes"] [data-row]'),
+      ).toHaveLength(2),
+    )
+    fireEvent.input(field(card, 'strike-0-name'), { target: { value: 'mace' } })
+    fireEvent.input(field(card, 'strike-1-name'), {
+      target: { value: 'sling' },
+    })
+    fireEvent.click(
+      editor
+        .querySelector('[data-rows="strikes"] [data-row="1"]')
+        .querySelector('[aria-label="Move up"]'),
+    )
+    await waitFor(() =>
+      expect(field(card, 'strike-0-name').value).toBe('sling'),
+    )
+    fireEvent.click(
+      editor
+        .querySelector('[data-rows="strikes"] [data-row="0"]')
+        .querySelector('[aria-label="Remove strike"]'),
+    )
+    await waitFor(() => expect(field(card, 'strike-0-name').value).toBe('mace'))
+  })
+
   test('the picker sets the illustration', async () => {
-    const { editor } = await editDagon()
-    fireEvent.click(editor.querySelector('[title="Pick a picture"]'))
+    const { card } = showDagon()
+    fireEvent.dblClick(card.querySelector('[data-section="heading"]'))
+    fireEvent.click(card.querySelector('[title="Pick a picture"]'))
     const pick = await waitFor(() => {
       const el = document.querySelector(
         '[data-picture="card-illustrations/dagon.png"]',
@@ -470,10 +543,19 @@ describe('card editor', () => {
     ).toBeTruthy()
     fireEvent.click(pick)
     await waitFor(() =>
-      expect(editor.querySelector('#card-editor-illustration').value).toBe(
+      expect(field(card, 'illustration').value).toBe(
         'card-illustrations/dagon.png',
       ),
     )
+  })
+
+  test('sections map to their parts of the stat block', () => {
+    const { card } = showDagon()
+    const at = (selector) => sectionAt(card.querySelector(selector))
+    expect(at('[data-section="heading"] span')).toBe('heading')
+    expect(at('[data-traits]')).toBe('heading')
+    expect(at('[data-stat="Perception"]')).toBe('senses')
+    expect(at('[data-stat="HP"]')).toBe('defenses')
   })
 
   test('a draft drops empty fields and keeps unknown ones when saved', () => {

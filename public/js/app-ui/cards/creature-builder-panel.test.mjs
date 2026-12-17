@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,13 +8,8 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
-import { contextMenu } from '../workspace/context-menu.mjs'
-import {
-  WorkspaceShell,
-  createWorkspace,
-} from '../workspace/workspace-shell.mjs'
 import { clearSummaries } from '../rules/rules-api.mjs'
-import { cardsFor } from './index.mjs'
+import { EditableCard, cardMenuItems } from './editable-card.mjs'
 
 const DAGON = {
   name: 'Dagon',
@@ -58,24 +54,42 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   clearSummaries()
-  contextMenu.value = null
   vi.unstubAllGlobals()
 })
 
-async function editDagon() {
-  const app = createWorkspace({ extensions: [cardsFor] })
-  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
-  app.state.openColumn(
-    { kind: 'card-editor', path: 'Dagon' },
-    { title: 'Edit Dagon' },
+let lastMenu = []
+
+/** Dagon as an editable card, saving to a stand-in. */
+function showDagon() {
+  const save = vi.fn(async (card) => card)
+  const view = render(
+    html`<div
+      onContextMenu=${(event) => {
+        lastMenu = cardMenuItems(event)
+      }}
+    >
+      <${EditableCard}
+        card=${DAGON}
+        find=${async () => null}
+        save=${save}
+        delay=${10}
+      />
+    </div>`,
   )
-  const editor = await waitFor(() => {
-    const el = document.querySelector('[data-card-editor="Dagon"]')
-    expect(el.querySelector('#card-editor-name').value).toBe('Dagon')
-    return el
-  })
-  return { ...app, view, editor }
+  const card = view.container.querySelector('[data-editable-card]')
+  return { view, save, card }
 }
+
+/** Runs the card's right-click menu item `id`. */
+function runMenu(card, id) {
+  fireEvent.contextMenu(card.querySelector('[data-stat-block]'))
+  act(() => {
+    lastMenu.find((item) => item.id === id).run()
+  })
+}
+
+const field = (card, id) =>
+  card.querySelector(`[data-section-editor] [id$="-${id}"]`)
 
 /** Opens the dropdown with id `id` and picks `option`. */
 function pick(id, option) {
@@ -84,15 +98,10 @@ function pick(id, option) {
   fireEvent.click(within(popover).getByRole('option', { name: option }))
 }
 
-const strikeNames = (editor) =>
-  [...editor.querySelectorAll('[data-rows="strikes"] input[id$="-name"]')].map(
-    (input) => input.value,
-  )
-
 describe('creature builder', () => {
-  test('builds numbers from the tables and replaces the stat lines', async () => {
-    const { editor, view } = await editDagon()
-    fireEvent.click(within(editor).getByText('Build from tables'))
+  test('builds numbers from the tables and saves them on the card', async () => {
+    const { card, save } = showDagon()
+    runMenu(card, 'build')
     const builder = await waitFor(() => {
       const el = document.querySelector('[data-creature-builder]')
       expect(el).toBeTruthy()
@@ -112,21 +121,23 @@ describe('creature builder', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-creature-builder]')).toBeNull(),
     )
-    expect(editor.querySelector('#card-editor-name').value).toBe('Dagon')
-    expect(editor.querySelector('#card-editor-level').value).toBe('3')
-    expect(editor.querySelector('#card-editor-hp').value).toBe('59')
-    expect(editor.querySelector('#card-editor-description').value).toBe(
-      'Keeps the shrine.',
-    )
-    expect(strikeNames(editor).length).toBeGreaterThan(0)
-    expect(view.container.textContent).not.toContain('HP 28')
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    const [saved, from] = save.mock.calls.at(-1)
+    expect(from).toBe('Dagon')
+    expect(saved).toMatchObject({ name: 'Dagon', level: 3, hp: 59 })
+    expect(saved.body).toBe('Keeps the shrine.')
+    expect(saved.strikes.length).toBeGreaterThan(0)
+    // The card shows the new numbers, open at its name.
+    expect(field(card, 'name').value).toBe('Dagon')
+    expect(field(card, 'level').value).toBe('3')
+    expect(card.querySelector('[data-stat="HP"]').textContent).toContain('59')
   })
 })
 
 describe('Pathbuilder import', () => {
   test('shows a plain error for text that is not an export', async () => {
-    const { editor } = await editDagon()
-    fireEvent.click(within(editor).getByText('Import from Pathbuilder'))
+    const { card } = showDagon()
+    runMenu(card, 'import')
     const modal = await waitFor(() => {
       const el = document.querySelector('[data-pathbuilder-import]')
       expect(el).toBeTruthy()
@@ -139,9 +150,9 @@ describe('Pathbuilder import', () => {
     await within(modal).findByText(/That is not JSON/)
   })
 
-  test('replaces the draft with the character', async () => {
-    const { editor } = await editDagon()
-    fireEvent.click(within(editor).getByText('Import from Pathbuilder'))
+  test('replaces the card with the character, under its name', async () => {
+    const { card, save } = showDagon()
+    runMenu(card, 'import')
     const modal = await waitFor(() => {
       const el = document.querySelector('[data-pathbuilder-import]')
       expect(el).toBeTruthy()
@@ -151,12 +162,13 @@ describe('Pathbuilder import', () => {
       target: { value: JSON.stringify(PATHBUILDER) },
     })
     fireEvent.click(document.querySelector('[data-import]'))
-    await waitFor(() =>
-      expect(editor.querySelector('#card-editor-name').value).toBe('Valeros'),
-    )
-    expect(editor.querySelector('#card-editor-class').value).toBe('Fighter')
-    expect(editor.querySelector('#card-editor-level').value).toBe('1')
-    expect(editor.querySelector('#card-editor-traits').value).toBe('human')
-    expect(editor.querySelector('#card-editor-ac').value).toBe('18')
+    await waitFor(() => expect(field(card, 'name').value).toBe('Valeros'))
+    expect(field(card, 'class').value).toBe('Fighter')
+    expect(field(card, 'level').value).toBe('1')
+    expect(field(card, 'traits').value).toBe('human')
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    const [saved, from] = save.mock.calls.at(-1)
+    expect(from).toBe('Dagon')
+    expect(saved).toMatchObject({ name: 'Valeros', class: 'Fighter', ac: 18 })
   })
 })

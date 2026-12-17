@@ -131,6 +131,8 @@ beforeEach(() => {
         cardPuts.push(body)
         return Response.json({ ...body, id: 'card/goblin-warrior' })
       }
+      if (path === '/api/campaign/cards/one' && cardPuts.length > 0)
+        return Response.json(cardPuts.at(-1))
       if (path === '/api/campaign/cards') return Response.json([])
       return new Response('{}', { status: 404 })
     }),
@@ -262,7 +264,7 @@ describe('rules column', () => {
     expect(list.textContent).toContain('1 entry links')
   })
 
-  test('Make a card fills the new-card editor from a creature', async () => {
+  test('Make a card saves a card from a creature and opens it in the Cards panel', async () => {
     const { state } = renderApp()
     state.openColumn(rulesTarget('creature/goblin-warrior'), {
       title: 'Goblin Warrior',
@@ -275,22 +277,27 @@ describe('rules column', () => {
       return el
     })
     fireEvent.click(within(view).getByText('Make a card'))
-    const editor = await waitFor(() => {
-      const el = document.querySelector('[data-card-editor]')
-      expect(el.querySelector('#card-editor-name').value).toBe('Goblin Warrior')
-      return el
-    })
-    expect(editor.querySelector('#card-editor-hp').value).toBe('6')
-    expect(editor.querySelector('#card-editor-level').value).toBe('-1')
-    fireEvent.click(within(editor).getByText('Save'))
     await waitFor(() => expect(cardPuts).toHaveLength(1))
     expect(cardPuts[0]).toMatchObject({
       name: 'Goblin Warrior',
       basedOn: 'creature/goblin-warrior',
       hp: 6,
+      level: -1,
     })
     expect(cardPuts[0].source).toBeUndefined()
     expect(cardPuts[0].kind).toBeUndefined()
+    expect(trayStore.value.items[0]).toEqual({
+      kind: 'card',
+      path: 'Goblin Warrior',
+    })
+    const name = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-tray-item="card:Goblin Warrior"] [data-section-editor="heading"] input[id$="-name"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(name.value).toBe('Goblin Warrior')
   })
 })
 

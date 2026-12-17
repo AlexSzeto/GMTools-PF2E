@@ -419,8 +419,23 @@ function strikeParts(strike, links) {
  *
  * @param {{ entry: object, links?: object, imageSrc?: (path: string) => string|null }} props
  */
-export function CreatureBlock({ entry, links = linkActions, imageSrc }) {
+export function CreatureBlock({
+  entry,
+  links = linkActions,
+  imageSrc,
+  editing = null,
+  editor = null,
+}) {
   const theme = currentTheme.value
+  // While a card section is being edited, its fields take the place of the
+  // section's first line (the anchor), and its other lines are left out.
+  const show = (section, content) => (editing === section ? null : content)
+  const anchor = (section, content) =>
+    editing === section
+      ? html`<div class="section-editor" data-section-editor=${section}>
+          ${editor}
+        </div>`
+      : content
   const rolls = entry.rolls ?? {}
   const vars = { level: entry.level, actorLevel: entry.level }
   const illustration = imageSrc?.(entry.illustration)
@@ -459,151 +474,178 @@ export function CreatureBlock({ entry, links = linkActions, imageSrc }) {
     aria-label=${entry.name}
   >
     ${frame && html`<div class="frame" data-full-frame style=${{ backgroundImage: `url("${frame}")` }}></div>`}
-    <div class="heading">
-      <span>${entry.name}</span>
-      <span>${creatureType(entry)}</span>
-    </div>
-    ${traits.length > 0 && html`<div class="traits" data-traits><${TraitLinks} traits=${traits} links=${links} /></div>`}
-    ${illustration && html`<img class="illustration" src=${illustration} alt="" loading="lazy" />`}
-    ${
+    ${anchor(
+      'heading',
+      html`<div class="heading" data-section="heading">
+        <span>${entry.name}</span>
+        <span>${creatureType(entry)}</span>
+      </div>`,
+    )}
+    ${show('heading', traits.length > 0 && html`<div class="traits" data-traits><${TraitLinks} traits=${traits} links=${links} /></div>`)}
+    ${show('heading', illustration && html`<img class="illustration" data-section="heading" src=${illustration} alt="" loading="lazy" />`)}
+    ${anchor(
+      'senses',
       (Number.isFinite(entry.perception) || has(entry.senses)) &&
-      html`<${Line} label="Perception" data-stat="Perception"
-        >${list([
-          Number.isFinite(entry.perception) ? signed(entry.perception) : null,
-          has(entry.senses) ? entry.senses.join(', ') : null,
-          entry.perceptionNote,
-        ])}<//
-      >`
-    }
-    ${
+        html`<${Line} label="Perception" data-stat="Perception"
+          >${list([
+            Number.isFinite(entry.perception) ? signed(entry.perception) : null,
+            has(entry.senses) ? entry.senses.join(', ') : null,
+            entry.perceptionNote,
+          ])}<//
+        >`,
+    )}
+    ${show(
+      'senses',
       (has(entry.languages) || entry.languageNote) &&
-      html`<${Line} label="Languages" data-stat="Languages"
-        >${list([(entry.languages ?? []).join(', '), entry.languageNote])}<//
-      >`
-    }
-    ${
+        html`<${Line} label="Languages" data-stat="Languages"
+          >${list([(entry.languages ?? []).join(', '), entry.languageNote])}<//
+        >`,
+    )}
+    ${show(
+      'senses',
       skills.length > 0 &&
-      html`<${Line} label="Skills" data-stat="Skills"
-        >${skills.map(([name, value]) => `${name} ${signed(value)}`).join(', ')}<//
-      >`
-    }
-    ${
+        html`<${Line} label="Skills" data-stat="Skills"
+          >${skills.map(([name, value]) => `${name} ${signed(value)}`).join(', ')}<//
+        >`,
+    )}
+    ${show(
+      'senses',
       attributes.length > 0 &&
-      html`<p class="line" data-stat="Attributes">
-        ${list(
-          attributes.map((key) => [
-            label(key[0].toUpperCase() + key.slice(1)),
-            ' ',
-            signed(entry.attributes[key]),
-          ]),
-          ', ',
-        ).flat()}
-      </p>`
-    }
-    ${
-      has(entry.items) &&
-      html`<${Line} label="Items" data-stat="Items"
-        >${list(
-          entry.items.map((item) => [
-            item.id
-              ? html`<${RulesLink} href=${item.id} links=${links}
-                  >${item.name}<//
-                >`
-              : item.name,
-            item.count > 1 ? ` (${item.count})` : '',
-          ]),
-          ', ',
-        ).flat()}<//
-      >`
-    }
-    ${abilities('interaction')}
-    <hr />
-    ${
-      (Number.isFinite(entry.ac) || saves.length > 0) &&
-      html`<p class="line" data-stat="Defenses">
-        ${list([
-          Number.isFinite(entry.ac)
-            ? [
-                label('AC'),
-                ' ',
-                entry.ac,
-                entry.acNote ? ` (${entry.acNote})` : '',
-              ]
-            : null,
-          ...saves.map((key) => [
-            label(SAVES[key]),
-            ' ',
-            signed(entry.saves[key]),
-          ]),
-          entry.saveNote,
-        ]).flat()}
-      </p>`
-    }
-    ${
-      Number.isFinite(entry.hp) &&
-      html`<p class="line" data-stat="HP">
-        ${list([
-          [label('HP'), ' ', entry.hp, entry.hpNote ? `, ${entry.hpNote}` : ''],
-          has(entry.immunities)
-            ? [label('Immunities'), ' ', entry.immunities.join(', ')]
-            : null,
-          has(entry.weaknesses)
-            ? [
-                label('Weaknesses'),
-                ' ',
-                entry.weaknesses.map(amountText).join(', '),
-              ]
-            : null,
-          has(entry.resistances)
-            ? [
-                label('Resistances'),
-                ' ',
-                entry.resistances.map(amountText).join(', '),
-              ]
-            : null,
-        ]).flat()}
-      </p>`
-    }
-    ${abilities('defensive')}
-    <hr />
-    ${
-      speeds.length > 0 &&
-      html`<${Line} label="Speed" data-stat="Speed"
-        >${list([
-          speeds
-            .map(([type, feet]) =>
-              type === 'land' ? `${feet} feet` : `${type} ${feet} feet`,
-            )
-            .join(', '),
-          entry.speedNote,
-        ])}<//
-      >`
-    }
-    ${(entry.strikes ?? []).map(
-      (strike) =>
-        html`<p class="line" key=${strike.name} data-strike=${strike.name}>
-          ${strikeParts(strike, links)}
+        html`<p class="line" data-stat="Attributes">
+          ${list(
+            attributes.map((key) => [
+              label(key[0].toUpperCase() + key.slice(1)),
+              ' ',
+              signed(entry.attributes[key]),
+            ]),
+            ', ',
+          ).flat()}
         </p>`,
     )}
-    ${(entry.spellcasting ?? []).map(
-      (group) =>
-        html`<${Spellcasting}
-          key=${group.name}
-          group=${group}
-          links=${links}
-        />`,
+    ${show(
+      'senses',
+      has(entry.items) &&
+        html`<${Line} label="Items" data-stat="Items"
+          >${list(
+            entry.items.map((item) => [
+              item.id
+                ? html`<${RulesLink} href=${item.id} links=${links}
+                    >${item.name}<//
+                  >`
+                : item.name,
+              item.count > 1 ? ` (${item.count})` : '',
+            ]),
+            ', ',
+          ).flat()}<//
+        >`,
     )}
-    ${abilities('offensive')}
-    ${has(entry.feats) && html`<${Line} label="Feats" data-stat="Feats">${entry.feats.join(', ')}<//>`}
+    ${show('abilities', abilities('interaction'))}
+    <hr />
+    ${anchor(
+      'defenses',
+      (Number.isFinite(entry.ac) || saves.length > 0) &&
+        html`<p class="line" data-stat="Defenses">
+          ${list([
+            Number.isFinite(entry.ac)
+              ? [
+                  label('AC'),
+                  ' ',
+                  entry.ac,
+                  entry.acNote ? ` (${entry.acNote})` : '',
+                ]
+              : null,
+            ...saves.map((key) => [
+              label(SAVES[key]),
+              ' ',
+              signed(entry.saves[key]),
+            ]),
+            entry.saveNote,
+          ]).flat()}
+        </p>`,
+    )}
+    ${show(
+      'defenses',
+      Number.isFinite(entry.hp) &&
+        html`<p class="line" data-stat="HP">
+          ${list([
+            [
+              label('HP'),
+              ' ',
+              entry.hp,
+              entry.hpNote ? `, ${entry.hpNote}` : '',
+            ],
+            has(entry.immunities)
+              ? [label('Immunities'), ' ', entry.immunities.join(', ')]
+              : null,
+            has(entry.weaknesses)
+              ? [
+                  label('Weaknesses'),
+                  ' ',
+                  entry.weaknesses.map(amountText).join(', '),
+                ]
+              : null,
+            has(entry.resistances)
+              ? [
+                  label('Resistances'),
+                  ' ',
+                  entry.resistances.map(amountText).join(', '),
+                ]
+              : null,
+          ]).flat()}
+        </p>`,
+    )}
+    ${show('abilities', abilities('defensive'))}
+    <hr />
+    ${anchor(
+      'speed',
+      speeds.length > 0 &&
+        html`<${Line} label="Speed" data-stat="Speed"
+          >${list([
+            speeds
+              .map(([type, feet]) =>
+                type === 'land' ? `${feet} feet` : `${type} ${feet} feet`,
+              )
+              .join(', '),
+            entry.speedNote,
+          ])}<//
+        >`,
+    )}
+    ${anchor(
+      'strikes',
+      (entry.strikes ?? []).map(
+        (strike) =>
+          html`<p class="line" key=${strike.name} data-strike=${strike.name}>
+            ${strikeParts(strike, links)}
+          </p>`,
+      ),
+    )}
+    ${anchor(
+      'spellcasting',
+      (entry.spellcasting ?? []).map(
+        (group) =>
+          html`<${Spellcasting}
+            key=${group.name}
+            group=${group}
+            links=${links}
+          />`,
+      ),
+    )}
+    ${anchor('abilities', abilities('offensive'))}
+    ${anchor('feats', has(entry.feats) && html`<${Line} label="Feats" data-stat="Feats">${entry.feats.join(', ')}<//>`)}
     ${
-      entry.body &&
+      (entry.body || editing === 'body') &&
       html`<hr />
-        <${EntryText}
-          text=${entry.body}
-          rolls=${rolls}
-          vars=${vars}
-          links=${links}
-        />`
+        ${anchor(
+          'body',
+          html`<div data-section="body" style="display: contents">
+            <${EntryText}
+              text=${entry.body}
+              rolls=${rolls}
+              vars=${vars}
+              links=${links}
+            />
+          </div>`,
+        )}`
     }
   </article>`
 }

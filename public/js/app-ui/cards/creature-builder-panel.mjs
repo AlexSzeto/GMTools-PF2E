@@ -1,6 +1,6 @@
-// Card editor tools: the creature builder (GM Core numbers by level, size,
-// road map and tier) and the Pathbuilder import, each a modal that replaces
-// the editor's draft when the GM confirms.
+// Card building tools: the creature builder (GM Core numbers by level, size,
+// road map and tier) and the Pathbuilder import, each a modal that a card's
+// menu opens; using one replaces the card's numbers and saves it.
 import { html } from 'htm/preact'
 import { useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -489,59 +489,22 @@ export function PathbuilderImport({ onUse, onClose }) {
 }
 
 /**
- * The card editor's Build and Import buttons and their modals. Using either
- * replaces the draft's numbers, lists, strikes, abilities and spells (an
- * import also takes the character's name); the description and pictures
- * stay, and the GM still presses Save.
+ * The card that using the builder or an import makes of `current`: the new
+ * numbers, lists, strikes, abilities and spells, with the description and
+ * pictures kept. An import also takes the character's name.
+ *
+ * @param {object} current - The card as it is
+ * @param {object} built - What the builder or import made
+ * @param {{ keepName: boolean }} options
  */
-export function CardBuilderTools({ draft, setDraft }) {
-  const [open, setOpen] = useState(null)
-  const use = (card, { keepName }) => {
-    setOpen(null)
-    const current = cardFromDraft(draft)
-    const kept = {}
-    for (const key of ['body', 'illustration', 'fullFrameImage', 'basedOn']) {
-      if (current[key]) kept[key] = current[key]
-    }
-    setDraft(
-      draftFromCard({
-        ...card,
-        ...kept,
-        name: (keepName && current.name) || card.name || current.name,
-      }),
-    )
+export function mergeBuilt(current, built, { keepName }) {
+  const kept = {}
+  for (const key of ['body', 'illustration', 'fullFrameImage', 'basedOn']) {
+    if (current[key]) kept[key] = current[key]
   }
-  return html`
-    <${Button}
-      type="button"
-      size="small"
-      color="secondary"
-      icon="dice-5"
-      onClick=${() => setOpen('build')}
-      >Build from tables<//
-    >
-    <${Button}
-      type="button"
-      size="small"
-      color="secondary"
-      icon="user"
-      onClick=${() => setOpen('import')}
-      >Import from Pathbuilder<//
-    >
-    ${
-      open === 'build' &&
-      html`<${CreatureBuilder}
-        draft=${draft}
-        onUse=${(card) => use(card, { keepName: true })}
-        onClose=${() => setOpen(null)}
-      />`
-    }
-    ${
-      open === 'import' &&
-      html`<${PathbuilderImport}
-        onUse=${(card) => use(card, { keepName: false })}
-        onClose=${() => setOpen(null)}
-      />`
-    }
-  `
+  return {
+    ...built,
+    ...kept,
+    name: (keepName && current.name) || built.name || current.name,
+  }
 }

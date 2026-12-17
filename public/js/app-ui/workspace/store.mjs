@@ -38,6 +38,13 @@ export function createStore(initial) {
  */
 export function useStore(store) {
   const [, setTick] = useState(0)
-  useEffect(() => store.subscribe(() => setTick((tick) => tick + 1)), [store])
-  return store.value
+  const value = store.value
+  useEffect(() => {
+    const stop = store.subscribe(() => setTick((tick) => tick + 1))
+    // A change between the render and this subscription would otherwise be
+    // missed until the next one.
+    if (store.value !== value) setTick((tick) => tick + 1)
+    return stop
+  }, [store])
+  return value
 }

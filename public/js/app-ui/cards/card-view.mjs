@@ -1,5 +1,5 @@
 // The card column view: one reference card as a stat block, reloaded when
-// a card is saved or deleted anywhere, with an Edit button.
+// a card is saved or deleted anywhere, editing in place, with its actions.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -11,7 +11,8 @@ import { PanelActions } from '../workspace/panel-actions.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { cardChanges, cardTarget, fetchCard } from './card-api.mjs'
-import { StatBlock } from './stat-block.mjs'
+import { EditableCard, withCardMenu } from './editable-card.mjs'
+import { showContextMenu } from '../workspace/context-menu.mjs'
 
 function viewClass(theme) {
   return css`
@@ -26,7 +27,7 @@ function viewClass(theme) {
  * Card actions a card's own view leaves out of its buttons: it already shows
  * the card.
  */
-const SHOWN_HERE = new Set(['open-column'])
+const SHOWN_HERE = new Set(['open-column', 'edit'])
 
 /**
  * @param {{ column: { target: { path: string } }, links?: object }} props
@@ -80,6 +81,20 @@ export function CardView({ column, links = linkActions }) {
     }
     <${ErrorPanel} error=${error} />
     ${!card && !error && html`<${Caption}>Loading ${name}…<//>`}
-    ${card && html`<${StatBlock} card=${card} />`}
+    ${
+      card &&
+      html`<div
+        onContextMenu=${(event) => {
+          event.preventDefault()
+          showContextMenu({
+            x: event.clientX,
+            y: event.clientY,
+            items: withCardMenu(event, actions),
+          })
+        }}
+      >
+        <${EditableCard} card=${card} links=${links} />
+      </div>`
+    }
   </div>`
 }

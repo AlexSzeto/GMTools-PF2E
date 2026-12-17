@@ -27,6 +27,7 @@ import {
   referenceTitle,
 } from './reference-block.mjs'
 import { endReferenceDrag, startReferenceDrag } from './reference-drag.mjs'
+import { withCardMenu } from './editable-card.mjs'
 
 /** The narrowest a card in the grid gets. */
 export const TRAY_CARD_WIDTH = '320px'
@@ -138,7 +139,7 @@ function TrayItem({ item, state, links, tray, renderCard }) {
     showContextMenu({
       x: event.clientX,
       y: event.clientY,
-      items: trayItemMenu(item, links, tray),
+      items: withCardMenu(event, trayItemMenu(item, links, tray)),
     })
   }
   return html`<li class="item" data-tray-item=${key}>

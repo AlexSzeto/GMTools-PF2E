@@ -7,12 +7,16 @@ import { linkActions } from '../workspace/link-actions.mjs'
 import { cardImageSrc } from './card-api.mjs'
 
 /**
- * @param {{ card: object, links?: object }} props
+ * @param {{ card: object, links?: object, editing?: string|null,
+ *   editor?: any }} props - `editing` names a section whose fields,
+ *   `editor`, show in its place
  */
-export function StatBlock({ card, links = linkActions }) {
+export function StatBlock({ card, links = linkActions, editing, editor }) {
   return html`<${CreatureBlock}
     entry=${card}
     links=${links}
     imageSrc=${cardImageSrc}
+    editing=${editing}
+    editor=${editor}
   />`
 }

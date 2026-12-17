@@ -1,5 +1,6 @@
 // Reference cards: the card column, `card:` links and their actions, the
-// Cards panel (a reading tray) with its menu entry, and the card editor.
+// Cards panel (a reading tray) with its menu entry, Find, and cards shown in
+// full in documents. Cards edit in place (editable-card.mjs).
 import { html } from 'htm/preact'
 import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
@@ -7,9 +8,9 @@ import { registerLinkScheme } from '../workspace/link-schemes.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { targetId, workspace } from '../workspace/workspace-state.mjs'
 import { cardTarget } from './card-api.mjs'
-import { CardEditor, CARD_EDITOR_KIND, openCardEditor } from './card-editor.mjs'
+import { createCard } from './card-create.mjs'
 import { CardView } from './card-view.mjs'
-import { CardBuilderTools } from './creature-builder-panel.mjs'
+import { EditableCard, requestCardEdit } from './editable-card.mjs'
 import { CardTray } from './card-tray.mjs'
 import { CARDS_TARGET, openCardsPanel, sendToTray } from './tray-actions.mjs'
 import { DcPanel, DCS_TARGET } from './dc-panel.mjs'
@@ -29,19 +30,14 @@ export function showCard(state, name) {
   return sendToTray(state, { kind: 'card', path: name })
 }
 
-/**
- * Card editor buttons other features add (the creature builder and
- * Pathbuilder import): functions of `{ draft, setDraft, registry }` that
- * return buttons.
- */
-const editorTools = [
-  (props) => html`<${CardBuilderTools} key="builder" ...${props} />`,
-]
-
-/** Adds buttons to the card editor's toolbar. */
-export function registerCardEditorTool(tool) {
-  editorTools.push(tool)
+/** Shows a card at the top of the Cards panel, open at `section`. */
+export function editCard(state, name, section = 'heading') {
+  requestCardEdit(name, section)
+  return showCard(state, name)
 }
+
+/** Old layouts' card editor columns, which now show the card itself. */
+const CARD_EDITOR_KIND = 'card-editor'
 
 /**
  * Registers the card views, `card:` links and their actions, and the Cards
@@ -60,14 +56,8 @@ export function cardsFor({
   )
   registerColumnView(
     CARD_EDITOR_KIND,
-    ({ column }) =>
-      html`<${CardEditor}
-        column=${column}
-        state=${state}
-        tools=${(props) =>
-          editorTools.map((tool) => tool({ ...props, registry, state }))}
-      />`,
-    { title: 'Card editor' },
+    ({ column }) => html`<${CardView} column=${column} links=${links} />`,
+    { title: 'Card' },
   )
   registerColumnView(
     CARDS_TARGET.kind,
@@ -76,7 +66,9 @@ export function cardsFor({
         state=${state}
         links=${links}
         onFind=${() => registry.openPanel('reference-search', {})}
-        onNew=${() => openCardEditor(state)}
+        onNew=${() => createCard(state)}
+        renderCard=${(card) =>
+          html`<${EditableCard} card=${card} links=${links} takesRequests />`}
       />`,
     { title: 'Cards' },
   )
@@ -131,7 +123,10 @@ export function cardsFor({
   })
 
   registerLinkScheme('card', (name) => cardTarget(name), {
-    embed: referenceEmbed('card'),
+    embed: referenceEmbed('card', {
+      renderCard: (card) =>
+        html`<${EditableCard} card=${card} links=${links} />`,
+    }),
   })
 
   links.registerViewer('card', (target) => showCard(state, target.path))
@@ -156,7 +151,7 @@ export function cardsFor({
     id: 'edit',
     label: 'Edit card',
     icon: 'edit',
-    run: (target) => openCardEditor(state, target.path),
+    run: (target) => editCard(state, target.path),
   })
 
   return { state, registry, links }
