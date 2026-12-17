@@ -27,6 +27,11 @@
     "kind": {
       "type": "string",
       "enum": ["music", "ambience"]
+    },
+    "prompt": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "The prompt the file was generated from; kept when a save leaves it out"
     }
   }
 }

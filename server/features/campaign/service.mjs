@@ -493,20 +493,17 @@ export function createCampaignService({
   }
 
   /**
-   * Create `docs/<folder>/<slug>.md` holding `# <title>`.
+   * Create `docs/<slug>.md` holding `# <title>`. Documents are organised by
+   * session favorites and type, not folders, so a new one has no folder.
    *
-   * @param {{ title: string, folder?: string }} options
+   * @param {{ title: string, type?: string }} options
    * @returns {{ path: string, label: string }}
    */
-  function createDocument({ title, folder = '', type = '' } = {}) {
+  function createDocument({ title, type = '' } = {}) {
     const cleanTitle = String(title ?? '').trim()
     const slug = slugify(cleanTitle)
     if (!slug) throw new CampaignPathError('A new document needs a title')
-    const cleanFolder = String(folder ?? '')
-      .trim()
-      .replace(/\\/g, '/')
-      .replace(/^\/+|\/+$/g, '')
-    const docPath = cleanFolder ? `${cleanFolder}/${slug}.md` : `${slug}.md`
+    const docPath = `${slug}.md`
     const file = resolveInside(folderFor('docs'), docPath)
     if (fs.existsSync(file)) {
       throw new CampaignPathError(`${docPath} already exists`, 409)
@@ -522,6 +519,24 @@ export function createCampaignService({
     )
     fs.writeFileSync(file, text, 'utf8')
     return { path: docPath, label: cleanTitle, ...documentMeta(text) }
+  }
+
+  /**
+   * Delete a document. Its text is kept in its history first
+   * (`before-delete`), so it can still be found under `.history/`.
+   *
+   * @param {string} docPath
+   * @returns {Promise<{ path: string }>}
+   */
+  async function deleteDocument(docPath) {
+    const file = documentFile(docPath)
+    return writes.run(file, () => {
+      const text = fs.readFileSync(file, 'utf8')
+      history.snapshot(docPath, text, 'before-delete')
+      fs.unlinkSync(file)
+      log('campaign', 'info', `Deleted ${docPath}`)
+      return { path: docPath }
+    })
   }
 
   /**
@@ -636,6 +651,7 @@ export function createCampaignService({
     readHistoryVersion,
     createDocument,
     documentInfo,
+    deleteDocument,
     getLocation,
     listImages,
     mediaFile,

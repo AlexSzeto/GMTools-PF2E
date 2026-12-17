@@ -1,22 +1,23 @@
 // The formatted document view: snippets rendered as markdown, each editable
 // on double-click, and a whole-document editor.
 import { html } from 'htm/preact'
-import { useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Select } from '../../custom-ui/io/select.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption } from '../../custom-ui/themed-base.mjs'
-import {
-  parseFrontMatter,
-  setFrontMatterField,
-} from '../../shared/front-matter.mjs'
+import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
-import { typeOptions } from '../workspace/document-types.mjs'
 import { toggleFavorite } from '../workspace/favorites.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
+import {
+  DocumentNameField,
+  DocumentTypeField,
+  documentType,
+  renameDocument,
+  setDocumentType,
+} from './document-details.mjs'
 import { documentRenderers } from './document-renderers.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
@@ -26,7 +27,12 @@ import {
   replaceSnippet,
   splitSnippets,
 } from './snippets.mjs'
-import { imageMarkdown } from '../helpers/image-helper-panel.mjs'
+import { audioMarkdown, imageMarkdown } from '../media-markdown.mjs'
+import {
+  endAudioDrag,
+  isAudioDrag,
+  readAudioDrag,
+} from '../sound/audio-drag.mjs'
 import {
   endImageDrag,
   isImageDrag,
@@ -108,7 +114,7 @@ function addSlotClass(theme) {
   `
 }
 
-function typeRowClass(theme) {
+function nameRowClass(theme) {
   return css`
     margin-bottom: ${theme.spacing.small.gap};
   `
@@ -237,8 +243,8 @@ export function FormattedDocument({
     [snippets, text, onChange, onSave],
   )
 
-  // Dropping an image from the Images column: on a paragraph it goes just
-  // above that paragraph, in the gap between two it goes above the lower one,
+  // Dropping an image from the Images column, or a track from the Audio
+  // panel (as an audio link): on a paragraph it goes just above that paragraph, in the gap between two it goes above the lower one,
   // and under the last one it goes at the end.
   const [dropAt, setDropAt] = useState(null)
   const canDrop = Boolean(onChange) && !editing
@@ -257,8 +263,9 @@ export function FormattedDocument({
     }
     return 'end'
   }
+  const isMediaDrag = (event) => isImageDrag(event) || isAudioDrag(event)
   const dragOver = (event) => {
-    if (!canDrop || !isImageDrag(event)) return
+    if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
     const at = dropTarget(event)
     if (at !== dropAt) setDropAt(at)
@@ -268,14 +275,16 @@ export function FormattedDocument({
     if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null)
   }
   const drop = (event) => {
-    if (!canDrop || !isImageDrag(event)) return
+    if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
-    const image = readImageDrag(event)
+    const audio = isAudioDrag(event)
+    const item = audio ? readAudioDrag(event) : readImageDrag(event)
     const at = dropTarget(event)
     setDropAt(null)
-    endImageDrag()
-    if (!image) return
-    const markdown = imageMarkdown(image)
+    if (audio) endAudioDrag()
+    else endImageDrag()
+    if (!item) return
+    const markdown = audio ? audioMarkdown(item) : imageMarkdown(item)
     const snippet = at === 'end' ? null : snippets[at]
     onChange(
       snippet
@@ -389,11 +398,12 @@ export function DocumentView({ column, state, registry, links }) {
   const { text, error, update } = useDocument(column, state)
   const [whole, setWhole] = useState(false)
   const favorites = useStore(state.favorites)
+  // A rename or a new type (here or in the text) updates the list, and so
+  // the fields.
+  const documents = useStore(state.documents)
   const path = column.target.path
   if (error) return html`<${ErrorPanel} error=${error} />`
   if (text === null) return html`<${Caption}>Loading…<//>`
-  const type = parseFrontMatter(text).data.type
-  const current = typeof type === 'string' ? type.trim().toLowerCase() : ''
   const favorite = favorites.includes(path)
   const linkNames = () =>
     registry.openPanel(
@@ -417,11 +427,6 @@ export function DocumentView({ column, state, registry, links }) {
       }),
     })
   }
-  const changeType = (value) => {
-    update(setFrontMatterField(text, 'type', value || null))
-    // Save now so the file browser regroups the document.
-    documentSessionFor(state).save(path)
-  }
   return html`
     <div class=${viewClass()} data-document-view>
       <${PanelActions}
@@ -434,10 +439,10 @@ export function DocumentView({ column, state, registry, links }) {
           icon="heart"
           color=${favorite ? 'primary' : 'secondary'}
           aria-pressed=${favorite}
+          aria-label="Favorite"
           title=${favorite ? 'Remove from favorites' : 'Add to favorites'}
           onClick=${() => toggleFavorite(state, path)}
-          >Favorite<//
-        >
+        />
         <${Button}
           size="small"
           icon="menu"
@@ -451,18 +456,26 @@ export function DocumentView({ column, state, registry, links }) {
       <//>
       ${
         whole &&
-        html`<div class=${typeRowClass(currentTheme.value)} data-document-type>
-          <${Select}
-            id=${`document-type-${path}`}
-            label="Document type"
-            size="small"
-            widthScale="normal"
-            options=${typeOptions(current || null).map((o) =>
-              o.value ? o : { ...o, label: 'No type' },
-            )}
-            value=${current}
-            onChange=${(e) => changeType(e.target.value)}
-          />
+        html`<div class=${nameRowClass(currentTheme.value)} data-document-name>
+          <${HorizontalLayout} gap="small" alignItems="flex-start">
+            <${DocumentNameField}
+              id=${`document-name-${path}`}
+              current=${state.documentTitle(path)}
+              onCommit=${(name) => renameDocument(state, path, name)}
+            />
+            <${DocumentTypeField}
+              id=${`document-type-${path}`}
+              current=${documentType(documents, path)}
+              documents=${documents}
+              onCommit=${(type) =>
+                setDocumentType(state, path, type).catch((error) =>
+                  state.notify(
+                    `Could not set the type of ${state.documentTitle(path)}: ${error.message}`,
+                    { level: 'error' },
+                  ),
+                )}
+            />
+          <//>
         </div>`
       }
       ${
@@ -471,6 +484,7 @@ export function DocumentView({ column, state, registry, links }) {
               value=${text}
               onInput=${update}
               onFinish=${() => setWhole(false)}
+              onAccept=${() => setWhole(false)}
               state=${state}
               registry=${registry}
               path=${path}

@@ -59,6 +59,57 @@ describe('sound library routes', () => {
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
+  test('serves the preview backgrounds it was given', async () => {
+    const appearance = {
+      previewBackgrounds: {
+        types: { music: { light: '#fff', dark: '#000' } },
+        categoryBrightness: { combat: 80 },
+      },
+    }
+    const configured = express()
+    configured.use(express.json())
+    configured.use(
+      createSoundRouter({
+        service: createSoundLibraryService({
+          campaign: createCampaignService({
+            campaignsRoot: root,
+            getCampaignId: () => 'shadow-of-ashes',
+          }),
+        }),
+        appearance,
+      }),
+    )
+    const res = await request(configured).get('/api/audio/appearance')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual(appearance)
+  })
+
+  test('deleting details removes the entry and keeps the file', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/audio/details')
+      .query({ path: 'rain.ogg' })
+    expect(res.status).toBe(200)
+    // Out of the ambiences, so it lists as music named from its file.
+    expect(res.body).toMatchObject({ path: 'rain.ogg', kind: 'music' })
+    const data = readData()
+    expect(data.ambiences).toEqual([])
+    expect(data.bgms.map((entry) => entry.label)).toEqual([
+      'En Garde or Die',
+      'Gone',
+    ])
+    expect(data.images).toEqual([
+      { label: 'Zekie', path: 'portrait-zekie.png' },
+    ])
+    expect(fs.existsSync(path.join(audio, 'rain.ogg'))).toBe(true)
+  })
+
+  test('deleting details of a missing track is a 404', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/audio/details')
+      .query({ path: 'nowhere.ogg' })
+    expect(res.status).toBe(404)
+  })
+
   test('lists audio files with their label, kind and music type', async () => {
     const res = await request(app).get('/api/campaign/audio')
     expect(res.status).toBe(200)
@@ -70,6 +121,7 @@ describe('sound library routes', () => {
         kind: 'music',
         type: '',
         tags: [],
+        prompt: '',
       },
       {
         path: 'night/boss-dagon.ogg',
@@ -78,6 +130,7 @@ describe('sound library routes', () => {
         kind: 'music',
         type: 'boss',
         tags: [],
+        prompt: '',
       },
       {
         path: 'rain.ogg',
@@ -86,6 +139,7 @@ describe('sound library routes', () => {
         kind: 'ambience',
         type: '',
         tags: [],
+        prompt: '',
       },
       {
         path: 'verzog_catacombs-bgm.ogg',
@@ -94,6 +148,7 @@ describe('sound library routes', () => {
         kind: 'music',
         type: '',
         tags: [],
+        prompt: '',
       },
     ])
   })
@@ -122,6 +177,19 @@ describe('sound library routes', () => {
       { label: 'Zekie', path: 'portrait-zekie.png' },
     ])
     expect(data.ambiences).toEqual([{ label: 'Rain', path: 'audio/rain.ogg' }])
+  })
+
+  test('saving details keeps the stored prompt', async () => {
+    const data = readData()
+    data.bgms[0].prompt = 'Fast strings for a duel'
+    writeData(data)
+    const res = await request(app)
+      .put('/api/campaign/audio/details')
+      .query({ path: 'bgm-engarde-or-die.mp3' })
+      .send({ label: 'En Garde', type: 'combat', tags: [] })
+    expect(res.status).toBe(200)
+    expect(res.body.prompt).toBe('Fast strings for a duel')
+    expect(readData().bgms[0].prompt).toBe('Fast strings for a duel')
   })
 
   test('saving details of a track with no entry adds one', async () => {
@@ -191,6 +259,7 @@ describe('sound library routes', () => {
       kind: 'music',
       type: 'town',
       tags: ['town', 'busy'],
+      prompt: '',
     })
     expect(fs.readFileSync(path.join(audio, 'market-day.mp3'), 'utf8')).toBe(
       'mp3 bytes',

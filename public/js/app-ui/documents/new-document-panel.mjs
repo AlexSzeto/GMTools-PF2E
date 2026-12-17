@@ -1,30 +1,28 @@
-// The New document panel: a title, an optional folder and an optional type.
+// The New document panel: a title and an optional type. Documents have no
+// folder: session favorites and types organise them.
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
-import { Select } from '../../custom-ui/io/select.mjs'
+import { AutocompleteInput } from '../../custom-ui/io/autocomplete-input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { typeOptions } from '../workspace/document-types.mjs'
+import { knownTypes } from '../workspace/document-types.mjs'
+import { useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 
 /**
  * Creates a campaign document.
  *
- * @param {{ title: string, folder?: string, type?: string }} input
+ * @param {{ title: string, type?: string }} input
  * @returns {Promise<{ path: string, label: string, type: string|null, aliases: string[] }>}
  */
-export async function createCampaignDocument({
-  title,
-  folder = '',
-  type = '',
-}) {
+export async function createCampaignDocument({ title, type = '' }) {
   const res = await fetch('/api/campaign/documents', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(type ? { title, folder, type } : { title, folder }),
+    body: JSON.stringify(type ? { title, type } : { title }),
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(body.error ?? res.statusText)
@@ -48,17 +46,16 @@ function formClass(theme) {
 /**
  * Panel content. Creating the document opens it in the document column.
  *
- * @param {{ state?: object, close: () => void, folder?: string, type?: string }} props
+ * @param {{ state?: object, close: () => void, type?: string }} props
  */
 export function NewDocumentPanel({
   state = workspace,
   close,
-  folder: start = '',
   type: startType = '',
 }) {
   const [title, setTitle] = useState('')
-  const [folder, setFolder] = useState(start)
   const [type, setType] = useState(startType)
+  const documents = useStore(state.documents)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -70,8 +67,7 @@ export function NewDocumentPanel({
     try {
       const doc = await createCampaignDocument({
         title: title.trim(),
-        folder: folder.trim(),
-        type,
+        type: type.trim().toLowerCase(),
       })
       addDocument(state, doc)
       state.openColumn(
@@ -96,21 +92,15 @@ export function NewDocumentPanel({
         autoFocus
         onInput=${(e) => setTitle(e.target.value)}
       />
-      <${Input}
-        label="Folder (optional)"
-        id="new-document-folder"
-        widthScale="full"
-        placeholder="npcs"
-        value=${folder}
-        onInput=${(e) => setFolder(e.target.value)}
-      />
-      <${Select}
+      <${AutocompleteInput}
         label="Type (optional)"
         id="new-document-type"
         widthScale="full"
-        options=${typeOptions(startType || null)}
+        placeholder="character"
+        suggestions=${knownTypes(documents)}
+        showSearch=${false}
         value=${type}
-        onChange=${(e) => setType(e.target.value)}
+        onValueChange=${setType}
       />
       <${ErrorPanel} error=${error} />
       <div>

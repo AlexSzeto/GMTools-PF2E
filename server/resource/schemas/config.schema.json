@@ -172,6 +172,145 @@
           }
         }
       }
+    },
+    "audio": {
+      "type": "object",
+      "description": "How the Audio panels look. `previewBackgrounds.types` holds the background colour of a music preview for each audio type, in the light and the dark theme; `previewBackgrounds.categoryBrightness` holds a brightness percent (100 = unchanged) applied to that background for each music category.",
+      "default": {
+        "previewBackgrounds": {
+          "types": {
+            "music": {
+              "light": "#dce6f2",
+              "dark": "#263446"
+            },
+            "ambience": {
+              "light": "#dcecdf",
+              "dark": "#26392d"
+            }
+          },
+          "categoryBrightness": {
+            "exploration": 100,
+            "combat": 88,
+            "boss": 76,
+            "town": 108,
+            "tension": 82,
+            "calm": 116
+          }
+        }
+      },
+      "properties": {
+        "previewBackgrounds": {
+          "type": "object",
+          "default": {
+            "types": {
+              "music": {
+                "light": "#dce6f2",
+                "dark": "#263446"
+              },
+              "ambience": {
+                "light": "#dcecdf",
+                "dark": "#26392d"
+              }
+            },
+            "categoryBrightness": {
+              "exploration": 100,
+              "combat": 88,
+              "boss": 76,
+              "town": 108,
+              "tension": 82,
+              "calm": 116
+            }
+          },
+          "properties": {
+            "types": {
+              "type": "object",
+              "default": {
+                "music": {
+                  "light": "#dce6f2",
+                  "dark": "#263446"
+                },
+                "ambience": {
+                  "light": "#dcecdf",
+                  "dark": "#26392d"
+                }
+              },
+              "properties": {
+                "music": {
+                  "type": "object",
+                  "default": {
+                    "light": "#dce6f2",
+                    "dark": "#263446"
+                  },
+                  "properties": {
+                    "light": {
+                      "type": "string",
+                      "default": "#dce6f2"
+                    },
+                    "dark": {
+                      "type": "string",
+                      "default": "#263446"
+                    }
+                  }
+                },
+                "ambience": {
+                  "type": "object",
+                  "default": {
+                    "light": "#dcecdf",
+                    "dark": "#26392d"
+                  },
+                  "properties": {
+                    "light": {
+                      "type": "string",
+                      "default": "#dcecdf"
+                    },
+                    "dark": {
+                      "type": "string",
+                      "default": "#26392d"
+                    }
+                  }
+                }
+              }
+            },
+            "categoryBrightness": {
+              "type": "object",
+              "default": {
+                "exploration": 100,
+                "combat": 88,
+                "boss": 76,
+                "town": 108,
+                "tension": 82,
+                "calm": 116
+              },
+              "properties": {
+                "exploration": {
+                  "type": "number",
+                  "default": 100
+                },
+                "combat": {
+                  "type": "number",
+                  "default": 88
+                },
+                "boss": {
+                  "type": "number",
+                  "default": 76
+                },
+                "town": {
+                  "type": "number",
+                  "default": 108
+                },
+                "tension": {
+                  "type": "number",
+                  "default": 82
+                },
+                "calm": {
+                  "type": "number",
+                  "default": 116
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

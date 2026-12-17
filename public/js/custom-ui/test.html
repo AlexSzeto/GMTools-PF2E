@@ -266,6 +266,18 @@
         },
       ]
 
+      /** CollapsiblePanel with a `size`: a 14px (medium) header. */
+      function SizedCollapsibleDemo() {
+        const [expanded, setExpanded] = useState(false)
+        return html`<${CollapsiblePanel}
+          header="Additional Options"
+          size="medium"
+          content=${html`<p>Shown when expanded.</p>`}
+          expanded=${expanded}
+          onExpand=${() => setExpanded((e) => !e)}
+        />`
+      }
+
       function LogViewDemo() {
         const [followTail, setFollowTail] = useState(true)
 
@@ -3649,6 +3661,12 @@ values: ${JSON.stringify(multiValues)}</pre>
                 </${ComponentGrid}>
                 <p style="margin: 16px 0; opacity: 0.7;">With <code>loop</code>: repeats until stopped; the seek bar wraps with playback.</p>
                 <${AudioPlayer} loop=${true} audioUrl="/js/custom-ui/demo/sample-music-track-1.mp3" />
+              </${Section}>
+
+              <${Section}>
+                <${SectionTitle}>CollapsiblePanel — size</${SectionTitle}>
+                <p style="margin-bottom: 16px; opacity: 0.7;">The optional size prop sets the header's font size (medium is 14px) and the chevron's size.</p>
+                <${SizedCollapsibleDemo} />
               </${Section}>
 
               <${Section}>

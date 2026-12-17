@@ -1,12 +1,10 @@
-// The GM's sound player: one looping music track and one looping brew (an
-// ambient sound) at a time, each faded in and out with its own volume, and a
-// duck switch that drops every sound to 20%.
+// The GM's sound player: numbered channels (Channel 1, 2, 3), each holding one
+// looping track at a time with its own volume, faded in and out. Any track can
+// play on any channel. A stopped channel keeps its track loaded until it is
+// unloaded, so Play can start it again.
 // Sound plays in the GM's browser only; the player screen stays silent.
 import { log } from '../../custom-ui/logger.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
-
-/** What the duck switch multiplies every channel's volume by. */
-export const DUCK_LEVEL = 0.2
 
 /** How long a fade in or out takes by default, in milliseconds. */
 export const FADE_MS = 1500
@@ -14,11 +12,30 @@ export const FADE_MS = 1500
 /** How often a fade steps the volume, in milliseconds. */
 export const FADE_STEP_MS = 50
 
-/** Where volumes and the duck switch are remembered. */
+/** Where volumes are remembered. */
 export const SOUND_STORAGE_KEY = 'gmtools.sound'
 
-/** The channels the player has: music, and a brew under it. */
-export const CHANNELS = ['music', 'brew']
+/** How many channels the player has. */
+export const CHANNEL_COUNT = 3
+
+/** The channel ids, `'1'` to `CHANNEL_COUNT`, top to bottom in the Mixer. */
+export const CHANNELS = Array.from({ length: CHANNEL_COUNT }, (_, i) =>
+  String(i + 1),
+)
+
+/** The channel music plays on when nothing names one (a document link). */
+export const MUSIC_CHANNEL = '1'
+
+/** The channel an ambience plays on when nothing names one. */
+export const AMBIENCE_CHANNEL = '2'
+
+/** What the GM calls a channel: "Channel 1". */
+export function channelLabel(channel) {
+  return `Channel ${channel}`
+}
+
+// Volumes saved before the channels were numbered: music, then the brew.
+const LEGACY_CHANNELS = { music: MUSIC_CHANNEL, brew: AMBIENCE_CHANNEL }
 
 const DEFAULT_VOLUME = 0.8
 
@@ -37,22 +54,23 @@ function clamp01(value) {
 }
 
 function readSettings(storage) {
+  const volume = Object.fromEntries(CHANNELS.map((c) => [c, DEFAULT_VOLUME]))
   try {
     const saved = JSON.parse(storage?.getItem(SOUND_STORAGE_KEY) ?? 'null')
-    const volume = {}
+    for (const [legacy, channel] of Object.entries(LEGACY_CHANNELS)) {
+      if (typeof saved?.volume?.[legacy] === 'number') {
+        volume[channel] = clamp01(saved.volume[legacy])
+      }
+    }
     for (const channel of CHANNELS) {
-      volume[channel] =
-        typeof saved?.volume?.[channel] === 'number'
-          ? clamp01(saved.volume[channel])
-          : DEFAULT_VOLUME
+      if (typeof saved?.volume?.[channel] === 'number') {
+        volume[channel] = clamp01(saved.volume[channel])
+      }
     }
-    return { volume, ducked: saved?.ducked === true }
   } catch {
-    return {
-      volume: Object.fromEntries(CHANNELS.map((c) => [c, DEFAULT_VOLUME])),
-      ducked: false,
-    }
+    // Unreadable settings: every channel starts at the default volume.
   }
+  return { volume }
 }
 
 function defaultStorage() {
@@ -79,10 +97,9 @@ export function createSoundPlayer({
 } = {}) {
   const settings = readSettings(storage)
   const state = createStore({
-    music: null,
-    brew: null,
+    // Per channel: `{ path, label, playing }` while a track is loaded, else null.
+    channels: Object.fromEntries(CHANNELS.map((c) => [c, null])),
     volume: settings.volume,
-    ducked: settings.ducked,
     error: null,
   })
 
@@ -93,24 +110,24 @@ export function createSoundPlayer({
     state.value = { ...state.value, ...patch }
   }
 
+  function setChannel(channel, value) {
+    update({ channels: { ...state.value.channels, [channel]: value } })
+  }
+
   function saveSettings() {
     try {
       storage?.setItem(
         SOUND_STORAGE_KEY,
-        JSON.stringify({
-          volume: state.value.volume,
-          ducked: state.value.ducked,
-        }),
+        JSON.stringify({ volume: state.value.volume }),
       )
     } catch {
       // Private mode or a full store: the settings just are not remembered.
     }
   }
 
-  /** The volume a channel plays at now, ducking included. */
+  /** The volume a channel plays at now. */
   function levelOf(channel) {
-    const volume = state.value.volume[channel] ?? DEFAULT_VOLUME
-    return state.value.ducked ? volume * DUCK_LEVEL : volume
+    return state.value.volume[channel] ?? DEFAULT_VOLUME
   }
 
   /**
@@ -151,10 +168,10 @@ export function createSoundPlayer({
    * fades out. Playing the track already playing does nothing.
    *
    * @param {{ path: string, label?: string }} track - Path under `audio/`
-   * @param {string} [channel]
+   * @param {string} [channel] - A channel id from `CHANNELS`
    */
-  function play(track, channel = 'music') {
-    if (!track?.path) return
+  function play(track, channel = MUSIC_CHANNEL) {
+    if (!track?.path || !CHANNELS.includes(channel)) return
     const playing = current[channel]
     if (playing && playing.path === track.path) return
     if (playing) fadeOut(playing)
@@ -164,8 +181,13 @@ export function createSoundPlayer({
     audio.src = audioUrl(track.path)
     const entry = { path: track.path, audio, timer: null }
     current[channel] = entry
+    const loaded = {
+      path: track.path,
+      label: track.label || track.path,
+      playing: true,
+    }
     update({
-      [channel]: { path: track.path, label: track.label || track.path },
+      channels: { ...state.value.channels, [channel]: loaded },
       error: null,
     })
     fade(entry, levelOf(channel), fadeMs)
@@ -175,7 +197,10 @@ export function createSoundPlayer({
       clearInterval(entry.timer)
       current[channel] = null
       update({
-        [channel]: null,
+        channels: {
+          ...state.value.channels,
+          [channel]: { ...loaded, playing: false },
+        },
         error:
           error?.name === 'NotAllowedError'
             ? 'The browser blocked playback. Click the page, then play again.'
@@ -184,13 +209,26 @@ export function createSoundPlayer({
     })
   }
 
-  /** Fades a channel out and stops it. */
-  function stop(channel = 'music') {
+  /** Fades a channel out and stops it; its track stays loaded. */
+  function stop(channel = MUSIC_CHANNEL) {
     const playing = current[channel]
     if (!playing) return
     current[channel] = null
     fadeOut(playing)
-    update({ [channel]: null })
+    const loaded = state.value.channels[channel]
+    setChannel(channel, loaded ? { ...loaded, playing: false } : null)
+  }
+
+  /** Stops a channel and frees it: nothing stays loaded. */
+  function unload(channel) {
+    if (!CHANNELS.includes(channel)) return
+    stop(channel)
+    setChannel(channel, null)
+  }
+
+  /** Stops every channel, keeping their tracks loaded. */
+  function stopAll() {
+    for (const channel of CHANNELS) stop(channel)
   }
 
   /** Sets a channel's volume (0 to 1); a playing track follows at once. */
@@ -202,17 +240,7 @@ export function createSoundPlayer({
     if (playing) fade(playing, levelOf(channel), 0)
   }
 
-  /** Drops every channel to `DUCK_LEVEL` of its volume, or brings it back. */
-  function setDucked(ducked) {
-    update({ ducked: ducked === true })
-    saveSettings()
-    for (const channel of CHANNELS) {
-      const playing = current[channel]
-      if (playing) fade(playing, levelOf(channel), fadeMs)
-    }
-  }
-
-  return { state, play, stop, setVolume, setDucked }
+  return { state, play, stop, unload, stopAll, setVolume }
 }
 
 /** The page's one sound player. */

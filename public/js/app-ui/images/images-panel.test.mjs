@@ -10,6 +10,7 @@ import {
 import { html } from 'htm/preact'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import { createLinkActions } from '../workspace/link-actions.mjs'
+import { createWorkspaceState } from '../workspace/workspace-state.mjs'
 import {
   announceLibraryChange,
   filterLibrary,
@@ -56,6 +57,21 @@ beforeEach(() => {
       requests.push({ method: init.method ?? 'GET', url: u, init })
       if (u.pathname === '/api/campaign/images' && !init.method)
         return Response.json(images)
+      if (u.pathname === '/api/campaign/session/favorites')
+        return Response.json(JSON.parse(init.body))
+      if (
+        u.pathname === '/api/campaign/images/details' &&
+        init.method === 'DELETE'
+      ) {
+        const path = u.searchParams.get('path')
+        const entry = {
+          ...images.find((i) => i.path === path),
+          label: 'From File',
+          tags: [],
+        }
+        images = images.map((i) => (i.path === path ? entry : i))
+        return Response.json(entry)
+      }
       if (u.pathname === '/api/campaign/images/details') {
         const path = u.searchParams.get('path')
         const body = JSON.parse(init.body)
@@ -87,15 +103,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** Opens the dropdown labelled `label` and picks `option`. */
-function pick(view, label, option) {
-  fireEvent.click(view.getByLabelText(label))
-  const popover = document.querySelector('[data-select-popover]')
-  fireEvent.click(within(popover).getByRole('option', { name: option }))
-}
-
 function shown(view) {
-  return [...view.container.querySelectorAll('.grid button')].map((b) =>
+  return [...view.container.querySelectorAll('.grid .pick')].map((b) =>
     b.textContent.trim(),
   )
 }
@@ -116,27 +125,123 @@ describe('library helpers', () => {
       filterLibrary(library(), { subtype: 'location' }).map((i) => i.label),
     ).toEqual(['Old Mill'])
   })
+
+  test('a word naming a category keeps that category; the rest search', () => {
+    const labels = (text) =>
+      filterLibrary(library(), { text }).map((i) => i.label)
+    expect(labels('portrait')).toEqual(['Zekie'])
+    expect(labels('Location otari')).toEqual(['Old Mill'])
+    expect(labels('map otari')).toEqual([])
+  })
+
+  test('favorites come first, each half in library order', () => {
+    expect(
+      filterLibrary(library(), { favorites: ['images/maps/keep.png'] }).map(
+        (i) => i.label,
+      ),
+    ).toEqual(['Keep', 'Old Mill', 'Zekie'])
+  })
 })
 
 describe('Images panel', () => {
-  test('filters by text and by subtype', async () => {
+  test('one Filter line takes words and category words', async () => {
     const view = render(html`<${ImagesPanel} />`)
     await view.findByText('Zekie')
     expect(shown(view)).toEqual(['Old Mill', 'Zekie', 'Keep'])
 
-    fireEvent.input(view.getByLabelText('Filter images'), {
-      target: { value: 'otari' },
-    })
+    const filter = view.getByLabelText('Filter')
+    fireEvent.input(filter, { target: { value: 'otari' } })
     expect(shown(view)).toEqual(['Old Mill', 'Zekie'])
 
-    pick(view, 'Subtype', 'Portrait')
+    fireEvent.input(filter, { target: { value: 'portrait otari' } })
     expect(shown(view)).toEqual(['Zekie'])
+    // No category dropdown beside it.
+    expect(view.queryByLabelText('Subtype')).toBe(null)
+  })
+
+  test('the menu holds Upload and Generate', async () => {
+    const generate = vi.fn()
+    const view = render(html`<${ImagesPanel} onGenerate=${generate} />`)
+    await view.findByText('Zekie')
+    fireEvent.click(view.getByRole('button', { name: 'Image library actions' }))
+    expect(contextMenu.value.items.map((item) => item.label)).toEqual([
+      'Upload',
+      'Generate',
+    ])
+    contextMenu.value.items[1].run()
+    expect(generate).toHaveBeenCalled()
+  })
+
+  test('the heart makes an image a favorite, and favorites sort first', async () => {
+    const state = createWorkspaceState()
+    const view = render(html`<${ImagesPanel} state=${state} />`)
+    await view.findByText('Zekie')
+    const heart = view.getByRole('button', { name: 'Favorite Keep' })
+    expect(heart.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(heart)
+    expect(state.favorites.value).toEqual(['images/maps/keep.png'])
+    await waitFor(() =>
+      expect(shown(view)).toEqual(['Keep', 'Old Mill', 'Zekie']),
+    )
+    expect(
+      view
+        .getByRole('button', { name: 'Favorite Keep' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true')
+    // The heart does not open the image's properties.
+    expect(document.querySelector('[data-image-details]')).toBe(null)
+  })
+
+  test('each thumbnail shows its name above the picture', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    await view.findByText('Zekie')
+    const pick = view.getByText('Zekie').closest('button')
+    const [first, second] = pick.children
+    expect(first.textContent).toBe('Zekie')
+    expect(first.getAttribute('title')).toBe('Zekie')
+    expect(getComputedStyle(first).textAlign).toBe('left')
+    expect(second.tagName).toBe('IMG')
+  })
+
+  test('with onPick, clicking an image picks it instead of opening it', async () => {
+    const picked = vi.fn()
+    const view = render(html`<${ImagesPanel} onPick=${picked} />`)
+    await view.findByText('Zekie')
+    fireEvent.click(view.getByText('Zekie').closest('button'))
+    expect(picked).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'portrait-zekie.png' }),
+    )
+    expect(document.querySelector('[data-image-details]')).toBe(null)
+  })
+
+  test('Delete asks first, then removes the details and closes', async () => {
+    const view = render(html`<${ImagesPanel} path="portrait-zekie.png" />`)
+    await waitFor(() =>
+      expect(document.querySelector('[data-image-details]')).toBeTruthy(),
+    )
+    const details = document
+      .querySelector('[data-image-details]')
+      .closest('[role="dialog"]')
+    fireEvent.click(within(details).getByRole('button', { name: /Delete$/ }))
+    // The confirmation says the file stays, and has its own Delete.
+    await waitFor(() => expect(document.body.textContent).toMatch(/file stays/))
+    const deletes = within(document.body).getAllByRole('button', {
+      name: /Delete$/,
+    })
+    expect(deletes).toHaveLength(2)
+    fireEvent.click(deletes[1])
+    await waitFor(() =>
+      expect(document.querySelector('[data-image-details]')).toBe(null),
+    )
+    const removed = requests.find((r) => r.method === 'DELETE')
+    expect(removed.url.searchParams.get('path')).toBe('portrait-zekie.png')
+    await waitFor(() => expect(shown(view)).toContain('From File'))
   })
 
   test('loads the library again when an image arrives from elsewhere', async () => {
     const view = render(html`<${ImagesPanel} />`)
     await view.findByText('Zekie')
-    fireEvent.input(view.getByLabelText('Filter images'), {
+    fireEvent.input(view.getByLabelText('Filter'), {
       target: { value: 'otari' },
     })
     images = [
@@ -320,12 +425,12 @@ describe('Images panel', () => {
   test('Upload opens the file browser, uploads the file at once and opens its details', async () => {
     const view = render(html`<${ImagesPanel} />`)
     await view.findByText('Zekie')
-    const actions = view.getByRole('toolbar', { name: 'Image library actions' })
     const input = view.container.querySelector('[data-upload-file]')
     expect(input.hidden).toBe(true)
     const opened = vi.fn()
     input.click = opened
-    fireEvent.click(within(actions).getByText('Upload'))
+    fireEvent.click(view.getByRole('button', { name: 'Image library actions' }))
+    contextMenu.value.items.find((item) => item.label === 'Upload').run()
     expect(opened).toHaveBeenCalled()
     // No upload form.
     expect(view.container.querySelector('#images-upload-label')).toBe(null)
@@ -359,5 +464,7 @@ describe('Images panel', () => {
       path: 'portrait-zekie.png',
       label: 'Zekie',
     })
+    // As text it is the image's markdown, for a drop into the editor.
+    expect(data.get('text/plain')).toBe('![Zekie](portrait-zekie.png)')
   })
 })

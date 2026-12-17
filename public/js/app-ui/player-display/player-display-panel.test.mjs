@@ -9,6 +9,8 @@ import {
 import { html } from 'htm/preact'
 import { EMPTY_DISPLAY } from './display-api.mjs'
 import { PLAYER_WINDOW, PlayerDisplayPanel } from './player-display-panel.mjs'
+import { contextMenu } from '../workspace/context-menu.mjs'
+import { startImageDrag } from '../images/image-drag.mjs'
 
 let stored
 let puts
@@ -49,6 +51,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  contextMenu.value = null
   vi.unstubAllGlobals()
 })
 
@@ -145,6 +148,56 @@ describe('Player display panel', () => {
       { cover: true },
       { background: '', left: '', right: '' },
     ])
+  })
+
+  test('a region takes a dragged image, outlined while it is over it', async () => {
+    const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
+    await waitFor(() => expect(thumbs(view).left).not.toBe('empty'))
+    const right = view.container.querySelector('[data-display-slot="right"]')
+    const data = new Map()
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      setData: (type, value) => data.set(type, value),
+      dropEffect: 'none',
+    }
+    startImageDrag({ dataTransfer }, { path: 'maps/keep.png', label: 'Keep' })
+    const fire = (type) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+      act(() => {
+        right.dispatchEvent(event)
+      })
+      return event
+    }
+    expect(fire('dragover').defaultPrevented).toBe(true)
+    await waitFor(() => expect(right.hasAttribute('data-dropping')).toBe(true))
+    fire('drop')
+    await waitFor(() => expect(puts).toEqual([{ right: 'maps/keep.png' }]))
+    await waitFor(() =>
+      expect(thumbs(view).right).toBe('/campaign-media/maps/keep.png'),
+    )
+    expect(right.hasAttribute('data-dropping')).toBe(false)
+    // Anything else is not taken.
+    data.clear()
+    data.set('text/plain', 'hello')
+    expect(fire('dragover').defaultPrevented).toBe(false)
+  })
+
+  test('a right-click on a region offers Select image for it', async () => {
+    const onSelect = vi.fn()
+    const view = render(
+      html`<${PlayerDisplayPanel} watch=${fakeWatch()} onSelect=${onSelect} />`,
+    )
+    fireEvent.contextMenu(
+      view.container.querySelector('[data-display-slot="left"]'),
+    )
+    const items = contextMenu.value.items
+    expect(items.map((item) => item.label)).toEqual(['Select image'])
+    items[0].run()
+    expect(onSelect).toHaveBeenCalledWith('left')
   })
 
   test('opens the player screen in its own window', async () => {

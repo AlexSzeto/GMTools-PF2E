@@ -1,4 +1,5 @@
 // Dragging an image from the Images column into a document.
+import { imageMarkdown } from '../media-markdown.mjs'
 
 /** Data type a dragged image carries; other drags are ignored. */
 export const IMAGE_DRAG_TYPE = 'application/x-gmtools-image'
@@ -18,7 +19,9 @@ export function startImageDrag(event, image) {
   const payload = { path: image.path, name: image.name, label: image.label }
   draggedImage = payload
   event.dataTransfer.setData(IMAGE_DRAG_TYPE, JSON.stringify(payload))
-  event.dataTransfer.setData('text/plain', image.label || image.path)
+  // As text it is the image's markdown, so a drop into the markdown editor
+  // inserts the image where it lands.
+  event.dataTransfer.setData('text/plain', imageMarkdown(payload))
   event.dataTransfer.effectAllowed = 'copy'
 }
 

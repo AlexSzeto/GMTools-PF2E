@@ -31,8 +31,24 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0))
   vi.stubGlobal(
     'fetch',
-    vi.fn((url) => {
+    vi.fn((url, init = {}) => {
       const u = new URL(url, 'http://localhost')
+      if (
+        u.pathname === '/api/campaign/documents/content' &&
+        init.method === 'PUT'
+      ) {
+        return respond({
+          path: u.searchParams.get('path'),
+          label: init.body.match(/^# (.+)$/m)?.[1] ?? '',
+          version: 'v2',
+        })
+      }
+      if (
+        u.pathname === '/api/campaign/documents' &&
+        init.method === 'DELETE'
+      ) {
+        return respond({ path: u.searchParams.get('path') })
+      }
       switch (u.pathname) {
         case '/api/campaign':
           return respond({
@@ -177,12 +193,12 @@ describe('workspace links and built-in panels', () => {
     return { ...app, view }
   }
 
-  test('right-clicking a file lists its actions; Open beside adds a resource column', async () => {
+  test('right-clicking a file lists its actions; Open adds a resource column', async () => {
     const { state, view } = await shell()
     fireEvent.click(view.getByText('The World'))
     fireEvent.contextMenu(view.getByText('Iga'), { clientX: 30, clientY: 40 })
     const menu = await view.findByRole('menu')
-    fireEvent.click(within(menu).getByText('Open beside'))
+    fireEvent.click(within(menu).getByText('Open'))
     expect(view.queryByRole('menu')).toBe(null)
     expect(state.columns.value.map((c) => [c.title, c.role])).toEqual([
       ['The World', 'document'],
@@ -190,13 +206,65 @@ describe('workspace links and built-in panels', () => {
     ])
   })
 
-  test('Details opens a floating panel with the file facts', async () => {
+  test('Edit details opens a modal with the Name and a Document type that sets the type', async () => {
     const { view } = await shell()
+    fireEvent.click(view.getByText('The World'))
     fireEvent.contextMenu(view.getByText('Iga'))
-    fireEvent.click(within(await view.findByRole('menu')).getByText('Details'))
-    await view.findByText('Details: Iga')
-    await view.findByText('docs/npcs/iga.md')
-    view.getByText('2KB', { exact: false })
+    const menu = await view.findByRole('menu')
+    expect(within(menu).queryByText('Preview')).toBe(null)
+    fireEvent.click(within(menu).getByText('Edit details'))
+    await view.findByText('Edit details: Iga')
+    const details = document.querySelector('[data-document-details]')
+    expect(within(details).getByLabelText('Name').value).toBe('Iga')
+    const type = within(details).getByLabelText('Document type')
+    expect(type.value).toBe('')
+    fireEvent.input(type, { target: { value: 'Character' } })
+    fireEvent.focusOut(type)
+    await waitFor(() => {
+      const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')
+      expect(put[1].body).toBe(
+        '---\ntype: character\n---\n# Text\n\nSome words here.',
+      )
+    })
+  })
+
+  test('Edit details deletes the document after a confirmation', async () => {
+    const { state, view } = await shell()
+    fireEvent.contextMenu(view.getByText('Iga'))
+    fireEvent.click(
+      within(await view.findByRole('menu')).getByText('Edit details'),
+    )
+    await view.findByText('Edit details: Iga')
+    state.openColumn(
+      { kind: 'document', path: 'npcs/iga.md' },
+      { title: 'Iga' },
+    )
+    const details = document.querySelector('[data-document-details]')
+    fireEvent.click(within(details).getByRole('button', { name: /Delete$/ }))
+    await waitFor(() =>
+      expect(document.body.textContent).toMatch(
+        /kept in the document's history/,
+      ),
+    )
+    const deletes = within(document.body).getAllByRole('button', {
+      name: /Delete$/,
+    })
+    fireEvent.click(deletes[deletes.length - 1])
+    await waitFor(() =>
+      expect(state.documents.value.map((d) => d.path)).toEqual(['world.md']),
+    )
+    expect(
+      state.columns.value.some((c) => c.target.path === 'npcs/iga.md'),
+    ).toBe(false)
+    const removed = fetch.mock.calls.find(
+      ([, init]) => init?.method === 'DELETE',
+    )
+    expect(new URL(removed[0], 'http://x').searchParams.get('path')).toBe(
+      'npcs/iga.md',
+    )
+    await waitFor(() =>
+      expect(document.querySelector('[data-document-details]')).toBe(null),
+    )
   })
 
   test('Escape closes the context menu but leaves the full-sized panel open', async () => {

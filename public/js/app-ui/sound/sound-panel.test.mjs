@@ -74,6 +74,21 @@ beforeEach(() => {
       requests.push({ method: init.method ?? 'GET', url: u, init })
       if (u.pathname === '/api/campaign/audio' && !init.method)
         return Response.json(tracks)
+      if (u.pathname === '/api/campaign/session/favorites')
+        return Response.json(JSON.parse(init.body))
+      if (
+        u.pathname === '/api/campaign/audio/details' &&
+        init.method === 'DELETE'
+      ) {
+        const path = u.searchParams.get('path')
+        const entry = {
+          ...tracks.find((t) => t.path === path),
+          label: 'From File',
+          tags: [],
+        }
+        tracks = tracks.map((t) => (t.path === path ? entry : t))
+        return Response.json(entry)
+      }
       if (u.pathname === '/api/campaign/audio/details') {
         const path = u.searchParams.get('path')
         const entry = {
@@ -114,22 +129,56 @@ function pick(view, label, option) {
   fireEvent.click(within(popover).getByRole('option', { name: option }))
 }
 
-/** The paths in the music list, not the brews. */
+/** The paths in the grid, in order. */
 function rows(view) {
   return [
-    ...view.container.querySelectorAll('ul[aria-label="Music"] [data-track]'),
+    ...view.container.querySelectorAll('ul[aria-label="Audio"] [data-track]'),
   ].map((row) => row.dataset.track)
 }
 
-async function open(links = createLinkActions()) {
-  const view = render(html`<${SoundPanel} links=${links} player=${player} />`)
+async function open(links = createLinkActions(), props = {}) {
+  const view = render(html`<${SoundPanel} links=${links} ...${props} />`)
   await view.findByText('Market Day')
   return view
 }
 
 describe('sound library helpers', () => {
+  test('tracks sort by favorite, then type, then category, then name', () => {
+    const tracks = [
+      { path: 'rain.ogg', label: 'Rain', kind: 'ambience', type: '' },
+      { path: 'b.mp3', label: 'Bridge', kind: 'music', type: 'combat' },
+      { path: 'a.mp3', label: 'Ambush', kind: 'music', type: 'combat' },
+      { path: 'w.mp3', label: 'Wander', kind: 'music', type: 'exploration' },
+      { path: 'n.mp3', label: 'Nameless', kind: 'music', type: '' },
+      { path: 'f.ogg', label: 'Fire', kind: 'ambience', type: '' },
+    ]
+    expect(filterTracks(tracks).map((t) => t.label)).toEqual([
+      'Wander',
+      'Ambush',
+      'Bridge',
+      'Nameless',
+      'Fire',
+      'Rain',
+    ])
+    expect(
+      filterTracks(tracks, { favorites: ['audio/rain.ogg'] }).map(
+        (t) => t.label,
+      )[0],
+    ).toBe('Rain')
+  })
+
   test('the filter matches every word and the type', () => {
     expect(filterTracks(library(), { text: 'otari market' })).toHaveLength(1)
+    // Type and category words: music, ambience, combat.
+    const labels = (text) =>
+      filterTracks(library(), { text }).map((t) => t.label)
+    expect(labels('ambience')).toEqual(['Rain'])
+    expect(labels('music combat')).toEqual(['En Garde or Die'])
+    expect(
+      filterTracks(library(), { favorites: ['audio/rain.ogg'] }).map(
+        (t) => t.label,
+      ),
+    ).toEqual(['Rain', 'En Garde or Die', 'Market Day'])
     expect(
       filterTracks(library(), { type: 'combat' }).map((t) => t.label),
     ).toEqual(['En Garde or Die'])
@@ -142,14 +191,14 @@ describe('Sound column', () => {
     const state = createWorkspaceState()
     soundFor({ state, links: createLinkActions(), player })
     const entry = state.menuEntries.value.find((e) => e.id === 'sound')
-    expect(entry.label).toBe('Sound')
+    expect(entry.label).toBe('Audio')
     entry.onClick()
     entry.onClick()
     const floating = state.floating.value.filter(
       (p) => p.target.kind === 'sound',
     )
     expect(floating).toHaveLength(1)
-    expect(floating[0].title).toBe('Sound')
+    expect(floating[0].title).toBe('Audio')
     expect(state.columns.value.some((c) => c.target.kind === 'sound')).toBe(
       false,
     )
@@ -159,123 +208,177 @@ describe('Sound column', () => {
     expect(state.floating.value).toHaveLength(0)
     const docked = state.columns.value.filter((c) => c.target.kind === 'sound')
     expect(docked).toHaveLength(1)
-    expect(docked[0].title).toBe('Sound')
-    expect(player.state.value.music.label).toBe('Market Day')
+    expect(docked[0].title).toBe('Audio')
+    expect(player.state.value.channels['1'].label).toBe('Market Day')
 
     // Opening it again focuses the docked panel instead of floating a second.
     entry.onClick()
     expect(state.floating.value).toHaveLength(0)
   })
 
-  test('lists the music, not the ambiences, and filters by text and type', async () => {
+  test('one grid of every track, filtered by one Filter line', async () => {
     const view = await open()
-    expect(rows(view)).toEqual(['bgm-engarde-or-die.mp3', 'market-day.mp3'])
-    expect(view.getByText('Combat · duel')).toBeTruthy()
-    fireEvent.input(view.getByLabelText('Filter music'), {
-      target: { value: 'otari' },
+    expect(rows(view)).toEqual([
+      'bgm-engarde-or-die.mp3',
+      'market-day.mp3',
+      'rain.ogg',
+    ])
+    // Each track's preview shows its type and category.
+    const duel = view.container.querySelector(
+      '[data-track="bgm-engarde-or-die.mp3"]',
+    )
+    expect(duel.textContent).toContain('Music')
+    expect(duel.textContent).toContain('Combat')
+    fireEvent.input(view.getByLabelText('Filter'), {
+      target: { value: 'ambience' },
+    })
+    expect(rows(view)).toEqual(['rain.ogg'])
+    fireEvent.input(view.getByLabelText('Filter'), {
+      target: { value: 'town otari' },
     })
     expect(rows(view)).toEqual(['market-day.mp3'])
-    fireEvent.input(view.getByLabelText('Filter music'), {
-      target: { value: '' },
-    })
-    pick(view, 'Type', 'Combat')
-    expect(rows(view)).toEqual(['bgm-engarde-or-die.mp3'])
-    fireEvent.input(view.getByLabelText('Filter music'), {
-      target: { value: 'otari' },
-    })
-    expect(view.getByText('No track matches.')).toBeTruthy()
-  })
-
-  test('choosing a track plays it, Now playing shows it, and Stop stops', async () => {
-    const view = await open()
-    const label = () =>
-      view.container.querySelector('[data-now-playing-label="music"]')
-        .textContent
-    expect(label()).toBe('Nothing playing')
-    fireEvent.click(view.getByText('Market Day'))
-    await waitFor(() => expect(label()).toBe('Market Day'))
-    const row = view.container.querySelector('[data-track="market-day.mp3"]')
-    expect(row.getAttribute('aria-current')).toBe('true')
-    expect(row.textContent).toContain('playing · Town · otari')
-    fireEvent.click(
-      within(
-        view.container.querySelector('[data-now-playing="music"]'),
-      ).getByText('Stop'),
+    // The name sits above the preview.
+    expect(duel.firstElementChild.classList.contains('pick')).toBe(true)
+    // The name is left-aligned (read from goober's sheet: happy-dom does not
+    // compute this panel's grid rules).
+    const sheet = document.getElementById('_goober')?.textContent ?? ''
+    const panel = view.container.querySelector('[data-sound-panel]')
+    const scope = [...panel.classList].find((c) =>
+      sheet.includes(`.${c} .grid .pick{`),
     )
-    await waitFor(() => expect(label()).toBe('Nothing playing'))
-    expect(player.state.value.music).toBe(null)
+    const rule = sheet.split(`.${scope} .grid .pick{`)[1].split('}')[0]
+    expect(rule).toContain('text-align:left')
+    // One line, ending in an ellipsis, with the full name as its tooltip.
+    expect(rule).toContain('white-space:nowrap')
+    expect(rule).toContain('text-overflow:ellipsis')
+    expect(duel.firstElementChild.getAttribute('title')).toBe(
+      duel.firstElementChild.textContent.trim(),
+    )
+    expect(duel.firstElementChild.nextElementSibling.textContent).toContain(
+      'Music',
+    )
+    // No live controls here: they are in the Mixer.
+    expect(document.getElementById('sound-duck')).toBe(null)
   })
 
-  test('the Brews section lists brews, filters by text, and plays on the brew channel', async () => {
+  test('a track drags as an audio link, but not from its controls', async () => {
     const view = await open()
-    const brews = view.container.querySelector('[data-brews]')
+    const tile = view.container.querySelector('[data-track="rain.ogg"]')
+    expect(tile.getAttribute('draggable')).toBe('true')
+    const data = new Map()
+    const dragStart = (from) => {
+      const event = new Event('dragstart', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', {
+        value: {
+          setData: (type, value) => data.set(type, value),
+          effectAllowed: 'none',
+        },
+      })
+      from.dispatchEvent(event)
+      return event
+    }
+    dragStart(tile.querySelector('.pick'))
+    expect(JSON.parse(data.get('application/x-gmtools-audio')).path).toBe(
+      'rain.ogg',
+    )
+    expect(data.get('text/plain')).toMatch(/^\[.+\]\(audio:rain\.ogg\)$/)
+    data.clear()
     expect(
-      [...brews.querySelectorAll('[data-track]')].map((r) => r.dataset.track),
-    ).toEqual(['rain.ogg'])
-    // Brews are not in the music list.
-    expect(rows(view)).not.toContain('rain.ogg')
-    const brewLabel = () =>
-      view.container.querySelector('[data-now-playing-label="brew"]')
-        .textContent
-    expect(brewLabel()).toBe('No brew')
-    fireEvent.click(view.getByText('Market Day'))
-    fireEvent.click(within(brews).getByText('Rain'))
-    await waitFor(() => expect(brewLabel()).toBe('Rain'))
-    expect(player.state.value.music.label).toBe('Market Day')
-    expect(
-      brews.querySelector('[data-track="rain.ogg"]').textContent,
-    ).toContain('playing')
-
-    // Stop beside the brew stops only the brew.
-    const brewLine = view.container.querySelector('[data-now-playing="brew"]')
-    fireEvent.click(within(brewLine).getByText('Stop'))
-    await waitFor(() => expect(brewLabel()).toBe('No brew'))
-    expect(player.state.value.music.label).toBe('Market Day')
-
-    fireEvent.input(view.getByLabelText('Filter music'), {
-      target: { value: 'market' },
-    })
-    expect(within(brews).getByText('No brew matches.')).toBeTruthy()
+      dragStart(tile.querySelector('[data-preview-play]')).defaultPrevented,
+    ).toBe(true)
+    expect(data.size).toBe(0)
   })
 
-  test('making a music track a brew in its details moves it to Brews', async () => {
+  test('clicking a track opens its properties, not playback', async () => {
+    const view = await open(createLinkActions(), { player })
+    fireEvent.click(view.getByText('Market Day'))
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-track-details]')?.dataset.trackDetails,
+      ).toBe('market-day.mp3'),
+    )
+    expect(player.state.value.channels['1']).toBe(null)
+  })
+
+  test('with onPick, clicking a track picks it', async () => {
+    const picked = vi.fn()
+    const view = await open(createLinkActions(), { onPick: picked })
+    fireEvent.click(view.getByText('Rain'))
+    expect(picked).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'rain.ogg' }),
+    )
+    expect(document.querySelector('[data-track-details]')).toBe(null)
+    expect(view.queryByRole('button', { name: 'Audio library actions' })).toBe(
+      null,
+    )
+  })
+
+  test('the menu holds Upload and Generate', async () => {
+    const generate = vi.fn()
+    const view = await open(createLinkActions(), { onGenerate: generate })
+    fireEvent.click(view.getByRole('button', { name: 'Audio library actions' }))
+    expect(contextMenu.value.items.map((item) => item.label)).toEqual([
+      'Upload',
+      'Generate',
+    ])
+    contextMenu.value.items[1].run()
+    expect(generate).toHaveBeenCalled()
+  })
+
+  test('the heart makes a track a favorite, and favorites sort first', async () => {
+    const state = createWorkspaceState()
+    const view = await open(createLinkActions(), { state })
+    fireEvent.click(view.getByRole('button', { name: 'Favorite Rain' }))
+    expect(state.favorites.value).toEqual(['audio/rain.ogg'])
+    await waitFor(() => expect(rows(view)[0]).toBe('rain.ogg'))
+    expect(document.querySelector('[data-track-details]')).toBe(null)
+  })
+
+  test('Type and Category: making a music track ambience drops its category', async () => {
     const view = await open()
     view.rerender(
       html`<${SoundPanel}
         links=${createLinkActions()}
-        player=${player}
         path="market-day.mp3"
       />`,
     )
     await waitFor(() =>
       expect(document.getElementById('sound-edit-type')).toBeTruthy(),
     )
-    pick(view, 'Kind', 'Brew')
+    expect(view.getByLabelText('Name').value).toBe('Market Day')
+    expect(view.getByLabelText('Category')).toBeTruthy()
+    pick(view, 'Type', 'Ambience')
     await waitFor(() => {
-      const brews = view.container.querySelector('[data-brews]')
-      expect(
-        [...brews.querySelectorAll('[data-track]')].map((r) => r.dataset.track),
-      ).toEqual(['market-day.mp3', 'rain.ogg'])
+      const put = requests.find((r) => r.method === 'PUT')
+      expect(JSON.parse(put.init.body)).toMatchObject({
+        kind: 'ambience',
+        type: '',
+      })
     })
-    const put = requests.find((r) => r.method === 'PUT')
-    expect(JSON.parse(put.init.body)).toMatchObject({
-      kind: 'ambience',
-      type: '',
-    })
-    expect(rows(view)).not.toContain('market-day.mp3')
-    // A brew has no music type.
+    // Ambience has no category.
     expect(document.getElementById('sound-edit-type')).toBe(null)
   })
 
-  test('the duck switch and the volume slider reach the player', async () => {
+  test('Delete asks first, then removes the details', async () => {
     const view = await open()
-    fireEvent.click(document.getElementById('sound-duck'))
-    expect(player.state.value.ducked).toBe(true)
-    const [music, brew] = view.container.querySelectorAll('input[type="range"]')
-    fireEvent.input(music, { target: { value: '40' } })
-    expect(player.state.value.volume.music).toBeCloseTo(0.4)
-    fireEvent.input(brew, { target: { value: '25' } })
-    expect(player.state.value.volume.brew).toBeCloseTo(0.25)
+    view.rerender(
+      html`<${SoundPanel} links=${createLinkActions()} path="rain.ogg" />`,
+    )
+    const dialog = await view.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: /Delete$/ }))
+    await waitFor(() =>
+      expect(document.body.textContent).toMatch(/audio file stays/),
+    )
+    const deletes = within(document.body).getAllByRole('button', {
+      name: /Delete$/,
+    })
+    fireEvent.click(deletes[deletes.length - 1])
+    await waitFor(() =>
+      expect(document.querySelector('[data-track-details]')).toBe(null),
+    )
+    expect(
+      requests.find((r) => r.method === 'DELETE').url.searchParams.get('path'),
+    ).toBe('rain.ogg')
   })
 
   test('right-clicking a track lists its link actions', async () => {
@@ -288,8 +391,9 @@ describe('Sound column', () => {
     const view = await open(links)
     fireEvent.contextMenu(view.getByText('En Garde or Die'))
     expect(contextMenu.value.items.map((i) => i.label)).toEqual([
-      'Play',
-      'Stop music',
+      'Play in Channel 1',
+      'Play in Channel 2',
+      'Play in Channel 3',
       'Edit details',
     ])
   })
@@ -321,7 +425,6 @@ describe('Sound column', () => {
     view.rerender(
       html`<${SoundPanel}
         links=${createLinkActions()}
-        player=${player}
         path="market-day.mp3"
         onSelect=${(p) => selected.push(p)}
       />`,
@@ -348,22 +451,5 @@ describe('Sound column', () => {
       tags: ['otari'],
     })
     expect(document.querySelector('[role="status"]').textContent).toBe('Saved.')
-  })
-
-  test('the details modal plays its track', async () => {
-    const view = await open()
-    view.rerender(
-      html`<${SoundPanel}
-        links=${createLinkActions()}
-        player=${player}
-        path="bgm-engarde-or-die.mp3"
-      />`,
-    )
-    const dialog = await view.findByRole('dialog')
-    fireEvent.click(within(dialog).getByText('Play'))
-    expect(player.state.value.music).toEqual({
-      path: 'bgm-engarde-or-die.mp3',
-      label: 'En Garde or Die',
-    })
   })
 })

@@ -30,19 +30,18 @@ The document's action buttons sit at the top right of its column (`PanelActions`
 
 New document actions go in this menu, not in the button row, so the row stays two buttons wide. Right-clicking the column's open area shows only **Close panel**.
 
-While the whole-document editor is open, a row between the action buttons and the editor holds the **Document type** dropdown: No type, the suggested types, and the document's own type when it is another. A pick writes `type:` (No type removes it, and an emptied block is removed) and saves at once, so the file browser regroups the document. Outside the editor the type is not shown.
+While the whole-document editor is open, a row between the action buttons and the editor holds the **Name** and **Document type** fields side by side, the same two fields as Edit details (below; `DocumentNameField` and `DocumentTypeField` in `document-details.mjs`).
 
 Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
 
-## Previews
+## Edit details
 
-The **Preview** action on a document link opens a floating panel (`preview-panel.mjs`, one per document). `previewOf(text)` picks what it shows:
+**Edit details** on a document link (right-click in the file browser or on a link) opens a modal (`documents/document-details.mjs`, registered by `builtins.mjs` as `document-details`):
 
-- The type, and the type's key fields that the front matter has: character (role, ancestry, faction, location), location (region, ruler), faction (leader, base), session (date), item (owner, level). A list shows comma-separated.
-- The first campaign image.
-- The first paragraph that is not a heading, an image alone or a fenced block.
-
-**Open beside** opens the document and closes the preview. The key fields live in `DOCUMENT_TYPES` in `workspace/document-types.mjs`.
+- **Name** renames the document on Enter or when it loses focus (`renameDocument`). It sets the document's first `# ` heading, which is its title (or adds one at the top, after any front matter), through the document session's save, so an open column or editor shows the new heading and the save uses the usual version check (`setDocumentHeading` and `rename` in `document-session.mjs`). The file keeps its path, so links to it still work; open columns take the new title (`state.retitleDocument`). An empty name shows "A name is needed." and is not saved.
+- **Document type**: free text (custom-ui `AutocompleteInput`) suggesting the known types, which are the suggested types and then every other type the campaign's documents use (`knownTypes` in `workspace/document-types.mjs`). On Enter or when the field loses focus, the type, lower-cased, is written to `type:` (an empty field removes it, and an emptied block is removed) and saved at once (`setDocumentType`), so the file browser regroups the document.
+- A caption shows Saving… then Saved., or the error.
+- **Delete** asks to confirm, then `DELETE /api/campaign/documents?path=` keeps the text in the document's history (`before-delete`) and removes the file. The page forgets the document's pending saves, closes its columns, drops it from the file browser (`state.removeDocument`) and from the session's favorites.
 
 ## Snippets
 
@@ -65,8 +64,9 @@ Replacing a snippet splices it by offset, so the rest of the file stays byte-ide
 - Headings 1 to 3 use the page-scale `H1`/`H2`/`H3`.
 - A fenced block shows as a plain box (the code block's background, border and monospace font) with no header bar, language label or copy button, and its lines wrap like the rest of the document instead of scrolling sideways, because campaign docs use fences for read-aloud and description text. DM Tools draws it itself (`document-renderers.mjs`) rather than using custom-ui's code block.
 - A relative image path is a campaign image: `portrait-iga.jpg`, `./maps/keep.png` and `../images/keep.png` resolve to `/campaign-media/...` (the campaign `images/` folder) and render inline. Clicking one opens the image preview modal, and right-clicking it lists the image actions (see [images.md](images.md)). A link whose target is a campaign image, such as `[her portrait](portrait-iga.jpg)`, is an image link and behaves the same way. External images stay links, so opening a document never contacts another host.
-- A link whose target is a campaign audio file (mp3, ogg, oga, wav, m4a, flac, webm, opus) is a music link: `calm.ogg`, `audio/calm.ogg`, `../audio/calm.ogg` and `/campaign-audio/calm.ogg` all name the file under the campaign `audio/` folder. Clicking one plays it, and right-clicking it lists Play and Stop music (see [sound.md](sound.md)).
-- A link to a `.md` file is a document link (`resolveDocumentLink(href, fromPath)` in `document-links.mjs`). It is relative to the linking document, or to `docs/` when it starts with `/`; a `#heading` is ignored. A document link is a workspace link: a click opens the document beside, or flashes its column if it is open, and a right-click lists its actions. A link to a document that does not exist is struck through, with the missing path as its tooltip. Other links open in a new browser tab.
+- A link whose target is a campaign audio file (mp3, ogg, oga, wav, m4a, flac, webm, opus) is a music link: `calm.ogg`, `audio/calm.ogg`, `../audio/calm.ogg` and `/campaign-audio/calm.ogg` all name the file under the campaign `audio/` folder. Clicking one plays it, and right-clicking it lists Play in each channel and Edit details (see [sound.md](sound.md)).
+- A link with the `audio` scheme, `[Label](audio:path)`, is an audio link: the formatted view shows it as a music preview the document's full width, under the link text, with the same right-click actions (see [sound.md](sound.md#audio-links)). Other features can register schemes of their own (`registerLinkScheme` in `workspace/link-schemes.mjs`).
+- A link to a `.md` file is a document link (`resolveDocumentLink(href, fromPath)` in `document-links.mjs`). It is relative to the linking document, or to `docs/` when it starts with `/`; a `#heading` is ignored. A document link is a workspace link: a click opens the document in a full-height column right after the linking document's (ignoring empty bottom rows elsewhere), or flashes its column if it is open, and a right-click lists its actions. A link to a document that does not exist is struck through, with the missing path as its tooltip. Other links open in a new browser tab.
 
 ## Editing
 
@@ -92,7 +92,8 @@ Earlier versions of each document are kept in the campaign's hidden `.history/` 
 
 - on the first save after an hour without one (`earlier`), so a session's worth of edits can be undone;
 - before a conflict is overwritten (`before-overwrite`);
-- before a restore (`before-restore`).
+- before a restore (`before-restore`);
+- before the document is deleted (`before-delete`). The file is gone, but its history folder stays, so making a document at the same path again lists that version.
 
 The newest 10 per document are kept, and a version the same as the newest kept one is skipped. **History…** in the document's actions menu opens a modal listing the versions (`history-panel.mjs`) with a preview of the chosen one and **Restore this version**. A restore saves pending edits first, keeps the current text as a version, and offers **Undo restore**.
 
@@ -106,11 +107,11 @@ The document view has two ways to edit:
 - **Paragraph menu:** right-clicking a snippet shows **Edit** (the same as a double-click) and **Delete**, which removes the snippet with its blank line and saves at once. A link or picture inside the snippet keeps its own menu.
 - **Checkboxes:** a GFM task item (`- [ ] item` or `- [x] item`) shows as a custom-ui `Checkbox`, and so does a line that starts with a loosely written box: `[ ] item`, `[] item`, `[   ] item`, `[x] item` or `[  x   ] item` (spaces anywhere inside the brackets, an x or none). The item's text is the checkbox's label, so clicking the text ticks it too (a link in it keeps its own click, and a nested list stays outside the label). Ticking or clearing one in the formatted view rewrites just that box in the markdown, as `[x]` or `[ ]`, and saves at once, without opening the editor (`task-items.mjs`). Nested task items work the same way; boxes inside code blocks stay text.
 - **Adding a paragraph:** below the last snippet, a blank slot (labeled "Add a paragraph" for screen readers and on hover) opens the same editor for a new snippet, appended to the end of the document as you type. Ctrl+Enter accepts it the same way. Leaving it empty adds nothing.
-- **Dropping an image:** a thumbnail dragged from the Images column can be dropped on the document. Dropped on a paragraph, the image becomes a new paragraph just above it, and the paragraph shows the drop-area outline (a 2px dashed border in the highlight colour, from `workspace/drop-area.mjs`) while the image is over it; dropped in the gap between two paragraphs, it goes above the lower one; dropped in the empty space under the last paragraph (which fills the rest of the column), it goes at the end. The document saves at once. Drops are ignored while a paragraph is being edited. The drag carries `application/x-gmtools-image` (`images/image-drag.mjs`); other drags are left alone.
-- **Whole-document editing:** **Edit** in the actions menu shows the full markdown, front matter included; **Done editing** in the same menu, or Escape, returns to the formatted view.
+- **Dropping an image or a track:** a thumbnail dragged from the Images column, or a track dragged from the Audio panel, can be dropped on the document. A track goes in as an audio link (`[Label](audio:path)`, shown as a music preview). Dropped on a paragraph, the image becomes a new paragraph just above it, and the paragraph shows the drop-area outline (a 2px dashed border in the highlight colour, from `workspace/drop-area.mjs`) while the image is over it; dropped in the gap between two paragraphs, it goes above the lower one; dropped in the empty space under the last paragraph (which fills the rest of the column), it goes at the end. The document saves at once. Drops are ignored while a paragraph is being edited. Inline images and audio links in the formatted view drag the same way (onto the Player display, a Mixer channel or another document; a drop on the same document adds a copy). The drag carries `application/x-gmtools-image` (`images/image-drag.mjs`) or `application/x-gmtools-audio` (`sound/audio-drag.mjs`); other drags are left alone. Both also carry the media's markdown as `text/plain` (`![Name](path)` or `[Label](audio:path)`), so in the whole-document markdown editor the browser's own drop puts the image or audio link where it lands, rather than just its name.
+- **Whole-document editing:** **Edit** in the actions menu shows the full markdown, front matter included; **Done editing** in the same menu, Ctrl+Enter (Cmd+Enter on a Mac), or Escape, returns to the formatted view.
 
 `document-editor.mjs` holds the shared `MarkdownEditor` textarea. Escape inside it is stopped there, so it never closes an open panel.
 
 ## New documents
 
-The **New document** menu panel (`new-document-panel.mjs`) takes a title, an optional folder under `docs/` and an optional type. It calls `POST /api/campaign/documents`, adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label, in its type's group) and opens it in the document column. A name that already exists shows the server's error in the panel.
+The **New document** menu panel (`new-document-panel.mjs`) takes a title and an optional type (free text suggesting the known types, like Edit details' Document type). Documents have no folder: session favorites and types organise them, so a new document is always `docs/<slug>.md`. It calls `POST /api/campaign/documents` (`{ title, type? }`; any other field, such as `folder`, is refused with 400), adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label, in its type's group) and opens it in the document column. A name that already exists shows the server's error in the panel.

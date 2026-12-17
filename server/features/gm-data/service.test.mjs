@@ -30,6 +30,7 @@ describe('gm-data service', () => {
     expect(stored).toEqual({
       campaign: 'example-campaign',
       layout: { columns: [], panels: [] },
+      session: '',
       favorites: [],
       display: { background: '', left: '', right: '', cover: false },
       combat: { active: false, round: 0, turn: 0, entries: [] },
@@ -45,6 +46,7 @@ describe('gm-data service', () => {
     expect(service.get()).toEqual({
       campaign: 'shadow-of-ashes',
       layout: { columns: [], panels: [] },
+      session: '',
       favorites: [],
       display: { background: '', left: '', right: '', cover: false },
       combat: { active: false, round: 0, turn: 0, entries: [] },

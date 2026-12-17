@@ -99,7 +99,7 @@ describe('session store', () => {
       floating: [],
       panels: [
         {
-          id: 'document-details',
+          id: 'shortcuts',
           key: 'world.md',
           pinned: true,
           minimized: true,
@@ -121,7 +121,7 @@ describe('session store', () => {
     expect(state.focusRequest.value).toBe(null)
     expect(registry.open.value).toHaveLength(1)
     expect(registry.open.value[0]).toMatchObject({
-      id: 'document-details',
+      id: 'shortcuts',
       pinned: true,
       minimized: true,
     })

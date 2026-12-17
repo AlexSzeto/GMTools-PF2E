@@ -2,7 +2,7 @@
 import { createStore } from './store.mjs'
 
 export const DEFAULT_COLUMN_WIDTH = 560
-export const MIN_COLUMN_WIDTH = 240
+export const MIN_COLUMN_WIDTH = 275
 export const MAX_NOTIFICATIONS = 50
 
 /**
@@ -222,17 +222,21 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    * A new panel goes in the leftmost empty bottom row when there is one.
    * Otherwise `placement: 'document'` replaces the document column (always
    * first; a split document column keeps its split and bottom row), and
-   * `placement: 'beside'` adds a resource column at the right end.
+   * `placement: 'beside'` adds a resource column at the right end. With
+   * `after` naming an open column (a document link names its document's),
+   * the new panel is a full-height resource column right after that one,
+   * and empty bottom rows are left as they are.
    *
    * @param {{ kind: string, path: string }} target
-   * @param {{ title?: string, placement?: 'document'|'beside', width?: number, focus?: boolean }} [options]
+   * @param {{ title?: string, placement?: 'document'|'beside', width?: number, focus?: boolean, after?: string }} [options]
+   *   `after` is a column id: the new column goes right after it
    *   `beside` adds a resource column at the end, or the document column when none is open
    *   `focus: false` skips the scroll-and-flash
    * @returns {object} The opened or existing panel
    */
   function openColumn(
     target,
-    { title, placement = 'document', width, focus = true } = {},
+    { title, placement = 'document', width, focus = true, after } = {},
   ) {
     const id = targetId(target)
     const existing = columns.value.find((column) => column.id === id)
@@ -247,6 +251,24 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       return afloat
     }
     const groups = columnGroups(columns.value)
+    const source = after
+      ? groups.findIndex(
+          (group) => group.top.id === after || group.bottom?.id === after,
+        )
+      : -1
+    if (source >= 0) {
+      const column = {
+        id,
+        target,
+        title: title ?? target.path,
+        role: 'resource',
+        width: widthFor(id, width),
+      }
+      groups.splice(source + 1, 0, { top: column, bottom: null, split: false })
+      commit(groups)
+      if (focus) focusColumn(id)
+      return columns.value.find((c) => c.id === id)
+    }
     const empty = groups.findIndex((group) => group.split && !group.bottom)
     if (empty >= 0) {
       const host = groups[empty].top
@@ -797,6 +819,33 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     )
   }
 
+  /**
+   * Gives every column and floating panel showing the document at `path` a
+   * new title, after a rename.
+   */
+  function retitleDocument(path, title) {
+    const shows = (panel) =>
+      panel.target.kind === 'document' && panel.target.path === path
+    columns.value = columns.value.map((column) =>
+      shows(column) ? { ...column, title } : column,
+    )
+    floating.value = floating.value.map((panel) =>
+      shows(panel) ? { ...panel, title } : panel,
+    )
+  }
+
+  /**
+   * Forgets a deleted document: closes its columns and floating panels and
+   * drops it from the document list.
+   */
+  function removeDocument(path) {
+    const shows = (panel) =>
+      panel.target.kind === 'document' && panel.target.path === path
+    for (const column of columns.value.filter(shows)) closeColumn(column.id)
+    for (const panel of floating.value.filter(shows)) closeFloating(panel.id)
+    documents.value = documents.value.filter((doc) => doc.path !== path)
+  }
+
   /** The label of a campaign document, else its column title, else its path. */
   function documentTitle(path) {
     return (
@@ -844,6 +893,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     latestNotification,
     registerMenuEntry,
     documentTitle,
+    retitleDocument,
+    removeDocument,
     upsertDocument,
   }
 }

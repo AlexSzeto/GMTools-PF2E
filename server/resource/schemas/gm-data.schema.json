@@ -127,6 +127,11 @@
         }
       }
     },
+    "session": {
+      "type": "string",
+      "default": "",
+      "description": "Id of the campaign session the editor is on (a session in the campaign's data.json)"
+    },
     "favorites": {
       "type": "array",
       "default": [],
@@ -134,7 +139,8 @@
       "items": {
         "type": "string",
         "minLength": 1
-      }
+      },
+      "description": "Favorites from before campaign sessions; moved into the first session of the campaign and then emptied"
     },
     "display": {
       "type": "object",

@@ -8,7 +8,10 @@ import {
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from './index.mjs'
-import { createDocumentSession } from './document-session.mjs'
+import {
+  createDocumentSession,
+  setDocumentHeading,
+} from './document-session.mjs'
 import { addDocument } from './new-document-panel.mjs'
 import {
   WorkspaceShell,
@@ -54,10 +57,10 @@ beforeEach(() => {
         return new Response(files[path], { status: 200 })
       }
       if (u.pathname === '/api/campaign/documents' && init.method === 'POST') {
-        const { title, folder } = JSON.parse(init.body)
+        const { title } = JSON.parse(init.body)
         const slug = title.toLowerCase().replace(/\s+/g, '-')
         const doc = {
-          path: folder ? `${folder}/${slug}.md` : `${slug}.md`,
+          path: `${slug}.md`,
           label: title,
         }
         if (doc.path in files)
@@ -322,6 +325,39 @@ describe('whole-document editing', () => {
   })
 })
 
+describe('whole-document editing keys', () => {
+  test('Ctrl+Enter in the editor does what Done editing does', async () => {
+    const { view } = await open()
+    await chooseAction(view, /Edit$/)
+    const editor = view.getByLabelText('Document markdown')
+    fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true })
+    await waitFor(() =>
+      expect(view.queryByLabelText('Document markdown')).toBe(null),
+    )
+  })
+})
+
+describe('setDocumentHeading', () => {
+  test('replaces the first heading, after any front matter', () => {
+    expect(setDocumentHeading('# Old\n\nText', 'New')).toBe('# New\n\nText')
+    expect(
+      setDocumentHeading(
+        '---\ntype: character\n---\n# Iga\nText',
+        'Iga the Bold',
+      ),
+    ).toBe('---\ntype: character\n---\n# Iga the Bold\nText')
+  })
+
+  test('adds a heading when the document has none', () => {
+    expect(setDocumentHeading('Just text\n', 'Notes')).toBe(
+      '# Notes\n\nJust text\n',
+    )
+    expect(setDocumentHeading('---\ntype: item\n---\nText', 'Ring')).toBe(
+      '---\ntype: item\n---\n# Ring\n\nText',
+    )
+  })
+})
+
 describe('document session', () => {
   test('views of one document share one load and one text', async () => {
     const state = createWorkspaceState()
@@ -407,13 +443,11 @@ describe('new document', () => {
     fireEvent.input(await view.findByLabelText('Title'), {
       target: { value: 'Old Ruk' },
     })
-    fireEvent.input(view.getByLabelText('Folder (optional)'), {
-      target: { value: 'npcs' },
-    })
+    expect(view.queryByLabelText('Folder (optional)')).toBe(null)
     fireEvent.click(view.getByText('Create').closest('button'))
     await waitFor(() =>
       expect(app.state.columns.value.map((c) => c.target.path)).toEqual([
-        'npcs/old-ruk.md',
+        'old-ruk.md',
       ]),
     )
     expect(app.state.documents.value.map((d) => d.label)).toEqual([
@@ -447,7 +481,7 @@ describe('new document', () => {
   })
 })
 
-describe('dropping an image from the Images column', () => {
+describe('dropping an image or a track into a document', () => {
   // A stand-in for the browser's DataTransfer, which happy-dom lacks.
   function imageTransfer(image) {
     const data = new Map([
@@ -511,6 +545,45 @@ describe('dropping an image from the Images column', () => {
     drag(slot, 'drop', dataTransfer)
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].text).toBe(`${DOC}\n![Borel](images/npc-borel.png)\n`)
+  })
+
+  test('a track from the Audio panel goes in as an audio link', async () => {
+    const { view } = await open()
+    const target = view.getByText('Lives in Uruzad.')
+    const data = new Map([
+      [
+        'application/x-gmtools-audio',
+        JSON.stringify({ path: 'weather/rain.ogg', label: 'Rain' }),
+      ],
+      ['text/plain', '[Rain](audio:weather/rain.ogg)'],
+    ])
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      dropEffect: 'none',
+    }
+    drag(target, 'dragover', dataTransfer)
+    await waitFor(() =>
+      expect(
+        target.closest('[data-snippet]').hasAttribute('data-drop-before'),
+      ).toBe(true),
+    )
+    drag(target, 'drop', dataTransfer)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      [
+        '# Iga',
+        '',
+        'A dwarf priest.',
+        '',
+        '[Rain](audio:weather/rain.ogg)',
+        '',
+        'Lives in Uruzad.',
+        '',
+      ].join('\n'),
+    )
   })
 
   test('other drags are left alone', async () => {

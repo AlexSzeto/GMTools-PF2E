@@ -68,7 +68,10 @@ beforeEach(() => {
           : `# ${body.title}\n`
         return Response.json(details(path), { status: 201 })
       }
-      if (u.pathname === '/api/gm-data/favorites' && init.method === 'PUT') {
+      if (
+        u.pathname === '/api/campaign/session/favorites' &&
+        init.method === 'PUT'
+      ) {
         favoritePuts.push(JSON.parse(init.body))
         return new Response(init.body, { status: 200 })
       }
@@ -88,18 +91,33 @@ async function open(path, title) {
   const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
   app.state.openColumn({ kind: 'document', path }, { title })
   await chooseAction(view, /Edit$/)
-  await view.findByLabelText('Document type')
+  await view.findByLabelText('Name')
   return { ...app, view }
 }
 
-function pickType(view, label) {
-  fireEvent.click(view.getByLabelText('Document type'))
-  const popover = document.querySelector('[data-select-popover]')
-  fireEvent.click(within(popover).getByRole('option', { name: label }))
+/** The type field in the open Edit details modal, looked up afresh. */
+function currentTypeField() {
+  const modal = document.querySelector('[data-document-details]')
+  return modal && within(modal).queryByLabelText('Document type')
 }
 
-describe('document type picker', () => {
-  test('shows only while editing, in its own row under the actions', async () => {
+/** Opens Edit details for a document and waits for its type field. */
+async function typeField(registry, path) {
+  registry.openPanel('document-details', { path }, { key: path })
+  await waitFor(() => expect(currentTypeField()).not.toBe(null))
+  // Let the modal finish mounting before the field is used.
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  return currentTypeField()
+}
+
+/** Types a type into the field, then leaves it. */
+function typeType(field, value) {
+  fireEvent.input(field, { target: { value } })
+  fireEvent.focusOut(field)
+}
+
+describe('document name and type in the edit form', () => {
+  test('name and type show only while editing, in their own row under the actions', async () => {
     const app = createWorkspace({ extensions: [documentsFor] })
     app.state.documents.value = ['iga.md', 'keep.md'].map(details)
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
@@ -108,31 +126,94 @@ describe('document type picker', () => {
       { title: 'Keep' },
     )
     await view.findByRole('button', { name: 'Document actions' })
-    expect(view.queryByLabelText('Document type')).toBeNull()
+    expect(view.queryByLabelText('Name')).toBeNull()
     await chooseAction(view, /Edit$/)
-    const row = (await view.findByLabelText('Document type')).closest(
-      '[data-document-type]',
-    )
+    const name = await view.findByLabelText('Name')
+    expect(name.value).toBe('Keep')
+    const row = name.closest('[data-document-name]')
     const actions = document.querySelector('[data-document-actions]')
     expect(actions.nextElementSibling).toBe(row)
     expect(row.nextElementSibling.getAttribute('aria-label')).toBe(
       'Document markdown',
     )
+    // The type sits beside the name.
+    expect(within(row).getByLabelText('Document type').value).toBe('location')
     await chooseAction(view, /Done editing$/)
+    await waitFor(() => expect(view.queryByLabelText('Name')).toBeNull())
+  })
+
+  test('a new name sets the title on leaving the field, saves and shows in the editor', async () => {
+    const { state, view } = await open('iga.md', 'Iga')
+    const name = view.getByLabelText('Name')
+    fireEvent.input(name, { target: { value: 'Iga the Bold' } })
+    fireEvent.focusOut(name)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe('# Iga the Bold\n\nA dwarf priest.\n')
     await waitFor(() =>
-      expect(view.queryByLabelText('Document type')).toBeNull(),
+      expect(view.getByLabelText('Document markdown').value).toBe(
+        '# Iga the Bold\n\nA dwarf priest.\n',
+      ),
+    )
+    expect(state.documents.value.find((d) => d.path === 'iga.md').label).toBe(
+      'Iga the Bold',
+    )
+  })
+
+  test('an empty name is refused', async () => {
+    const { view } = await open('iga.md', 'Iga')
+    const name = view.getByLabelText('Name')
+    fireEvent.input(name, { target: { value: '  ' } })
+    fireEvent.keyDown(name, { key: 'Enter' })
+    await view.findByText('A name is needed.')
+    expect(puts).toHaveLength(0)
+  })
+})
+
+describe('document type typed in the edit form', () => {
+  test('writes front matter on leaving the field and saves at once', async () => {
+    const { view } = await open('iga.md', 'Iga')
+    const field = view
+      .getByLabelText('Name')
+      .closest('[data-document-name]')
+      .querySelector('input[id^="document-type-"]')
+    typeType(field, 'Character')
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      '---\ntype: character\n---\n# Iga\n\nA dwarf priest.\n',
+    )
+  })
+})
+
+describe('document name and type in Edit details', () => {
+  test('the Name renames the document', async () => {
+    const { registry, state } = await open('keep.md', 'Keep')
+    await typeField(registry, 'keep.md')
+    const modal = document.querySelector('[data-document-details]')
+    const name = within(modal).getByLabelText('Name')
+    expect(name.value).toBe('Keep')
+    fireEvent.input(name, { target: { value: 'Old Keep' } })
+    fireEvent.focusOut(name)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      '---\ntype: location\n---\n# Old Keep\n\nA ruin.\n',
+    )
+    await waitFor(() =>
+      expect(
+        state.documents.value.find((d) => d.path === 'keep.md').label,
+      ).toBe('Old Keep'),
     )
   })
 
   test('shows the type from the front matter', async () => {
-    const { view } = await open('keep.md', 'Keep')
-    expect(view.getByLabelText('Document type').textContent).toMatch(/Location/)
+    const { registry } = await open('keep.md', 'Keep')
+    expect((await typeField(registry, 'keep.md')).value).toBe('location')
   })
 
-  test('picking a type writes front matter, saves at once and regroups the document', async () => {
-    const { state, view } = await open('iga.md', 'Iga')
-    expect(view.getByLabelText('Document type').textContent).toMatch(/No type/)
-    pickType(view, 'Character')
+  test('typing a type writes front matter on leaving the field, saves at once and regroups the document', async () => {
+    const { state, registry, view } = await open('iga.md', 'Iga')
+    const field = await typeField(registry, 'iga.md')
+    expect(field.value).toBe('')
+    typeType(field, 'Character')
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].text).toBe(
       '---\ntype: character\n---\n# Iga\n\nA dwarf priest.\n',
@@ -145,9 +226,9 @@ describe('document type picker', () => {
     )
   })
 
-  test('picking No type removes the front matter', async () => {
-    const { view } = await open('keep.md', 'Keep')
-    pickType(view, 'No type')
+  test('emptying the type removes the front matter', async () => {
+    const { registry } = await open('keep.md', 'Keep')
+    typeType(await typeField(registry, 'keep.md'), '')
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].text).toBe('# Keep\n\nA ruin.\n')
   })
@@ -178,12 +259,12 @@ describe('new document type', () => {
     fireEvent.input(await screen.findByLabelText('Title'), {
       target: { value: 'Odra' },
     })
-    fireEvent.click(screen.getByLabelText('Type (optional)'))
-    const popover = document.querySelector('[data-select-popover]')
-    fireEvent.click(within(popover).getByRole('option', { name: 'Character' }))
+    fireEvent.input(screen.getByLabelText('Type (optional)'), {
+      target: { value: 'Character' },
+    })
     fireEvent.click(screen.getByText('Create').closest('button'))
     await waitFor(() => expect(posts).toHaveLength(1))
-    expect(posts[0]).toEqual({ title: 'Odra', folder: '', type: 'character' })
+    expect(posts[0]).toEqual({ title: 'Odra', type: 'character' })
     await waitFor(() =>
       within(view.getByRole('list', { name: 'Characters' })).getByText('Odra'),
     )

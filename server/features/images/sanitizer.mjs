@@ -41,7 +41,7 @@ export function cleanTags(tags) {
  * Validate and normalize image details.
  *
  * @param {*} body
- * @returns {{ label: string, subtype: string, tags: string[] }}
+ * @returns {{ label: string, subtype: string, tags: string[], prompt?: string }}
  * @throws {ImageDetailsError}
  */
 export function sanitizeImageDetails(body) {
@@ -58,5 +58,6 @@ export function sanitizeImageDetails(body) {
     label: copy.label.trim(),
     subtype: copy.subtype,
     tags: cleanTags(copy.tags),
+    ...(typeof copy.prompt === 'string' ? { prompt: copy.prompt.trim() } : {}),
   }
 }

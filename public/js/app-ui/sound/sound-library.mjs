@@ -15,6 +15,23 @@ export const MUSIC_TYPE_LABELS = {
   calm: 'Calm',
 }
 
+/** A track's Type, by its kind: Music, or Ambience for a brew. */
+export const KIND_LABELS = { music: 'Music', ambience: 'Ambience' }
+
+/** The key a track's favorite is kept under: `audio/<path>`. */
+export function trackFavoriteKey(path) {
+  return `audio/${path}`
+}
+
+/** A track's Type and Category as plain words: "Music", "Combat" (or ''). */
+export function trackTypeAndCategory(track) {
+  return {
+    type: KIND_LABELS[track?.kind] ?? KIND_LABELS.music,
+    category:
+      track?.kind === 'ambience' ? '' : (MUSIC_TYPE_LABELS[track?.type] ?? ''),
+  }
+}
+
 async function errorFrom(res, fallback) {
   try {
     const body = await res.json()
@@ -55,6 +72,20 @@ export async function saveTrackDetails(path, details) {
 }
 
 /**
+ * Remove a track's details from the library, leaving its file.
+ * @param {string} path - Path under `audio/`
+ * @returns {Promise<object>} The track's entry as it is now
+ */
+export async function deleteTrackDetails(path) {
+  const res = await fetch(
+    `/api/campaign/audio/details?path=${encodeURIComponent(path)}`,
+    { method: 'DELETE' },
+  )
+  if (!res.ok) throw await errorFrom(res, 'Could not delete the track details')
+  return res.json()
+}
+
+/**
  * Upload an audio file with its details.
  * @param {File|Blob & { name: string }} file
  * @param {{ label?: string, type?: string, tags?: string[] }} [details]
@@ -78,23 +109,64 @@ export async function uploadTrack(
 }
 
 /**
- * Tracks matching every word of `text` (in the label, path or a tag) and,
- * when given, of one music type.
+ * Tracks matching a filter: every word must appear in the name, path, Type
+ * (music, ambience), Category (the music type) or tags. `type`, when given,
+ * keeps only that music type. The result is sorted by `compareTracks`:
+ * favorites first, then music before ambience, then category, then name.
  *
  * @param {object[]} tracks
- * @param {{ text?: string, type?: string }} [filter]
- * @returns {object[]}
+ * @param {{ text?: string, type?: string, favorites?: string[] }} [filter]
+ *   `favorites` are favorite keys (`audio/<path>`)
  */
-export function filterTracks(tracks, { text = '', type = '' } = {}) {
+export function filterTracks(
+  tracks,
+  { text = '', type = '', favorites = [] } = {},
+) {
   const words = String(text).toLowerCase().split(/\s+/).filter(Boolean)
-  return tracks.filter((track) => {
+  const kept = tracks.filter((track) => {
     if (type && track.type !== type) return false
     if (words.length === 0) return true
-    const haystack = [track.label, track.path, ...(track.tags ?? [])]
+    const named = trackTypeAndCategory(track)
+    const haystack = [
+      track.label,
+      track.path,
+      named.type,
+      named.category,
+      track.kind === 'ambience' ? 'brew' : '',
+      ...(track.tags ?? []),
+    ]
       .join(' ')
       .toLowerCase()
     return words.every((word) => haystack.includes(word))
   })
+  const starred = new Set(favorites)
+  return [...kept].sort((a, b) => compareTracks(a, b, starred))
+}
+
+/** Where a category sorts: `MUSIC_TYPES` order, uncategorised last. */
+function categoryRank(track) {
+  const at = MUSIC_TYPES.indexOf(track.kind === 'ambience' ? '' : track.type)
+  return at === -1 ? MUSIC_TYPES.length : at
+}
+
+/**
+ * The Audio panel's order: favorites first, then by Type (music, then
+ * ambience), then by Category (`MUSIC_TYPES` order), then by name.
+ *
+ * @param {object} a
+ * @param {object} b
+ * @param {Set<string>} [starred] - Favorite keys (`audio/<path>`)
+ */
+export function compareTracks(a, b, starred = new Set()) {
+  const star = (track) => (starred.has(trackFavoriteKey(track.path)) ? 0 : 1)
+  const kind = (track) => (track.kind === 'ambience' ? 1 : 0)
+  return (
+    star(a) - star(b) ||
+    kind(a) - kind(b) ||
+    categoryRank(a) - categoryRank(b) ||
+    String(a.label ?? '').localeCompare(String(b.label ?? '')) ||
+    String(a.path).localeCompare(String(b.path))
+  )
 }
 
 /** The link target of a music track under `audio/`. */
