@@ -248,6 +248,12 @@ describe('Sound column', () => {
     )
     const rule = sheet.split(`.${scope} .grid .pick{`)[1].split('}')[0]
     expect(rule).toContain('text-align:left')
+    // One line, ending in an ellipsis, with the full name as its tooltip.
+    expect(rule).toContain('white-space:nowrap')
+    expect(rule).toContain('text-overflow:ellipsis')
+    expect(duel.firstElementChild.getAttribute('title')).toBe(
+      duel.firstElementChild.textContent.trim(),
+    )
     expect(duel.firstElementChild.nextElementSibling.textContent).toContain(
       'Music',
     )

@@ -90,7 +90,11 @@ function panelClass(theme) {
       font-size: ${theme.typography.fontSize.small};
       color: ${theme.colors.text.primary};
       text-align: left;
-      overflow-wrap: anywhere;
+      /* One line; a long name ends in an ellipsis (the full name is its
+         tooltip). */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     & .grid .pick:focus {
       outline: none;
@@ -297,7 +301,7 @@ export function SoundPanel({
             <button
               type="button"
               class="pick"
-              title=${track.path}
+              title=${track.label}
               onClick=${(event) => {
                 event.stopPropagation()
                 choose(track)

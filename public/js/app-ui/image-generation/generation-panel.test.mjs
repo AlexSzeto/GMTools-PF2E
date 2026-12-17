@@ -393,6 +393,12 @@ describe('Image Generation panel', () => {
       '100',
     )
     expect(status.textContent).toBe('ready')
+    // The name stays on one line, ending in an ellipsis when too long.
+    const name = view.container.querySelector('.result .name')
+    expect(name.textContent).toBe('Misty Tower')
+    const look = getComputedStyle(name)
+    expect(look.whiteSpace).toBe('nowrap')
+    expect(look.textOverflow).toBe('ellipsis')
   })
 
   test('Generate waits for a prompt', async () => {

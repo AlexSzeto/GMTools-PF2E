@@ -32,3 +32,6 @@ Image and Audio panel previews show their name above the picture or player, and 
   - `public/js/custom-ui/layout/collapsible-panel.mjs`: with `size`, the chevron button is `oneSizeDown(size)`. Test in `custom-ui/test.vitest.mjs`.
 - [x] Left-align the names
   - `public/js/app-ui/images/images-panel.mjs` and `public/js/app-ui/sound/sound-panel.mjs`: each tile's name is left-aligned (`.grid .pick` `text-align: left`). Tests assert the computed alignment in `images-panel.test.mjs` and `sound-panel.test.mjs`.
+- [x] Single-line titles with an ellipsis
+  - `public/js/app-ui/sound/sound-panel.mjs` (`.grid .pick`) and `public/js/app-ui/image-generation/generation-panel.mjs` (`.result .name`): the title stays on one line, and overflow is hidden with an ellipsis (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis`). The Images grid name and a document audio link's name already do. The Audio tile's tooltip is the full name.
+  - Tests: the computed (or stylesheet) rules in `sound-panel.test.mjs` and `generation-panel` tests.

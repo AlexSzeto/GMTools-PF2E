@@ -149,7 +149,10 @@ function panelClass(theme) {
     & .result .name {
       flex: 1;
       min-width: 0;
-      overflow-wrap: anywhere;
+      /* One line; a long name ends in an ellipsis. */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     & .result .body {
       display: flex;
