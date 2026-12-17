@@ -199,6 +199,7 @@ describe('Images panel', () => {
     const [first, second] = pick.children
     expect(first.textContent).toBe('Zekie')
     expect(first.getAttribute('title')).toBe('Zekie')
+    expect(getComputedStyle(first).textAlign).toBe('left')
     expect(second.tagName).toBe('IMG')
   })
 

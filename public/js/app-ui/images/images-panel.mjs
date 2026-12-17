@@ -137,7 +137,7 @@ function panelClass(theme) {
       font-family: inherit;
       font-size: ${theme.typography.fontSize.small};
       color: ${theme.colors.text.primary};
-      text-align: center;
+      text-align: left;
       overflow-wrap: anywhere;
     }
     & .grid .pick:hover,

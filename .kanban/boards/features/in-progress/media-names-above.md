@@ -30,3 +30,5 @@ Image and Audio panel previews show their name above the picture or player, and 
   - `public/js/app-ui/images/images-panel.mjs`: the name sits above the thumbnail on one line (ellipsis, full name as tooltip); the favorite heart stays over the image's top right.
   - `public/js/app-ui/sound/sound-panel.mjs`: the name button moves above the `MusicPreview`.
   - `public/js/custom-ui/layout/collapsible-panel.mjs`: with `size`, the chevron button is `oneSizeDown(size)`. Test in `custom-ui/test.vitest.mjs`.
+- [x] Left-align the names
+  - `public/js/app-ui/images/images-panel.mjs` and `public/js/app-ui/sound/sound-panel.mjs`: each tile's name is left-aligned (`.grid .pick` `text-align: left`). Tests assert the computed alignment in `images-panel.test.mjs` and `sound-panel.test.mjs`.

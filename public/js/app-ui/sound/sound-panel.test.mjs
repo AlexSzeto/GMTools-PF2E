@@ -239,6 +239,15 @@ describe('Sound column', () => {
     expect(rows(view)).toEqual(['market-day.mp3'])
     // The name sits above the preview.
     expect(duel.firstElementChild.classList.contains('pick')).toBe(true)
+    // The name is left-aligned (read from goober's sheet: happy-dom does not
+    // compute this panel's grid rules).
+    const sheet = document.getElementById('_goober')?.textContent ?? ''
+    const panel = view.container.querySelector('[data-sound-panel]')
+    const scope = [...panel.classList].find((c) =>
+      sheet.includes(`.${c} .grid .pick{`),
+    )
+    const rule = sheet.split(`.${scope} .grid .pick{`)[1].split('}')[0]
+    expect(rule).toContain('text-align:left')
     expect(duel.firstElementChild.nextElementSibling.textContent).toContain(
       'Music',
     )
