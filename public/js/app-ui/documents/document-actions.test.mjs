@@ -61,7 +61,9 @@ describe('document actions', () => {
     const row = document.querySelector('[data-document-actions]')
     const buttons = [...row.querySelectorAll('button')]
     expect(buttons).toHaveLength(2)
-    expect(buttons[0].textContent).toContain('Favorite')
+    // The Favorite button is an icon only, named for assistive technology.
+    expect(buttons[0].getAttribute('aria-label')).toBe('Favorite')
+    expect(buttons[0].textContent.trim()).toBe('favorite')
     const menuButton = view.getByRole('button', { name: 'Document actions' })
     expect(buttons[1]).toBe(menuButton)
     // An icon only: no label beside the menu icon.

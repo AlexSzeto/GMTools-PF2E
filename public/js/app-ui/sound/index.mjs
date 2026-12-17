@@ -1,18 +1,26 @@
-// Sound: the Sound column with its menu entry, what music links do, and
-// their actions.
+// Audio: the Audio panel (the library, the `sound` column view) and the Mixer
+// (live playback) with their menu entries, the Select Audio modal, what music
+// links do, and their actions.
 import { html } from 'htm/preact'
 import { trackLabelFromName } from '../../shared/music-types.mjs'
 import { registerColumnView } from '../workspace/column-views.mjs'
+import { registerLinkScheme } from '../workspace/link-schemes.mjs'
+import { AudioLinkPreview } from './audio-link-preview.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { channelFor, soundIndexReady } from './sound-index.mjs'
+import { MixerPanel } from './mixer-panel.mjs'
 import { SoundPanel } from './sound-panel.mjs'
-import { soundPlayer } from './sound-player.mjs'
+import { openGenerationColumn } from '../image-generation/index.mjs'
+import { CHANNELS, channelLabel, soundPlayer } from './sound-player.mjs'
 
 /** The Sound column's target: there is one library, so one column. */
 export const SOUND_TARGET = Object.freeze({ kind: 'sound', path: 'audio' })
+
+/** The Mixer's target: one mixer. */
+export const MIXER_TARGET = Object.freeze({ kind: 'mixer', path: 'mixer' })
 
 /** The track whose details the Sound column shows, so links can point it at one. */
 export const trackSelection = createStore(null)
@@ -27,7 +35,16 @@ export const trackSelection = createStore(null)
  */
 export function openSoundColumn(state, path) {
   if (path) trackSelection.value = path
-  return state.openFloating(SOUND_TARGET, { title: 'Sound' })
+  return state.openFloating(SOUND_TARGET, { title: 'Audio' })
+}
+
+/**
+ * Opens the Mixer floating over the columns, or focuses it where it is.
+ *
+ * @param {object} state - Workspace state
+ */
+export function openMixer(state) {
+  return state.openFloating(MIXER_TARGET, { title: 'Mixer' })
 }
 
 /**
@@ -47,11 +64,22 @@ export function trackLabelFor(path, title) {
   return trackLabelFromName(name)
 }
 
-function SoundColumn({ links, player }) {
+/**
+ * The track an `audio:` link names: the path under `audio/` after the colon.
+ *
+ * @param {string} value - Decoded text after `audio:`
+ */
+export function audioSchemeTarget(value) {
+  const path = value.replace(/^\/+/, '').replace(/^audio\//, '')
+  return path ? { kind: 'music', path } : null
+}
+
+function SoundColumn({ links, state }) {
   const path = useStore(trackSelection)
   return html`<${SoundPanel}
     links=${links}
-    player=${player}
+    state=${state}
+    onGenerate=${() => openGenerationColumn(state, { subtype: 'exploration' })}
     path=${path}
     onSelect=${(next) => {
       trackSelection.value = next
@@ -75,45 +103,98 @@ export function soundFor({
   registerColumnView(
     'sound',
     ({ links: columnLinks }) =>
-      html`<${SoundColumn} links=${columnLinks ?? links} player=${player} />`,
-    { title: 'Sound' },
+      html`<${SoundColumn} links=${columnLinks ?? links} state=${state} />`,
+    { title: 'Audio' },
   )
   state.registerMenuEntry({
     id: 'sound',
-    label: 'Sound',
+    label: 'Audio',
     icon: 'music',
     onClick: () => openSoundColumn(state),
   })
 
-  // A link to an audio file plays on the brew channel when the library
-  // lists the file as an ambience, else as music.
-  const playLink = async (target, title) => {
+  // The Audio panel as a modal that picks a track for a Mixer channel.
+  registry.registerPanel({
+    id: 'sound-picker',
+    title: 'Select Audio',
+    kind: 'modal',
+    icon: 'music',
+    width: '640px',
+    component: ({ channel = CHANNELS[0], close }) =>
+      html`<${SoundPanel}
+        links=${links}
+        state=${state}
+        autoFocus
+        onPick=${(track) => {
+          player.play({ path: track.path, label: track.label }, channel)
+          close()
+        }}
+      />`,
+  })
+
+  registerColumnView(
+    'mixer',
+    () =>
+      html`<${MixerPanel}
+        player=${player}
+        onOpen=${(channel) =>
+          registry.openPanel(
+            'sound-picker',
+            {
+              channel,
+              title: 'Select Audio',
+            },
+            { key: channel },
+          )}
+      />`,
+    { title: 'Mixer' },
+  )
+  state.registerMenuEntry({
+    id: 'mixer',
+    label: 'Mixer',
+    icon: 'equalizer',
+    onClick: () => openMixer(state),
+  })
+
+  // A link to an audio file plays on Channel 2 when the library lists the
+  // file as an ambience, else on Channel 1.
+  const playLink = async (target, title, channel) => {
     const index = await soundIndexReady()
     const text = typeof title === 'string' ? title.trim() : ''
     const label =
       text && text !== target.path
         ? text
         : (index.get(target.path)?.label ?? trackLabelFor(target.path))
-    player.play({ path: target.path, label }, channelFor(target.path, index))
+    player.play(
+      { path: target.path, label },
+      channel ?? channelFor(target.path, index),
+    )
   }
 
   links.registerViewer('music', (target, { title } = {}) =>
     playLink(target, title),
   )
 
-  links.registerLinkAction('music', {
-    id: 'play',
-    label: 'Play',
-    icon: 'play',
-    run: (target) => playLink(target),
-  })
+  // One Play action per channel, so a new channel gets its own.
+  for (const channel of CHANNELS) {
+    links.registerLinkAction('music', {
+      id: `play-channel-${channel}`,
+      label: `Play in ${channelLabel(channel)}`,
+      icon: 'play',
+      run: (target) => playLink(target, undefined, channel),
+    })
+  }
 
-  links.registerLinkAction('music', {
-    id: 'stop',
-    label: (target) =>
-      channelFor(target.path) === 'brew' ? 'Stop brew' : 'Stop music',
-    icon: 'stop',
-    run: (target) => player.stop(channelFor(target.path)),
+  // `[Rain](audio:ambience/rain.ogg)` in a document is a music preview the
+  // document's width, with the music link actions.
+  registerLinkScheme('audio', audioSchemeTarget, {
+    render: ({ token, target, links: model }) =>
+      html`<${AudioLinkPreview}
+        key=${token.key}
+        target=${target}
+        label=${token.text}
+        links=${model}
+      />`,
   })
 
   links.registerLinkAction('music', {

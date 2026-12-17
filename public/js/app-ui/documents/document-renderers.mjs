@@ -6,7 +6,10 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { H1, H2, H3 } from '../../custom-ui/themed-base.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
+import { schemeRenderer, schemeTarget } from '../workspace/link-schemes.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
+import { endImageDrag, startImageDrag } from '../images/image-drag.mjs'
+import { targetId } from '../workspace/workspace-state.mjs'
 import { resolveDocumentLink } from './document-links.mjs'
 
 const HEADINGS = { 1: H1, 2: H2, 3: H3 }
@@ -185,8 +188,13 @@ function missingClass(theme) {
  * A link to a document becomes a workspace link that opens beside; a link to
  * a document that does not exist is struck through. A link to a campaign
  * image, and an inline campaign image, are image links: a click views the
- * image (the full-sized preview) and a right-click lists its actions. A link
- * to a campaign audio file is a music link: a click plays it.
+ * image (the full-sized preview) and a right-click lists its actions; an
+ * inline image drags like an Images panel thumbnail. A link
+ * to a campaign audio file is a music link: a click plays it. A document
+ * link opens its document in a full-height column right after the one it is
+ * in. A link whose
+ * scheme a feature registered (`card:Dagon`) is a workspace link to the
+ * target the scheme names.
  *
  * @param {object} [options]
  * @param {(src: string, alt: string) => void} [options.onImage] - Replaces
@@ -215,6 +223,21 @@ export function documentRenderers({
           title=${token.text || imagePath}
           links=${model}
           data-image-link=${imagePath}
+          >${content}<//
+        >`
+      }
+      // A registered scheme (`card:Dagon`) names its target directly.
+      const schemed = schemeTarget(token.href)
+      if (schemed) {
+        const render = schemeRenderer(token.href)
+        if (render) return render({ token, target: schemed, links: model })
+        const content = token.children ?? token.text
+        return html`<${WorkspaceLink}
+          key=${token.key}
+          target=${schemed}
+          title=${token.text || schemed.path}
+          links=${model}
+          data-scheme-link=${`${schemed.kind}:${schemed.path}`}
           >${content}<//
         >`
       }
@@ -247,6 +270,7 @@ export function documentRenderers({
         key=${token.key}
         target=${{ kind: 'document', path }}
         placement="beside"
+        after=${fromPath ? targetId({ kind: 'document', path: fromPath }) : undefined}
         title=${doc.label}
         links=${links}
         >${content}<//
@@ -289,6 +313,10 @@ export function documentRenderers({
         alt=${alt}
         title=${token.title ?? alt}
         data-target=${`image:${target.path}`}
+        draggable="true"
+        ondragstart=${(event) =>
+          startImageDrag(event, { path: target.path, label: alt })}
+        ondragend=${endImageDrag}
         onClick=${onClick}
         onContextMenu=${onContextMenu}
       />`

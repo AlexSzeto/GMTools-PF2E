@@ -325,49 +325,69 @@ describe('campaign router', () => {
     )
   })
 
-  test('creates a document from a title, in a folder', async () => {
+  test('deletes a document', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/documents')
+      .query({ path: 'overview.md' })
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ path: 'overview.md' })
+    expect(
+      fs.existsSync(path.join(service.folderFor('docs'), 'overview.md')),
+    ).toBe(false)
+    const again = await request(app)
+      .delete('/api/campaign/documents')
+      .query({ path: 'overview.md' })
+    expect(again.status).toBe(404)
+    const outside = await request(app)
+      .delete('/api/campaign/documents')
+      .query({ path: '../secret.md' })
+    expect(outside.status).toBe(400)
+    expect(fs.existsSync(path.join(root, 'secret.md'))).toBe(true)
+  })
+
+  test('creates a document from a title, at the top of docs/', async () => {
     const res = await request(app)
       .post('/api/campaign/documents')
-      .send({ title: 'Captain Ödra Vale!', folder: 'npcs' })
+      .send({ title: 'Captain Ödra Vale!' })
     expect(res.status).toBe(201)
     expect(res.body).toEqual({
-      path: 'npcs/captain-odra-vale.md',
+      path: 'captain-odra-vale.md',
       label: 'Captain Ödra Vale!',
       type: null,
       aliases: [],
     })
     expect(
       fs.readFileSync(
-        path.join(service.folderFor('docs'), 'npcs', 'captain-odra-vale.md'),
+        path.join(service.folderFor('docs'), 'captain-odra-vale.md'),
         'utf8',
       ),
     ).toBe('# Captain Ödra Vale!\n')
     const list = await request(app).get('/api/campaign/documents')
-    expect(list.body.map((d) => d.path)).toContain('npcs/captain-odra-vale.md')
+    expect(list.body.map((d) => d.path)).toContain('captain-odra-vale.md')
   })
 
   test('creates a typed document with front matter', async () => {
     const res = await request(app)
       .post('/api/campaign/documents')
-      .send({ title: 'Brisa Gale', folder: 'npcs', type: ' Character ' })
+      .send({ title: 'Brisa Gale', type: ' Character ' })
     expect(res.status).toBe(201)
     expect(res.body.type).toBe('character')
     expect(
       fs.readFileSync(
-        path.join(service.folderFor('docs'), 'npcs', 'brisa-gale.md'),
+        path.join(service.folderFor('docs'), 'brisa-gale.md'),
         'utf8',
       ),
     ).toBe('---\ntype: character\n---\n# Brisa Gale\n')
   })
 
-  test('creating refuses an existing file, an empty title and an outside folder', async () => {
+  test('creating refuses an existing file, an empty title and a folder', async () => {
     const create = (body) =>
       request(app).post('/api/campaign/documents').send(body)
     expect((await create({ title: 'Overview' })).status).toBe(409)
     expect((await create({ title: '  !! ' })).status).toBe(400)
-    expect((await create({ title: 'Escape', folder: '../..' })).status).toBe(
-      400,
-    )
+    const folder = await create({ title: 'Escape', folder: '../..' })
+    expect(folder.status).toBe(400)
+    expect(folder.body.error).toMatch(/Invalid new document/)
     expect(fs.existsSync(path.join(root, 'escape.md'))).toBe(false)
   })
 

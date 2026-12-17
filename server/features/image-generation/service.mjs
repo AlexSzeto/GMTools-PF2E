@@ -573,7 +573,8 @@ export function createImageGenerationService({
 
   /**
    * Imports a finished result into the campaign: an image into the image
-   * library, a track into the sound library (as a brew for a `brew` job).
+   * library, a track into the sound library (as a brew for a `brew` job),
+   * with the prompt it was generated from.
    * @param {string} id
    * @param {*} details - `{ label, subtype, tags, fileName? }` for an image,
    *   `{ label, type, tags, fileName? }` for a track
@@ -604,6 +605,7 @@ export function createImageGenerationService({
           kind: brew ? 'ambience' : 'music',
           type: brew ? '' : (details.type ?? job.subtype ?? ''),
           tags: Array.isArray(details.tags) ? details.tags : [],
+          ...(job.prompt ? { prompt: job.prompt } : {}),
         },
       })
       jobs.delete(job.id)
@@ -619,6 +621,7 @@ export function createImageGenerationService({
         label,
         subtype: details.subtype ?? job.subtype ?? '',
         tags: Array.isArray(details.tags) ? details.tags : [],
+        ...(job.prompt ? { prompt: job.prompt } : {}),
       },
     })
     jobs.delete(job.id)

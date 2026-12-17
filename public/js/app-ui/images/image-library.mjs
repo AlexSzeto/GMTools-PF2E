@@ -62,6 +62,20 @@ export async function saveImageDetails(path, details) {
 }
 
 /**
+ * Remove an image's details from the library, leaving its file.
+ * @param {string} path - Path under `images/`
+ * @returns {Promise<object>} The image's entry as it is now
+ */
+export async function deleteImageDetails(path) {
+  const res = await fetch(
+    `/api/campaign/images/details?path=${encodeURIComponent(path)}`,
+    { method: 'DELETE' },
+  )
+  if (!res.ok) throw await errorFrom(res, 'Could not delete the image details')
+  return res.json()
+}
+
+/**
  * Upload an image file with its details.
  * @param {File|Blob & { name: string }} file
  * @param {{ label?: string, subtype?: string, tags?: string[] }} [details]
@@ -98,24 +112,55 @@ export function parseTags(text) {
   return [...seen]
 }
 
+/** The key an image's favorite is kept under: `images/<path>`. */
+export function imageFavoriteKey(path) {
+  return `images/${path}`
+}
+
 /**
- * Images matching every word of `text` (in the label, path or a tag) and,
- * when given, of one subtype.
+ * The category a filter word names (`item`, `Portrait`), or ''.
+ * @param {string} word - Lower-case
+ */
+export function categoryOfWord(word) {
+  return (
+    IMAGE_SUBTYPES.find(
+      (subtype) =>
+        subtype === word || SUBTYPE_LABELS[subtype].toLowerCase() === word,
+    ) ?? ''
+  )
+}
+
+/**
+ * Images matching a filter. A word naming a category ("item") keeps images
+ * of that category; the other words must each appear in the name, path or
+ * tags ("item health potion" finds an item named Health Potion). `subtype`,
+ * when given, keeps only that category too. Favorites, when given, come
+ * first, each half in library order.
  *
  * @param {object[]} images
- * @param {{ text?: string, subtype?: string }} [filter]
- * @returns {object[]}
+ * @param {{ text?: string, subtype?: string, favorites?: string[] }} [filter]
+ *   `favorites` are favorite keys (`images/<path>`)
  */
-export function filterLibrary(images, { text = '', subtype = '' } = {}) {
+export function filterLibrary(
+  images,
+  { text = '', subtype = '', favorites = [] } = {},
+) {
   const words = String(text).toLowerCase().split(/\s+/).filter(Boolean)
-  return images.filter((image) => {
+  const categories = new Set(words.map(categoryOfWord).filter(Boolean))
+  const terms = words.filter((word) => !categoryOfWord(word))
+  const kept = images.filter((image) => {
     if (subtype && image.subtype !== subtype) return false
-    if (words.length === 0) return true
+    if (categories.size > 0 && !categories.has(image.subtype)) return false
+    if (terms.length === 0) return true
     const haystack = [image.label, image.path, ...(image.tags ?? [])]
       .join(' ')
       .toLowerCase()
-    return words.every((word) => haystack.includes(word))
+    return terms.every((word) => haystack.includes(word))
   })
+  if (favorites.length === 0) return kept
+  const starred = new Set(favorites)
+  const isStarred = (image) => starred.has(imageFavoriteKey(image.path))
+  return [...kept.filter(isStarred), ...kept.filter((i) => !isStarred(i))]
 }
 
 /** The browser address of an image under `images/`. */

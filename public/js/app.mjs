@@ -10,6 +10,7 @@ import { helpersFor } from './app-ui/helpers/index.mjs'
 import { imageGenerationFor } from './app-ui/image-generation/index.mjs'
 import { playerDisplayFor } from './app-ui/player-display/index.mjs'
 import { builtinsFor } from './app-ui/workspace/builtins.mjs'
+import { loadPreviewAppearance } from './app-ui/sound/preview-appearance.mjs'
 import { WorkspaceShell } from './app-ui/workspace/workspace-shell.mjs'
 
 builtinsFor()
@@ -17,6 +18,8 @@ documentsFor()
 helpersFor()
 imageGenerationFor()
 playerDisplayFor()
+// The music previews' backgrounds come from the server's config.
+loadPreviewAppearance()
 
 /**
  * Root application component.

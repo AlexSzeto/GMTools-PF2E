@@ -42,7 +42,11 @@ The generator is not in the top menu. Opened with no editor (`panels.openPanel('
 
 ## Insert image
 
-**Insert image…** opens a modal with the campaign's image library (`GET /api/campaign/images`) as thumbnails, with a filter box that matches labels, paths and tags, and a subtype dropdown (see [images.md](images.md)). Choosing one inserts `![Label](path)` at the cursor, where the label is the image's library label (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. With **Insert as a link** on, it inserts `[Label](path)` instead: an image link that opens the image full-sized.
+**Insert image…** opens a modal holding the Images panel in its picking mode (see [images.md](images.md)): the same filter line and favorites, without the panel menu (a picking panel has none). Choosing an image inserts `![Name](path)` at the cursor, where the name is the image's library name (or a title from its file name, `portrait-iga.jpg` → "Portrait Iga") and each path segment is URL-encoded, so the formatted view shows it inline from `/campaign-media/`. The markdown helpers (`imageMarkdown`, `imageText`, `imageTitle`) live in `public/js/app-ui/media-markdown.mjs`. The helper still takes an `onGenerate` that opens Generate Media for the editor (a kept image then goes in at the cursor), but with no menu in the picker nothing calls it now.
+
+## Insert audio
+
+**Insert audio…**, right under Insert image, works the same way with the Audio panel in its picking mode (`audio-helper-panel.mjs`, see [sound.md](sound.md)). Choosing a track inserts `[Label](audio:path)` at the cursor (`audioMarkdown` in `public/js/app-ui/media-markdown.mjs`, with the label from the library or the file name and each path segment URL-encoded), which the formatted view shows as a music preview the document's width. Like Insert image it takes an `onGenerate` for Generate Media (a kept track then goes in at the cursor as an audio link), which nothing calls while the picker has no menu.
 
 ## Link to document
 

@@ -80,15 +80,11 @@ describe('Generate image helper', () => {
     await view.findByText(/AnyTale isn't reachable/)
   })
 
-  test('the top menu has a Generate image entry', () => {
+  test('the top menu has no Generate entry: the Images and Sound menus open it', () => {
     const app = createWorkspace({ extensions: [imageGenerationFor] })
-    const entry = app.state.menuEntries.value.find(
-      (e) => e.id === 'image-generation',
-    )
-    expect(entry.label).toBe('Generate image')
-    entry.onClick()
-    expect(app.state.floating.value[0].target.kind).toBe('image-generation')
-    expect(app.state.columns.value).toEqual([])
+    expect(
+      app.state.menuEntries.value.find((e) => e.id === 'image-generation'),
+    ).toBeUndefined()
   })
 })
 

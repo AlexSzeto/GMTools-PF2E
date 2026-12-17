@@ -3,6 +3,7 @@
 import { log } from '../../custom-ui/logger.mjs'
 import { createStore } from '../workspace/store.mjs'
 import { fetchSoundLibrary, soundLibraryChanges } from './sound-library.mjs'
+import { AMBIENCE_CHANNEL, MUSIC_CHANNEL } from './sound-player.mjs'
 
 /** The library by path: `Map(path → track)`, or null before it loads. */
 export const soundIndex = createStore(null)
@@ -42,13 +43,16 @@ export async function soundIndexReady() {
 }
 
 /**
- * The channel a track plays on: `brew` for an ambience, else `music`.
+ * The channel a track plays on when nothing names one (a document link):
+ * Channel 2 for an ambience, else Channel 1.
  *
  * @param {string} path - Path under `audio/`
  * @param {Map<string, object>|null} [index]
  */
 export function channelFor(path, index = soundIndex.value) {
-  return index?.get(path)?.kind === 'ambience' ? 'brew' : 'music'
+  return index?.get(path)?.kind === 'ambience'
+    ? AMBIENCE_CHANNEL
+    : MUSIC_CHANNEL
 }
 
 // A change to the library (an upload, a kind change, a kept generation)

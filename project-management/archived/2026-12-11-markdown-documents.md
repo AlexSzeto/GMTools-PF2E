@@ -1,5 +1,7 @@
 # Markdown Documents
 
+> The optional folder on document creation described here was removed in `ui-adjustments` (2026-12-16); see [README.md](README.md).
+
 Completed 2026-12-11 · branch `markdown-documents`
 
 ## Goal

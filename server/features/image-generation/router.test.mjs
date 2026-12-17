@@ -344,6 +344,7 @@ describe('image generation routes', () => {
         label: 'Misty Tower',
         subtype: 'location',
         tags: ['tower', 'mist'],
+        prompt: 'A misty tower',
       },
       context: { path: 'a.md' },
     })
@@ -362,6 +363,7 @@ describe('image generation routes', () => {
         path: 'misty-tower.png',
         tags: ['tower', 'mist'],
         subtype: 'location',
+        prompt: 'A misty tower',
       },
     ])
     expect(fs.readdirSync(staging)).toEqual([])
@@ -420,6 +422,7 @@ describe('image generation routes', () => {
       kind: 'music',
       type: 'combat',
       tags: ['duel'],
+      prompt: 'A tense duel',
     })
     expect(
       fs.readFileSync(path.join(campaign.folderFor('audio'), 'tense-duel.ogg')),
@@ -433,6 +436,7 @@ describe('image generation routes', () => {
         path: 'tense-duel.ogg',
         type: 'combat',
         tags: ['duel'],
+        prompt: 'A tense duel',
       },
     ])
     expect(data.images).toBeUndefined()
@@ -467,7 +471,12 @@ describe('image generation routes', () => {
       fs.readFileSync(path.join(campaign.getFolder(), 'data.json'), 'utf8'),
     )
     expect(data.ambiences).toEqual([
-      { label: 'Roof Rain', path: 'roof-rain.ogg', tags: ['rain'] },
+      {
+        label: 'Roof Rain',
+        path: 'roof-rain.ogg',
+        tags: ['rain'],
+        prompt: 'Rain on a roof',
+      },
     ])
     expect(data.bgms).toBeUndefined()
   })

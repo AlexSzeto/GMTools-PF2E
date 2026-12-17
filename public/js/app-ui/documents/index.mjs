@@ -1,5 +1,5 @@
-// Documents: the formatted, editable document view, the preview and New
-// document panels.
+// Documents: the formatted, editable document view and the New document
+// panel.
 import { html } from 'htm/preact'
 import { imagesFor } from '../images/index.mjs'
 import { soundFor } from '../sound/index.mjs'
@@ -11,7 +11,6 @@ import { workspace } from '../workspace/workspace-state.mjs'
 import { documentSessionFor } from './document-session.mjs'
 import { DocumentView } from './document-view.mjs'
 import { NewDocumentPanel } from './new-document-panel.mjs'
-import { PreviewPanel, openPreview } from './preview-panel.mjs'
 import { SaveConflictPanel } from './save-conflict-panel.mjs'
 import { SaveStatus } from './save-status.mjs'
 import { HistoryPanel } from './history-panel.mjs'
@@ -33,19 +32,6 @@ export function documentsFor({
 } = {}) {
   imagesFor({ state, registry, links })
   soundFor({ state, registry, links })
-  registry.registerPanel({
-    id: 'preview',
-    title: 'Preview',
-    kind: 'floating',
-    icon: 'eye',
-    component: (props) => html`<${PreviewPanel} state=${state} ...${props} />`,
-  })
-  links.registerLinkAction('document', {
-    id: 'preview',
-    label: 'Preview',
-    icon: 'eye',
-    run: (target) => openPreview(registry, state, target.path),
-  })
   registry.registerPanel({
     id: 'new-document',
     title: 'New document',

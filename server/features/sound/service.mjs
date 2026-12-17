@@ -78,6 +78,7 @@ export function createSoundLibraryService({ campaign }) {
       kind,
       type: kind === 'music' ? stored || inferMusicType(file.path, tags) : '',
       tags,
+      prompt: typeof entry?.prompt === 'string' ? entry.prompt : '',
     }
   }
 
@@ -141,6 +142,8 @@ export function createSoundLibraryService({ campaign }) {
       path: existing?.path ?? key,
       ...(kind === 'music' ? { type: details.type } : {}),
       tags: details.tags,
+      // A save without a prompt keeps the one stored.
+      ...(details.prompt !== undefined ? { prompt: details.prompt } : {}),
     }
     if (moving) {
       // Out of the other list, keeping any other field the entry carries.
@@ -213,5 +216,35 @@ export function createSoundLibraryService({ campaign }) {
     })
   }
 
-  return { list, get, setDetails, upload }
+  /**
+   * Remove a track's entries from `bgms` and `ambiences`, leaving the file:
+   * the library then lists it as music with details made from its file name.
+   *
+   * @param {string} audioPath - Path under audio/
+   * @returns {object} The track's library entry as it is now
+   */
+  function deleteDetails(audioPath) {
+    campaign.audioFile(audioPath)
+    const key = normalizeAudioPath(audioPath)
+    const file = dataFile.read({ forWrite: true })
+    let changed = false
+    for (const listName of ['bgms', 'ambiences']) {
+      const entries = file.data[listName]
+      if (!Array.isArray(entries)) continue
+      const kept = entries.filter(
+        (entry) =>
+          !entry ||
+          typeof entry !== 'object' ||
+          normalizeAudioPath(entry.path) !== key,
+      )
+      if (kept.length !== entries.length) {
+        file.data[listName] = kept
+        changed = true
+      }
+    }
+    if (changed) dataFile.write(file)
+    return get(key)
+  }
+
+  return { list, get, setDetails, deleteDetails, upload }
 }

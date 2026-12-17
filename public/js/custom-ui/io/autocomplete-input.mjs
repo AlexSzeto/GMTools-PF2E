@@ -29,6 +29,7 @@ import { resolveFieldSize, resolveWidthScale } from '../util.mjs'
  *
  * @param {Object}   props
  * @param {string}   [props.label]
+ * @param {string}   [props.id]              – id of the inner input, so its label points at it
  * @param {string}   [props.placeholder]
  * @param {string[]} [props.suggestions=[]]     – autocomplete candidates
  * @param {string}   props.value                – current field value (controlled)
@@ -67,6 +68,7 @@ export function AutocompleteInput({
   searchTitle,
   showSearch = true,
   validation,
+  id,
 }) {
   const [searchOpen, setSearchOpen] = useState(false)
   // Memoised on the props so a re-render does not repeat a size warning.
@@ -147,6 +149,7 @@ export function AutocompleteInput({
   return html`
     <${Fragment}>
       <${Input}
+        id=${id}
         label=${label}
         placeholder=${placeholder}
         value=${value}

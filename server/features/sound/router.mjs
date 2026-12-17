@@ -39,10 +39,17 @@ function detailsFromQuery(query) {
 }
 
 /**
- * @param {{ service: ReturnType<import('./service.mjs').createSoundLibraryService> }} deps
+ * @param {{ service: ReturnType<import('./service.mjs').createSoundLibraryService>,
+ *   appearance?: object }} deps - `appearance` is config's `audio` section:
+ *   how the Audio panels look
  */
-export function createSoundRouter({ service }) {
+export function createSoundRouter({ service, appearance = {} }) {
   const router = express.Router()
+
+  // The preview backgrounds from config, for the client to draw.
+  router.get('/api/audio/appearance', (req, res) => {
+    res.json(appearance)
+  })
 
   router.get('/api/campaign/audio', (req, res) => {
     res.json(service.list())
@@ -51,6 +58,12 @@ export function createSoundRouter({ service }) {
   router.put('/api/campaign/audio/details', (req, res) => {
     withTrackErrors(res, () => {
       res.json(service.setDetails(req.query.path, req.body))
+    })
+  })
+
+  router.delete('/api/campaign/audio/details', (req, res) => {
+    withTrackErrors(res, () => {
+      res.json(service.deleteDetails(req.query.path))
     })
   })
 

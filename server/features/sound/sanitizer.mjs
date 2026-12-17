@@ -46,5 +46,6 @@ export function sanitizeTrackDetails(body) {
     type: copy.type,
     tags: cleanTags(copy.tags),
     ...(copy.kind ? { kind: copy.kind } : {}),
+    ...(typeof copy.prompt === 'string' ? { prompt: copy.prompt.trim() } : {}),
   }
 }

@@ -7,7 +7,7 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
-import { playerDisplayFor } from './index.mjs'
+import { openPlayerDisplayColumn, playerDisplayFor } from './index.mjs'
 
 const DOC =
   '# Iga\n\n![Iga](portrait-iga.jpg)\n\nSee [the old mill](location-old-mill.jpg).\n'
@@ -24,7 +24,10 @@ beforeEach(() => {
       const u = new URL(url, 'http://localhost')
       if (u.pathname === '/api/campaign/documents/content')
         return new Response(DOC, { status: 200 })
-      if (u.pathname === '/api/campaign/images') return Response.json([])
+      if (u.pathname === '/api/campaign/images')
+        return Response.json([
+          { path: 'maps/keep.png', name: 'keep', label: 'Keep Map', tags: [] },
+        ])
       if (u.pathname === '/api/player-display' && init.method === 'PUT') {
         if (refuse) return Response.json({ error: 'Nope.' }, { status: 400 })
         puts.push(JSON.parse(init.body))
@@ -114,5 +117,42 @@ describe('Player display column', () => {
     })
     expect(document.querySelector('[data-floating-column]')).not.toBe(null)
     await view.findByRole('button', { name: /Open$/ })
+  })
+})
+
+describe('dragging and selecting images for the display', () => {
+  test('an image in a document drags like a library thumbnail', async () => {
+    const { view } = await open()
+    const img = view.getByAltText('Iga')
+    expect(img.getAttribute('draggable')).toBe('true')
+    const data = new Map()
+    const event = new Event('dragstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', {
+      value: { setData: (type, value) => data.set(type, value) },
+    })
+    img.dispatchEvent(event)
+    expect(JSON.parse(data.get('application/x-gmtools-image'))).toMatchObject({
+      path: 'portrait-iga.jpg',
+      label: 'Iga',
+    })
+    expect(data.get('text/plain')).toBe('![Iga](portrait-iga.jpg)')
+  })
+
+  test('Select image on a region opens the picker, and a pick shows it there', async () => {
+    const { state, registry, view } = await open()
+    openPlayerDisplayColumn(state)
+    const left = await waitFor(() => {
+      const el = document.querySelector('[data-display-slot="left"]')
+      expect(el).not.toBe(null)
+      return el
+    })
+    fireEvent.contextMenu(left)
+    contextMenu.value.items.find((item) => item.label === 'Select image').run()
+    await waitFor(() =>
+      expect(registry.open.value.map((p) => p.id)).toContain('image-picker'),
+    )
+    fireEvent.click((await view.findByText('Keep Map')).closest('button'))
+    await waitFor(() => expect(puts).toEqual([{ left: 'maps/keep.png' }]))
+    await waitFor(() => expect(registry.open.value).toHaveLength(0))
   })
 })

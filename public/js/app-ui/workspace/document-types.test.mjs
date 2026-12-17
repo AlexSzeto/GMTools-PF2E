@@ -8,7 +8,12 @@ import {
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { hideContextMenu } from './context-menu.mjs'
-import { groupDocuments, typeInfo, typeOptions } from './document-types.mjs'
+import {
+  groupDocuments,
+  knownTypes,
+  typeInfo,
+  typeOptions,
+} from './document-types.mjs'
 import { toggleFavorite } from './favorites.mjs'
 import { FileBrowser } from './file-browser.mjs'
 import { createLinkActions } from './link-actions.mjs'
@@ -41,7 +46,10 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url, init = {}) => {
       const u = new URL(url, 'http://localhost')
-      if (u.pathname === '/api/gm-data/favorites' && init.method === 'PUT') {
+      if (
+        u.pathname === '/api/campaign/session/favorites' &&
+        init.method === 'PUT'
+      ) {
         if (failPut)
           return Response.json({ error: 'disk full' }, { status: 500 })
         puts.push(JSON.parse(init.body))
@@ -71,6 +79,11 @@ describe('document types', () => {
       ['Religion', ['Deities']],
       ['Uncategorized', ['Notes']],
     ])
+  })
+
+  test('within a group, favorites come before the other documents', () => {
+    const groups = groupDocuments(DOCS, ['npcs/iga.md'])
+    expect(labels(groups)[1]).toEqual(['Characters', ['Iga', 'Brisa']])
   })
 
   test('leaves out empty groups', () => {
@@ -243,5 +256,28 @@ describe('favorites', () => {
     expect(state.latestNotification()?.message).toMatch(
       /Could not add Keep to favorites: disk full/,
     )
+  })
+})
+
+describe('knownTypes', () => {
+  test('the suggested types, then other types in use, each once', () => {
+    expect(
+      knownTypes([
+        { type: 'Deity' },
+        { type: 'character' },
+        { type: 'deity' },
+        { type: 'Ancestry' },
+        { type: null },
+      ]),
+    ).toEqual([
+      'character',
+      'location',
+      'faction',
+      'session',
+      'world',
+      'item',
+      'ancestry',
+      'deity',
+    ])
   })
 })

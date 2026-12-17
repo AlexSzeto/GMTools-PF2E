@@ -434,6 +434,37 @@ export function createDocumentSession({
     return { undo }
   }
 
+  /**
+   * Renames a document: sets its first `# ` heading (its title) to `title`
+   * and saves now. Throws when the save does not go through.
+   *
+   * @param {string} path
+   * @param {string} title
+   */
+  async function rename(path, title) {
+    await load(path)
+    const e = entry(path)
+    const next = setDocumentHeading(e.store.value.text ?? '', title)
+    if (next !== e.store.value.text) update(path, next)
+    await save(path)
+    const { status, message } = e.status.value
+    if (status !== 'saved') {
+      throw new Error(
+        message || `Could not rename ${state.documentTitle(path)}`,
+      )
+    }
+  }
+
+  /** Drops a document's text and pending saves, after it is deleted. */
+  function forget(path) {
+    const e = entries.get(path)
+    if (!e) return
+    clearTimeout(e.timer)
+    stopRetrying(e)
+    if (e.conflict) setConflict(path, null)
+    entries.delete(path)
+  }
+
   // A document whose last column closed is saved now and forgotten, so the
   // next open reads the file again. One still waiting for the GM's choice
   // after a conflict is kept, so their edits are not lost.
@@ -476,7 +507,30 @@ export function createDocumentSession({
     overwrite,
     saveCopy,
     restore,
+    rename,
+    forget,
   }
+}
+
+/**
+ * The text with its first `# ` heading (its title) set to `title`. A document
+ * with no heading before its first other line gets one at the top, after any
+ * front matter.
+ *
+ * @param {string} text
+ * @param {string} title
+ */
+export function setDocumentHeading(text, title) {
+  const clean = String(title).trim().replace(/\s+/g, ' ')
+  const front = text.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/)?.[0] ?? ''
+  const body = text.slice(front.length)
+  const lines = body.split('\n')
+  const first = lines.findIndex((line) => line.trim() !== '')
+  if (first >= 0 && /^#\s+/.test(lines[first])) {
+    lines[first] = `# ${clean}`
+    return front + lines.join('\n')
+  }
+  return `${front}# ${clean}\n\n${body.replace(/^\s*\n/, '')}`
 }
 
 const sessions = new WeakMap()

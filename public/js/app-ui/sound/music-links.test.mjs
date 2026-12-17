@@ -116,47 +116,42 @@ describe('music links in documents', () => {
     await waitFor(() =>
       expect(soundPlayer.play).toHaveBeenCalledWith(
         { path: 'market-day.mp3', label: 'the market theme' },
-        'music',
+        '1',
       ),
     )
     // Playing opens nothing.
     expect(state.columns.value).toHaveLength(columns)
   })
 
-  test('right-clicking a music link lists Play, Stop music and Edit details', async () => {
+  test('right-clicking a music link lists Play in each channel and Edit details', async () => {
     const { view } = await open()
     fireEvent.contextMenu(view.getByText('boss-dagon.ogg'))
     const items = contextMenu.value.items
     expect(items.map((item) => item.label)).toEqual([
-      'Play',
-      'Stop music',
+      'Play in Channel 1',
+      'Play in Channel 2',
+      'Play in Channel 3',
       'Edit details',
     ])
-    items[0].run()
+    items[2].run()
     await waitFor(() =>
       expect(soundPlayer.play).toHaveBeenCalledWith(
         { path: 'boss-dagon.ogg', label: 'Boss Dagon' },
-        'music',
+        '3',
       ),
     )
-    items[1].run()
-    expect(soundPlayer.stop).toHaveBeenCalledWith('music')
+    expect(items.some((item) => /^Stop/.test(item.label))).toBe(false)
   })
 
-  test('a link to a brew plays it on the brew channel and its menu stops the brew', async () => {
+  test('clicking a link to an ambience plays it on Channel 2', async () => {
     const { view } = await open()
     fireEvent.click(view.getByText('the rain'))
     await waitFor(() =>
       expect(soundPlayer.play).toHaveBeenCalledWith(
         { path: 'rain.ogg', label: 'the rain' },
-        'brew',
+        '2',
       ),
     )
-    fireEvent.contextMenu(view.getByText('the rain'))
-    const stop = contextMenu.value.items.find((item) => item.id === 'stop')
-    expect(stop.label).toBe('Stop brew')
-    stop.run()
-    expect(soundPlayer.stop).toHaveBeenCalledWith('brew')
   })
 
   test('Edit details opens the floating Sound panel on that track', async () => {
@@ -165,7 +160,7 @@ describe('music links in documents', () => {
     contextMenu.value.items.find((item) => item.label === 'Edit details').run()
     await waitFor(() => {
       const panel = state.floating.value.find((p) => p.target.kind === 'sound')
-      expect(panel.title).toBe('Sound')
+      expect(panel.title).toBe('Audio')
     })
     expect(trackSelection.value).toBe('market-day.mp3')
     const form = await waitFor(() => {

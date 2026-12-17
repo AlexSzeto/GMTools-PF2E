@@ -8,10 +8,15 @@
  * @param {preact.VNode} props.content   – Content shown when expanded
  * @param {boolean}      props.expanded  – Whether the panel is currently open
  * @param {Function}     props.onExpand  – Called when the chevron button is clicked
+ * @param {string}       [props.size]    – Optional `tiny|small|medium|large`:
+ *   sets the header's font size from `theme.typography.fontSize` (medium is
+ *   14px), and the chevron button is one size down so it matches the text.
+ *   Without it the header keeps the inherited font size and the button is
+ *   `small`.
  */
 import { html } from 'htm/preact'
 import { styled } from '../goober-setup.mjs'
-import { currentTheme } from '../theme.mjs'
+import { currentTheme, oneSizeDown } from '../theme.mjs'
 import { HorizontalEdgesLayout } from '../themed-base.mjs'
 import { Button } from '../io/button.mjs'
 
@@ -30,15 +35,25 @@ const ContentInner = styled('div')`
 `
 ContentInner.className = 'collapsible-panel-inner'
 
-export function CollapsiblePanel({ header, content, expanded, onExpand }) {
+export function CollapsiblePanel({
+  header,
+  content,
+  expanded,
+  onExpand,
+  size,
+}) {
+  const fontSize = size ? currentTheme.value.typography.fontSize[size] : null
   return html`
     <div>
       <${HorizontalEdgesLayout}>
-        <div>${header}</div>
+        <div style=${fontSize ? { fontSize } : undefined}>${header}</div>
         <${Button}
-          size="small"
+          type="button"
+          size=${size ? oneSizeDown(size) : 'small'}
           color="transparent"
           icon=${expanded ? 'chevron-down' : 'chevron-right'}
+          aria-expanded=${expanded ? 'true' : 'false'}
+          aria-label=${typeof header === 'string' ? header : undefined}
           onClick=${onExpand}
         />
       </${HorizontalEdgesLayout}>

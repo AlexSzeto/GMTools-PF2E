@@ -103,6 +103,24 @@ describe('document links in the formatted view', () => {
     await view.findByText('A ruin.')
   })
 
+  test('a document link opens right after its document, full height, skipping empty rows', async () => {
+    const { state, view } = await open()
+    // Another panel at the end, with an empty bottom row waiting.
+    state.openColumn(
+      { kind: 'images', path: 'images' },
+      { placement: 'beside', focus: false },
+    )
+    state.splitColumn('images:images')
+    fireEvent.click(view.getByText('the Keep'))
+    await waitFor(() => expect(state.columns.value).toHaveLength(3))
+    expect(state.columns.value.map((c) => [c.id, c.row ?? 'full'])).toEqual([
+      ['document:npcs/iga.md', 'full'],
+      ['document:places/keep.md', 'full'],
+      ['images:images', 'full'],
+    ])
+    expect(state.columns.value[2].split).toBe(true)
+  })
+
   test('clicking the same link again focuses the open column', async () => {
     const { state, view } = await open()
     const link = () =>

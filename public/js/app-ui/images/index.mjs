@@ -8,6 +8,7 @@ import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { ImagePreviewPanel, openImagePreview } from './image-preview-panel.mjs'
 import { ImagesPanel } from './images-panel.mjs'
+import { openGenerationColumn } from '../image-generation/index.mjs'
 
 /** The Images column's target: there is one library, so one column. */
 export const IMAGES_TARGET = Object.freeze({ kind: 'images', path: 'images' })
@@ -29,11 +30,13 @@ export function openImagesColumn(state, path) {
   })
 }
 
-function ImagesColumn({ links }) {
+function ImagesColumn({ links, state }) {
   const path = useStore(imageSelection)
   return html`<${ImagesPanel}
     path=${path}
     links=${links}
+    state=${state}
+    onGenerate=${() => openGenerationColumn(state, { subtype: '' })}
     onSelect=${(next) => {
       imageSelection.value = next
     }}
@@ -61,7 +64,11 @@ export function imagesFor({
       html`<${ImagePreviewPanel} registry=${registry} ...${props} />`,
   })
 
-  registerColumnView('images', ImagesColumn, { title: 'Images' })
+  registerColumnView(
+    'images',
+    (props) => html`<${ImagesColumn} ...${props} state=${state} />`,
+    { title: 'Images' },
+  )
   state.registerMenuEntry({
     id: 'images',
     label: 'Images',

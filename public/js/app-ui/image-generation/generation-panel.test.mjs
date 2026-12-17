@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { globalAudioPlayer } from '../../custom-ui/global-audio-player.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import {
   defaultInputs,
@@ -16,7 +17,12 @@ import {
   workflowsForSubtype,
 } from './generation-api.mjs'
 import { soundLibraryChanges } from '../sound/sound-library.mjs'
-import { GenerationPanel } from './generation-panel.mjs'
+import {
+  GenerationPanel,
+  categoryOptionsFor,
+  mediaTypeOf,
+  subtypeFor,
+} from './generation-panel.mjs'
 import {
   ImageGenerationSettings,
   requestAnyTaleReconnect,
@@ -315,6 +321,25 @@ describe('Image Generation panel', () => {
     expect(generate.getAttribute('type')).toBe('submit')
   })
 
+  test('the inputs after the prompt sit in a closed Additional Options panel', async () => {
+    const view = render(html`<${GenerationPanel} watch=${watch} />`)
+    const prompt = await view.findByLabelText('Prompt')
+    const options = view.container.querySelector('[data-additional-options]')
+    expect(options.textContent).toContain('Additional Options')
+    expect(options.textContent).toContain('Steps')
+    // After the prompt in the form.
+    expect(
+      prompt.compareDocumentPosition(options) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    const toggle = view.getByRole('button', { name: 'Additional Options' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    // The toggle opens the panel; it does not submit the form.
+    expect(toggle.getAttribute('type')).toBe('button')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  })
+
   test('generates, shows the progress, then the result', async () => {
     const view = render(
       html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
@@ -368,6 +393,12 @@ describe('Image Generation panel', () => {
       '100',
     )
     expect(status.textContent).toBe('ready')
+    // The name stays on one line, ending in an ellipsis when too long.
+    const name = view.container.querySelector('.result .name')
+    expect(name.textContent).toBe('Misty Tower')
+    const look = getComputedStyle(name)
+    expect(look.whiteSpace).toBe('nowrap')
+    expect(look.textOverflow).toBe('ellipsis')
   })
 
   test('Generate waits for a prompt', async () => {
@@ -435,12 +466,28 @@ describe('Image Generation panel', () => {
     )
   })
 
+  test('Type and Category map to the generation subtype and back', () => {
+    expect(subtypeFor('image', 'portrait')).toBe('portrait')
+    expect(subtypeFor('image', 'combat')).toBe('')
+    expect(subtypeFor('music', '')).toBe('exploration')
+    expect(subtypeFor('ambience', 'combat')).toBe('brew')
+    expect(['', 'map', 'boss', 'brew'].map(mediaTypeOf)).toEqual([
+      'image',
+      'image',
+      'music',
+      'ambience',
+    ])
+    expect(categoryOptionsFor('image')[0]).toEqual({ label: 'Any', value: '' })
+    expect(categoryOptionsFor('ambience')).toEqual([])
+  })
+
   test('a music type lists only music workflows and generates music', async () => {
     const view = render(
       html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
     )
     await view.findByLabelText('Prompt')
-    pick(view.container, 'image-generation-type', 'Music: Combat')
+    pick(view.container, 'image-generation-type', 'Music')
+    pick(view.container, 'image-generation-category', 'Combat')
     await waitFor(() =>
       expect(view.getByLabelText('Workflow').textContent).toContain(
         'Text to Music (ACE-Step 1.5 XL)',
@@ -484,7 +531,9 @@ describe('Image Generation panel', () => {
       html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
     )
     await view.findByLabelText('Prompt')
-    pick(view.container, 'image-generation-type', 'Brew')
+    pick(view.container, 'image-generation-type', 'Ambience')
+    // Ambience has no category.
+    expect(document.getElementById('image-generation-category')).toBe(null)
     await waitFor(() =>
       expect(view.getByLabelText('Workflow').textContent).toContain(
         'Text to Sound (StableAudio3)',
@@ -505,7 +554,7 @@ describe('Image Generation panel', () => {
     )
   })
 
-  test('a finished track plays in the list, and Keep puts it in the music library', async () => {
+  test('a finished track plays in the music preview, and Keep puts it in the music library', async () => {
     jobs = [
       job({
         id: 'job-music',
@@ -523,11 +572,20 @@ describe('Image Generation panel', () => {
       html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
     )
     await view.findByText('Tense Duel')
-    const audio = view.container.querySelector('[data-generation-audio]')
-    expect(audio.getAttribute('src')).toBe(
+    // The preview sits where a picture would, with the type and category.
+    const preview = view.container.querySelector(
+      '[data-generation] .thumb [data-music-preview]',
+    )
+    expect(preview.textContent).toContain('Music')
+    expect(preview.textContent).toContain('Combat')
+    const play = vi
+      .spyOn(globalAudioPlayer, 'toggle')
+      .mockImplementation(() => {})
+    fireEvent.click(view.getByRole('button', { name: 'Play Tense Duel' }))
+    expect(play.mock.calls[0][0]).toBe(
       '/api/image-generation/jobs/job-music/audio',
     )
-    expect(audio.hasAttribute('controls')).toBe(true)
+    play.mockRestore()
     expect(view.container.querySelector('[data-generation] img')).toBe(null)
 
     fireEvent.click(view.getByText('Keep').closest('button'))

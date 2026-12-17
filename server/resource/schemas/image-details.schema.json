@@ -23,6 +23,11 @@
         "type": "string",
         "maxLength": 60
       }
+    },
+    "prompt": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "The prompt the file was generated from; kept when a save leaves it out"
     }
   }
 }

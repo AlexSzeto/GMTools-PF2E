@@ -51,14 +51,17 @@ export function createLinkActions({
    * Views a target: by default opens it in a column.
    *
    * @param {{ kind: string, path: string }} target
-   * @param {{ placement?: 'document'|'beside', title?: string }} [options]
+   * @param {{ placement?: 'document'|'beside', title?: string, after?: string }} [options]
+   *   `after` is the id of the column the link is in: a new column goes
+   *   right after it, full height
    */
-  function viewTarget(target, { placement = 'beside', title } = {}) {
+  function viewTarget(target, { placement = 'beside', title, after } = {}) {
     const viewer = viewers.get(target.kind)
-    if (viewer) return viewer(target, { placement, title }, context)
+    if (viewer) return viewer(target, { placement, title, after }, context)
     return state.openColumn(target, {
       placement,
       title: title ?? state.documentTitle(target.path),
+      after,
     })
   }
 

@@ -2,6 +2,7 @@
  * Campaign routes: campaign info, the document list, document text and media.
  */
 import express from 'express'
+import { newDocumentProblems } from './sanitizer.mjs'
 import { CampaignPathError, DocumentConflictError } from './service.mjs'
 
 /**
@@ -135,10 +136,19 @@ export function createCampaignRouter({ service }) {
   )
 
   router.post('/api/campaign/documents', (req, res) => {
+    const problems = newDocumentProblems(req.body)
+    if (problems) return res.status(400).json(problems)
     withPathErrors(res, () => {
       res.status(201).json(service.createDocument(req.body ?? {}))
     })
   })
+
+  // Deleting keeps the text in the document's history first.
+  router.delete('/api/campaign/documents', (req, res) =>
+    withPathErrors(res, async () => {
+      res.json(await service.deleteDocument(req.query.path))
+    }),
+  )
 
   router.get('/api/campaign/documents/info', (req, res) => {
     withPathErrors(res, () => {

@@ -17,6 +17,7 @@ export const HISTORY_REASON_TEXT = {
   earlier: 'Earlier version',
   'before-overwrite': 'Before an overwrite',
   'before-restore': 'Before a restore',
+  'before-delete': 'Before a delete',
 }
 
 async function getOk(url, as) {

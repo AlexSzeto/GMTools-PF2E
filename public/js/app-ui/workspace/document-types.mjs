@@ -77,6 +77,25 @@ export function typeOptions(current) {
 }
 
 /**
+ * The types to suggest in a type field: the suggested types, then every
+ * other type the campaign's documents use, alphabetically; lower-case and
+ * each once.
+ *
+ * @param {{ type?: string|null }[]} [documents]
+ * @returns {string[]}
+ */
+export function knownTypes(documents = []) {
+  const suggested = DOCUMENT_TYPES.map((t) => t.value)
+  const used = new Set()
+  for (const doc of documents) {
+    const type =
+      typeof doc?.type === 'string' ? doc.type.trim().toLowerCase() : ''
+    if (type && !suggested.includes(type)) used.add(type)
+  }
+  return [...suggested, ...[...used].sort()]
+}
+
+/**
  * @typedef {object} DocumentGroup
  * @property {string} id
  * @property {string} label
@@ -88,8 +107,9 @@ export function typeOptions(current) {
  * Groups documents for the file browser: Favorites first, then one group per
  * type (suggested types in their fixed order, other types alphabetically),
  * then Uncategorized. A favorite is listed under Favorites and also in its
- * own type's group (or Uncategorized), in the order of the document list.
- * Empty groups are left out.
+ * own type's group (or Uncategorized). Within each group favorites come
+ * first, then the rest, each in the order of the document list. Empty groups
+ * are left out.
  *
  * @param {{ path: string, label: string, type?: string|null }[]} documents
  * @param {string[]} [favorites] - Document paths
@@ -107,6 +127,11 @@ export function groupDocuments(documents, favorites = []) {
       byType.get(doc.type).push(doc)
     } else untyped.push(doc)
   }
+  // A stable split, so each half keeps the document list's order.
+  const favoritesFirst = (docs) => [
+    ...docs.filter((doc) => starred.has(doc.path)),
+    ...docs.filter((doc) => !starred.has(doc.path)),
+  ]
   const order = DOCUMENT_TYPES.map((t) => t.value)
   const types = [...byType.keys()].sort((a, b) => {
     const ia = order.indexOf(a)
@@ -129,14 +154,14 @@ export function groupDocuments(documents, favorites = []) {
         id: `type:${type}`,
         label: info.plural,
         icon: info.icon,
-        documents: byType.get(type),
+        documents: favoritesFirst(byType.get(type)),
       }
     }),
     {
       id: 'uncategorized',
       label: 'Uncategorized',
       icon: 'file',
-      documents: untyped,
+      documents: favoritesFirst(untyped),
     },
   ]
   return groups.filter((group) => group.documents.length > 0)

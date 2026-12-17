@@ -1,10 +1,10 @@
-// The Image Generation column: a form that sends a prompt to AnyTale through
+// The Generate Media column: a form that sends a prompt to AnyTale through
 // the server, and the list of generations with their progress, results and
-// Keep / Discard / Cancel. Keep saves the image at once and opens the image
-// details modal to name and tag it. Picking a music type as the Type makes
-// music instead: the workflows are AnyTale's music ones, a finished track
-// plays in the list, and Keep puts it in the sound library and opens the
-// track details modal.
+// Keep / Discard / Cancel. The Type (Image, Music or Ambience) and its
+// Category pick what is made. Keep saves the image at once and opens its
+// properties to name and tag it. Music and ambience use AnyTale's sound
+// workflows; a finished track plays in the music preview where a picture
+// would be, and Keep puts it in the sound library and opens its properties.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -13,6 +13,7 @@ import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
+import { CollapsiblePanel } from '../../custom-ui/layout/collapsible-panel.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H2, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { IMAGE_THUMB_SIZE, ImageDetailsModal } from '../images/images-panel.mjs'
@@ -29,7 +30,7 @@ import {
   announceSoundLibraryChange,
 } from '../sound/sound-library.mjs'
 import { TrackDetailsModal } from '../sound/track-details-modal.mjs'
-import { soundPlayer } from '../sound/sound-player.mjs'
+import { MusicPreview } from '../sound/music-preview.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
@@ -54,22 +55,56 @@ import { ErrorPanel } from '../error-panel.mjs'
 import { anytaleReconnects, unreachableText } from './generation-settings.mjs'
 import { useStore } from '../workspace/store.mjs'
 
-/**
- * The Type choices: any image, the image subtypes, the music types, then
- * Brew (an ambient loop).
- */
-export const GENERATION_TYPE_OPTIONS = [
-  { label: 'Image', value: '' },
-  ...IMAGE_SUBTYPES.map((subtype) => ({
-    label: `Image: ${SUBTYPE_LABELS[subtype]}`,
-    value: subtype,
-  })),
-  ...MUSIC_TYPES.map((type) => ({
-    label: `Music: ${MUSIC_TYPE_LABELS[type]}`,
-    value: type,
-  })),
-  { label: 'Brew', value: BREW_SUBTYPE },
+/** The Type choices: what kind of media to make. */
+export const MEDIA_TYPE_OPTIONS = [
+  { label: 'Image', value: 'image' },
+  { label: 'Music', value: 'music' },
+  { label: 'Ambience', value: 'ambience' },
 ]
+
+/** The Type a generation subtype belongs to: image, music or ambience. */
+export function mediaTypeOf(subtype) {
+  if (subtype === BREW_SUBTYPE) return 'ambience'
+  return MUSIC_TYPES.includes(subtype) ? 'music' : 'image'
+}
+
+/**
+ * The Category choices for a Type: any image or an image category, a music
+ * type, or none for ambience.
+ */
+export function categoryOptionsFor(mediaType) {
+  if (mediaType === 'music') {
+    return MUSIC_TYPES.map((type) => ({
+      label: MUSIC_TYPE_LABELS[type],
+      value: type,
+    }))
+  }
+  if (mediaType === 'ambience') return []
+  return [
+    { label: 'Any', value: '' },
+    ...IMAGE_SUBTYPES.map((subtype) => ({
+      label: SUBTYPE_LABELS[subtype],
+      value: subtype,
+    })),
+  ]
+}
+
+/**
+ * The generation subtype for a Type and Category: the image category ('' for
+ * any), the music type (the first when none fits), or `brew`.
+ */
+export function subtypeFor(mediaType, category) {
+  if (mediaType === 'ambience') return BREW_SUBTYPE
+  if (mediaType === 'music') {
+    return MUSIC_TYPES.includes(category) ? category : MUSIC_TYPES[0]
+  }
+  return IMAGE_SUBTYPES.includes(category) ? category : ''
+}
+
+/** A generation's media as the music preview's type line. */
+function previewType(job) {
+  return job.subtype === BREW_SUBTYPE ? 'Ambience' : 'Music'
+}
 
 /** The status word shown beside each generation, as plain text. */
 const STATUS_TEXT = {
@@ -114,7 +149,10 @@ function panelClass(theme) {
     & .result .name {
       flex: 1;
       min-width: 0;
-      overflow-wrap: anywhere;
+      /* One line; a long name ends in an ellipsis. */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     & .result .body {
       display: flex;
@@ -128,9 +166,6 @@ function panelClass(theme) {
       border-radius: ${theme.border.radius.tiny};
       background: ${theme.colors.background.tertiary};
       overflow: hidden;
-    }
-    & .result audio {
-      width: 100%;
     }
     & .result .thumb img {
       display: block;
@@ -249,18 +284,24 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
   const audio = job.media === 'audio'
   return html`<li class="result" data-generation=${job.id}>
     <strong class="name" title=${job.prompt}>${name}</strong>
-    ${
-      audio &&
-      job.status === 'done' &&
-      html`<audio
-        controls
-        preload="none"
-        src=${job.audioUrl}
-        aria-label=${`Listen to ${name}`}
-        data-generation-audio
-      ></audio>`
-    }
     <div class="body">
+      ${
+        audio &&
+        html`<div class="thumb">
+          ${
+            job.status === 'done' &&
+            html`<${MusicPreview}
+              url=${job.audioUrl}
+              type=${previewType(job)}
+              category=${MUSIC_TYPE_LABELS[job.subtype] ?? ''}
+              kind=${job.subtype === BREW_SUBTYPE ? 'ambience' : 'music'}
+              musicType=${job.subtype === BREW_SUBTYPE ? '' : job.subtype}
+              name=${name}
+              data-generation-audio
+            />`
+          }
+        </div>`
+      }
       ${
         !audio &&
         html`<div class="thumb">
@@ -365,8 +406,9 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
  *   links?: object }} props
  *   `request` fills the form when it changes: `{ prompt, subtype, context }`;
  *   its subtype picks a workflow that suits it and becomes the kept image's
- *   subtype. `onKept` hears `{ image, context }` once the details modal
- *   after a Keep closes, with the image's details as they stand then.
+ *   subtype. `onKept` hears `{ image, context }` (or `{ track, context }`)
+ *   once the details modal after a Keep closes, with the details as they
+ *   stand then.
  */
 export function GenerationPanel({
   request = null,
@@ -386,6 +428,9 @@ export function GenerationPanel({
   // again); a music type makes music.
   const [subtype, setSubtypeState] = useState('')
   const [inputs, setInputs] = useState({})
+  // The workflow's inputs beyond the prompt sit under Additional Options,
+  // closed until the GM opens them.
+  const [moreOpen, setMoreOpen] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [context, setContext] = useState(null)
   const [jobs, setJobs] = useState([])
@@ -556,6 +601,12 @@ export function GenerationPanel({
     onKept(result)
   }
 
+  const finishEditingTrack = (track) => {
+    const result = { ...editing, track }
+    setEditing(null)
+    onKept(result)
+  }
+
   const view = (job) =>
     openImageSourcePreview(registry, {
       src: job.imageUrl,
@@ -595,15 +646,37 @@ export function GenerationPanel({
                 : 'Generate an image'
           }
         >
-          <${Select}
-            id="image-generation-type"
-            label="Type"
-            size="small"
-            widthScale="full"
-            options=${GENERATION_TYPE_OPTIONS}
-            value=${subtype}
-            onChange=${(e) => setSubtype(e.target.value)}
-          />
+          <${HorizontalLayout} gap="small" alignItems="end">
+            <${Select}
+              id="image-generation-type"
+              label="Type"
+              size="small"
+              widthScale="full"
+              options=${MEDIA_TYPE_OPTIONS}
+              value=${mediaTypeOf(subtype)}
+              onChange=${(e) =>
+                setSubtype(
+                  subtypeFor(
+                    e.target.value,
+                    // Keep the category when the Type does not change it.
+                    mediaTypeOf(subtype) === e.target.value ? subtype : '',
+                  ),
+                )}
+            />
+            ${
+              categoryOptionsFor(mediaTypeOf(subtype)).length > 0 &&
+              html`<${Select}
+                id="image-generation-category"
+                label="Category"
+                size="small"
+                widthScale="full"
+                options=${categoryOptionsFor(mediaTypeOf(subtype))}
+                value=${subtype}
+                onChange=${(e) =>
+                  setSubtype(subtypeFor(mediaTypeOf(subtype), e.target.value))}
+              />`
+            }
+          <//>
           ${
             shownWorkflows.length === 0
               ? html`<${Caption}
@@ -641,16 +714,24 @@ export function GenerationPanel({
           />
           ${
             chosen?.extraInputs?.length > 0 &&
-            html`<div class="inputs">
-              ${chosen.extraInputs.map(
-                (input) =>
-                  html`<${ExtraInput}
-                    key=${input.id}
-                    input=${input}
-                    value=${inputs[input.id] ?? ''}
-                    onChange=${(value) => setInput(input.id, value)}
-                  />`,
-              )}
+            html`<div data-additional-options>
+              <${CollapsiblePanel}
+                header="Additional Options"
+                size="medium"
+                expanded=${moreOpen}
+                onExpand=${() => setMoreOpen((open) => !open)}
+                content=${html`<div class="inputs">
+                  ${chosen.extraInputs.map(
+                    (input) =>
+                      html`<${ExtraInput}
+                        key=${input.id}
+                        input=${input}
+                        value=${inputs[input.id] ?? ''}
+                        onChange=${(value) => setInput(input.id, value)}
+                      />`,
+                  )}
+                </div>`}
+              />
             </div>`
           }
           ${
@@ -700,13 +781,8 @@ export function GenerationPanel({
         html`<${TrackDetailsModal}
           key=${editing.track.path}
           track=${editing.track}
-          onPlay=${(track) =>
-            soundPlayer.play(
-              { path: track.path, label: track.label },
-              track.kind === 'ambience' ? 'brew' : 'music',
-            )}
           onSaved=${announceSoundLibraryChange}
-          onClose=${() => setEditing(null)}
+          onClose=${finishEditingTrack}
         />`
       }
       ${
