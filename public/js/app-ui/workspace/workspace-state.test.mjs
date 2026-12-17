@@ -70,11 +70,14 @@ describe('workspace state', () => {
     expect(state.columns.value).toEqual([])
   })
 
-  test('column widths never go below the minimum', () => {
+  test('column widths never go below the minimum, 275px', () => {
+    expect(MIN_COLUMN_WIDTH).toBe(275)
     const state = createWorkspaceState()
     state.openColumn(doc('a.md'))
     state.setColumnWidth('document:a.md', 100)
-    expect(state.columns.value[0].width).toBe(MIN_COLUMN_WIDTH)
+    expect(state.columns.value[0].width).toBe(275)
+    state.setColumnWidth('document:a.md', 260)
+    expect(state.columns.value[0].width).toBe(275)
     state.setColumnWidth('document:a.md', 400.4)
     expect(state.columns.value[0].width).toBe(400)
   })

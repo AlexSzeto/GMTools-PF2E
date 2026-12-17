@@ -26,6 +26,7 @@ A round of small, ad-hoc UI adjustments, given one at a time and tweaked as we g
 - [ ] `audio-links.md` — Audio Links in Documents
 - [ ] `audio-rename-and-preview.md` — Audio Rename and Preview Look
 - [ ] `campaign-sessions.md` — Campaign Sessions
+- [ ] `column-min-width.md` — Column Minimum Width 275px
 - [ ] `document-edit-details.md` — Document Edit Details
 - [ ] `document-link-placement.md` — Document Links Open Beside Their Document
 - [ ] `document-media-drag.md` — Document Media Drag and Player Display Drops

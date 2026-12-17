@@ -2,7 +2,7 @@
 import { createStore } from './store.mjs'
 
 export const DEFAULT_COLUMN_WIDTH = 560
-export const MIN_COLUMN_WIDTH = 240
+export const MIN_COLUMN_WIDTH = 275
 export const MAX_NOTIFICATIONS = 50
 
 /**
