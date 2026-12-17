@@ -32,3 +32,7 @@ A document can hold audio links, written like reference links (`[Rain](audio:rai
   - New `public/js/app-ui/media-markdown.mjs`: `imageTitle`, `imageText`, `imageMarkdown` (moved from `helpers/image-helper-panel.mjs`, which re-exports them) and `audioMarkdown(track)` → `[Label](audio:path)`.
   - `public/js/app-ui/helpers/index.mjs`: an `insert-audio` helper "Insert audio…" right after Insert image, opening the `audio-helper` modal (`helpers/audio-helper-panel.mjs`: the Audio panel in pick mode; choosing a track inserts `audioMarkdown` at the cursor).
   - Tests: renderer test for an `audio:` link rendering a preview with the link text; helper test that picking a track inserts the link. Docs: `docs/documents.md`, `docs/sound.md`, `docs/helpers.md`.
+- [x] Preview spacing, time alignment and a plain name
+  - `public/js/app-ui/sound/music-preview.mjs`: 4px (`spacing.small.gap`) between the timeline and the action buttons; the time label is right-aligned; new `padding` prop (a theme spacing key, default `small`).
+  - `public/js/app-ui/sound/audio-link-preview.mjs`: the preview in a document uses `padding="medium"` (8px), and is 8px taller (104px) so its content keeps the same room; the name above it is drawn in the text colour with no link colours or hover underline (it still plays on click).
+  - Tests: `music-preview.test.mjs` (time right-aligned, buttons 4px under the timeline); `audio-links.test.mjs` (the document preview's padding and height, the name inherits the text colour).

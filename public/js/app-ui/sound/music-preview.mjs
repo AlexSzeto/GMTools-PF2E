@@ -31,7 +31,7 @@ export function formatPreviewTime(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
-function previewClass(theme, size, background, fullWidth) {
+function previewClass(theme, size, background, fullWidth, padding) {
   return css`
     position: relative;
     isolation: isolate;
@@ -42,7 +42,7 @@ function previewClass(theme, size, background, fullWidth) {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: ${theme.spacing.small.padding};
+    padding: ${theme.spacing[padding]?.padding ?? theme.spacing.small.padding};
     border-radius: ${theme.border.radius.tiny};
     background: ${theme.colors.background.tertiary};
     color: ${theme.colors.text.primary};
@@ -77,6 +77,7 @@ function previewClass(theme, size, background, fullWidth) {
     }
     & .time {
       font-family: monospace;
+      text-align: right;
     }
     & .timeline {
       display: flex;
@@ -86,11 +87,13 @@ function previewClass(theme, size, background, fullWidth) {
     & .buttons {
       display: flex;
       gap: ${theme.spacing.small.gap};
+      /* 4px from the timeline: the row gap plus this. */
+      margin-top: calc(${theme.spacing.small.gap} - ${theme.spacing.tiny.gap});
     }
     & .overlay {
       position: absolute;
-      top: ${theme.spacing.small.padding};
-      right: ${theme.spacing.small.padding};
+      top: ${theme.spacing[padding]?.padding ?? theme.spacing.small.padding};
+      right: ${theme.spacing[padding]?.padding ?? theme.spacing.small.padding};
     }
   `
 }
@@ -105,6 +108,8 @@ function previewClass(theme, size, background, fullWidth) {
  *   shades the background
  * @param {string} [props.name] - Names the buttons for assistive technology
  * @param {string} [props.size] - The side of the square (default 96px)
+ * @param {'tiny'|'small'|'medium'|'large'} [props.padding='small'] - The
+ *   inner padding, a theme spacing step (a document's preview uses medium)
  * @param {boolean} [props.fullWidth] - Fills its container's width, keeping
  *   `size` as the height (a preview in a document)
  * @param {number} [props.channel=0] - The globalAudioPlayer channel
@@ -268,6 +273,7 @@ export class MusicPreview extends Component {
       name = '',
       size = MUSIC_PREVIEW_SIZE,
       fullWidth = false,
+      padding = 'small',
       children,
       url,
       channel,
@@ -283,7 +289,7 @@ export class MusicPreview extends Component {
       theme.name,
     )
     return html`<div
-      class=${previewClass(theme, size, background, fullWidth)}
+      class=${previewClass(theme, size, background, fullWidth, padding)}
       data-music-preview
       ...${rest}
     >

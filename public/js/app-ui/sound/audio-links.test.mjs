@@ -119,6 +119,13 @@ describe('audio links in documents', () => {
     const preview = link.querySelector('[data-music-preview]')
     await waitFor(() => expect(preview.textContent).toContain('Ambience'))
     expect(view.getByRole('button', { name: 'Play Outside rain' })).toBeTruthy()
+    // A wider padding than the grid's, and taller to keep the same room.
+    const look = getComputedStyle(preview)
+    expect(look.padding).toBe('8px')
+    expect(look.height).toMatch(/^calc\(96px \+ 2 \* \(8px - 4px\)\)$|^104px$/)
+    // The name reads as text, in its container's colour, not as a link.
+    const nameLook = getComputedStyle(name)
+    expect(nameLook.color).toBe(getComputedStyle(link).color)
     // Clicking the name plays it on the ambience channel.
     fireEvent.click(name)
     await waitFor(() =>

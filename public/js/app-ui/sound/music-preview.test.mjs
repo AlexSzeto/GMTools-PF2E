@@ -32,6 +32,19 @@ describe('MusicPreview', () => {
     ).toBe('00:00')
   })
 
+  test('the time is right-aligned and the buttons sit 4px under the timeline', () => {
+    const view = render(
+      html`<${MusicPreview} url="/campaign-audio/duel.mp3" name="Duel" />`,
+    )
+    const time = view.container.querySelector('[data-preview-time]')
+    expect(getComputedStyle(time).textAlign).toBe('right')
+    const playback = getComputedStyle(view.container.querySelector('.playback'))
+    const buttons = getComputedStyle(view.container.querySelector('.buttons'))
+    // The row gap (2px) plus the buttons' top margin make 4px.
+    expect(playback.gap).toBe('2px')
+    expect(buttons.marginTop).toMatch(/^calc\(4px - 2px\)$|^2px$/)
+  })
+
   test('the scrubber has its own row between the time and the buttons', () => {
     const view = render(
       html`<${MusicPreview} url="/campaign-audio/duel.mp3" name="Duel" />`,
