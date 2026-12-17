@@ -181,7 +181,6 @@ describe('turn order', () => {
 
   const ORDER = {
     active: true,
-    round: 3,
     rows: [
       { name: 'Grom', current: false, npc: false },
       { name: 'NPCs', current: true, npc: true },
@@ -197,7 +196,7 @@ describe('turn order', () => {
       html`<${PlayerScreen} watch=${watch} watchOrder=${order} />`,
     )
     await watch.push({})
-    await order.push({ active: false, round: 0, rows: [] })
+    await order.push({ active: false, rows: [] })
     expect(view.container.querySelector('[data-turn-order]')).toBe(null)
     view.getByText('Waiting for the GM')
 
@@ -211,9 +210,9 @@ describe('turn order', () => {
     expect(panel.querySelector('li[data-current]').textContent.trim()).toBe(
       'NPCs',
     )
-    expect(panel.textContent).toContain('Round 3')
+    expect(panel.textContent).not.toContain('Round')
 
-    await order.push({ active: false, round: 0, rows: [] })
+    await order.push({ active: false, rows: [] })
     expect(view.container.querySelector('[data-turn-order]').dataset.fade).toBe(
       'out',
     )

@@ -209,7 +209,6 @@
       "description": "The initiative list: who is in the fight, whose turn it is and what each has used up. See docs/combat.md.",
       "default": {
         "active": false,
-        "round": 0,
         "turn": 0,
         "entries": []
       },
@@ -218,12 +217,6 @@
         "active": {
           "type": "boolean",
           "default": false
-        },
-        "round": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9999,
-          "default": 0
         },
         "turn": {
           "type": "integer",
