@@ -32,16 +32,48 @@ export const KIND_LABELS = {
 }
 
 /**
- * Action costs an entry or ability can have, with the glyph shown for each.
- * Spells also use ranges such as `1 to 3`.
+ * Action costs an entry or ability can have. `glyph` is the character of the
+ * PF2E Actions font (`public/css/fonts.css`) that draws the icon; `symbol` is
+ * how rules text writes it (the importer's choice, readable when a file is
+ * edited by hand); `label` is its name, for screen readers, tooltips and
+ * plain text. Spells also use ranges such as `1 to 3`.
  */
 export const ACTIONS = {
-  1: { glyph: '◆', label: 'One action' },
-  2: { glyph: '◆◆', label: 'Two actions' },
-  3: { glyph: '◆◆◆', label: 'Three actions' },
-  free: { glyph: '◇', label: 'Free action' },
-  reaction: { glyph: '⟲', label: 'Reaction' },
+  1: { glyph: 'a', symbol: '◆', label: 'One action' },
+  2: { glyph: 'd', symbol: '◆◆', label: 'Two actions' },
+  3: { glyph: 't', symbol: '◆◆◆', label: 'Three actions' },
+  free: { glyph: 'f', symbol: '◇', label: 'Free action' },
+  reaction: { glyph: 'r', symbol: '⟲', label: 'Reaction' },
 }
+
+const SYMBOL_PATTERN = /◆◆◆|◆◆|◆|◇|⟲/g
+const SYMBOL_COSTS = Object.fromEntries(
+  Object.entries(ACTIONS).map(([cost, { symbol }]) => [symbol, cost]),
+)
+
+/**
+ * Text split at the action symbols that rules text keeps (`symbol`: ◆, ◆◆,
+ * ◆◆◆, ◇, ⟲), so each can be drawn as an icon.
+ *
+ * @param {string} text
+ * @returns {Array<string|{ actions: string }>} Text and `{ actions }` parts in
+ *   order; a text with no symbols is one string
+ */
+export function splitActionSymbols(text) {
+  const value = String(text ?? '')
+  const parts = []
+  let at = 0
+  for (const match of value.matchAll(SYMBOL_PATTERN)) {
+    if (match.index > at) parts.push(value.slice(at, match.index))
+    parts.push({ actions: SYMBOL_COSTS[match[0]] })
+    at = match.index + match[0].length
+  }
+  if (at < value.length || parts.length === 0) parts.push(value.slice(at))
+  return parts
+}
+
+/** The font that draws `ACTIONS` glyphs. */
+export const ACTION_FONT = "'PF2E Actions', sans-serif"
 
 /** The action costs offered when editing, in order. */
 export const ACTION_CHOICES = ['1', '2', '3', 'free', 'reaction']

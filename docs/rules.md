@@ -88,6 +88,8 @@ The library folder is in the nightly backup (see [backups.md](backups.md)); the 
 - **Make a card** (creatures): opens the new-card editor filled from the creature, with `basedOn` naming it. Nothing is saved before **Save**.
 - **Settings → Rules library:** how many entries of each kind, the Foundry commit and date of the import, how to import or update, and the credit below.
 
+**Action icons.** Action costs draw with the PF2E Actions font from the old DM tools (`public/fonts/pf2e-actions/`, declared in `public/css/fonts.css`): `a` one action, `d` two, `t` three, `f` free, `r` reaction (`ACTIONS` in `rules-format.mjs`). Rules text keeps the symbols ◆, ◆◆, ◆◆◆, ◇ and ⟲, which stay readable in a hand-edited file; `EntryText` draws them as icons (`splitActionSymbols`). Each icon is named for screen readers.
+
 `rules-api.mjs` keeps a cache of summaries, asked for in batches, which rules links use to know whether their entry exists.
 
 ## Credit

@@ -30,11 +30,9 @@ export function createRulesRouter({ library }) {
   const ready = (fn) => (req, res) => {
     library.refreshIfImported()
     if (!library.isLoaded()) {
-      return res
-        .status(503)
-        .json({
-          error: 'The rules library is still loading. Try again in a moment.',
-        })
+      return res.status(503).json({
+        error: 'The rules library is still loading. Try again in a moment.',
+      })
     }
     if (!library.isImported())
       return res.status(404).json({ error: NOT_IMPORTED })

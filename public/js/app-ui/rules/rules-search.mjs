@@ -9,13 +9,10 @@ import { Select } from '../../custom-ui/io/select.mjs'
 import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
-import {
-  ACTIONS,
-  ENTRY_KINDS,
-  KIND_LABELS,
-} from '../../shared/rules-format.mjs'
+import { ENTRY_KINDS, KIND_LABELS } from '../../shared/rules-format.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
+import { ActionGlyph } from './entry-block.mjs'
 import { searchRules } from './rules-api.mjs'
 
 export const SEARCH_DELAY_MS = 200
@@ -150,9 +147,9 @@ export function RulesSearch({
               data-rules-result=${summary.id}
               onClick=${() => onChoose(summary)}
             >
-              ${summary.name}${
+              ${summary.name}${summary.actions ? ' ' : ''}${
                 summary.actions &&
-                ` ${ACTIONS[summary.actions]?.glyph ?? summary.actions}`
+                html`<${ActionGlyph} actions=${summary.actions} />`
               }
             <//>`,
         )}

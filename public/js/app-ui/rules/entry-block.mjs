@@ -8,9 +8,11 @@ import { useMemo } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
+import { defaultRenderers } from '../../custom-ui/layout/markdown/renderers.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import {
   ACTIONS,
+  ACTION_FONT,
   ATTRIBUTES,
   KIND_LABELS,
   RANK_LABELS,
@@ -22,6 +24,7 @@ import {
   rollText,
   signed,
   slugify,
+  splitActionSymbols,
 } from '../../shared/rules-format.mjs'
 import { documentRenderers } from '../documents/document-renderers.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
@@ -35,9 +38,27 @@ import {
   summaryOf,
 } from './rules-api.mjs'
 
+const glyphClass = css`
+  font-family: ${ACTION_FONT};
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+`
+
+/** One action icon, drawn with the PF2E Actions font and named for readers. */
+function Glyph({ cost }) {
+  return html`<span
+    class=${glyphClass}
+    role="img"
+    aria-label=${cost.label}
+    data-glyph
+    >${cost.glyph}</span
+  >`
+}
+
 /**
- * An action cost as glyphs, with its name for screen readers and on hover.
- * Ranges such as `1 to 3` show both ends.
+ * An action cost as the PF2E Actions font's icons, with its name for screen
+ * readers and on hover. Ranges such as `1 to 3` show both ends.
  */
 export function ActionGlyph({ actions }) {
   const text = String(actions ?? '').trim()
@@ -45,24 +66,17 @@ export function ActionGlyph({ actions }) {
   const range = text.match(/^(\S+)\s+(to|or)\s+(\S+)$/)
   if (range && ACTIONS[range[1]] && ACTIONS[range[3]]) {
     const label = `${ACTIONS[range[1]].label} ${range[2]} ${ACTIONS[range[3]].label.toLowerCase()}`
-    return html`<span
-      class="action"
-      title=${label}
-      aria-label=${label}
-      data-actions=${text}
-      >${ACTIONS[range[1]].glyph} ${range[2]} ${ACTIONS[range[3]].glyph}</span
-    >`
+    return html`<span class="action" title=${label} data-actions=${text}
+      ><${Glyph} cost=${ACTIONS[range[1]]} />${` ${range[2]} `}<${Glyph}
+        cost=${ACTIONS[range[3]]}
+    /></span>`
   }
   const cost = ACTIONS[text]
   if (!cost)
     return html`<span class="action" data-actions=${text}>(${text})</span>`
-  return html`<span
-    class="action"
-    title=${cost.label}
-    aria-label=${cost.label}
-    data-actions=${text}
-    >${cost.glyph}</span
-  >`
+  return html`<span class="action" title=${cost.label} data-actions=${text}
+    ><${Glyph} cost=${cost}
+  /></span>`
 }
 
 function missingClass(theme) {
@@ -123,6 +137,21 @@ export function entryRenderers({ rolls = {}, vars = {}, links = linkActions }) {
   const base = documentRenderers({ links })
   return {
     ...base,
+    // Action symbols in rules text (◆◆, ⟲) are drawn with the action font.
+    text: (token) => {
+      if (token.children?.length) return defaultRenderers.text(token)
+      const parts = splitActionSymbols(token.text)
+      if (parts.length === 1 && typeof parts[0] === 'string') {
+        return defaultRenderers.text(token)
+      }
+      return html`<span key=${token.key}
+        >${parts.map((part) =>
+          typeof part === 'string'
+            ? part
+            : html`<${ActionGlyph} actions=${part.actions} />`,
+        )}</span
+      >`
+    },
     link: (token) => {
       const href = String(token.href ?? '')
       const content = token.children ?? token.text

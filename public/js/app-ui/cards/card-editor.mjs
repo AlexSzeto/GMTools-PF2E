@@ -103,7 +103,7 @@ export function openCardEditor(state, name = '') {
 }
 
 const ACTION_OPTIONS = ACTION_CHOICES.map((action) => ({
-  label: `${ACTIONS[action].glyph} ${ACTIONS[action].label}`,
+  label: ACTIONS[action].label,
   value: action,
 }))
 

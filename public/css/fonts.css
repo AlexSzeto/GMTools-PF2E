@@ -72,3 +72,13 @@
   -webkit-font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
 }
+
+/* Pathfinder 2e action icons (from the old DM tools): a one action, d two
+   actions, t three actions, f free action, r reaction. */
+@font-face {
+  font-family: 'PF2E Actions';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url(/fonts/pf2e-actions/pf2e-actions.woff) format('woff');
+}

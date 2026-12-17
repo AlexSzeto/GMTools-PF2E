@@ -42,16 +42,16 @@ export function decodeEntities(text) {
   )
 }
 
-/** Foundry's action font letters → glyphs. */
+/** Foundry's action font letters → the action symbols rules text keeps. */
 const GLYPHS = {
-  1: ACTIONS[1].glyph,
-  2: ACTIONS[2].glyph,
-  3: ACTIONS[3].glyph,
-  a: ACTIONS[1].glyph,
-  d: ACTIONS[2].glyph,
-  t: ACTIONS[3].glyph,
-  r: ACTIONS.reaction.glyph,
-  f: ACTIONS.free.glyph,
+  1: ACTIONS[1].symbol,
+  2: ACTIONS[2].symbol,
+  3: ACTIONS[3].symbol,
+  a: ACTIONS[1].symbol,
+  d: ACTIONS[2].symbol,
+  t: ACTIONS[3].symbol,
+  r: ACTIONS.reaction.symbol,
+  f: ACTIONS.free.symbol,
 }
 
 /** Tags whose text is kept with no markup of their own. */

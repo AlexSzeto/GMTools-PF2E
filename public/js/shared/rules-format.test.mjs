@@ -14,6 +14,7 @@ import {
   plainText,
   rollText,
   slugify,
+  splitActionSymbols,
   splitId,
 } from './rules-format.mjs'
 
@@ -180,5 +181,23 @@ describe('modifierText', () => {
       ),
     ).toBe('a status penalty to max HP')
     expect(modifierText([])).toBe('')
+  })
+})
+
+describe('splitActionSymbols', () => {
+  it('splits rules text at its action symbols', () => {
+    expect(splitActionSymbols('◆◆ Strike, then ⟲ or ◇')).toEqual([
+      { actions: '2' },
+      ' Strike, then ',
+      { actions: 'reaction' },
+      ' or ',
+      { actions: 'free' },
+    ])
+    expect(splitActionSymbols('◆◆◆')).toEqual([{ actions: '3' }])
+  })
+
+  it('leaves text with no symbols whole', () => {
+    expect(splitActionSymbols('Stride twice')).toEqual(['Stride twice'])
+    expect(splitActionSymbols('')).toEqual([''])
   })
 })

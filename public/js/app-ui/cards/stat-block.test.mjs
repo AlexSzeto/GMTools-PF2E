@@ -86,8 +86,13 @@ describe('stat block', () => {
     expect(text('HP')).toMatch(/HP 28\s*; Weaknesses cold iron 3/)
     expect(text('Speed')).toMatch(/20 feet/)
     expect(view.container.querySelector('[data-strike]').textContent).toMatch(
-      /Melee\s*◆\s*warhammer \+9 \(shove\), Damage 1d8\+4 bludgeoning/,
+      /Melee\s*a\s*warhammer \+9 \(shove\), Damage 1d8\+4 bludgeoning/,
     )
+    expect(
+      view.container
+        .querySelector('[data-strike] [data-glyph]')
+        .getAttribute('aria-label'),
+    ).toBe('One action')
   })
 
   test('links spells and conditions, and strikes out what the library lacks', async () => {

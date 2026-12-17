@@ -19,6 +19,7 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
+import { EntryText } from './entry-block.mjs'
 import { RulesLinkHelperPanel, rulesFor } from './index.mjs'
 import { clearSummaries, rulesTarget } from './rules-api.mjs'
 import { rulesLinkMarkdown, resultDetail } from './rules-search.mjs'
@@ -164,6 +165,22 @@ describe('rules helpers', () => {
     expect(kindCounts({ creature: 1, spell: 1520 })).toBe(
       '1,520 Spell, 1 Creature',
     )
+  })
+})
+
+describe('action icons', () => {
+  test('rules text draws its action symbols with the action font', () => {
+    const view = render(
+      html`<${EntryText} text="**Trigger** ⟲ You fall. ◆◆ Stride twice." />`,
+    )
+    const glyphs = view.container.querySelectorAll('[data-glyph]')
+    expect([...glyphs].map((g) => g.textContent)).toEqual(['r', 'd'])
+    expect([...glyphs].map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Reaction',
+      'Two actions',
+    ])
+    expect(view.container.textContent).toContain('Stride twice.')
+    expect(view.container.textContent).not.toContain('◆')
   })
 })
 
