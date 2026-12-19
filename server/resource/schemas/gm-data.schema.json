@@ -276,20 +276,26 @@
                 "type": "array",
                 "maxItems": 30,
                 "default": [],
-                "description": "Conditions from the rules library, by id, with a value for valued ones (Frightened 2).",
+                "description": "Conditions: from the rules library by id, or free text the GM typed, each with an optional number (Frightened 2, Marked 0).",
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["id"],
+                  "oneOf": [{ "required": ["id"] }, { "required": ["text"] }],
                   "properties": {
                     "id": {
                       "type": "string",
                       "maxLength": 200,
                       "pattern": "^condition/[a-z0-9]+(?:-[a-z0-9]+)*$"
                     },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "\\S"
+                    },
                     "value": {
                       "type": ["integer", "null"],
-                      "minimum": 1,
+                      "minimum": 0,
                       "maximum": 99,
                       "default": null
                     }

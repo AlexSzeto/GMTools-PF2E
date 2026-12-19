@@ -2,9 +2,12 @@ import { describe, expect, test } from 'vitest'
 import {
   adjustHp,
   conditionHref,
+  conditionKey,
   lowerCondition,
+  raiseCondition,
   removeCondition,
   setCondition,
+  setConditionValue,
   emptyCombat,
   endCombat,
   entryFromCard,
@@ -279,7 +282,7 @@ describe('turn order for the players', () => {
 })
 
 describe('conditions', () => {
-  test('set, change, lower and remove by library id', () => {
+  test('set, change, raise, lower and remove by library id', () => {
     let entry = newEntry({ name: 'Grom' })
     expect(entry.conditions).toEqual([])
     entry = { ...entry, ...setCondition(entry, 'condition/frightened', 2) }
@@ -295,11 +298,53 @@ describe('conditions', () => {
     })
     entry = { ...entry, ...lowerCondition(entry, 'condition/frightened') }
     expect(entry.conditions[0].value).toBe(2)
+    // Without a number, lowering does nothing; raising gives it 1.
     entry = { ...entry, ...lowerCondition(entry, 'condition/off-guard') }
-    expect(entry.conditions).toEqual([{ id: 'condition/frightened', value: 2 }])
+    expect(entry.conditions[1]).toEqual({
+      id: 'condition/off-guard',
+      value: null,
+    })
+    entry = { ...entry, ...raiseCondition(entry, 'condition/off-guard') }
+    expect(entry.conditions[1].value).toBe(1)
     entry = { ...entry, ...removeCondition(entry, 'condition/frightened') }
-    expect(entry.conditions).toEqual([])
+    expect(entry.conditions).toEqual([{ id: 'condition/off-guard', value: 1 }])
     expect(lowerCondition({}, 'condition/x')).toEqual({ conditions: [] })
+    expect(raiseCondition({}, 'condition/x')).toEqual({ conditions: [] })
+  })
+
+  test('lowering stops at 0 and keeps the condition; numbers stay 0 to 99', () => {
+    let entry = newEntry({ conditions: [{ id: 'condition/clumsy', value: 1 }] })
+    entry = { ...entry, ...lowerCondition(entry, 'condition/clumsy') }
+    expect(entry.conditions).toEqual([{ id: 'condition/clumsy', value: 0 }])
+    entry = { ...entry, ...lowerCondition(entry, 'condition/clumsy') }
+    expect(entry.conditions).toEqual([{ id: 'condition/clumsy', value: 0 }])
+    entry = { ...entry, ...setConditionValue(entry, 'condition/clumsy', 150) }
+    expect(entry.conditions[0].value).toBe(99)
+    entry = { ...entry, ...raiseCondition(entry, 'condition/clumsy') }
+    expect(entry.conditions[0].value).toBe(99)
+    entry = { ...entry, ...setConditionValue(entry, 'condition/clumsy', -2) }
+    expect(entry.conditions[0].value).toBe(null)
+  })
+
+  test('free text conditions: kept by their text, case aside, starting where set', () => {
+    let entry = newEntry()
+    entry = { ...entry, ...setCondition(entry, { text: ' Marked ', value: 0 }) }
+    expect(entry.conditions).toEqual([{ text: 'Marked', value: 0 }])
+    expect(conditionKey(entry.conditions[0])).toBe('text:marked')
+    // The same text again sets its number and keeps the first spelling.
+    entry = { ...entry, ...setCondition(entry, { text: 'marked', value: 2 }) }
+    expect(entry.conditions).toEqual([{ text: 'Marked', value: 2 }])
+    entry = { ...entry, ...raiseCondition(entry, 'text:marked') }
+    entry = { ...entry, ...lowerCondition(entry, 'text:marked') }
+    entry = { ...entry, ...lowerCondition(entry, 'text:marked') }
+    expect(entry.conditions).toEqual([{ text: 'Marked', value: 1 }])
+    // Blank text is not a condition.
+    expect(setCondition(entry, { text: '  ' })).toEqual({
+      conditions: entry.conditions,
+    })
+    entry = { ...entry, ...removeCondition(entry, 'text:marked') }
+    expect(entry.conditions).toEqual([])
+    expect(conditionHref({ text: 'Marked', value: 1 })).toBe('')
   })
 
   test('a valued condition links with its value', () => {

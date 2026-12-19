@@ -1,6 +1,8 @@
 // A small pop-up that asks for one number, sized like the context menu and
-// shown beside the control that opened it. Enter applies the number, Escape
-// or a click outside closes it. The Initiative panel uses it for HP.
+// shown beside the control that opened it. Enter or a click outside applies
+// the number typed (a click outside with nothing usable typed just closes
+// it); Escape closes it. The Initiative panel uses it for HP and condition
+// numbers.
 import { html } from 'htm/preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -82,13 +84,14 @@ function promptClass(theme) {
       font-variant-numeric: tabular-nums;
       padding: 2px 6px;
       color: ${theme.colors.text.primary};
-      background: ${theme.colors.background.secondary};
-      border: 1px solid ${theme.colors.border.secondary};
+      /* The themed inputs' border and background, with less padding. */
+      background-color: ${theme.colors.background.tertiary};
+      border: 2px ${theme.border.style} ${theme.colors.border.primary};
       border-radius: ${theme.border.radius.small};
       outline: none;
     }
     & input:focus {
-      border-color: ${theme.colors.border.focus};
+      box-shadow: 0 0 0 2px ${theme.colors.primary.border};
     }
     & input[aria-invalid='true'] {
       border-color: ${theme.colors.danger.background};
@@ -106,9 +109,12 @@ export function NumberPromptHost() {
   const [position, setPosition] = useState(null)
   const [text, setText] = useState('')
   const [invalid, setInvalid] = useState(false)
+  // What is typed, for a click outside, which the effect below sees.
+  const typed = useRef('')
 
   useLayoutEffect(() => {
     setText('')
+    typed.current = ''
     setInvalid(false)
     if (!prompt) return setPosition(null)
     const rect = ref.current?.getBoundingClientRect() ?? { width: 0, height: 0 }
@@ -124,7 +130,10 @@ export function NumberPromptHost() {
   useEffect(() => {
     if (!prompt) return
     const onMouseDown = (event) => {
-      if (!ref.current?.contains(event.target)) hideNumberPrompt()
+      if (ref.current?.contains(event.target)) return
+      const value = parsePromptNumber(typed.current)
+      hideNumberPrompt()
+      if (value !== null) prompt.onSubmit(value)
     }
     document.addEventListener('mousedown', onMouseDown, true)
     return () => document.removeEventListener('mousedown', onMouseDown, true)
@@ -164,6 +173,7 @@ export function NumberPromptHost() {
       aria-invalid=${invalid ? 'true' : 'false'}
       value=${text}
       onInput=${(e) => {
+        typed.current = e.target.value
         setText(e.target.value)
         setInvalid(false)
       }}

@@ -1,6 +1,7 @@
-// Conditions in the Initiative panel: each combatant's conditions from the
-// rules library as links, with their value, and a picker over the library's
-// conditions.
+// Conditions in the Initiative panel: each combatant's conditions (from the
+// rules library or typed in), with their number, as labels that open the
+// condition's own menu, and a picker over the library's conditions that also
+// takes a condition typed in.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -8,13 +9,11 @@ import { Input } from '../../custom-ui/io/input.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
-import { conditionHref } from '../../shared/combat-format.mjs'
+import { conditionKey } from '../../shared/combat-format.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
-import { RulesLink } from '../rules/entry-block.mjs'
 import { fetchRulesEntry, searchRules } from '../rules/rules-api.mjs'
 import { rulesTitle } from '../rules/rules-view.mjs'
-import { linkActions } from '../workspace/link-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 
 /** Condition entries loaded so far: id → entry, or null when missing. */
@@ -45,9 +44,15 @@ export function clearConditions() {
   conditionEntries.value = new Map()
 }
 
-/** A condition's name and value: `Frightened 2`. */
+/** A condition's name alone: the library's name, or the text typed in. */
+export function conditionLabel(condition, entry) {
+  if (!condition.id) return condition.text
+  return entry?.name ?? rulesTitle(condition.id)
+}
+
+/** A condition's name and number: `Frightened 2`, `Marked 0`. */
 export function conditionName(condition, entry) {
-  const name = entry?.name ?? rulesTitle(condition.id)
+  const name = conditionLabel(condition, entry)
   return Number.isInteger(condition.value) ? `${name} ${condition.value}` : name
 }
 
@@ -65,53 +70,90 @@ function lineClass(theme) {
     flex-wrap: wrap;
     align-items: center;
     gap: 0 ${theme.spacing.small.gap};
+    & button {
+      padding: 0;
+      border: none;
+      background: none;
+      font: inherit;
+      color: ${theme.colors.text.primary};
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      text-decoration-color: ${theme.colors.text.secondary};
+      text-underline-offset: 2px;
+      cursor: pointer;
+    }
+    & button:hover,
+    & button:focus-visible {
+      text-decoration-style: solid;
+      text-decoration-color: currentColor;
+      outline: none;
+    }
+    & [data-free-text] button {
+      font-style: italic;
+    }
   `
 }
 
 /**
- * One combatant's conditions: each its name (with its value) as a link to
- * its library entry. Lowering, removing and adding are in the row's menu.
+ * One combatant's conditions, each its name and number as a label. A click
+ * (or right-click) on a label opens that condition's menu.
  *
- * @param {{ entry: object, links?: object }} props
+ * @param {{ entry: object,
+ *   onOpen: (condition: object, x: number, y: number) => void }} props
  */
-export function ConditionsLine({ entry, links = linkActions }) {
+export function ConditionsLine({ entry, onOpen }) {
   const theme = currentTheme.value
   const loaded = useStore(conditionEntries)
   const conditions = entry.conditions ?? []
+  const ids = conditions.filter((c) => c.id).map((c) => c.id)
   useEffect(() => {
-    loadConditions(conditions.map((condition) => condition.id))
-  }, [conditions.map((condition) => condition.id).join(',')])
+    loadConditions(ids)
+  }, [ids.join(',')])
   if (conditions.length === 0) return null
 
   return html`<span class=${lineClass(theme)} data-conditions>
-    ${conditions.map(
-      (condition) =>
-        html`<span key=${condition.id} data-condition=${condition.id}>
-          <${RulesLink} href=${conditionHref(condition)} links=${links}
-            >${conditionName(condition, loaded.get(condition.id))}<//
-          >
-        </span>`,
-    )}
+    ${conditions.map((condition) => {
+      const name = conditionName(condition, loaded.get(condition.id))
+      return html`<span
+        key=${conditionKey(condition)}
+        data-condition=${condition.id || condition.text}
+        data-free-text=${!condition.id || undefined}
+      >
+        <button
+          type="button"
+          aria-haspopup="menu"
+          title=${`Change ${name}`}
+          onClick=${(e) => {
+            const rect = e.currentTarget.getBoundingClientRect()
+            onOpen(condition, rect.left, rect.bottom + 2)
+          }}
+          onContextMenu=${(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onOpen(condition, e.clientX, e.clientY)
+          }}
+        >
+          ${name}
+        </button>
+      </span>`
+    })}
   </span>`
 }
 
-/** The names of an entry's conditions as loaded so far, by id. */
-export function conditionNames(entry) {
-  const loaded = conditionEntries.value
-  return new Map(
-    (entry.conditions ?? []).map((condition) => [
-      condition.id,
-      conditionName(condition, loaded.get(condition.id)),
-    ]),
-  )
+/** A condition's name and number as loaded so far. */
+export function currentConditionName(condition) {
+  return conditionName(condition, conditionEntries.value.get(condition.id))
 }
 
 /**
- * Picks a condition from the library, with a value for valued ones.
+ * Picks a condition from the library, with a number for valued ones, or
+ * takes the text typed in the search as a condition of its own, which
+ * starts at 0. Enter picks the library condition named exactly as typed,
+ * or else takes the text as typed.
  *
  * @param {{ isOpen: boolean, who: string,
- *   onPick: (id: string, value: number|null) => void, onClose: () => void,
- *   search?: typeof searchRules }} props
+ *   onPick: (condition: { id?: string, text?: string, value: number|null }) => void,
+ *   onClose: () => void, search?: typeof searchRules }} props
  */
 export function ConditionPicker({
   isOpen,
@@ -143,18 +185,25 @@ export function ConditionPicker({
     }
   }, [isOpen])
 
+  const typed = filter.trim()
   const shown = useMemo(() => {
-    const words = filter.trim().toLowerCase()
+    const words = typed.toLowerCase()
     return (all ?? []).filter((item) => item.name.toLowerCase().includes(words))
-  }, [all, filter])
+  }, [all, typed])
+  const exact = shown.find(
+    (item) => item.name.toLowerCase() === typed.toLowerCase(),
+  )
 
   const pick = (item) => {
     const number = Number(value)
-    onPick(
-      item.id,
-      item.valued && Number.isInteger(number) && number >= 1 ? number : null,
-    )
+    onPick({
+      id: item.id,
+      value:
+        item.valued && Number.isInteger(number) && number >= 0 ? number : null,
+    })
   }
+
+  const pickText = (text) => onPick({ text, value: 0 })
 
   return html`<${Modal}
     isOpen=${isOpen}
@@ -164,17 +213,29 @@ export function ConditionPicker({
   >
     <div class=${pickerClass(currentTheme.value)} data-condition-picker>
       <${Input}
-        label="Find a condition"
+        label="Find a condition, or type your own"
         id="condition-picker-filter"
         widthScale="full"
         size="small"
         prefix="search"
+        placeholder="Frightened, or Marked by the ranger"
         value=${filter}
         autoFocus
         onInput=${(e) => setFilter(e.target.value)}
+        onKeyDown=${(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          const text = e.target.value.trim()
+          if (!text) return
+          const match = (all ?? []).find(
+            (item) => item.name.toLowerCase() === text.toLowerCase(),
+          )
+          if (match) pick(match)
+          else pickText(text)
+        }}
       />
       <${Input}
-        label="Value, for conditions that have one"
+        label="Number, for conditions that have one"
         id="condition-picker-value"
         widthScale="compact"
         size="small"
@@ -187,11 +248,27 @@ export function ConditionPicker({
       ${
         all &&
         shown.length === 0 &&
-        html`<${Caption}>No condition matches "${filter.trim()}".<//>`
+        !typed &&
+        html`<${Caption}
+          >The rules library has no conditions yet. Type one of your own.<//
+        >`
       }
       ${
-        shown.length > 0 &&
+        (shown.length > 0 || (typed && !exact)) &&
         html`<${ResultList} label="Conditions" rows=${8}>
+          ${
+            typed &&
+            !exact &&
+            html`<${ResultItem}
+              key="free-text"
+              title="Track this text as a condition"
+              detail="Your own, starts at 0"
+              data-pick-text
+              onClick=${() => pickText(typed)}
+            >
+              Add "${typed}"
+            <//>`
+          }
           ${shown.map(
             (item) =>
               html`<${ResultItem}

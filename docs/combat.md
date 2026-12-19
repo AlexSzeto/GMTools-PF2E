@@ -27,7 +27,8 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
         ],
         "conditions": [
           { "id": "condition/frightened", "value": 2 },
-          { "id": "condition/prone", "value": null }
+          { "id": "condition/prone", "value": null },
+          { "text": "Marked by the ranger", "value": 0 }
         ]
       }
     ]
@@ -39,14 +40,14 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
 - `turn`: the index of the entry whose turn it is.
 - `entries`: the fight in turn order, up to 100.
   - `id`: made when the entry is added; it keeps the turn on the right entry when the list is sorted or changed.
-  - `name`: unique in the fight. A second copy of a card is numbered: `Abyssal Hound 2`.
+  - `name`: unique in the fight. A second copy of a card is numbered: `Abyssal Hound 2`, and so is a rename to a name another row has.
   - `kind`: `pc` for a party member, `npc` for everything else.
   - `initiative`: a number the GM types, or `null`. The app never rolls it.
   - `hp` and `maxHp`: whole numbers, or `null` when unknown.
   - `notes`: the GM's notes; blank when the entry joins.
   - `card`: the reference card the entry came from, if any.
   - `uses`: what the entry can use up, each ticked when used. A use from the rules library has its `id`, with the rank a spell was prepared at.
-  - `conditions`: up to 30, each a library condition's `id` and a `value` (1 to 99) for a valued condition such as Frightened, or `null`.
+  - `conditions`: up to 30, each either a library condition's `id` or the GM's own `text` (1 to 80 characters), never both, and a `value` (0 to 99) or `null` for none. Any condition can have a number, whether or not the rules give it one.
 
 ## Uses from a card
 
@@ -79,15 +80,18 @@ Using one ticks it rather than removing it, so a mistake is undone with one clic
 
 - **Top:** before the encounter, **Start encounter** (off while nobody is in it); during it, **Next turn**. Everything else is in the menu button: **Add a creature…**, **Start encounter** and **End encounter…**.
 - **Nobody yet:** a line saying how party members, creatures and cards join, and no table.
-- **The table:** a header row, then one line per entry: the turn marker (a chevron on the current turn), **Init** (only before the encounter; the label is the field's placeholder), the name, current HP, a ⋯ button and, for an NPC, the trash. The name is a label, a link to the card when the entry has one, and PC rows are marked PC. Max HP is not shown.
-- **HP:** a click opens a small number pop-up (`public/js/app-ui/workspace/number-prompt.mjs`). Enter adds the number to HP, so `-5` is damage and `5` or `+5` heals, kept between 0 and max HP. When HP is blank, the number sets HP and max HP. A number that is not whole stays in the pop-up, marked; Escape or a click outside closes it with no change. HP at 0 shows in red.
-- **Second line:** only when the entry has conditions, uses or notes: conditions as links by name, the uses as checkboxes (a use from the rules library has an info button that floats its entry at the rank it was prepared at), and the notes, which a click edits.
-- **Row menu** (the ⋯ button or a right-click): **Show the card**, **Add a condition…**, **Lower** and **Remove** for each condition, **Add notes** or **Edit notes**, and **Remove** for an NPC.
+- **The table:** a header row, then one line per entry: the turn marker (a chevron on the current turn), **Init** (only before the encounter), the name, current HP, a ⋯ button and, for an NPC, the trash. PC rows are marked PC. Max HP is not shown.
+- **Display and edit:** every value is a label, and a click on the label edits it. **Init**, an NPC's name and the notes turn into a field in place, with the themed inputs' border and background; Enter or a click outside (anything that takes the focus away) keeps the change, Escape drops it. A value that does not fit (initiative that is not a number, a blank name) leaves the old one. A PC's name is a plain label, because the party decides it.
+- **HP:** a click opens a small number pop-up (`public/js/app-ui/workspace/number-prompt.mjs`). Enter or a click outside adds the number to HP, so `-5` is damage and `5` or `+5` heals, kept between 0 and max HP. When HP is blank, the number sets HP and max HP. A number that is not whole stays in the pop-up, marked; a click outside with nothing usable typed, or Escape, closes it with no change. HP at 0 shows in red.
+- **Second line:** only when the entry has conditions, uses or notes: conditions by name and number, the uses as checkboxes (a use from the rules library has an info button that floats its entry at the rank it was prepared at), and the notes.
+- **Row menu** (the ⋯ button or a right-click): **Show the card**, **Add a condition…**, **Rename** for an NPC, **Add notes** or **Edit notes**, and **Remove** for an NPC.
 - **Reordering:** drag a row (not by one of its controls) onto another; the drop line, above or below the row under the pointer, uses the shared dashed drop style. The panel takes only its own rows' drags.
 
-**Conditions** (`public/js/app-ui/combat/conditions.mjs`): the row shows each condition as a `rules:` link by name (Frightened 2); nothing changes the row's numbers. **Lower** takes one off a valued condition and removes it at 1; **Remove** takes it off. **Add a condition…** opens a picker of the library's conditions with a filter and, for a valued one, a value. Adding a condition the row already has replaces its value. The helpers are `setCondition`, `lowerCondition` and `removeCondition` in `combat-format.mjs`. Without an imported rules library the picker says how to import one.
+**Conditions** (`public/js/app-ui/combat/conditions.mjs`): the row shows each condition by name and number (Frightened 2, Marked 0); the GM's own are in italics. Nothing changes the row's other numbers. A click (or right-click) on a condition opens its own menu: **Show its rules** (library conditions, at their number), **Raise to** the next number (1 for one without a number), **Lower to** the one below (down to 0, where it stays on), **Set the number…** (the number pop-up) and **Remove**. **Add a condition…** opens a picker: its search box finds a library condition, or takes what is typed as the GM's own condition through **Add "…"** at the top of the list, which starts at 0. Enter in the search box picks the library condition named exactly as typed, or else adds the text. A valued library condition takes the number in the picker's number field. Adding a condition the row already has (the same id, or the same text with case aside) sets its number. The helpers are `setCondition`, `raiseCondition`, `lowerCondition`, `setConditionValue` and `removeCondition` in `combat-format.mjs`, which find a condition by `conditionKey`. Without an imported rules library the picker still takes the GM's own conditions.
 
-Typed fields save when they lose focus or the GM presses Enter; a value that is not a number goes back to what it was. A name already in the fight gets a number. Buttons and checkboxes save at once.
+Buttons and checkboxes save at once.
+
+The fields listen for `onfocusout` in lower case. The Preact the browser loads (`public/lib/preact`, 10.19.2) never fires `onFocusOut` in Chrome, though the test suite's newer Preact does.
 
 ## What the players see
 

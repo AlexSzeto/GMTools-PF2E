@@ -3,11 +3,12 @@
 // It follows the server's combat stream, so a second window stays in step,
 // and saves every change as the whole state.
 //
-// Before the encounter the table has an Init column to type initiative in;
-// Start encounter sorts by it and hides the column. Names are labels (each
-// row comes from a party member, a card or the Add a creature form); HP
-// opens a small number pop-up; rows reorder by dragging; the rest is in the
-// encounter menu and each row's menu.
+// Every value shows as a label; a click on it edits it (Init, an NPC's name
+// and notes in place, HP in a small number pop-up, a condition in its own
+// menu). Enter or a click outside keeps the change, Escape drops it. Before
+// the encounter the table has an Init column; Start encounter sorts by it and
+// hides the column. Rows reorder by dragging; the rest is in the encounter
+// menu and each row's menu.
 import { html } from 'htm/preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -24,13 +25,17 @@ import {
   endCombat,
   entryFromCard,
   insertEntry,
+  conditionHref,
+  conditionKey,
   lowerCondition,
   moveEntryTo,
   newEntry,
   nextTurn,
+  raiseCondition,
   removeCondition,
   removeEntry,
   setCondition,
+  setConditionValue,
   startCombat,
   syncParty,
   turnTo,
@@ -44,7 +49,9 @@ import { rulesTitle } from '../rules/rules-view.mjs'
 import {
   ConditionPicker,
   ConditionsLine,
-  conditionNames,
+  conditionLabel,
+  conditionEntries,
+  currentConditionName,
 } from './conditions.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
@@ -65,7 +72,7 @@ import {
 export const ROW_DRAG_TYPE = 'application/x-dm-tools-combat-row'
 
 /** What a press starts or uses, rather than a drag or a turn jump. */
-const ROW_CONTROLS = 'input, button, a, label, [data-notes]'
+const ROW_CONTROLS = 'input, button, a, label'
 
 /** The table's columns before the encounter (with Init) and during it. */
 const COLUMNS_BEFORE = '1.25em 3.5em minmax(0, 1fr) 3.5em 1.75em 1.75em'
@@ -144,19 +151,38 @@ function panelClass(theme) {
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    & .name button {
-      padding: 0;
-      border: none;
-      background: none;
+    & .label {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 1px 4px;
       font: inherit;
-      color: ${theme.colors.text.primary};
-      text-decoration: underline;
-      text-decoration-color: ${theme.colors.border.secondary};
-      text-underline-offset: 2px;
-      cursor: pointer;
+      text-align: left;
+      color: inherit;
+      background: none;
+      border: 2px solid transparent;
+      border-radius: ${theme.border.radius.small};
+      cursor: text;
     }
-    & .name button:hover {
-      text-decoration-color: currentColor;
+    & .label:hover,
+    & .label:focus-visible {
+      border-color: ${theme.colors.border.secondary};
+      outline: none;
+    }
+    & .label.number {
+      width: 100%;
+      text-align: right;
+    }
+    & .label.static {
+      cursor: inherit;
+      border-color: transparent;
+    }
+    & .label.blank {
+      color: ${quiet};
+    }
+    & .name .field {
+      font-weight: inherit;
     }
     & .kind {
       margin-left: ${theme.spacing.small.gap};
@@ -175,32 +201,20 @@ function panelClass(theme) {
       font-variant-numeric: tabular-nums;
       padding: 1px 4px;
       color: ${theme.colors.text.primary};
-      background: ${theme.colors.background.secondary};
-      border: 1px solid ${theme.colors.border.secondary};
+      /* The themed inputs' border and background, with less padding. */
+      background-color: ${theme.colors.background.tertiary};
+      border: 2px ${theme.border.style} ${theme.colors.border.primary};
       border-radius: ${theme.border.radius.small};
       outline: none;
     }
     & .field:focus {
-      border-color: ${theme.colors.border.focus};
+      box-shadow: 0 0 0 2px ${theme.colors.primary.border};
     }
     & .field::placeholder {
       color: ${quiet};
     }
     & .hp button {
-      width: 100%;
-      padding: 1px 4px;
-      font: inherit;
-      text-align: right;
-      color: inherit;
-      background: none;
-      border: 1px solid transparent;
-      border-radius: ${theme.border.radius.small};
       cursor: pointer;
-    }
-    & .hp button:hover,
-    & .hp button:focus-visible {
-      border-color: ${theme.colors.border.secondary};
-      outline: none;
     }
     & .entry[data-down] .hp button {
       color: ${theme.colors.danger.background};
@@ -235,7 +249,8 @@ function panelClass(theme) {
     }
     & .second .notes {
       color: ${theme.colors.text.primary};
-      cursor: text;
+      white-space: normal;
+      padding-left: 0;
     }
     & .second .notes-field {
       flex: 1 1 12em;
@@ -267,30 +282,70 @@ function Tool({ label, icon, onClick, ...rest }) {
   </button>`
 }
 
-/** The notes field of a row, focused as it opens. */
-function NotesField({ name, text, onInput, onDone, onCancel }) {
+/**
+ * A value being edited in place: focused and selected as it opens. Enter or
+ * a click outside (anything that takes the focus away) keeps the text,
+ * Escape drops it. The text is its own, so an update from another window
+ * does not overwrite what is being typed.
+ *
+ * `onfocusout` is written in lower case on purpose: the Preact the browser
+ * loads (public/lib) never fires `onFocusOut` in Chrome.
+ */
+export function InlineEdit({
+  value,
+  label,
+  placeholder,
+  className = '',
+  inputMode,
+  onCommit,
+  onCancel,
+  ...rest
+}) {
   const ref = useRef(null)
-  // Escape closes the field; a blur that follows must not save it.
+  const [text, setText] = useState(value)
+  // Escape closes the field; the blur that follows must not save it.
   const cancelled = useRef(false)
-  useEffect(() => ref.current?.focus(), [])
+  useLayoutEffect(() => {
+    ref.current?.focus()
+    ref.current?.select()
+  }, [])
   return html`<input
     ref=${ref}
-    class="field notes-field"
-    data-notes-field
-    placeholder="Notes"
-    aria-label=${`Notes for ${name}`}
+    class=${`field ${className}`}
+    aria-label=${label}
+    placeholder=${placeholder}
+    inputmode=${inputMode}
+    autocomplete="off"
     value=${text}
-    onInput=${(e) => onInput(e.target.value)}
-    onFocusOut=${(e) => !cancelled.current && onDone(e.target.value)}
+    onInput=${(e) => setText(e.target.value)}
+    onfocusout=${(e) => !cancelled.current && onCommit(e.target.value)}
     onKeyDown=${(e) => {
-      if (e.key === 'Enter') e.target.blur()
-      if (e.key === 'Escape') {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        e.target.blur()
+      } else if (e.key === 'Escape') {
+        e.preventDefault()
         e.stopPropagation()
         cancelled.current = true
         onCancel()
       }
     }}
+    ...${rest}
   />`
+}
+
+/** A value shown as a label; a click edits it. */
+function EditLabel({ text, blank, label, className = '', onEdit, ...rest }) {
+  return html`<button
+    type="button"
+    class=${`label ${className}${text === '' ? ' blank' : ''}`}
+    title=${label}
+    aria-label=${label}
+    onClick=${onEdit}
+    ...${rest}
+  >
+    ${text === '' ? blank : text}
+  </button>`
 }
 
 /**
@@ -365,10 +420,10 @@ function AddForm({ isOpen, card, active, onAdd, onClose }) {
     >
       <div
         class=${css`
-        display: flex;
-        flex-wrap: wrap;
-        gap: ${currentTheme.value.spacing.small.gap};
-      `}
+          display: flex;
+          flex-wrap: wrap;
+          gap: ${currentTheme.value.spacing.small.gap};
+        `}
       >
         ${
           !card &&
@@ -419,10 +474,9 @@ export function InitiativePanel({ links = linkActions }) {
   const theme = currentTheme.value
   const [combat, setCombat] = useState(null)
   const party = useStore(partyStore)
-  // Initiative being typed, by entry id, until the field loses focus.
-  const [drafts, setDrafts] = useState({})
-  // The row whose notes are open, and the text so far: `{ id, text }`.
-  const [notes, setNotes] = useState(null)
+  // The value being edited in place: `{ id, field }`, field one of
+  // 'initiative', 'name' and 'notes'.
+  const [editing, setEditing] = useState(null)
   const [error, setError] = useState(null)
   const [ending, setEnding] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -482,20 +536,48 @@ export function InitiativePanel({ links = linkActions }) {
       return current ? updateEntry(state, id, change(current)) : state
     })
 
-  // The field's own text: a blur can come before the typed draft renders.
-  const commitInitiative = (entry, text) => {
-    setDrafts(({ [entry.id]: _, ...rest }) => rest)
-    const value = parseNumber(text, false)
-    if (value === undefined || value === entry.initiative) return
-    apply((state) => updateEntry(state, entry.id, { initiative: value }))
+  const edit = (entry, field) => setEditing({ id: entry.id, field })
+  const isEditing = (entry, field) =>
+    editing?.id === entry.id && editing.field === field
+  const stopEditing = () => setEditing(null)
+
+  /** Keeps an edited value; one that does not fit leaves the old one. */
+  const commit = (entry, field, text) => {
+    stopEditing()
+    if (field === 'initiative') {
+      const value = parseNumber(text, false)
+      if (value === undefined) return
+      changeEntry(entry.id, (current) =>
+        value === current.initiative ? current : { initiative: value },
+      )
+    } else if (field === 'name') {
+      const name = text.trim()
+      if (!name) return
+      // Names stay unique: a name another row has gets a number.
+      apply((state) => {
+        const current = state.entries.find((e) => e.id === entry.id)
+        if (!current || current.name === name) return state
+        const others = {
+          ...state,
+          entries: state.entries.filter((e) => e.id !== entry.id),
+        }
+        return updateEntry(state, entry.id, {
+          name: uniqueEntryName(others, name),
+        })
+      })
+    } else if (field === 'notes') {
+      changeEntry(entry.id, () => ({ notes: text.trim() }))
+    }
   }
 
-  const commitNotes = (text) => {
-    if (!notes) return
-    const { id } = notes
-    setNotes(null)
-    changeEntry(id, () => ({ notes: text.trim() }))
-  }
+  /** The field that edits `field` of `entry` in place. */
+  const inlineEdit = (entry, field, props) =>
+    html`<${InlineEdit}
+      key=${`${entry.id}-${field}`}
+      onCommit=${(text) => commit(entry, field, text)}
+      onCancel=${stopEditing}
+      ...${props}
+    />`
 
   const openCard = (entry) =>
     links.viewTarget(cardTarget(entry.card), { title: entry.card })
@@ -521,8 +603,65 @@ export function InitiativePanel({ links = linkActions }) {
     })
   }
 
+  /** A condition's own menu: its rules, its number, taking it off. */
+  const conditionMenu = (entry, condition, x, y) => {
+    const key = conditionKey(condition)
+    const loaded = conditionEntries.value.get(condition.id)
+    const label = conditionLabel(condition, loaded)
+    const name = currentConditionName(condition)
+    const value = condition.value
+    const items = []
+    if (condition.id)
+      items.push({
+        id: 'rules',
+        label: `Show ${label}'s rules`,
+        icon: 'info-circle',
+        run: () =>
+          links.viewTarget(rulesTarget(conditionHref(condition)), {
+            placement: 'beside',
+            title: label,
+          }),
+      })
+    items.push({
+      id: 'raise',
+      label: `Raise to ${label} ${Number.isInteger(value) ? value + 1 : 1}`,
+      icon: 'plus',
+      run: () => changeEntry(entry.id, (e) => raiseCondition(e, key)),
+    })
+    if (Number.isInteger(value) && value > 0)
+      items.push({
+        id: 'lower',
+        label: `Lower to ${label} ${value - 1}`,
+        icon: 'minus',
+        run: () => changeEntry(entry.id, (e) => lowerCondition(e, key)),
+      })
+    items.push({
+      id: 'set',
+      label: 'Set the number…',
+      icon: 'edit',
+      run: () =>
+        showNumberPrompt({
+          x,
+          y,
+          label: `${label} for ${entry.name}`,
+          placeholder: Number.isInteger(value) ? String(value) : '0',
+          onSubmit: (number) =>
+            changeEntry(entry.id, (e) =>
+              setConditionValue(e, key, Math.max(0, number)),
+            ),
+        }),
+    })
+    items.push({
+      id: 'remove',
+      label: `Remove ${name}`,
+      icon: 'x',
+      dividerBefore: true,
+      run: () => changeEntry(entry.id, (e) => removeCondition(e, key)),
+    })
+    showContextMenu({ x, y, items })
+  }
+
   const rowMenu = (entry) => {
-    const names = conditionNames(entry)
     const items = []
     if (entry.card)
       items.push({
@@ -537,29 +676,18 @@ export function InitiativePanel({ links = linkActions }) {
       icon: 'plus',
       run: () => setPicking(entry.id),
     })
-    for (const condition of entry.conditions ?? []) {
-      const name = names.get(condition.id)
-      if (Number.isInteger(condition.value))
-        items.push({
-          id: `lower-${condition.id}`,
-          label: `Lower ${name}`,
-          icon: 'minus',
-          run: () =>
-            changeEntry(entry.id, (e) => lowerCondition(e, condition.id)),
-        })
+    if (entry.kind === 'npc')
       items.push({
-        id: `remove-${condition.id}`,
-        label: `Remove ${name}`,
-        icon: 'x',
-        run: () =>
-          changeEntry(entry.id, (e) => removeCondition(e, condition.id)),
+        id: 'rename',
+        label: 'Rename',
+        icon: 'edit',
+        run: () => edit(entry, 'name'),
       })
-    }
     items.push({
       id: 'notes',
       label: entry.notes ? 'Edit notes' : 'Add notes',
       icon: 'edit',
-      run: () => setNotes({ id: entry.id, text: entry.notes }),
+      run: () => edit(entry, 'notes'),
     })
     if (entry.kind === 'npc')
       items.push({
@@ -629,7 +757,7 @@ export function InitiativePanel({ links = linkActions }) {
   const row = (entry, index) => {
     const current = active && index === combat.turn
     const down = Number.isInteger(entry.hp) && entry.hp <= 0
-    const editingNotes = notes?.id === entry.id
+    const editingNotes = isEditing(entry, 'notes')
     const second =
       entry.uses.length > 0 ||
       (entry.conditions ?? []).length > 0 ||
@@ -703,37 +831,51 @@ export function InitiativePanel({ links = linkActions }) {
       ${
         !active &&
         html`<span role="cell">
-          <input
-            class="field number"
-            data-initiative
-            inputmode="decimal"
-            placeholder="Init"
-            aria-label=${`Initiative for ${entry.name}`}
-            value=${drafts[entry.id] ?? numberText(entry.initiative)}
-            onInput=${(e) =>
-              setDrafts((d) => ({ ...d, [entry.id]: e.target.value }))}
-            onFocusOut=${(e) => commitInitiative(entry, e.target.value)}
-            onKeyDown=${(e) => e.key === 'Enter' && e.target.blur()}
-          />
+          ${
+            isEditing(entry, 'initiative')
+              ? inlineEdit(entry, 'initiative', {
+                  value: numberText(entry.initiative),
+                  label: `Initiative for ${entry.name}`,
+                  placeholder: 'Init',
+                  className: 'number',
+                  inputMode: 'decimal',
+                  'data-initiative': true,
+                })
+              : html`<${EditLabel}
+                  className="number"
+                  text=${numberText(entry.initiative)}
+                  blank="—"
+                  label=${`Initiative for ${entry.name}`}
+                  data-initiative-label
+                  onEdit=${() => edit(entry, 'initiative')}
+                />`
+          }
         </span>`
       }
       <span class="name" role="cell" data-name>
         ${
-          entry.card
-            ? html`<button
-                type="button"
-                title="Show the card"
-                onClick=${() => openCard(entry)}
-              >
-                ${entry.name}
-              </button>`
-            : entry.name
+          entry.kind === 'pc'
+            ? html`<span class="label static">${entry.name}</span
+                ><span class="kind">PC</span>`
+            : isEditing(entry, 'name')
+              ? inlineEdit(entry, 'name', {
+                  value: entry.name,
+                  label: `Name of ${entry.name}`,
+                  placeholder: 'Name',
+                  'data-name-field': true,
+                })
+              : html`<${EditLabel}
+                  text=${entry.name}
+                  label=${`Rename ${entry.name}`}
+                  data-name-label
+                  onEdit=${() => edit(entry, 'name')}
+                />`
         }
-        ${entry.kind === 'pc' && html`<span class="kind">PC</span>`}
       </span>
       <span class="hp" role="cell">
         <button
           type="button"
+          class="label number"
           data-hp
           aria-label=${`Change ${entry.name}'s HP`}
           aria-haspopup="dialog"
@@ -768,7 +910,10 @@ export function InitiativePanel({ links = linkActions }) {
       ${
         second &&
         html`<div class="second" role="cell" data-second>
-          <${ConditionsLine} entry=${entry} links=${links} />
+          <${ConditionsLine}
+            entry=${entry}
+            onOpen=${(condition, x, y) => conditionMenu(entry, condition, x, y)}
+          />
           ${entry.uses.map(
             (use, i) =>
               html`<span class="use" key=${i} data-use=${i}
@@ -796,21 +941,21 @@ export function InitiativePanel({ links = linkActions }) {
           )}
           ${
             editingNotes
-              ? html`<${NotesField}
-                  name=${entry.name}
-                  text=${notes.text}
-                  onInput=${(text) => setNotes({ id: entry.id, text })}
-                  onDone=${commitNotes}
-                  onCancel=${() => setNotes(null)}
-                />`
+              ? inlineEdit(entry, 'notes', {
+                  value: entry.notes,
+                  label: `Notes for ${entry.name}`,
+                  placeholder: 'Notes',
+                  className: 'notes-field',
+                  'data-notes-field': true,
+                })
               : entry.notes &&
-                html`<span
-                  class="notes"
+                html`<${EditLabel}
+                  className="notes"
+                  text=${entry.notes}
+                  label=${`Edit notes for ${entry.name}`}
                   data-notes
-                  title="Edit notes"
-                  onClick=${() => setNotes({ id: entry.id, text: entry.notes })}
-                  >${entry.notes}</span
-                >`
+                  onEdit=${() => edit(entry, 'notes')}
+                />`
           }
         </div>`
       }
@@ -879,10 +1024,10 @@ export function InitiativePanel({ links = linkActions }) {
       isOpen=${picking !== null}
       who=${entries.find((entry) => entry.id === picking)?.name ?? ''}
       onClose=${() => setPicking(null)}
-      onPick=${(id, value) => {
+      onPick=${(condition) => {
         const who = picking
         setPicking(null)
-        changeEntry(who, (e) => setCondition(e, id, value))
+        changeEntry(who, (e) => setCondition(e, condition))
       }}
     />
     <${AddForm}

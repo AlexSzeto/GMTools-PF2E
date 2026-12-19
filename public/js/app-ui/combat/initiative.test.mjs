@@ -198,6 +198,33 @@ async function typeHp(panel, who, text, key = 'Enter') {
 const hpText = (panel, who) =>
   row(panel, who).querySelector('[data-hp]').textContent.trim()
 
+/** Clicks a label in a row and returns the field that opens in its place. */
+async function editField(panel, who, label, field) {
+  fireEvent.click(row(panel, who).querySelector(label))
+  return waitFor(() => {
+    const el = row(panel, who).querySelector(field)
+    expect(el).toBeTruthy()
+    expect(document.activeElement).toBe(el)
+    return el
+  })
+}
+
+const initiativeText = (panel, who) =>
+  row(panel, who).querySelector('[data-initiative-label]')?.textContent.trim()
+
+/** Opens a condition's own menu by clicking its label, and picks an item. */
+async function pickCondition(panel, who, condition, name) {
+  const label = row(panel, who).querySelector(
+    `[data-condition="${condition}"] button`,
+  )
+  await pick(label, name)
+}
+
+const conditionText = (panel, who, condition) =>
+  row(panel, who)
+    .querySelector(`[data-condition="${condition}"]`)
+    ?.textContent.trim()
+
 /** A drag's data, as the browser hands it to each event. */
 function dragData(id) {
   const data = { [ROW_DRAG_TYPE]: id }
@@ -255,8 +282,17 @@ describe('Initiative panel: empty', () => {
     combat = { active: false, turn: 0, entries: [] }
     const { panel } = await openInitiative('[data-entry="Typha"]')
     const typha = row(panel, 'Typha')
-    expect(typha.querySelector('[data-initiative]').value).toBe('')
-    expect(typha.querySelector('[data-initiative]').placeholder).toBe('Init')
+    expect(initiativeText(panel, 'Typha')).toBe('—')
+    const init = await editField(
+      panel,
+      'Typha',
+      '[data-initiative-label]',
+      '[data-initiative]',
+    )
+    expect(init.value).toBe('')
+    expect(init.placeholder).toBe('Init')
+    fireEvent.keyDown(init, { key: 'Escape' })
+    await waitFor(() => expect(initiativeText(panel, 'Typha')).toBe('—'))
     expect(hpText(panel, 'Typha')).toBe('—')
     expect(typha.querySelector('[data-second]')).toBe(null)
     // A PC follows the party, so it has no remove button.
@@ -269,7 +305,7 @@ describe('Initiative panel: empty', () => {
 })
 
 describe('Initiative panel: before the encounter', () => {
-  test('a table with a header, initiative fields and labels, not name fields', async () => {
+  test('a table with a header and every value as a label, no fields', async () => {
     const { panel } = await openInitiative()
     expect(header(panel)).toEqual(['', 'Init', 'Name', 'HP', '', ''])
     expect(names(panel)).toEqual(['Grom', 'Abyssal Hound'])
@@ -278,8 +314,9 @@ describe('Initiative panel: before the encounter', () => {
       'Abyssal Hound',
     )
     expect(hound.querySelectorAll('input:not([type="checkbox"])')).toHaveLength(
-      1,
+      0,
     )
+    expect(initiativeText(panel, 'Abyssal Hound')).toBe('20')
     expect(hpText(panel, 'Abyssal Hound')).toBe('18')
     expect(row(panel, 'Grom').textContent).toContain('PC')
     // Max HP and the old buttons are gone.
@@ -289,17 +326,95 @@ describe('Initiative panel: before the encounter', () => {
     expect(panel.querySelector('[data-next]')).toBe(null)
   })
 
-  test('initiative saves when it loses focus; a bad number goes back', async () => {
+  test('initiative: a click edits it, a click outside or Enter keeps it, a bad number goes back', async () => {
     const { panel } = await openInitiative()
-    const field = row(panel, 'Grom').querySelector('[data-initiative]')
+    const field = await editField(
+      panel,
+      'Grom',
+      '[data-initiative-label]',
+      '[data-initiative]',
+    )
+    expect(field.value).toBe('12')
     fireEvent.input(field, { target: { value: '15.5' } })
+    // A click outside takes the focus away.
     fireEvent.focusOut(field)
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].entries[0].initiative).toBe(15.5)
-    fireEvent.input(field, { target: { value: 'fast' } })
-    fireEvent.focusOut(field)
-    await waitFor(() => expect(field.value).toBe('15.5'))
+    await waitFor(() => expect(initiativeText(panel, 'Grom')).toBe('15.5'))
+    const again = await editField(
+      panel,
+      'Grom',
+      '[data-initiative-label]',
+      '[data-initiative]',
+    )
+    fireEvent.input(again, { target: { value: 'fast' } })
+    fireEvent.focusOut(again)
+    await waitFor(() => expect(initiativeText(panel, 'Grom')).toBe('15.5'))
     expect(puts).toHaveLength(1)
+    // Enter keeps it too.
+    const third = await editField(
+      panel,
+      'Grom',
+      '[data-initiative-label]',
+      '[data-initiative]',
+    )
+    fireEvent.input(third, { target: { value: '9' } })
+    fireEvent.keyDown(third, { key: 'Enter' })
+    await waitFor(() => expect(puts).toHaveLength(2))
+    expect(puts[1].entries[0].initiative).toBe(9)
+    await waitFor(() => expect(initiativeText(panel, 'Grom')).toBe('9'))
+  })
+
+  test("an NPC's name edits in place; a PC's name comes from the party", async () => {
+    const { panel } = await openInitiative()
+    expect(row(panel, 'Grom').querySelector('[data-name] button')).toBe(null)
+    const field = await editField(
+      panel,
+      'Abyssal Hound',
+      '[data-name-label]',
+      '[data-name-field]',
+    )
+    expect(field.value).toBe('Abyssal Hound')
+    fireEvent.input(field, { target: { value: ' Hound leader ' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(names(panel)).toEqual(['Grom', 'Hound leader']))
+    expect(puts.at(-1).entries[1]).toMatchObject({
+      name: 'Hound leader',
+      card: 'Abyssal Hound',
+    })
+    // A name another row has gets a number.
+    const taken = await editField(
+      panel,
+      'Hound leader',
+      '[data-name-label]',
+      '[data-name-field]',
+    )
+    fireEvent.input(taken, { target: { value: 'grom' } })
+    fireEvent.keyDown(taken, { key: 'Enter' })
+    await waitFor(() => expect(names(panel)).toEqual(['Grom', 'grom 2']))
+    // A blank name keeps the old one.
+    const blank = await editField(
+      panel,
+      'grom 2',
+      '[data-name-label]',
+      '[data-name-field]',
+    )
+    fireEvent.input(blank, { target: { value: '  ' } })
+    fireEvent.focusOut(blank)
+    await waitFor(() =>
+      expect(
+        row(panel, 'grom 2').querySelector('[data-name-label]'),
+      ).toBeTruthy(),
+    )
+    expect(puts).toHaveLength(2)
+  })
+
+  test("the fields use lower-case onfocusout, which the browser's Preact fires", async () => {
+    const { readFileSync } = await import('node:fs')
+    for (const file of ['initiative-panel.mjs', 'conditions.mjs']) {
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8')
+      expect(source).not.toMatch(/onFocus(Out|In)=/)
+    }
   })
 
   test('Start encounter sorts, hides Init and marks the first turn', async () => {
@@ -346,7 +461,7 @@ describe('Initiative panel: before the encounter', () => {
     expect(panel.querySelector('[data-drop]')).toBe(null)
     expect(puts.at(-1).entries.map((e) => e.id)).toEqual(['hound', 'grom'])
     // A press on a control does not start a drag.
-    fireEvent.pointerDown(grom.querySelector('[data-initiative]'))
+    fireEvent.pointerDown(grom.querySelector('[data-initiative-label]'))
     expect(grom.draggable).toBe(false)
     // Other drags (files, cards) are not taken.
     const other = { types: ['Files'], getData: () => '' }
@@ -383,11 +498,16 @@ describe('Initiative panel: during the encounter', () => {
     )
     fireEvent.click(panel.querySelector('[data-next]'))
     await waitFor(() => expect(puts.at(-1).turn).toBe(0))
-    fireEvent.click(
-      row(panel, 'Abyssal Hound').querySelector('[data-name] button'),
+    // A click on the name edits it and leaves the turn.
+    const field = await editField(
+      panel,
+      'Abyssal Hound',
+      '[data-name-label]',
+      '[data-name-field]',
     )
-    // The name is a card link: it shows the card and leaves the turn.
-    await waitFor(() => expect(puts.at(-1).turn).toBe(0))
+    fireEvent.click(field)
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(puts.at(-1).turn).toBe(0)
     fireEvent.click(row(panel, 'Abyssal Hound').querySelector('.marker'))
     await waitFor(() => expect(puts.at(-1).turn).toBe(1))
     // A click on a control in the row does not move the turn.
@@ -407,6 +527,23 @@ describe('Initiative panel: during the encounter', () => {
     await waitFor(() => expect(hpText(panel, 'Abyssal Hound')).toBe('0'))
     expect(row(panel, 'Abyssal Hound').hasAttribute('data-down')).toBe(true)
     expect(puts.at(-1).entries[1]).toMatchObject({ hp: 0, maxHp: 18 })
+  })
+
+  test('HP: a click outside applies what is typed; with nothing typed it just closes', async () => {
+    const { panel } = await openInitiative()
+    await typeHp(panel, 'Abyssal Hound', '-4', 'Tab')
+    fireEvent.mouseDown(document.body)
+    await waitFor(() => expect(hpText(panel, 'Abyssal Hound')).toBe('14'))
+    expect(document.querySelector('[data-number-prompt]')).toBe(null)
+    fireEvent.click(row(panel, 'Abyssal Hound').querySelector('[data-hp]'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-number-prompt]')).toBeTruthy(),
+    )
+    fireEvent.mouseDown(document.body)
+    await waitFor(() =>
+      expect(document.querySelector('[data-number-prompt]')).toBe(null),
+    )
+    expect(puts).toHaveLength(1)
   })
 
   test('HP: a bad number stays open and marked; Escape closes without a change', async () => {
@@ -447,30 +584,125 @@ describe('Initiative panel: during the encounter', () => {
     )
   })
 
-  test('conditions show as links by name; the row menu adds, lowers and removes', async () => {
-    const { panel } = await openInitiative()
-    const hound = row(panel, 'Abyssal Hound')
+  test("a condition's label opens its own menu: rules, raise, lower to 0, set, remove", async () => {
+    const { panel, state } = await openInitiative()
     await waitFor(() =>
       expect(
-        hound
-          .querySelector('[data-condition="condition/frightened"]')
-          .textContent.trim(),
+        conditionText(panel, 'Abyssal Hound', 'condition/frightened'),
       ).toBe('Frightened 2'),
     )
-    await pick(rowMenu(panel, 'Abyssal Hound'), 'Lower Frightened 2')
+    // The row menu no longer carries condition actions.
+    fireEvent.click(rowMenu(panel, 'Abyssal Hound'))
+    await within(document.body).findByRole('menuitem', { name: /Edit notes$/ })
+    expect(
+      within(document.body).queryByRole('menuitem', { name: /Frightened/ }),
+    ).toBe(null)
+    hideContextMenu()
+
+    await pickCondition(
+      panel,
+      'Abyssal Hound',
+      'condition/frightened',
+      'Raise to Frightened 3',
+    )
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].entries[1].conditions).toEqual([
-      { id: 'condition/frightened', value: 1 },
+      { id: 'condition/frightened', value: 3 },
     ])
+    for (const [to, count] of [
+      [2, 2],
+      [1, 3],
+      [0, 4],
+    ]) {
+      await pickCondition(
+        panel,
+        'Abyssal Hound',
+        'condition/frightened',
+        `Lower to Frightened ${to}`,
+      )
+      await waitFor(() => expect(puts).toHaveLength(count))
+    }
+    // At 0 it stays on, and cannot go lower.
     await waitFor(() =>
-      expect(hound.querySelector('[data-condition]').textContent.trim()).toBe(
-        'Frightened 1',
+      expect(
+        conditionText(panel, 'Abyssal Hound', 'condition/frightened'),
+      ).toBe('Frightened 0'),
+    )
+    fireEvent.click(
+      row(panel, 'Abyssal Hound').querySelector(
+        '[data-condition="condition/frightened"] button',
       ),
     )
-    await pick(rowMenu(panel, 'Abyssal Hound'), 'Remove Frightened 1')
-    await waitFor(() => expect(puts).toHaveLength(2))
-    expect(puts[1].entries[1].conditions).toEqual([])
+    await within(document.body).findByRole('menuitem', {
+      name: /Raise to Frightened 1$/,
+    })
+    expect(
+      within(document.body).queryByRole('menuitem', { name: /Lower to/ }),
+    ).toBe(null)
+    hideContextMenu()
 
+    // Set the number: a pop-up by the label.
+    await pickCondition(
+      panel,
+      'Abyssal Hound',
+      'condition/frightened',
+      'Set the number…',
+    )
+    const input = await waitFor(() => {
+      const el = document.querySelector('[data-number-prompt] input')
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.input(input, { target: { value: '4' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() =>
+      expect(
+        conditionText(panel, 'Abyssal Hound', 'condition/frightened'),
+      ).toBe('Frightened 4'),
+    )
+
+    // Its rules open beside.
+    await pickCondition(
+      panel,
+      'Abyssal Hound',
+      'condition/frightened',
+      "Show Frightened's rules",
+    )
+    await waitFor(() =>
+      expect(
+        state.floating.value.some((p) => p.target?.kind === 'rules') ||
+          document.querySelector(
+            '[data-rules-view="condition/frightened?value=4"]',
+          ),
+      ).toBeTruthy(),
+    )
+
+    await pickCondition(
+      panel,
+      'Abyssal Hound',
+      'condition/frightened',
+      'Remove Frightened 4',
+    )
+    await waitFor(() => expect(puts.at(-1).entries[1].conditions).toEqual([]))
+  })
+
+  test('a condition without a number can be given one', async () => {
+    combat.entries[0].conditions = [{ id: 'condition/off-guard', value: null }]
+    const { panel } = await openInitiative()
+    await pickCondition(
+      panel,
+      'Grom',
+      'condition/off-guard',
+      'Raise to Off Guard 1',
+    )
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].entries[0].conditions).toEqual([
+      { id: 'condition/off-guard', value: 1 },
+    ])
+  })
+
+  test('the condition search adds from the library or takes the text typed, at 0', async () => {
+    const { panel } = await openInitiative()
     // Grom has no second line until something is on it.
     expect(row(panel, 'Grom').querySelector('[data-second]')).toBe(null)
     await pick(rowMenu(panel, 'Grom'), 'Add a condition…')
@@ -481,18 +713,81 @@ describe('Initiative panel: during the encounter', () => {
       ).toBeTruthy()
       return el
     })
+    expect(picker.textContent).toContain('Find a condition, or type your own')
     fireEvent.input(picker.querySelector('#condition-picker-value'), {
       target: { value: '3' },
     })
     fireEvent.click(
       picker.querySelector('[data-pick-condition="condition/frightened"]'),
     )
-    await waitFor(() => expect(puts).toHaveLength(3))
-    expect(puts[2].entries[0].conditions).toEqual([
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].entries[0].conditions).toEqual([
       { id: 'condition/frightened', value: 3 },
     ])
     await waitFor(() =>
       expect(row(panel, 'Grom').querySelector('[data-second]')).toBeTruthy(),
+    )
+
+    // Text that matches no condition: an action takes it as typed.
+    await pick(rowMenu(panel, 'Grom'), 'Add a condition…')
+    const filter = await waitFor(() =>
+      document.querySelector('#condition-picker-filter'),
+    )
+    fireEvent.input(filter, { target: { value: 'Marked by the ranger' } })
+    const action = await waitFor(() => {
+      const el = document.querySelector('[data-pick-text]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(action.textContent).toContain('Add "Marked by the ranger"')
+    fireEvent.click(action)
+    await waitFor(() => expect(puts).toHaveLength(2))
+    expect(puts[1].entries[0].conditions).toEqual([
+      { id: 'condition/frightened', value: 3 },
+      { text: 'Marked by the ranger', value: 0 },
+    ])
+    await waitFor(() =>
+      expect(conditionText(panel, 'Grom', 'Marked by the ranger')).toBe(
+        'Marked by the ranger 0',
+      ),
+    )
+    // It goes up and down like any other.
+    await pickCondition(
+      panel,
+      'Grom',
+      'Marked by the ranger',
+      'Raise to Marked by the ranger 1',
+    )
+    await waitFor(() =>
+      expect(conditionText(panel, 'Grom', 'Marked by the ranger')).toBe(
+        'Marked by the ranger 1',
+      ),
+    )
+
+    // Enter on a library name picks it; other text is taken as typed.
+    await pick(rowMenu(panel, 'Grom'), 'Add a condition…')
+    const again = await waitFor(() =>
+      document.querySelector('#condition-picker-filter'),
+    )
+    fireEvent.input(again, { target: { value: 'off-guard' } })
+    fireEvent.keyDown(again, { key: 'Enter' })
+    await waitFor(() =>
+      expect(puts.at(-1).entries[0].conditions.at(-1)).toEqual({
+        id: 'condition/off-guard',
+        value: null,
+      }),
+    )
+    await pick(rowMenu(panel, 'Grom'), 'Add a condition…')
+    const third = await waitFor(() =>
+      document.querySelector('#condition-picker-filter'),
+    )
+    fireEvent.input(third, { target: { value: 'Hasted' } })
+    fireEvent.keyDown(third, { key: 'Enter' })
+    await waitFor(() =>
+      expect(puts.at(-1).entries[0].conditions.at(-1)).toEqual({
+        text: 'Hasted',
+        value: 0,
+      }),
     )
   })
 
@@ -519,11 +814,22 @@ describe('Initiative panel: during the encounter', () => {
     fireEvent.input(again, { target: { value: 'gone' } })
     fireEvent.keyDown(again, { key: 'Escape' })
     await waitFor(() =>
-      expect(row(panel, 'Grom').querySelector('[data-notes]').textContent).toBe(
-        'hiding behind the cart',
-      ),
+      expect(
+        row(panel, 'Grom').querySelector('[data-notes]').textContent.trim(),
+      ).toBe('hiding behind the cart'),
     )
     expect(puts).toHaveLength(1)
+    // Enter keeps an edit.
+    const third = await editField(
+      panel,
+      'Grom',
+      '[data-notes]',
+      '[data-notes-field]',
+    )
+    fireEvent.input(third, { target: { value: 'behind the cart' } })
+    fireEvent.keyDown(third, { key: 'Enter' })
+    await waitFor(() => expect(puts).toHaveLength(2))
+    expect(puts[1].entries[0].notes).toBe('behind the cart')
     // Clicking the notes does not move the turn.
     expect(puts.at(-1).turn).toBe(0)
   })
@@ -536,7 +842,7 @@ describe('Initiative panel: during the encounter', () => {
     expect(puts.at(-1)).toMatchObject({ turn: 0 })
   })
 
-  test('the card name and the row menu float the card', async () => {
+  test('the row menu floats the card', async () => {
     const { panel, state } = await openInitiative()
     await pick(rowMenu(panel, 'Abyssal Hound'), 'Show the card')
     await waitFor(() =>

@@ -289,58 +289,114 @@ export function adjustHp(entry, by) {
 /** The most conditions an entry holds. */
 export const MAX_CONDITIONS = 30
 
-/** The `rules:` target of a condition: its id, with `?value=` when valued. */
+/** The highest number a condition counts to. */
+export const MAX_CONDITION_VALUE = 99
+
+/** The longest free text condition. */
+export const MAX_CONDITION_TEXT = 80
+
+/**
+ * Which condition this is on its entry: a library condition by its id, a
+ * free text one by its text, case aside.
+ */
+export function conditionKey(condition) {
+  if (condition?.id) return condition.id
+  return `text:${String(condition?.text ?? '')
+    .trim()
+    .toLowerCase()}`
+}
+
+/** The `rules:` target of a library condition: its id, with `?value=` when it has a number. */
 export function conditionHref(condition) {
-  return Number.isInteger(condition?.value)
+  if (!condition?.id) return ''
+  return Number.isInteger(condition.value)
     ? `${condition.id}?value=${condition.value}`
     : condition.id
 }
 
+/** A condition's number, 0 to 99, or null for none. */
 function valueOf(value) {
+  if (value === null || value === undefined || value === '') return null
   const number = Number(value)
-  return Number.isInteger(number) && number >= 1 ? Math.min(number, 99) : null
+  return Number.isInteger(number) && number >= 0
+    ? Math.min(number, MAX_CONDITION_VALUE)
+    : null
 }
 
 /**
- * The fields that give an entry a condition, or set its value when it has
- * it already. `value` is null for a condition without one.
- *
- * @returns {{ conditions: { id: string, value: number|null }[] }}
+ * A condition to put on an entry: `{ id, value }` for one from the rules
+ * library, `{ text, value }` for one typed in. Null when it is neither.
  */
-export function setCondition(entry, id, value = null) {
+export function newCondition({ id, text, value = null }) {
+  if (id) return { id, value: valueOf(value) }
+  const typed = String(text ?? '')
+    .trim()
+    .slice(0, MAX_CONDITION_TEXT)
+  return typed ? { text: typed, value: valueOf(value) } : null
+}
+
+/**
+ * The fields that give an entry a condition, or set its number when it has
+ * it already. Takes a condition (`{ id }` or `{ text }`, with `value`), or a
+ * library id and a value.
+ *
+ * @returns {{ conditions: object[] }}
+ */
+export function setCondition(entry, condition, value = null) {
   const conditions = entry.conditions ?? []
-  const next = { id, value: valueOf(value) }
-  if (conditions.some((condition) => condition.id === id)) {
+  const next = newCondition(
+    typeof condition === 'string' ? { id: condition, value } : condition,
+  )
+  if (!next) return { conditions }
+  const key = conditionKey(next)
+  if (conditions.some((c) => conditionKey(c) === key)) {
     return {
-      conditions: conditions.map((condition) =>
-        condition.id === id ? next : condition,
+      conditions: conditions.map((c) =>
+        conditionKey(c) === key ? { ...c, value: next.value } : c,
       ),
     }
   }
   return { conditions: [...conditions, next].slice(0, MAX_CONDITIONS) }
 }
 
-/** The fields that take a condition off an entry. */
-export function removeCondition(entry, id) {
+/** The fields that set the number of an entry's condition, found by key. */
+export function setConditionValue(entry, key, value) {
+  const conditions = entry.conditions ?? []
+  return {
+    conditions: conditions.map((c) =>
+      conditionKey(c) === key ? { ...c, value: valueOf(value) } : c,
+    ),
+  }
+}
+
+/** The fields that take a condition off an entry, found by key. */
+export function removeCondition(entry, key) {
   return {
     conditions: (entry.conditions ?? []).filter(
-      (condition) => condition.id !== id,
+      (condition) => conditionKey(condition) !== key,
     ),
   }
 }
 
 /**
- * The fields that lower a valued condition by one, taking it off at 0 (the
- * end of a turn for Frightened). A condition without a value comes off.
+ * The fields that raise a condition by one. One without a number gets 1.
  */
-export function lowerCondition(entry, id) {
-  const found = (entry.conditions ?? []).find(
-    (condition) => condition.id === id,
-  )
+export function raiseCondition(entry, key) {
+  const found = (entry.conditions ?? []).find((c) => conditionKey(c) === key)
   if (!found) return { conditions: entry.conditions ?? [] }
-  if (!Number.isInteger(found.value) || found.value <= 1)
-    return removeCondition(entry, id)
-  return setCondition(entry, id, found.value - 1)
+  const value = Number.isInteger(found.value) ? found.value + 1 : 1
+  return setConditionValue(entry, key, value)
+}
+
+/**
+ * The fields that lower a condition by one, down to 0. It stays on: taking
+ * it off is Remove. One at 0 or without a number does not change.
+ */
+export function lowerCondition(entry, key) {
+  const found = (entry.conditions ?? []).find((c) => conditionKey(c) === key)
+  if (!found || !Number.isInteger(found.value) || found.value <= 0)
+    return { conditions: entry.conditions ?? [] }
+  return setConditionValue(entry, key, found.value - 1)
 }
 
 /**

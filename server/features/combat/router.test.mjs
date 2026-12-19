@@ -165,6 +165,35 @@ describe('combat', () => {
     expect((await request(app).put('/api/combat').send(fight)).status).toBe(400)
   })
 
+  test('keeps free text conditions and numbers from 0', async () => {
+    const fight = structuredClone(FIGHT)
+    fight.entries[0].conditions = [
+      { id: 'condition/clumsy', value: 0 },
+      { text: 'Marked by the ranger', value: 0 },
+      { text: 'Hasted' },
+    ]
+    const res = await request(app).put('/api/combat').send(fight)
+    expect(res.status).toBe(200)
+    expect(res.body.entries[0].conditions).toEqual([
+      { id: 'condition/clumsy', value: 0 },
+      { text: 'Marked by the ranger', value: 0 },
+      { text: 'Hasted', value: null },
+    ])
+    for (const bad of [
+      { text: '   ' },
+      { text: 'x'.repeat(81) },
+      { id: 'condition/clumsy', text: 'Clumsy' },
+      { value: 1 },
+      { text: 'Marked', value: -1 },
+    ]) {
+      fight.entries[0].conditions = [bad]
+      expect(
+        (await request(app).put('/api/combat').send(fight)).status,
+        JSON.stringify(bad),
+      ).toBe(400)
+    }
+  })
+
   test('refuses what does not fit and keeps the old state', async () => {
     await request(app).put('/api/combat').send(FIGHT)
     const entry = FIGHT.entries[0]
