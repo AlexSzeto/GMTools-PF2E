@@ -424,6 +424,31 @@ describe('Initiative panel: before the encounter', () => {
     expect(puts).toHaveLength(2)
   })
 
+  test('the header and rows share one set of columns, before and during the encounter', async () => {
+    const { panel } = await openInitiative()
+    const table = panel.querySelector('[role="table"]')
+    const css = [...document.querySelectorAll('style')]
+      .map((el) => el.textContent)
+      .join('')
+      .replace(/\s+/g, '')
+    // Every row, the header included, takes the table's columns.
+    expect(css).toContain('grid-template-columns:subgrid')
+    // The header's smaller text is on its cells, so the em widths do not
+    // shrink with it.
+    expect(css).not.toMatch(/\.head\{[^}]*font-size/)
+    const head = table.querySelector('.head')
+    expect(head.style.gridTemplateColumns).toBe('')
+    expect(table.style.getPropertyValue('--columns')).toContain('3.5em')
+    // Header cells and row cells match one for one.
+    const cells = (el) =>
+      [...el.children].filter((c) => !c.hasAttribute('data-second')).length
+    expect(cells(head)).toBe(cells(row(panel, 'Grom')))
+    fireEvent.click(panel.querySelector('[data-start]'))
+    await waitFor(() => expect(panel.querySelector('[data-next]')).toBeTruthy())
+    const headDuring = panel.querySelector('[role="table"] .head')
+    expect(cells(headDuring)).toBe(cells(row(panel, 'Grom')))
+  })
+
   test("the fields use lower-case onfocusout, which the browser's Preact fires", async () => {
     const { readFileSync } = await import('node:fs')
     for (const file of ['initiative-panel.mjs', 'conditions.mjs']) {

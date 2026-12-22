@@ -105,15 +105,22 @@ function panelClass(theme) {
     gap: ${theme.spacing.small.gap};
     width: 100%;
     font-size: ${theme.typography.fontSize.medium};
+    /* One grid for the whole table: the header and every row use its
+       columns (subgrid), so they cannot size their columns apart. The
+       widths are in em, which resolves against the table's own font size,
+       not the smaller header text. */
     & .table {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: var(--columns);
+      column-gap: ${theme.spacing.small.gap};
     }
     & .row {
       display: grid;
+      grid-column: 1 / -1;
+      /* Browsers without subgrid still get the same tracks. */
       grid-template-columns: var(--columns);
+      grid-template-columns: subgrid;
       align-items: center;
-      column-gap: ${theme.spacing.small.gap};
       padding: 2px ${theme.spacing.tiny.gap};
       /* As wide as a drop line, so showing one moves nothing. */
       border-top: ${dropAreaBorder(theme, false)};
@@ -125,7 +132,9 @@ function panelClass(theme) {
     & .row[data-drop='after'] {
       border-bottom: ${dropAreaBorder(theme, true)};
     }
-    & .head {
+    /* The header's smaller text is set on its cells, not the row, so
+       nothing about the row's sizing differs from the entries'. */
+    & .head > * {
       font-size: ${theme.typography.fontSize.small};
       color: ${quiet};
       font-weight: ${theme.typography.fontWeight.bold};
