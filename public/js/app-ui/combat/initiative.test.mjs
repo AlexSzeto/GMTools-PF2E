@@ -316,7 +316,7 @@ describe('Initiative panel: empty', () => {
 describe('Initiative panel: before the encounter', () => {
   test('a table with a header and every value as a label, no fields', async () => {
     const { panel } = await openInitiative()
-    expect(header(panel)).toEqual(['', 'Init', 'Name', 'HP', '', ''])
+    expect(header(panel)).toEqual(['Init', 'Name', 'HP', '', ''])
     expect(names(panel)).toEqual(['Grom', 'Abyssal Hound'])
     const hound = row(panel, 'Abyssal Hound')
     expect(hound.querySelector('[data-name]').textContent).toContain(
@@ -443,6 +443,11 @@ describe('Initiative panel: before the encounter', () => {
     const cells = (el) =>
       [...el.children].filter((c) => !c.hasAttribute('data-second')).length
     expect(cells(head)).toBe(cells(row(panel, 'Grom')))
+    // No turn marker column before the encounter.
+    expect(panel.querySelector('.marker')).toBe(null)
+    expect(table.style.getPropertyValue('--columns').split(' ')[0]).toBe(
+      '3.5em',
+    )
     fireEvent.click(panel.querySelector('[data-start]'))
     await waitFor(() => expect(panel.querySelector('[data-next]')).toBeTruthy())
     const headDuring = panel.querySelector('[role="table"] .head')

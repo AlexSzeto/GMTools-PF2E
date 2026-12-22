@@ -74,8 +74,11 @@ export const ROW_DRAG_TYPE = 'application/x-dm-tools-combat-row'
 /** What a press starts or uses, rather than a drag or a turn jump. */
 const ROW_CONTROLS = 'input, button, a, label'
 
-/** The table's columns before the encounter (with Init) and during it. */
-const COLUMNS_BEFORE = '1.25em 3.5em minmax(0, 1fr) 3.5em 1.75em 1.75em'
+/**
+ * The table's columns: before the encounter Init, name, HP, menu, remove;
+ * during it the turn marker takes Init's place.
+ */
+const COLUMNS_BEFORE = '3.5em minmax(0, 1fr) 3.5em 1.75em 1.75em'
 const COLUMNS_DURING = '1.25em minmax(0, 1fr) 3.5em 1.75em 1.75em'
 
 /** The text a number field shows. */
@@ -139,9 +142,11 @@ function panelClass(theme) {
       color: ${quiet};
       font-weight: ${theme.typography.fontWeight.bold};
     }
-    /* Header text starts where the labels' text does: past their padding
-       and border. */
-    & .head .name {
+    /* Every column is left aligned. Header text starts where the labels'
+       text does: past their padding and border. */
+    & .head > .number,
+    & .head > .name,
+    & .head > .hp {
       padding-left: calc(4px + 2px);
     }
     & .entry[data-active-encounter] {
@@ -184,7 +189,7 @@ function panelClass(theme) {
     }
     & .label.number {
       width: 100%;
-      text-align: center;
+      text-align: left;
     }
     & .label.static {
       cursor: inherit;
@@ -204,7 +209,7 @@ function panelClass(theme) {
     & .number,
     & .hp {
       font-variant-numeric: tabular-nums;
-      text-align: center;
+      text-align: left;
     }
     & .field {
       width: 100%;
@@ -251,13 +256,17 @@ function panelClass(theme) {
       outline: none;
     }
     & .second {
-      grid-column: 2 / -1;
+      grid-column: 1 / -1;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 2px ${theme.spacing.medium.gap};
       font-size: ${theme.typography.fontSize.small};
       color: ${quiet};
+    }
+    /* During the encounter the second line starts after the turn marker. */
+    & .entry[data-active-encounter] .second {
+      grid-column: 2 / -1;
     }
     /* The notes label and its field take the same room, so a click to
        edit moves nothing. */
@@ -832,13 +841,16 @@ export function InitiativePanel({ links = linkActions }) {
         openRowMenu(entry, e.clientX, e.clientY)
       }}
     >
-      <span
-        class="marker"
-        role="cell"
-        aria-label=${current ? 'Current turn' : undefined}
-      >
-        ${current && html`<${Icon} name="chevron-right" size="16px" />`}
-      </span>
+      ${
+        active &&
+        html`<span
+          class="marker"
+          role="cell"
+          aria-label=${current ? 'Current turn' : undefined}
+        >
+          ${current && html`<${Icon} name="chevron-right" size="16px" />`}
+        </span>`
+      }
       ${
         !active &&
         html`<span role="cell">
@@ -1016,7 +1028,10 @@ export function InitiativePanel({ links = linkActions }) {
             style=${{ '--columns': active ? COLUMNS_DURING : COLUMNS_BEFORE }}
           >
             <div class="row head" role="row">
-              <span role="columnheader" aria-label="Turn"></span>
+              ${
+                active &&
+                html`<span role="columnheader" aria-label="Turn"></span>`
+              }
               ${
                 !active &&
                 html`<span role="columnheader" class="number">Init</span>`
