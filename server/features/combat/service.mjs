@@ -4,7 +4,11 @@
  * players' turn order is a smaller view of it (see `turnOrder`).
  */
 import { sanitize } from '../../core/sanitizer.mjs'
-import { gmDataSchema, validateGmDataProperty } from '../gm-data/sanitizer.mjs'
+import {
+  dropRetiredCombatFields,
+  gmDataSchema,
+  validateGmDataProperty,
+} from '../gm-data/sanitizer.mjs'
 import { turnOrder } from '../../../public/js/shared/combat-format.mjs'
 
 /** A combat update that does not fit (HTTP 400). */
@@ -37,8 +41,9 @@ export function createCombatService({ gmData }) {
       throw new CombatError('A combat is an object.')
     }
     const next = JSON.parse(JSON.stringify(combat))
-    // A window opened before rounds were dropped still sends one.
-    delete next.round
+    // A window opened before rounds were dropped still sends one, and an
+    // entry saved by a build that kept AC and Perception still has them.
+    dropRetiredCombatFields(next)
     sanitize(next, gmDataSchema.properties.combat)
     const { valid, errors } = validateGmDataProperty('combat', next)
     if (!valid) {

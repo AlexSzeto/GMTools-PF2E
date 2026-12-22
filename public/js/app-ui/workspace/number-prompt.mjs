@@ -124,8 +124,13 @@ export function NumberPromptHost() {
         height: window.innerHeight,
       }),
     )
-    ref.current?.querySelector('input')?.focus()
   }, [prompt])
+
+  // Focus once it is placed: until then it is hidden, and a hidden field
+  // cannot take the focus.
+  useLayoutEffect(() => {
+    if (prompt && position) ref.current?.querySelector('input')?.focus()
+  }, [prompt, position])
 
   useEffect(() => {
     if (!prompt) return

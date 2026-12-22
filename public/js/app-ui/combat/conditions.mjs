@@ -1,6 +1,6 @@
 // Conditions in the Initiative panel: each combatant's conditions (from the
-// rules library or typed in), with their number, as labels that open the
-// condition's own menu, and a picker over the library's conditions that also
+// rules library or typed in), with their number, as labels that show their
+// rules on a click and open their own menu on a right-click, and a picker over the library's conditions that also
 // takes a condition typed in.
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
@@ -96,12 +96,13 @@ function lineClass(theme) {
 
 /**
  * One combatant's conditions, each its name and number as a label. A click
- * (or right-click) on a label opens that condition's menu.
+ * shows a library condition's rules (a condition typed in has none, so its
+ * click opens its menu); a right-click opens the condition's menu.
  *
- * @param {{ entry: object,
- *   onOpen: (condition: object, x: number, y: number) => void }} props
+ * @param {{ entry: object, onShow: (condition: object) => void,
+ *   onMenu: (condition: object, x: number, y: number) => void }} props
  */
-export function ConditionsLine({ entry, onOpen }) {
+export function ConditionsLine({ entry, onShow, onMenu }) {
   const theme = currentTheme.value
   const loaded = useStore(conditionEntries)
   const conditions = entry.conditions ?? []
@@ -121,16 +122,21 @@ export function ConditionsLine({ entry, onOpen }) {
       >
         <button
           type="button"
-          aria-haspopup="menu"
-          title=${`Change ${name}`}
+          aria-haspopup=${condition.id ? undefined : 'menu'}
+          title=${
+            condition.id
+              ? `Show ${name}'s rules. Right-click to change it.`
+              : `Change ${name}`
+          }
           onClick=${(e) => {
+            if (condition.id) return onShow(condition)
             const rect = e.currentTarget.getBoundingClientRect()
-            onOpen(condition, rect.left, rect.bottom + 2)
+            onMenu(condition, rect.left, rect.bottom + 2)
           }}
           onContextMenu=${(e) => {
             e.preventDefault()
             e.stopPropagation()
-            onOpen(condition, e.clientX, e.clientY)
+            onMenu(condition, e.clientX, e.clientY)
           }}
         >
           ${name}

@@ -118,7 +118,6 @@ function panelClass(theme) {
       /* As wide as a drop line, so showing one moves nothing. */
       border-top: ${dropAreaBorder(theme, false)};
       border-bottom: ${dropAreaBorder(theme, false)};
-      box-shadow: inset 0 1px 0 ${theme.colors.border.secondary};
     }
     & .row[data-drop='before'] {
       border-top: ${dropAreaBorder(theme, true)};
@@ -127,10 +126,14 @@ function panelClass(theme) {
       border-bottom: ${dropAreaBorder(theme, true)};
     }
     & .head {
-      box-shadow: none;
       font-size: ${theme.typography.fontSize.small};
       color: ${quiet};
       font-weight: ${theme.typography.fontWeight.bold};
+    }
+    /* Header text starts where the labels' text does: past their padding
+       and border. */
+    & .head .name {
+      padding-left: calc(4px + 2px);
     }
     & .entry[data-active-encounter] {
       cursor: pointer;
@@ -172,7 +175,7 @@ function panelClass(theme) {
     }
     & .label.number {
       width: 100%;
-      text-align: right;
+      text-align: center;
     }
     & .label.static {
       cursor: inherit;
@@ -192,7 +195,7 @@ function panelClass(theme) {
     & .number,
     & .hp {
       font-variant-numeric: tabular-nums;
-      text-align: right;
+      text-align: center;
     }
     & .field {
       width: 100%;
@@ -243,17 +246,13 @@ function panelClass(theme) {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0 ${theme.spacing.medium.gap};
+      gap: 2px ${theme.spacing.medium.gap};
       font-size: ${theme.typography.fontSize.small};
       color: ${quiet};
     }
-    & .second .notes {
-      color: ${theme.colors.text.primary};
-      white-space: normal;
-      padding-left: 0;
-    }
     & .second .notes-field {
-      flex: 1 1 12em;
+      flex: 1 1 10em;
+      min-width: 8em;
     }
     & .use {
       display: inline-flex;
@@ -331,6 +330,49 @@ export function InlineEdit({
       }
     }}
     ...${rest}
+  />`
+}
+
+/**
+ * A row's notes: always a field. Enter or a click outside keeps the text,
+ * Escape puts back what was saved. While it does not have the focus it
+ * follows the saved notes, so another window's change shows.
+ */
+function NotesField({ value, label, onCommit }) {
+  const ref = useRef(null)
+  const [text, setText] = useState(value)
+  const reverting = useRef(false)
+  useEffect(() => {
+    if (document.activeElement !== ref.current) setText(value)
+  }, [value])
+  return html`<input
+    ref=${ref}
+    class="field notes-field"
+    data-notes-field
+    aria-label=${label}
+    placeholder="Notes"
+    autocomplete="off"
+    value=${text}
+    onInput=${(e) => setText(e.target.value)}
+    onfocusout=${(e) => {
+      if (reverting.current) {
+        reverting.current = false
+        return
+      }
+      if (e.target.value.trim() !== value) onCommit(e.target.value)
+    }}
+    onKeyDown=${(e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        e.target.blur()
+      } else if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setText(value)
+        reverting.current = true
+        e.target.blur()
+      }
+    }}
   />`
 }
 
@@ -603,7 +645,14 @@ export function InitiativePanel({ links = linkActions }) {
     })
   }
 
-  /** A condition's own menu: its rules, its number, taking it off. */
+  /** A library condition's rules, at its number, beside the panel. */
+  const showConditionRules = (condition) =>
+    links.viewTarget(rulesTarget(conditionHref(condition)), {
+      placement: 'beside',
+      title: currentConditionName(condition),
+    })
+
+  /** A condition's own menu: its number and taking it off. */
   const conditionMenu = (entry, condition, x, y) => {
     const key = conditionKey(condition)
     const loaded = conditionEntries.value.get(condition.id)
@@ -611,17 +660,6 @@ export function InitiativePanel({ links = linkActions }) {
     const name = currentConditionName(condition)
     const value = condition.value
     const items = []
-    if (condition.id)
-      items.push({
-        id: 'rules',
-        label: `Show ${label}'s rules`,
-        icon: 'info-circle',
-        run: () =>
-          links.viewTarget(rulesTarget(conditionHref(condition)), {
-            placement: 'beside',
-            title: label,
-          }),
-      })
     items.push({
       id: 'raise',
       label: `Raise to ${label} ${Number.isInteger(value) ? value + 1 : 1}`,
@@ -683,12 +721,7 @@ export function InitiativePanel({ links = linkActions }) {
         icon: 'edit',
         run: () => edit(entry, 'name'),
       })
-    items.push({
-      id: 'notes',
-      label: entry.notes ? 'Edit notes' : 'Add notes',
-      icon: 'edit',
-      run: () => edit(entry, 'notes'),
-    })
+
     if (entry.kind === 'npc')
       items.push({
         id: 'remove',
@@ -757,12 +790,6 @@ export function InitiativePanel({ links = linkActions }) {
   const row = (entry, index) => {
     const current = active && index === combat.turn
     const down = Number.isInteger(entry.hp) && entry.hp <= 0
-    const editingNotes = isEditing(entry, 'notes')
-    const second =
-      entry.uses.length > 0 ||
-      (entry.conditions ?? []).length > 0 ||
-      Boolean(entry.notes) ||
-      editingNotes
     return html`<div
       class="row entry"
       role="row"
@@ -907,58 +934,44 @@ export function InitiativePanel({ links = linkActions }) {
           />`
         }
       </span>
-      ${
-        second &&
-        html`<div class="second" role="cell" data-second>
-          <${ConditionsLine}
-            entry=${entry}
-            onOpen=${(condition, x, y) => conditionMenu(entry, condition, x, y)}
-          />
-          ${entry.uses.map(
-            (use, i) =>
-              html`<span class="use" key=${i} data-use=${i}
-                ><${Checkbox}
-                  size="tiny"
-                  widthScale="auto"
-                  id=${`combat-${entry.id}-use-${i}`}
-                  label=${use.label}
-                  checked=${use.used}
-                  onChange=${(e) =>
-                    changeEntry(entry.id, (target) => ({
-                      uses: target.uses.map((u, j) =>
-                        j === i ? { ...u, used: e.target.checked } : u,
-                      ),
-                    }))}
-                />${
-                  use.id &&
-                  html`<${Tool}
-                    label=${`Open ${rulesTitle(use.id)}`}
-                    icon="info-circle"
-                    onClick=${() => links.viewTarget(rulesTarget(use.id))}
-                  />`
-                }</span
-              >`,
-          )}
-          ${
-            editingNotes
-              ? inlineEdit(entry, 'notes', {
-                  value: entry.notes,
-                  label: `Notes for ${entry.name}`,
-                  placeholder: 'Notes',
-                  className: 'notes-field',
-                  'data-notes-field': true,
-                })
-              : entry.notes &&
-                html`<${EditLabel}
-                  className="notes"
-                  text=${entry.notes}
-                  label=${`Edit notes for ${entry.name}`}
-                  data-notes
-                  onEdit=${() => edit(entry, 'notes')}
+      ${html`<div class="second" role="cell" data-second>
+        <${ConditionsLine}
+          entry=${entry}
+          onShow=${showConditionRules}
+          onMenu=${(condition, x, y) => conditionMenu(entry, condition, x, y)}
+        />
+        ${entry.uses.map(
+          (use, i) =>
+            html`<span class="use" key=${i} data-use=${i}
+              ><${Checkbox}
+                size="tiny"
+                widthScale="auto"
+                id=${`combat-${entry.id}-use-${i}`}
+                label=${use.label}
+                checked=${use.used}
+                onChange=${(e) =>
+                  changeEntry(entry.id, (target) => ({
+                    uses: target.uses.map((u, j) =>
+                      j === i ? { ...u, used: e.target.checked } : u,
+                    ),
+                  }))}
+              />${
+                use.id &&
+                html`<${Tool}
+                  label=${`Open ${rulesTitle(use.id)}`}
+                  icon="info-circle"
+                  onClick=${() => links.viewTarget(rulesTarget(use.id))}
                 />`
-          }
-        </div>`
-      }
+              }</span
+            >`,
+        )}
+        <${NotesField}
+          key=${`${entry.id}-notes`}
+          value=${entry.notes}
+          label=${`Notes for ${entry.name}`}
+          onCommit=${(text) => commit(entry, 'notes', text)}
+        />
+      </div>`}
     </div>`
   }
 
@@ -1012,7 +1025,7 @@ export function InitiativePanel({ links = linkActions }) {
                 !active &&
                 html`<span role="columnheader" class="number">Init</span>`
               }
-              <span role="columnheader">Name</span>
+              <span role="columnheader" class="name">Name</span>
               <span role="columnheader" class="hp">HP</span>
               <span role="columnheader" aria-label="Menu"></span>
               <span role="columnheader" aria-label="Remove"></span>

@@ -25,9 +25,27 @@ export function sanitizeGmData(data) {
   for (const key of Object.keys(copy)) {
     if (!known.includes(key)) delete copy[key]
   }
-  // Combat no longer counts rounds; a file saved before that still has one.
-  if (copy.combat && typeof copy.combat === 'object') delete copy.combat.round
+  dropRetiredCombatFields(copy.combat)
   return copy
+}
+
+/** Entry fields an earlier build saved that combat no longer has. */
+const RETIRED_ENTRY_FIELDS = ['ac', 'perception']
+
+/**
+ * Takes out of a combat state the fields earlier builds saved and this one
+ * dropped, so data from them still loads and saves: the round count, and
+ * each entry's AC and Perception.
+ * @param {*} combat
+ */
+export function dropRetiredCombatFields(combat) {
+  if (!combat || typeof combat !== 'object') return
+  delete combat.round
+  if (!Array.isArray(combat.entries)) return
+  for (const entry of combat.entries) {
+    if (!entry || typeof entry !== 'object') continue
+    for (const field of RETIRED_ENTRY_FIELDS) delete entry[field]
+  }
 }
 
 /**

@@ -4,6 +4,7 @@
 import fs from 'fs'
 import path from 'path'
 import { GM_DATA_PATH } from '../../core/paths.mjs'
+import { writeFileAtomic } from '../../core/safe-write.mjs'
 import { getCurrentVersion } from '../../core/data-versions.mjs'
 import { sanitizeGmData } from './sanitizer.mjs'
 
@@ -22,7 +23,8 @@ export function createGmDataRepository({ filePath = GM_DATA_PATH } = {}) {
     const clean = sanitizeGmData(data)
     clean.version = getCurrentVersion('gm-data')
     fs.mkdirSync(path.dirname(filePath), { recursive: true })
-    fs.writeFileSync(filePath, JSON.stringify(clean, null, 2), 'utf8')
+    // A crash or a failing disk mid-write leaves the old file, not half of it.
+    writeFileAtomic(filePath, JSON.stringify(clean, null, 2))
     return clean
   }
 

@@ -149,6 +149,36 @@ describe('combat', () => {
     )
   })
 
+  test('AC and Perception from an earlier build are left out, saved or stored', async () => {
+    const old = structuredClone(FIGHT)
+    old.entries[0] = { ...old.entries[0], ac: 18, perception: 7 }
+    const res = await request(app).put('/api/combat').send(old)
+    expect(res.status).toBe(200)
+    expect(res.body.entries[0]).not.toHaveProperty('ac')
+    expect(res.body.entries[0]).not.toHaveProperty('perception')
+    fs.writeFileSync(filePath, JSON.stringify({ combat: old }), 'utf8')
+    const fresh = express()
+    fresh.use(express.json())
+    fresh.use(
+      createCombatRouter({
+        service: createCombatService({
+          gmData: createGmDataService({
+            repository: createGmDataRepository({ filePath }),
+          }),
+        }),
+      }),
+    )
+    const loaded = (await request(fresh).get('/api/combat')).body
+    expect(loaded.entries[0]).not.toHaveProperty('ac')
+    expect((await request(fresh).put('/api/combat').send(loaded)).status).toBe(
+      200,
+    )
+    // Other unknown fields are still refused.
+    const odd = structuredClone(FIGHT)
+    odd.entries[0] = { ...odd.entries[0], speed: 25 }
+    expect((await request(app).put('/api/combat').send(odd)).status).toBe(400)
+  })
+
   test('keeps conditions by library id, with values', async () => {
     const fight = structuredClone(FIGHT)
     fight.entries[0].conditions = [
