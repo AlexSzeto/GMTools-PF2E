@@ -1,5 +1,5 @@
 // The Initiative panel: the GM's view of an encounter, as a compact table
-// with one row per combatant (two when it has conditions, uses or notes).
+// with two lines per combatant (the second for conditions, uses and notes).
 // It follows the server's combat stream, so a second window stays in step,
 // and saves every change as the whole state.
 //
@@ -250,9 +250,19 @@ function panelClass(theme) {
       font-size: ${theme.typography.fontSize.small};
       color: ${quiet};
     }
+    /* The notes label and its field take the same room, so a click to
+       edit moves nothing. */
+    & .second .notes,
     & .second .notes-field {
       flex: 1 1 10em;
       min-width: 8em;
+    }
+    & .second .notes {
+      white-space: normal;
+      color: ${theme.colors.text.primary};
+    }
+    & .second .notes.blank {
+      color: ${quiet};
     }
     & .use {
       display: inline-flex;
@@ -330,49 +340,6 @@ export function InlineEdit({
       }
     }}
     ...${rest}
-  />`
-}
-
-/**
- * A row's notes: always a field. Enter or a click outside keeps the text,
- * Escape puts back what was saved. While it does not have the focus it
- * follows the saved notes, so another window's change shows.
- */
-function NotesField({ value, label, onCommit }) {
-  const ref = useRef(null)
-  const [text, setText] = useState(value)
-  const reverting = useRef(false)
-  useEffect(() => {
-    if (document.activeElement !== ref.current) setText(value)
-  }, [value])
-  return html`<input
-    ref=${ref}
-    class="field notes-field"
-    data-notes-field
-    aria-label=${label}
-    placeholder="Notes"
-    autocomplete="off"
-    value=${text}
-    onInput=${(e) => setText(e.target.value)}
-    onfocusout=${(e) => {
-      if (reverting.current) {
-        reverting.current = false
-        return
-      }
-      if (e.target.value.trim() !== value) onCommit(e.target.value)
-    }}
-    onKeyDown=${(e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        e.target.blur()
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        setText(value)
-        reverting.current = true
-        e.target.blur()
-      }
-    }}
   />`
 }
 
@@ -572,10 +539,13 @@ export function InitiativePanel({ links = linkActions }) {
       apply((state) => syncParty(state, party.members))
   }, [combat, party])
 
+  /** Applies `change` to one entry; returning the entry itself changes nothing. */
   const changeEntry = (id, change) =>
     apply((state) => {
       const current = state.entries.find((e) => e.id === id)
-      return current ? updateEntry(state, id, change(current)) : state
+      if (!current) return state
+      const fields = change(current)
+      return fields === current ? state : updateEntry(state, id, fields)
     })
 
   const edit = (entry, field) => setEditing({ id: entry.id, field })
@@ -608,7 +578,10 @@ export function InitiativePanel({ links = linkActions }) {
         })
       })
     } else if (field === 'notes') {
-      changeEntry(entry.id, () => ({ notes: text.trim() }))
+      const notes = text.trim()
+      changeEntry(entry.id, (current) =>
+        notes === current.notes ? current : { notes },
+      )
     }
   }
 
@@ -624,7 +597,10 @@ export function InitiativePanel({ links = linkActions }) {
   const openCard = (entry) =>
     links.viewTarget(cardTarget(entry.card), { title: entry.card })
 
-  /** The HP pop-up: a change (-5, +5), or the HP itself when it is blank. */
+  /**
+   * The HP pop-up: damage to take off (a minus number heals), or the HP
+   * itself when it is blank.
+   */
   const askHp = (entry, event) => {
     const rect = event.currentTarget.getBoundingClientRect()
     const blank = !Number.isInteger(entry.hp) && !Number.isInteger(entry.maxHp)
@@ -633,14 +609,13 @@ export function InitiativePanel({ links = linkActions }) {
       y: rect.bottom + 2,
       align: 'right',
       signed: !blank,
-      label: blank ? `${entry.name}'s HP` : `Change ${entry.name}'s HP`,
-      placeholder: blank ? 'HP' : '-5 or +5',
-      hint: blank ? '' : 'Minus for damage, plus to heal.',
+      label: blank ? 'Set HP' : 'Apply Damage',
+      placeholder: blank ? 'HP' : 'Damage',
       onSubmit: (value) =>
         changeEntry(entry.id, (current) =>
           blank
             ? { hp: Math.max(0, value), maxHp: Math.max(0, value) }
-            : { hp: adjustHp(current, value).hp },
+            : { hp: adjustHp(current, -value).hp },
         ),
     })
   }
@@ -904,7 +879,7 @@ export function InitiativePanel({ links = linkActions }) {
           type="button"
           class="label number"
           data-hp
-          aria-label=${`Change ${entry.name}'s HP`}
+          aria-label=${`HP of ${entry.name}: apply damage`}
           aria-haspopup="dialog"
           onClick=${(e) => askHp(entry, e)}
         >
@@ -965,12 +940,24 @@ export function InitiativePanel({ links = linkActions }) {
               }</span
             >`,
         )}
-        <${NotesField}
-          key=${`${entry.id}-notes`}
-          value=${entry.notes}
-          label=${`Notes for ${entry.name}`}
-          onCommit=${(text) => commit(entry, 'notes', text)}
-        />
+        ${
+          isEditing(entry, 'notes')
+            ? inlineEdit(entry, 'notes', {
+                value: entry.notes,
+                label: `Notes for ${entry.name}`,
+                placeholder: 'Notes',
+                className: 'notes-field',
+                'data-notes-field': true,
+              })
+            : html`<${EditLabel}
+                className="notes"
+                text=${entry.notes}
+                blank="Notes"
+                label=${`Edit notes for ${entry.name}`}
+                data-notes
+                onEdit=${() => edit(entry, 'notes')}
+              />`
+        }
       </div>`}
     </div>`
   }

@@ -152,7 +152,7 @@ export function currentConditionName(condition) {
 }
 
 /**
- * Picks a condition from the library, with a number for valued ones, or
+ * Picks a condition from the library (one with a value starts at 1), or
  * takes the text typed in the search as a condition of its own, which
  * starts at 0. Enter picks the library condition named exactly as typed,
  * or else takes the text as typed.
@@ -171,7 +171,6 @@ export function ConditionPicker({
   const [all, setAll] = useState(null)
   const [error, setError] = useState(null)
   const [filter, setFilter] = useState('')
-  const [value, setValue] = useState('1')
 
   useEffect(() => {
     if (!isOpen || all) return
@@ -185,10 +184,7 @@ export function ConditionPicker({
   }, [isOpen])
 
   useEffect(() => {
-    if (!isOpen) {
-      setFilter('')
-      setValue('1')
-    }
+    if (!isOpen) setFilter('')
   }, [isOpen])
 
   const typed = filter.trim()
@@ -200,21 +196,15 @@ export function ConditionPicker({
     (item) => item.name.toLowerCase() === typed.toLowerCase(),
   )
 
-  const pick = (item) => {
-    const number = Number(value)
-    onPick({
-      id: item.id,
-      value:
-        item.valued && Number.isInteger(number) && number >= 0 ? number : null,
-    })
-  }
+  // A condition with a value starts at 1; one without starts with none.
+  const pick = (item) => onPick({ id: item.id, value: item.valued ? 1 : null })
 
   const pickText = (text) => onPick({ text, value: 0 })
 
   return html`<${Modal}
     isOpen=${isOpen}
     onClose=${onClose}
-    title=${`Add a condition to ${who}`}
+    title="Add Condition"
     size="small"
   >
     <div class=${pickerClass(currentTheme.value)} data-condition-picker>
@@ -240,15 +230,7 @@ export function ConditionPicker({
           else pickText(text)
         }}
       />
-      <${Input}
-        label="Number, for conditions that have one"
-        id="condition-picker-value"
-        widthScale="compact"
-        size="small"
-        inputMode="numeric"
-        value=${value}
-        onInput=${(e) => setValue(e.target.value)}
-      />
+
       <${ErrorPanel} error=${error} />
       ${!all && !error && html`<${Caption}>Loading conditions…<//>`}
       ${
@@ -267,8 +249,7 @@ export function ConditionPicker({
             !exact &&
             html`<${ResultItem}
               key="free-text"
-              title="Track this text as a condition"
-              detail="Your own, starts at 0"
+              title="Track this text as your own condition, starting at 0"
               data-pick-text
               onClick=${() => pickText(typed)}
             >
@@ -280,11 +261,10 @@ export function ConditionPicker({
               html`<${ResultItem}
                 key=${item.id}
                 title=${item.id}
-                detail=${item.valued ? 'Has a value' : undefined}
                 data-pick-condition=${item.id}
                 onClick=${() => pick(item)}
               >
-                ${item.name}
+                ${item.valued ? `${item.name} (has a value)` : item.name}
               <//>`,
           )}
         <//>`
