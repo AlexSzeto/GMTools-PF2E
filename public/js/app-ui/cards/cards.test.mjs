@@ -141,6 +141,24 @@ describe('card links in documents', () => {
     expect(block.textContent).toContain('HP 28')
   })
 
+  test('a card opens 350px wide, floating or in a column', async () => {
+    const { state, view } = await openDoc()
+    fireEvent.click(view.getByText('priest'))
+    const panel = await waitFor(() => {
+      const el = document.querySelector('[data-floating-column="card:Dagon"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(panel.style.width).toBe('350px')
+    fireEvent.contextMenu(view.getByText('priest'))
+    contextMenu.value.items.find((i) => i.id === 'open-column').run()
+    const widths = Object.fromEntries(
+      state.columns.value.map((c) => [c.id, c.width]),
+    )
+    expect(widths['card:Dagon']).toBe(350)
+    expect(widths['document:ambush.md']).toBe(560)
+  })
+
   test('a name with spaces works in an angle-bracket link', async () => {
     const { view } = await openDoc()
     expect(

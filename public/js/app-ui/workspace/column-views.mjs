@@ -5,7 +5,11 @@ import { styled } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { fetchDocumentText } from './campaign-api.mjs'
-import { countWords, workspace } from './workspace-state.mjs'
+import {
+  countWords,
+  setDefaultColumnWidth,
+  workspace,
+} from './workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 
 const views = new Map()
@@ -21,17 +25,20 @@ const menus = new Map()
  * the Close button, with the same props (a document's save status).
  * `menu(column, { state, registry })`, when given, returns extra items for the
  * column's right-click menu, shown above Close panel.
+ * `width`, when given, is the width in px a column of that kind opens at
+ * (docked or floating) instead of `DEFAULT_COLUMN_WIDTH`.
  *
  * @param {string} kind
  * @param {Function} component
- * @param {{ title?: string, status?: Function, menu?: Function }} [options]
+ * @param {{ title?: string, status?: Function, menu?: Function, width?: number }} [options]
  */
 export function registerColumnView(
   kind,
   component,
-  { title, status, menu } = {},
+  { title, status, menu, width } = {},
 ) {
   views.set(kind, component)
+  setDefaultColumnWidth(kind, width)
   if (title) titles.set(kind, title)
   else titles.delete(kind)
   if (status) statuses.set(kind, status)

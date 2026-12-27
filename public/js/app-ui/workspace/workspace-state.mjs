@@ -3,6 +3,20 @@ import { createStore } from './store.mjs'
 
 export const DEFAULT_COLUMN_WIDTH = 560
 export const MIN_COLUMN_WIDTH = 275
+
+/** Default widths by target kind, for kinds that open narrower or wider. */
+const defaultWidths = new Map()
+
+/** Sets the width a column of `kind` opens at, instead of the default. */
+export function setDefaultColumnWidth(kind, width) {
+  if (width) defaultWidths.set(kind, width)
+  else defaultWidths.delete(kind)
+}
+
+/** The width a column of `kind` opens at when nothing else sets one. */
+export function defaultColumnWidth(kind) {
+  return defaultWidths.get(kind) ?? DEFAULT_COLUMN_WIDTH
+}
 export const MAX_NOTIFICATIONS = 50
 
 /**
@@ -188,13 +202,15 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   columns.subscribe(rememberWidths)
 
   /**
-   * The width a column for `id` opens at: the given width, else the width its
-   * target last had, else the default.
+   * The width a column for `target` opens at: the given width, else the width
+   * the target last had, else its kind's default.
    */
-  function widthFor(id, width) {
+  function widthFor(target, width) {
     return Math.max(
       MIN_COLUMN_WIDTH,
-      width ?? columnWidths.value[id] ?? DEFAULT_COLUMN_WIDTH,
+      width ??
+        columnWidths.value[targetId(target)] ??
+        defaultColumnWidth(target.kind),
     )
   }
 
@@ -262,7 +278,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
         target,
         title: title ?? target.path,
         role: 'resource',
-        width: widthFor(id, width),
+        width: widthFor(target, width),
       }
       groups.splice(source + 1, 0, { top: column, bottom: null, split: false })
       commit(groups)
@@ -297,7 +313,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
         columns.value.some((c) => c.role === 'document')
           ? 'resource'
           : 'document',
-      width: widthFor(id, width),
+      width: widthFor(target, width),
     }
     if (column.role === 'document') {
       const index = groups.findIndex((group) => group.top.role === 'document')
@@ -405,7 +421,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       target,
       title: title ?? target.path,
       role: 'resource',
-      width: widthFor(id, width),
+      width: widthFor(target, width),
     }
     const groups = columnGroups(columns.value)
     const at = Math.min(Math.max(index ?? groups.length, 1), groups.length)
@@ -729,7 +745,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
         target: { kind: entry.target.kind, path: entry.target.path },
         title: entry.title ?? entry.target.path,
         role: list.length === 0 ? 'document' : 'resource',
-        width: widthFor(id, entry.width),
+        width: widthFor(entry.target, entry.width),
       }
       if (entry.row === 'bottom') panel.row = 'bottom'
       if (entry.split) {

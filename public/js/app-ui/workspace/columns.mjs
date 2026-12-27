@@ -25,6 +25,7 @@ import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
 import {
   DEFAULT_COLUMN_WIDTH,
+  defaultColumnWidth,
   MIN_COLUMN_WIDTH,
   columnGroups,
   workspace,
@@ -493,8 +494,10 @@ function ColumnDivider({ column, state, index }) {
   />`
 }
 
-/** Size of every floating panel: the default column width, 3/4 as tall. */
-export const FLOATING_WIDTH = DEFAULT_COLUMN_WIDTH
+/**
+ * Height of every floating panel: 3/4 of the default column width. Its width
+ * is its kind's default column width (`defaultColumnWidth`).
+ */
 export const FLOATING_HEIGHT = Math.round(DEFAULT_COLUMN_WIDTH * 0.75)
 
 /** Where the `index`th floating panel first appears: a cascade from the top left. */
@@ -556,7 +559,8 @@ function FloatingColumn({ panel, index, state, registry, links }) {
 
   const View = getColumnView(panel.target.kind)
   const Status = getColumnStatus(panel.target.kind)
-  const column = { ...panel, width: FLOATING_WIDTH }
+  const width = defaultColumnWidth(panel.target.kind)
+  const column = { ...panel, width }
   return html`
     <section
       class=${frameClass(currentTheme.value, flashing, false, false)}
@@ -567,7 +571,7 @@ function FloatingColumn({ panel, index, state, registry, links }) {
         position: 'fixed',
         left: `${position.left}px`,
         top: `${position.top}px`,
-        width: `${FLOATING_WIDTH}px`,
+        width: `${width}px`,
         height: `${FLOATING_HEIGHT}px`,
         zIndex: 900 + index,
         boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',

@@ -8,7 +8,7 @@ import { panels } from '../workspace/panel-registry.mjs'
 import { targetId, workspace } from '../workspace/workspace-state.mjs'
 import { cardTarget } from './card-api.mjs'
 import { CardEditor, CARD_EDITOR_KIND, openCardEditor } from './card-editor.mjs'
-import { CardView } from './card-view.mjs'
+import { CARD_COLUMN_WIDTH, CardView } from './card-view.mjs'
 import { CardBuilderTools } from './creature-builder-panel.mjs'
 import { CardsPanel } from './cards-panel.mjs'
 import { DcPanel, DCS_TARGET } from './dc-panel.mjs'
@@ -59,6 +59,7 @@ export function cardsFor({
   registerColumnView(
     'card',
     ({ column }) => html`<${CardView} column=${column} links=${links} />`,
+    { width: CARD_COLUMN_WIDTH },
   )
   registerColumnView(
     CARD_EDITOR_KIND,

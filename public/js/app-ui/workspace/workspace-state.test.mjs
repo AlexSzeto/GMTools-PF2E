@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import {
+  DEFAULT_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
   columnGroups,
+  defaultColumnWidth,
+  setDefaultColumnWidth,
   countWords,
   createWorkspaceState,
   targetId,
@@ -157,6 +160,46 @@ describe('drag and drop placement', () => {
       id: 'document:iga.md',
       width: 500,
     })
+  })
+
+  test('a kind with its own default width opens at it; others at 560px', () => {
+    setDefaultColumnWidth('narrow', 350)
+    try {
+      expect(defaultColumnWidth('narrow')).toBe(350)
+      expect(defaultColumnWidth('document')).toBe(DEFAULT_COLUMN_WIDTH)
+      const state = createWorkspaceState()
+      state.openColumn(doc('world.md'))
+      state.openColumn({ kind: 'narrow', path: 'a' }, { placement: 'beside' })
+      state.insertColumn({ kind: 'narrow', path: 'b' }, { index: 1 })
+      expect(state.columns.value.map((c) => [c.id, c.width])).toEqual([
+        ['document:world.md', 560],
+        ['narrow:b', 350],
+        ['narrow:a', 350],
+      ])
+      state.restoreColumns([
+        { target: doc('world.md') },
+        { target: { kind: 'narrow', path: 'c' } },
+      ])
+      expect(state.columns.value.map((c) => [c.id, c.width])).toEqual([
+        ['document:world.md', 560],
+        ['narrow:c', 350],
+      ])
+      // An explicit or a remembered width still wins over the kind's default.
+      state.openColumn({ kind: 'narrow', path: 'd' }, { width: 420 })
+      expect(state.columns.value.find((c) => c.id === 'narrow:d').width).toBe(
+        420,
+      )
+      state.setColumnWidth('narrow:c', 300)
+      state.closeColumn('narrow:c')
+      state.insertColumn({ kind: 'narrow', path: 'c' }, { index: 1 })
+      expect(state.columns.value.find((c) => c.id === 'narrow:c').width).toBe(
+        300,
+      )
+      setDefaultColumnWidth('narrow', undefined)
+      expect(defaultColumnWidth('narrow')).toBe(DEFAULT_COLUMN_WIDTH)
+    } finally {
+      setDefaultColumnWidth('narrow', undefined)
+    }
   })
 
   test('a document reopens at the width it last had', () => {
