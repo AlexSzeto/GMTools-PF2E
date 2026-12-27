@@ -202,7 +202,11 @@ export function EntryText({ text, rolls, vars, links }) {
   )
   if (!String(text ?? '').trim()) return null
   return html`<div class="text">
-    <${Markdown} content=${text} renderers=${renderers} />
+    <${Markdown}
+      content=${text}
+      renderers=${renderers}
+      fontSize=${currentTheme.value.typography.fontSize.small}
+    />
   </div>`
 }
 
@@ -236,7 +240,7 @@ function blockClass(theme) {
     flex-direction: column;
     gap: ${theme.spacing.small.gap};
     color: ${theme.colors.text.primary};
-    font-size: ${theme.typography.fontSize.medium};
+    font-size: ${theme.typography.fontSize.small};
     line-height: 1.45;
     & .heading {
       display: flex;
@@ -244,7 +248,7 @@ function blockClass(theme) {
       align-items: baseline;
       gap: ${theme.spacing.medium.gap};
       font-weight: ${theme.typography.fontWeight.bold};
-      font-size: ${theme.typography.fontSize.large};
+      font-size: ${theme.typography.fontSize.medium};
       border-bottom: ${theme.border.width} ${theme.border.style}
         ${theme.colors.border.secondary};
       padding-bottom: ${theme.spacing.small.padding};

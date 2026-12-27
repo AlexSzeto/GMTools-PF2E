@@ -128,6 +128,24 @@ describe('stat block', () => {
     expect(view.container.textContent).toContain('A grim priest.')
     expect(view.container.querySelector('b')).toBeNull()
   })
+
+  test('is one font step smaller: 14px name, 12px text and traits', () => {
+    const view = render(html`<${StatBlock} card=${dagon} />`)
+    const block = view.container.querySelector('[data-stat-block]')
+    // Read from goober's sheet: happy-dom does not compute these rules.
+    const sheet = [...document.querySelectorAll('style#_goober')]
+      .map((style) => style.textContent)
+      .join('')
+    const scope = [...block.classList].find((c) => sheet.includes(`.${c}{`))
+    const rule = (selector) =>
+      sheet.split(`.${scope}${selector}{`)[1].split('}')[0]
+    expect(rule('')).toContain('font-size:12px')
+    expect(rule(' .heading')).toContain('font-size:14px')
+    expect(rule(' .traits')).toContain('font-size:12px')
+    const texts = [...block.querySelectorAll('.text > [style]')]
+    expect(texts.length).toBeGreaterThan(0)
+    for (const text of texts) expect(text.style.fontSize).toBe('12px')
+  })
 })
 
 describe('card helpers', () => {
