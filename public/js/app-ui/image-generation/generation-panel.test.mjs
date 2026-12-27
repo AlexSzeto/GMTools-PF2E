@@ -8,6 +8,8 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
+import { expectTooltip } from '../../app-ui/expect-tooltip.test-helper.mjs'
 import { globalAudioPlayer } from '../../custom-ui/global-audio-player.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import {
@@ -343,6 +345,7 @@ describe('Image Generation panel', () => {
   test('generates, shows the progress, then the result', async () => {
     const view = render(
       html`<${GenerationPanel} watch=${watch} storage=${memoryStorage()} />`,
+      { wrapper: TooltipProvider },
     )
     const prompt = await view.findByLabelText('Prompt')
     fireEvent.input(prompt, { target: { value: 'a misty tower' } })
@@ -388,7 +391,7 @@ describe('Image Generation panel', () => {
       '/api/image-generation/jobs/job-1/image',
     )
     expect(picture.closest('.thumb')).toBeTruthy()
-    expect(picture.getAttribute('title')).toBe('A tower in mist.')
+    await expectTooltip(picture, 'A tower in mist.')
     expect(view.getByRole('progressbar').getAttribute('aria-valuenow')).toBe(
       '100',
     )

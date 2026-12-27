@@ -4,7 +4,7 @@
 // each change as it is made. It is also the template for picking a resource:
 // with `onPick`, clicking an image chooses it instead.
 import { html } from 'htm/preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
@@ -41,6 +41,10 @@ import {
 import { ErrorPanel } from '../error-panel.mjs'
 import { PromptSection } from '../media-prompt.mjs'
 import { endImageDrag, startImageDrag } from './image-drag.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 /** The side of the square previews in the grid, and of other image thumbs. */
 export const IMAGE_THUMB_SIZE = '96px'
@@ -274,6 +278,7 @@ export function ImageDetailsModal({
   onDeleted = () => {},
   onClose,
 }) {
+  const tip = useContext(TooltipContext)
   const [draft, setDraftState] = useState(() => draftOf(image))
   const [status, setStatus] = useState(null)
   const saved = useRef(detailsOf(draftOf(image)))
@@ -337,7 +342,7 @@ export function ImageDetailsModal({
       <img
         src=${imageSrc(image.path)}
         alt=${image.label}
-        title="Right-click for image actions"
+        ...${tooltipHandlers(tip, 'Right-click for image actions')}
         onContextMenu=${(event) => imageMenu(event, actions)}
       />
       <div class="fields">
@@ -390,6 +395,7 @@ export function ImagesPanel({
   state = workspace,
   autoFocus = false,
 }) {
+  const tip = useContext(TooltipContext)
   const theme = currentTheme.value
   const [images, setImages] = useState(null)
   const [error, setError] = useState(null)
@@ -535,11 +541,12 @@ export function ImagesPanel({
                 <button
                   type="button"
                   class="pick"
-                  title=${
+                  ...${tooltipHandlers(
+                    tip,
                     onPick
                       ? image.path
-                      : `${image.path}\nDrag into a document to add it there`
-                  }
+                      : `${image.path}\nDrag into a document to add it there`,
+                  )}
                   aria-pressed=${onPick ? undefined : image.path === selected}
                   draggable=${onPick ? 'false' : 'true'}
                   onDragStart=${(event) =>
@@ -553,7 +560,9 @@ export function ImagesPanel({
                       links.getLinkActions(imageTarget(image.path)),
                     )}
                 >
-                  <span class="name" title=${image.label}>${image.label}</span>
+                  <span class="name" ...${tooltipHandlers(tip, image.label)}
+                    >${image.label}</span
+                  >
                   <img
                     src=${imageSrc(image.path)}
                     alt=""

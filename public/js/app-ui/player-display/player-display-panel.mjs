@@ -185,7 +185,7 @@ export function PlayerDisplayPanel({
         size="small"
         color="primary"
         icon="arrow-out-up-right-square"
-        title="Open the player display in its own window"
+        tooltip="Open the player display in its own window"
         onClick=${() => openWindow('/player', PLAYER_WINDOW)}
         >Open<//
       >
@@ -215,7 +215,7 @@ export function PlayerDisplayPanel({
               size="tiny"
               icon="x"
               color="transparent"
-              title=${`Clear the ${SLOT_LABELS[slot].toLowerCase()}`}
+              tooltip=${`Clear the ${SLOT_LABELS[slot].toLowerCase()}`}
               aria-label=${`Clear the ${SLOT_LABELS[slot].toLowerCase()}`}
               disabled=${!path}
               onClick=${() => change({ [slot]: '' })}

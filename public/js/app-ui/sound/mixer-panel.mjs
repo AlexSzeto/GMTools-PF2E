@@ -117,7 +117,7 @@ export function SoundChannel({ player, channel, onOpen }) {
           icon="folder"
           color="secondary"
           aria-label=${`Choose audio for ${name}`}
-          title=${`Choose audio for ${name}`}
+          tooltip=${`Choose audio for ${name}`}
           onClick=${onOpen}
         />
         ${
@@ -128,7 +128,7 @@ export function SoundChannel({ player, channel, onOpen }) {
                 icon="stop"
                 color="secondary"
                 aria-label=${`Stop ${name}`}
-                title=${`Stop ${loaded.label}`}
+                tooltip=${`Stop ${loaded.label}`}
                 onClick=${() => player.stop(channel)}
               />`
             : html`<${Button}
@@ -138,7 +138,7 @@ export function SoundChannel({ player, channel, onOpen }) {
                 color="primary"
                 disabled=${!loaded}
                 aria-label=${`Play ${name}`}
-                title=${loaded ? `Play ${loaded.label}` : 'Choose a track first'}
+                tooltip=${loaded ? `Play ${loaded.label}` : 'Choose a track first'}
                 onClick=${() => loaded && player.play(loaded, channel)}
               />`
         }
@@ -149,7 +149,7 @@ export function SoundChannel({ player, channel, onOpen }) {
           color="secondary"
           disabled=${!loaded}
           aria-label=${`Unload ${name}`}
-          title="Unload: stop and free the channel"
+          tooltip="Unload: stop and free the channel"
           onClick=${() => player.unload(channel)}
         />
       </div>

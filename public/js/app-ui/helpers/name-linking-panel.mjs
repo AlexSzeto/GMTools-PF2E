@@ -128,7 +128,7 @@ export function NameLinkingPanel({ path, state = workspace }) {
                       color="secondary"
                       icon="select-all"
                       aria-label=${`Link all ${s.name}`}
-                      title=${count > 1 ? undefined : 'Only one place to link'}
+                      tooltip=${count > 1 ? undefined : 'Only one place to link'}
                       disabled=${count < 2}
                       onClick=${() => apply(s, 'all')}
                       >Link all<//

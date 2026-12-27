@@ -97,7 +97,7 @@ export function ImageGenerationSettings() {
         icon="refresh"
         loading=${busy}
         onClick=${reconnect}
-        title="Ask AnyTale again for its workflows"
+        tooltip="Ask AnyTale again for its workflows"
         >Reconnect<//
       >
     <//>

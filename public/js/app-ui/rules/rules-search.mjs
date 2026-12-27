@@ -142,7 +142,7 @@ export function RulesSearch({
           (summary) =>
             html`<${ResultItem}
               key=${summary.id}
-              title=${summary.id}
+              tooltip=${summary.id}
               detail=${resultDetail(summary)}
               data-rules-result=${summary.id}
               onClick=${() => onChoose(summary)}

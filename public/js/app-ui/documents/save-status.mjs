@@ -7,6 +7,7 @@ import { Icon } from '../../custom-ui/layout/icon.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { documentSessionFor } from './document-session.mjs'
+import { useTooltipHandlers } from '../../custom-ui/overlays/tooltip.mjs'
 
 /** The word for each save status, read out and used as the icon's label. */
 export const SAVE_STATUS_TEXT = {
@@ -56,11 +57,12 @@ export function SaveStatus({ column, state }) {
   const help = message
     ? `${SAVE_STATUS_HELP[status]} (${message})`
     : SAVE_STATUS_HELP[status]
+  const hover = useTooltipHandlers(help)
   return html`<span
     role="status"
     aria-live="polite"
     aria-label=${SAVE_STATUS_TEXT[status]}
-    title=${help}
+    ...${hover}
     data-save-status=${status}
     style=${{ display: 'inline-flex', alignItems: 'center' }}
   >

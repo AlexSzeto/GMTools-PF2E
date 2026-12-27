@@ -2,12 +2,16 @@
 // portraits, each crossfading when it changes, and the turn order during
 // combat.
 import { html } from 'htm/preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { css, keyframes } from '../../custom-ui/goober-setup.mjs'
 import { watchTurnOrder } from '../combat/combat-api.mjs'
 import { TurnOrder } from '../combat/turn-order.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { EMPTY_DISPLAY, watchDisplay } from './display-api.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 /** Crossfade length, the old app's. */
 export const FADE_MS = 500
@@ -163,6 +167,7 @@ export function PlayerScreen({
   watch = watchDisplay,
   watchOrder = watchTurnOrder,
 } = {}) {
+  const tip = useContext(TooltipContext)
   const [display, setDisplay] = useState(null)
   const [order, setOrder] = useState(null)
   const [idle, setIdle] = useState(false)
@@ -191,7 +196,7 @@ export function PlayerScreen({
     class=${`${screenClass}${idle ? ' idle' : ''}`}
     data-player-screen
     data-cover=${state.cover}
-    title="Double-click for full screen"
+    ...${tooltipHandlers(tip, 'Double-click for full screen')}
     onDblClick=${toggleFullscreen}
   >
     ${

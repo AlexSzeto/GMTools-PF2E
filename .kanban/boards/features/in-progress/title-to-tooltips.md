@@ -36,15 +36,19 @@ No element in the app shows a native browser `title` tooltip. Every piece of hov
 
 ### Phase 2 — app-ui and the player page
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Every `title=` in `public/js/app-ui/**` that is hover text becomes a tooltip: `tooltip=` on `Button`, `tooltip:` instead of `title:` in `buttonProps`, and `useTooltipHandlers` / `tooltipHandlers` on plain elements. Where an element already has a custom-ui tooltip, the `title` is removed.
   - `title` props that are headings (`Modal`, `Dialog`, `ListSelectModal`, `SearchSelectModal`, `DynamicListItem`, panel registry titles, card-editor section titles) are unchanged.
   - `public/js/player.mjs`: wrap the player page in `TooltipProvider`, so its one hover text keeps working.
+  - `public/js/app-ui/result-list.mjs`: `ResultItem` takes `tooltip` (its callers pass `tooltip=` instead of `title=`).
+  - New `public/js/app-ui/tooltip-target.mjs`: `TooltipTarget` (`as`, `tooltip`, `...rest`) for hover text inside Markdown renderer functions, where a hook cannot be called.
+  - `public/js/app-ui/cards/card-editor.mjs`: the local `Rows` component's heading prop is renamed `title` → `heading` (its three call sites: Strikes, Abilities, Spellcasting), so no `title=` remains that is not hover text.
+  - New `public/js/app-ui/expect-tooltip.test-helper.mjs`: `expectTooltip(el, text)` hovers and waits for the tooltip box; used by `documents/document-types-ui.test.mjs`, `documents/document-links.test.mjs`, `images/images-panel.test.mjs`, `image-generation/generation-panel.test.mjs`, `sound/sound-panel.test.mjs`.
   - Existing tests that look for `title` attributes are updated to check the tooltip text instead.
 
 ### Phase 3 — a test that disallows `title`
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - New `public/js/no-title-attributes.test.mjs` (client project) scans every non-test `.mjs` under `public/js/` and fails, naming file and line, on:
     - a `title=` attribute in an `html` template on any tag, except components in an allowlist whose `title` prop is a heading;
     - `setAttribute('title'` and `.title =` on DOM elements.

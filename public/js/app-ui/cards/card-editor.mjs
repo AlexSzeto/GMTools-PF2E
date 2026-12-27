@@ -218,7 +218,7 @@ function RowButtons({ index, count, what, onMove, onRemove }) {
       size="small"
       color="secondary"
       icon="up-arrow"
-      title="Move up"
+      tooltip="Move up"
       aria-label="Move up"
       disabled=${index === 0}
       onClick=${() => onMove(-1)}
@@ -228,7 +228,7 @@ function RowButtons({ index, count, what, onMove, onRemove }) {
       size="small"
       color="secondary"
       icon="down-arrow"
-      title="Move down"
+      tooltip="Move down"
       aria-label="Move down"
       disabled=${index === count - 1}
       onClick=${() => onMove(1)}
@@ -238,7 +238,7 @@ function RowButtons({ index, count, what, onMove, onRemove }) {
       size="small"
       color="secondary"
       icon="trash"
-      title=${`Remove ${what}`}
+      tooltip=${`Remove ${what}`}
       aria-label=${`Remove ${what}`}
       onClick=${onRemove}
     />
@@ -249,14 +249,14 @@ function RowButtons({ index, count, what, onMove, onRemove }) {
  * A list of rows (strikes, abilities, spellcasting) with a heading, an Add
  * button, and move and remove buttons on each row.
  */
-function Rows({ title, what, rows, setRows, blank, render, data }) {
+function Rows({ heading, what, rows, setRows, blank, render, data }) {
   const move = (index, by) => {
     const next = rows.slice()
     const [row] = next.splice(index, 1)
     next.splice(index + by, 0, row)
     setRows(next)
   }
-  return html`<${H3} style=${{ margin: 0 }}>${title}<//>
+  return html`<${H3} style=${{ margin: 0 }}>${heading}<//>
     ${rows.length === 0 && html`<${Caption}>None yet.<//>`}
     <ol class="rows" data-rows=${data}>
       ${rows.map(
@@ -602,7 +602,7 @@ function CardFields({ draft, patch, onPickPicture }) {
     ${field('resistances', 'Resistances', { placeholder: 'fire 10 (except magical)' })}
     ${field('speeds', 'Speed', { placeholder: '25 feet, fly 40 feet' })}
     <${Rows}
-      title="Strikes"
+      heading="Strikes"
       what="strike"
       data="strikes"
       rows=${draft.strikes}
@@ -611,7 +611,7 @@ function CardFields({ draft, patch, onPickPicture }) {
       render=${(props) => html`<${StrikeRow} ...${props} />`}
     />
     <${Rows}
-      title="Abilities"
+      heading="Abilities"
       what="ability"
       data="abilities"
       rows=${draft.abilities}
@@ -620,7 +620,7 @@ function CardFields({ draft, patch, onPickPicture }) {
       render=${(props) => html`<${AbilityRow} ...${props} />`}
     />
     <${Rows}
-      title="Spellcasting"
+      heading="Spellcasting"
       what="spellcasting"
       data="spellcasting"
       rows=${draft.spellcasting}

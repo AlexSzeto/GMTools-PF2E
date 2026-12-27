@@ -1,5 +1,6 @@
 // custom-ui Markdown renderer overrides for campaign documents.
 import { html } from 'htm/preact'
+import { TooltipTarget } from '../tooltip-target.mjs'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { defaultRenderers } from '../../custom-ui/layout/markdown/renderers.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -258,12 +259,12 @@ export function documentRenderers({
       const content = token.children ?? token.text
       const doc = findDocument(path)
       if (!doc) {
-        return html`<span
+        return html`<${TooltipTarget}
           key=${token.key}
           class=${missingClass(currentTheme.value)}
-          title=${`No document at ${path}`}
+          tooltip=${`No document at ${path}`}
           data-missing-document=${path}
-          >${content}</span
+          >${content}<//
         >`
       }
       return html`<${WorkspaceLink}
@@ -306,12 +307,13 @@ export function documentRenderers({
           items: model.getLinkActions(target),
         })
       }
-      return html`<img
+      return html`<${TooltipTarget}
+        as="img"
         key=${token.key}
         class=${imageClass(currentTheme.value)}
         src=${src}
         alt=${alt}
-        title=${token.title ?? alt}
+        tooltip=${token.title ?? alt}
         data-target=${`image:${target.path}`}
         draggable="true"
         ondragstart=${(event) =>

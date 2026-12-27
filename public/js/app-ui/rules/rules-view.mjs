@@ -168,7 +168,7 @@ export function BacklinksView({ column, open, load = fetchBacklinks }) {
             (summary) =>
               html`<${ResultItem}
                 key=${summary.id}
-                title=${summary.id}
+                tooltip=${summary.id}
                 detail=${resultDetail(summary)}
                 onClick=${() => open(summary)}
               >

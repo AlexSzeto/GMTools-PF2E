@@ -5,6 +5,7 @@ import { html } from 'htm/preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../custom-ui/theme.mjs'
+import { useTooltipHandlers } from '../custom-ui/overlays/tooltip.mjs'
 
 /** How many rows show before the list scrolls. */
 export const RESULT_ROWS = 5
@@ -88,17 +89,18 @@ export function ResultList({ label, rows = RESULT_ROWS, children }) {
 /**
  * One result: a button with its main text and, optionally, a second line.
  *
- * @param {{ onClick: () => void, detail?: string, title?: string,
+ * @param {{ onClick: () => void, detail?: string, tooltip?: string,
  *   children: any }} props - `detail` is the smaller second line, cut to
- *   one line
+ *   one line; `tooltip` is hover text, shown as a custom-ui hover tooltip
  */
-export function ResultItem({ onClick, detail, title, children, ...rest }) {
+export function ResultItem({ onClick, detail, tooltip, children, ...rest }) {
+  const hover = useTooltipHandlers(tooltip)
   return html`<li>
     <button
       type="button"
       class=${itemClass(currentTheme.value)}
-      title=${title}
       onClick=${onClick}
+      ...${hover}
       ...${rest}
     >
       ${children} ${detail && html`<small>${detail}</small>`}

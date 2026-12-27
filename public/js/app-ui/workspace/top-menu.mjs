@@ -5,6 +5,7 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { useStore } from './store.mjs'
 import { workspace } from './workspace-state.mjs'
+import { useTooltipHandlers } from '../../custom-ui/overlays/tooltip.mjs'
 
 const Bar = styled('header')`
   grid-area: menu;
@@ -54,11 +55,10 @@ const Entries = styled('nav')`
 export function TopMenu({ state = workspace }) {
   const campaign = useStore(state.campaign)
   const entries = useStore(state.menuEntries)
+  const hover = useTooltipHandlers('Close every column')
   return html`
     <${Bar}>
-      <${CampaignName}
-        title="Close every column"
-        onClick=${() => state.clearWorkspace()}
+      <${CampaignName} ...${hover} onClick=${() => state.clearWorkspace()}
         >${campaign?.name ?? 'GMTools'}<//
       >
       <${Description}>${campaign?.description ?? ''}<//>

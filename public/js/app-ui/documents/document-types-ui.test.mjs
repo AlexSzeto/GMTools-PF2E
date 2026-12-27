@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { expectTooltip } from '../expect-tooltip.test-helper.mjs'
 import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
 import { parseFrontMatter } from '../../shared/front-matter.mjs'
 import { documentsFor } from './index.mjs'
@@ -85,19 +86,6 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
-
-// Hovers `el` and waits for the shared hover tooltip to show `text`.
-async function expectTooltip(el, text) {
-  fireEvent.mouseEnter(el)
-  await waitFor(
-    () =>
-      expect(
-        document.getElementById('custom-ui-tooltip-box')?.textContent,
-      ).toBe(text),
-    { timeout: 2000 },
-  )
-  fireEvent.mouseLeave(el)
-}
 
 async function open(path, title) {
   const app = createWorkspace({ extensions: [documentsFor] })

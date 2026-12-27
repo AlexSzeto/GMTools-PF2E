@@ -298,7 +298,7 @@ export function CreatureBuilder({ draft, onUse, onClose }) {
                 color="secondary"
                 icon="trash"
                 aria-label="Remove skill"
-                title="Remove skill"
+                tooltip="Remove skill"
                 onClick=${() => removeItem('skills', index)}
               />
             </div>`,
@@ -388,7 +388,7 @@ export function CreatureBuilder({ draft, onUse, onClose }) {
                 color="secondary"
                 icon="trash"
                 aria-label="Remove strike"
-                title="Remove strike"
+                tooltip="Remove strike"
                 onClick=${() => removeItem('strikes', index)}
               />
             </div>`,

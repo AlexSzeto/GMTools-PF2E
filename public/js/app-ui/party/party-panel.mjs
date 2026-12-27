@@ -203,7 +203,7 @@ export function PartyPanel({ links = linkActions, tools }) {
               color="secondary"
               icon="trash"
               aria-label=${`Remove ${row.name || 'character'}`}
-              title="Remove"
+              tooltip="Remove"
               onClick=${() => setRemoving(row)}
             />
           </div>

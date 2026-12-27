@@ -3,7 +3,7 @@
 // rules on a click and open their own menu on a right-click, and a picker over the library's conditions that also
 // takes a condition typed in.
 import { html } from 'htm/preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useContext, useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
@@ -15,6 +15,10 @@ import { ResultItem, ResultList } from '../result-list.mjs'
 import { fetchRulesEntry, searchRules } from '../rules/rules-api.mjs'
 import { rulesTitle } from '../rules/rules-view.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 /** Condition entries loaded so far: id → entry, or null when missing. */
 export const conditionEntries = createStore(new Map())
@@ -103,6 +107,7 @@ function lineClass(theme) {
  *   onMenu: (condition: object, x: number, y: number) => void }} props
  */
 export function ConditionsLine({ entry, onShow, onMenu }) {
+  const tip = useContext(TooltipContext)
   const theme = currentTheme.value
   const loaded = useStore(conditionEntries)
   const conditions = entry.conditions ?? []
@@ -123,11 +128,12 @@ export function ConditionsLine({ entry, onShow, onMenu }) {
         <button
           type="button"
           aria-haspopup=${condition.id ? undefined : 'menu'}
-          title=${
+          ...${tooltipHandlers(
+            tip,
             condition.id
               ? `Show ${name}'s rules. Right-click to change it.`
-              : `Change ${name}`
-          }
+              : `Change ${name}`,
+          )}
           onClick=${(e) => {
             if (condition.id) return onShow(condition)
             const rect = e.currentTarget.getBoundingClientRect()
@@ -249,7 +255,7 @@ export function ConditionPicker({
             !exact &&
             html`<${ResultItem}
               key="free-text"
-              title="Track this text as your own condition, starting at 0"
+              tooltip="Track this text as your own condition, starting at 0"
               data-pick-text
               onClick=${() => pickText(typed)}
             >
@@ -260,7 +266,7 @@ export function ConditionPicker({
             (item) =>
               html`<${ResultItem}
                 key=${item.id}
-                title=${item.id}
+                tooltip=${item.id}
                 data-pick-condition=${item.id}
                 onClick=${() => pick(item)}
               >

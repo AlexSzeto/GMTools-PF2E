@@ -114,7 +114,7 @@ export function CardsPanel({ links = linkActions, onNew }) {
             html`<${ResultItem}
               key=${card.name}
               detail=${cardDetail(card)}
-              title=${`${card.name}\nRight-click for more`}
+              tooltip=${`${card.name}\nRight-click for more`}
               data-card=${card.name}
               onClick=${() =>
                 links.viewTarget(cardTarget(card.name), { title: card.name })}

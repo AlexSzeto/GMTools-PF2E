@@ -67,6 +67,7 @@ import {
   saveCombat,
   watchCombat,
 } from './combat-api.mjs'
+import { useTooltipHandlers } from '../../custom-ui/overlays/tooltip.mjs'
 
 /** The drag data type for a row being moved. */
 export const ROW_DRAG_TYPE = 'application/x-dm-tools-combat-row'
@@ -297,10 +298,11 @@ function panelClass(theme) {
 
 /** A small icon-only button for a row. */
 function Tool({ label, icon, onClick, ...rest }) {
+  const hover = useTooltipHandlers(label)
   return html`<button
     type="button"
     class="tool"
-    title=${label}
+    ...${hover}
     aria-label=${label}
     onClick=${onClick}
     ...${rest}
@@ -363,10 +365,11 @@ export function InlineEdit({
 
 /** A value shown as a label; a click edits it. */
 function EditLabel({ text, blank, label, className = '', onEdit, ...rest }) {
+  const hover = useTooltipHandlers(label)
   return html`<button
     type="button"
     class=${`label ${className}${text === '' ? ' blank' : ''}`}
-    title=${label}
+    ...${hover}
     aria-label=${label}
     onClick=${onEdit}
     ...${rest}

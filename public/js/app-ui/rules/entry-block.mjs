@@ -4,7 +4,7 @@
 // links open the entry they name (struck through when the library has no
 // such entry). See docs/rules.md.
 import { html } from 'htm/preact'
-import { useMemo } from 'preact/hooks'
+import { useContext, useMemo } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
@@ -37,6 +37,10 @@ import {
   summaryCache,
   summaryOf,
 } from './rules-api.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 const glyphClass = css`
   font-family: ${ACTION_FONT};
@@ -63,12 +67,16 @@ function Glyph({ cost }) {
  * readers and on hover. Ranges such as `1 to 3` show both ends.
  */
 export function ActionGlyph({ actions }) {
+  const tip = useContext(TooltipContext)
   const text = String(actions ?? '').trim()
   if (!text) return null
   const range = text.match(/^(\S+)\s+(to|or)\s+(\S+)$/)
   if (range && ACTIONS[range[1]] && ACTIONS[range[3]]) {
     const label = `${ACTIONS[range[1]].label} ${range[2]} ${ACTIONS[range[3]].label.toLowerCase()}`
-    return html`<span class="action" title=${label} data-actions=${text}
+    return html`<span
+      class="action"
+      ...${tooltipHandlers(tip, label)}
+      data-actions=${text}
       ><${Glyph} cost=${ACTIONS[range[1]]} />${` ${range[2]} `}<${Glyph}
         cost=${ACTIONS[range[3]]}
     /></span>`
@@ -76,7 +84,10 @@ export function ActionGlyph({ actions }) {
   const cost = ACTIONS[text]
   if (!cost)
     return html`<span class="action" data-actions=${text}>(${text})</span>`
-  return html`<span class="action" title=${cost.label} data-actions=${text}
+  return html`<span
+    class="action"
+    ...${tooltipHandlers(tip, cost.label)}
+    data-actions=${text}
     ><${Glyph} cost=${cost}
   /></span>`
 }
@@ -96,6 +107,7 @@ function missingClass(theme) {
  * @param {{ href: string, title?: string, links?: object, children?: any }} props
  */
 export function RulesLink({ href, title, links = linkActions, children }) {
+  const tip = useContext(TooltipContext)
   useStore(summaryCache)
   const missingLibrary = useStore(libraryMissing)
   const id = hrefId(href)
@@ -103,7 +115,7 @@ export function RulesLink({ href, title, links = linkActions, children }) {
   if (!id || (summary === null && !missingLibrary)) {
     return html`<span
       class=${missingClass(currentTheme.value)}
-      title=${`The rules library has no ${id ?? href}`}
+      ...${tooltipHandlers(tip, `The rules library has no ${id ?? href}`)}
       data-missing-rules=${id ?? href}
       >${children}</span
     >`
@@ -123,10 +135,14 @@ export function RulesLink({ href, title, links = linkActions, children }) {
  * rank; checks keep their words. Hovering shows the roll in full.
  */
 export function RollText({ roll, vars, label }) {
+  const tip = useContext(TooltipContext)
   if (!roll) return html`<span data-roll>${label}</span>`
   const full = rollText(roll, vars)
   const shown = roll.type === 'check' ? label : full || label
-  return html`<span class="roll" title=${full} data-roll=${roll.type}
+  return html`<span
+    class="roll"
+    ...${tooltipHandlers(tip, full)}
+    data-roll=${roll.type}
     >${shown}</span
   >`
 }
