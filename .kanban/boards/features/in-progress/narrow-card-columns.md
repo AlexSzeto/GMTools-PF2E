@@ -18,7 +18,7 @@ order: 'z3'
 
 ## Goal
 
-A reference card opens 350px wide instead of the 560px every column opens at, in a column or floating. Every other kind of column keeps the 560px default.
+A reference card or a rules entry opens 350px wide instead of the 560px every column opens at, in a column or floating. Every other kind of column keeps the 560px default.
 
 ## Tasks
 
@@ -29,6 +29,11 @@ A reference card opens 350px wide instead of the 560px every column opens at, in
   - `public/js/app-ui/workspace/columns.mjs`, `FloatingColumn`: a floating panel is as wide as its kind's default column width (`defaultColumnWidth(panel.target.kind)`); its height stays `FLOATING_HEIGHT`.
   - `docs/workspace.md`: the `registerColumnView` paragraph documents `width`, and the floating panel "Size and place" line gives the per-kind width.
   - Tests: in `workspace-state.test.mjs`, a kind with a default width opens at it, another kind opens at `DEFAULT_COLUMN_WIDTH`, an explicit width or a remembered width still wins; in `cards.test.mjs`, opening a card column gives width 350 and a floated card is drawn 350px wide.
+- [x] Rules entries open at 350px too
+  - Move `CARD_COLUMN_WIDTH` (350) from `public/js/app-ui/cards/card-view.mjs` to `public/js/app-ui/rules/entry-block.mjs`, beside the block both cards and rules entries draw with; `cards/index.mjs` imports it from there.
+  - `public/js/app-ui/rules/index.mjs`: the rules entry column view (`RULES_KIND`) registers with `width: CARD_COLUMN_WIDTH`. Rules search and backlinks are lists, not cards, and keep 560px.
+  - `docs/workspace.md`: name rules entries beside cards as opening at 350 px.
+  - Test in `public/js/app-ui/rules/rules.test.mjs` (or the rules column test file): a floated rules entry is drawn 350px wide and a docked one has width 350.
 
 ## Implementation Details
 

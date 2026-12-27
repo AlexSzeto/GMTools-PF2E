@@ -13,9 +13,6 @@ import { useStore } from '../workspace/store.mjs'
 import { cardChanges, cardTarget, fetchCard } from './card-api.mjs'
 import { StatBlock } from './stat-block.mjs'
 
-/** The width a card column (or floating card) opens at, in px. */
-export const CARD_COLUMN_WIDTH = 350
-
 function viewClass(theme) {
   return css`
     display: flex;

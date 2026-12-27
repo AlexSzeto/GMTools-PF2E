@@ -238,6 +238,27 @@ describe('rules column', () => {
     expect(within(view).queryByText('Make a card')).toBeNull()
   })
 
+  test('an entry opens 350px wide, floating or in a column; search stays 560px', async () => {
+    const { state } = renderApp()
+    state.openFloating(rulesTarget('spell/fireball'), { title: 'Fireball' })
+    const panel = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-floating-column="rules:spell/fireball"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(panel.style.width).toBe('350px')
+    state.closeFloating('rules:spell/fireball')
+    state.openColumn({ kind: 'rules-search', path: 'rules' })
+    state.openColumn(rulesTarget('spell/fireball'), { placement: 'beside' })
+    const widths = Object.fromEntries(
+      state.columns.value.map((c) => [c.id, c.width]),
+    )
+    expect(widths['rules:spell/fireball']).toBe(350)
+    expect(widths['rules-search:rules']).toBe(560)
+  })
+
   test('What links here lists the entries that link to it', async () => {
     const { state } = renderApp()
     state.openColumn(rulesTarget('spell/fireball'), { title: 'Fireball' })

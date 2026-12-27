@@ -233,6 +233,12 @@ export function TraitLinks({ traits, links }) {
   })
 }
 
+/**
+ * The width, in px, a column (or floating panel) showing one of these blocks
+ * opens at: a reference card or a rules entry.
+ */
+export const CARD_COLUMN_WIDTH = 350
+
 function blockClass(theme) {
   return css`
     position: relative;
