@@ -833,6 +833,8 @@ Low-level imperative dialog API (`show()` / `dismiss()`).
 
 Cursor-anchored tooltip with a 600ms hover delay. Uses the context/provider pattern. The tooltip prefers a spot below and to the right of the cursor, flipping to the opposite side of either axis when that placement would overflow the viewport, then clamping back inside the viewport bounds as a backstop; the geometry comes from `positionOverlay` in `custom-ui/util.mjs`.
 
+Tooltips are for mouse and pen hover only. After a touch, `show()` does nothing, because a tap fires a compatibility `mouseenter` whose `mouseleave` only arrives on the next tap elsewhere, which would leave the tooltip stuck open. A touch `pointerdown` also closes any open or pending tooltip, and the next mouse or pen `pointerover` turns tooltips back on.
+
 ```javascript
 // Wrap app in provider
 html`<${TooltipProvider}><${App} /><//>`

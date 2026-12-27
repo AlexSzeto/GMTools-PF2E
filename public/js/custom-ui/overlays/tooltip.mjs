@@ -8,6 +8,13 @@
  * that would overflow the viewport, resolved by `positionOverlay` after a
  * one-frame hidden measure pass so the un-flipped position is never painted.
  *
+ * Tooltips are hover-only (mouse and pen) and suppressed after touch input:
+ * tapping on a touch screen emits compatibility `mouseenter` events that
+ * would open a tooltip 600ms later, while `mouseleave` only fires on the next
+ * tap elsewhere, leaving the tooltip stuck over content. Touch `pointerdown`
+ * also dismisses any open or pending tooltip, while mouse/pen `pointerover`
+ * restores tooltips immediately on hybrid devices.
+ *
  * Usage:
  *   Wrap your app in <TooltipProvider>. Consume via useTooltip() hook or
  *   read TooltipContext directly (e.g. in class components via contextType).
@@ -104,6 +111,8 @@ export function TooltipProvider({ children }) {
   const sourceElRef = useRef(null)
   const observerRef = useRef(null)
   const rafRef = useRef(null)
+  // Pointer type of the most recent pointer event; 'touch' suppresses show().
+  const lastPointerTypeRef = useRef('mouse')
   const theme = currentTheme.value
 
   const cancelMeasure = useCallback(() => {
@@ -131,9 +140,27 @@ export function TooltipProvider({ children }) {
     setTooltip(null)
   }, [stopWatchingSource, cancelMeasure])
 
+  // Capture phase on document, so the pointer type is known before any
+  // component's compatibility mouseenter handler calls show().
+  useEffect(() => {
+    const onPointerOver = (e) => {
+      if (e.pointerType) lastPointerTypeRef.current = e.pointerType
+    }
+    const onPointerDown = (e) => {
+      if (e.pointerType) lastPointerTypeRef.current = e.pointerType
+      if (e.pointerType === 'touch') hide()
+    }
+    document.addEventListener('pointerover', onPointerOver, true)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      document.removeEventListener('pointerover', onPointerOver, true)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [hide])
+
   const show = useCallback(
     (text, anchorX, anchorY, sourceEl) => {
-      if (!text) return
+      if (!text || lastPointerTypeRef.current === 'touch') return
       // Clear any pending show
       if (timerRef.current) clearTimeout(timerRef.current)
       cancelMeasure()
