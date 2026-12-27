@@ -48,11 +48,12 @@ No element in the app shows a native browser `title` tooltip. Every piece of hov
 
 ### Phase 3 — a test that disallows `title`
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/no-title-attributes.test.mjs` (client project) scans every non-test `.mjs` under `public/js/` and fails, naming file and line, on:
     - a `title=` attribute in an `html` template on any tag, except components in an allowlist whose `title` prop is a heading;
     - `setAttribute('title'` and `.title =` on DOM elements.
-  - The allowlist lives in the test, with a comment saying a component goes on it only when its `title` is a heading, never hover text.
+  - The allowlist lives in the test (`Modal`, `Dialog`, `TextPromptDialog`, `ListSelectModal`, `SearchSelectModal`, `DynamicListItem`, `WorkspaceLink`), with a comment saying a component goes on it only when its `title` is a heading or the title of the column it opens, never hover text.
+  - `.claude/rules/client.md` GM Tools editor rules gain a "No `title` attributes" line.
 
 ## Implementation Details
 
