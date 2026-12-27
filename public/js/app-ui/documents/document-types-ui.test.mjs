@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
 import { parseFrontMatter } from '../../shared/front-matter.mjs'
 import { documentsFor } from './index.mjs'
 import {
@@ -85,10 +86,25 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// Hovers `el` and waits for the shared hover tooltip to show `text`.
+async function expectTooltip(el, text) {
+  fireEvent.mouseEnter(el)
+  await waitFor(
+    () =>
+      expect(
+        document.getElementById('custom-ui-tooltip-box')?.textContent,
+      ).toBe(text),
+    { timeout: 2000 },
+  )
+  fireEvent.mouseLeave(el)
+}
+
 async function open(path, title) {
   const app = createWorkspace({ extensions: [documentsFor] })
   app.state.documents.value = ['iga.md', 'keep.md'].map(details)
-  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+  const view = render(
+    html`<${TooltipProvider}><${WorkspaceShell} ...${app} load=${false} /><//>`,
+  )
   app.state.openColumn({ kind: 'document', path }, { title })
   await chooseAction(view, /Edit$/)
   await view.findByLabelText('Name')
@@ -120,7 +136,11 @@ describe('document name and type in the edit form', () => {
   test('name and type show only while editing, in their own row under the actions', async () => {
     const app = createWorkspace({ extensions: [documentsFor] })
     app.state.documents.value = ['iga.md', 'keep.md'].map(details)
-    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    const view = render(
+      html`<${TooltipProvider}
+        ><${WorkspaceShell} ...${app} load=${false}
+      /><//>`,
+    )
     app.state.openColumn(
       { kind: 'document', path: 'keep.md' },
       { title: 'Keep' },
@@ -239,12 +259,12 @@ describe('favorite button', () => {
     const { state, view } = await open('iga.md', 'Iga')
     const favorite = view.getByRole('button', { name: /Favorite$/ })
     expect(favorite.getAttribute('aria-pressed')).toBe('false')
-    expect(favorite.getAttribute('title')).toBe('Add to favorites')
+    await expectTooltip(favorite, 'Add to favorites')
     fireEvent.click(favorite)
     await waitFor(() => expect(favoritePuts).toEqual([['iga.md']]))
     const pressed = view.getByRole('button', { name: /Favorite$/ })
     expect(pressed.getAttribute('aria-pressed')).toBe('true')
-    expect(pressed.getAttribute('title')).toBe('Remove from favorites')
+    await expectTooltip(pressed, 'Remove from favorites')
     within(view.getByRole('list', { name: 'Favorites' })).getByText('Iga')
     fireEvent.click(pressed)
     await waitFor(() => expect(favoritePuts).toHaveLength(2))

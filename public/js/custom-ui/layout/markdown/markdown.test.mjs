@@ -391,11 +391,11 @@ describe('Markdown code block copy button', () => {
   test('shows a confirmation state after a successful copy', async () => {
     stubClipboard()
     const { container } = renderMarkdown('```js\n' + CODE + '\n```')
-    const before = copyButton(container).getAttribute('title')
+    const before = copyButton(container).getAttribute('aria-label')
     expect(before).toBe('Copy code')
     fireEvent.click(copyButton(container))
     await waitFor(() =>
-      expect(copyButton(container).getAttribute('title')).toBe('Copied'),
+      expect(copyButton(container).getAttribute('aria-label')).toBe('Copied'),
     )
   })
 
@@ -405,7 +405,7 @@ describe('Markdown code block copy button', () => {
     fireEvent.click(copyButton(container))
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     // Never enters the confirmed state, and the button is still clickable.
-    expect(copyButton(container).getAttribute('title')).toBe('Copy code')
+    expect(copyButton(container).getAttribute('aria-label')).toBe('Copy code')
     expect(copyButton(container).disabled).toBe(false)
   })
 
@@ -413,6 +413,6 @@ describe('Markdown code block copy button', () => {
     delete navigator.clipboard
     const { container } = renderMarkdown('```js\n' + CODE + '\n```')
     expect(() => fireEvent.click(copyButton(container))).not.toThrow()
-    expect(copyButton(container).getAttribute('title')).toBe('Copy code')
+    expect(copyButton(container).getAttribute('aria-label')).toBe('Copy code')
   })
 })

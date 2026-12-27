@@ -405,8 +405,7 @@ export function MultiSelect({
                   color=${buttonProps.color}
                   disabled=${buttonProps.disabled}
                   loading=${buttonProps.loading}
-                  title=${buttonProps.title}
-                  tooltip=${buttonProps.tooltip}
+                  tooltip=${buttonProps.tooltip ?? buttonProps.title}
                   onClick=${(e) => {
                     e.stopPropagation()
                     buttonProps.onClick?.(e)

@@ -89,7 +89,7 @@ export class ButtonGroup extends Component {
               size=${size}
               color=${isSelected ? 'primary' : 'secondary'}
               onClick=${() => onSelect && onSelect(item.id)}
-              title=${item.name}
+              tooltip=${item.name}
             >
               ${item.name}
             </${Button}>

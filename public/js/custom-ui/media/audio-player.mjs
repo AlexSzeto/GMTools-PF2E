@@ -403,7 +403,7 @@ export class AudioPlayer extends Component {
                 color="secondary"
                 icon="play"
                 disabled
-                title="No audio available"
+                tooltip="No audio available"
               />
               <${AudioTimeline}
                 audioElement=${null}
@@ -446,7 +446,7 @@ export class AudioPlayer extends Component {
               color="secondary"
               icon=${isPlaying ? 'stop' : 'play'}
               onClick=${this.togglePlayPause}
-              title=${isPlaying ? 'Pause' : 'Play'}
+              tooltip=${isPlaying ? 'Pause' : 'Play'}
             />
 
             <${AudioTimeline}

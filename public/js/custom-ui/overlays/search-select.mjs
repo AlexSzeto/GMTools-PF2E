@@ -344,7 +344,7 @@ export function SearchSelectModal({
           key=${action.icon}
           icon=${action.icon}
           color=${action.color || 'secondary'}
-          title=${action.title || ''}
+          tooltip=${action.title || ''}
           disabled=${isDisabled}
           onClick=${(e) => handleActionClick(e, action, item)}
         />

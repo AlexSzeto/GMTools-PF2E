@@ -451,8 +451,7 @@ export function Select({
                   color=${buttonProps.color}
                   disabled=${mergedButtonDisabled}
                   loading=${buttonProps.loading}
-                  title=${buttonProps.title}
-                  tooltip=${buttonProps.tooltip}
+                  tooltip=${buttonProps.tooltip ?? buttonProps.title}
                   onClick=${(e) => {
                     e.stopPropagation()
                     buttonProps.onClick?.(e)

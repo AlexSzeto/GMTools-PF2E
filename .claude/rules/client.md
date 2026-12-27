@@ -82,7 +82,7 @@ These override anything below that says otherwise.
       color?: string,        // button color theme
       disabled?: boolean,    // merged with component's own disabled via OR
       onClick: () => void,
-      title?: string,        // native tooltip text
+      title?: string,        // older alias of tooltip; never a native title
       tooltip?: string,      // TooltipContext tooltip; shows even while disabled
       loading?: boolean,     // shows spinner
     }

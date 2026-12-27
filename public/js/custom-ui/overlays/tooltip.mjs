@@ -282,3 +282,40 @@ export function useTooltip() {
   if (!ctx) throw new Error('useTooltip must be used within a TooltipProvider')
   return ctx
 }
+
+/**
+ * tooltipHandlers – Mouse handlers that show `text` as a hover tooltip.
+ *
+ * Spread onto any element in place of a native `title` attribute. Returns `{}`
+ * when there is no provider or no text, so it is safe everywhere. For class
+ * components, pass `this.context` read through `TooltipContext`.
+ *
+ * @param {{ show: Function, hide: Function } | null} ctx - Tooltip context value
+ * @param {string | null | undefined} text - Tooltip text
+ * @returns {{ onMouseEnter?: Function, onMouseLeave?: Function }}
+ *
+ * @example
+ * html`<span ...${tooltipHandlers(ctx, label)}>${label}</span>`
+ */
+export function tooltipHandlers(ctx, text) {
+  if (!ctx || !text) return {}
+  return {
+    onMouseEnter: (e) => ctx.show(text, e.clientX, e.clientY, e.currentTarget),
+    onMouseLeave: () => ctx.hide(),
+  }
+}
+
+/**
+ * useTooltipHandlers – Hook form of `tooltipHandlers`, reading TooltipContext.
+ * Unlike `useTooltip`, it does not throw outside a provider.
+ *
+ * @param {string | null | undefined} text - Tooltip text
+ * @returns {{ onMouseEnter?: Function, onMouseLeave?: Function }}
+ *
+ * @example
+ * const hover = useTooltipHandlers('Drag to move')
+ * return html`<div ...${hover}>⠿</div>`
+ */
+export function useTooltipHandlers(text) {
+  return tooltipHandlers(useContext(TooltipContext), text)
+}

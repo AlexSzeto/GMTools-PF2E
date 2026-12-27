@@ -497,7 +497,7 @@ function MarkdownCodeBlockView({ text, lang }) {
         size="small"
         color="secondary"
         icon=${copied ? 'check' : 'copy'}
-        title=${copied ? 'Copied' : 'Copy code'}
+        tooltip=${copied ? 'Copied' : 'Copy code'}
         onClick=${handleCopy}
       />
     </${MarkdownCodeLang}>

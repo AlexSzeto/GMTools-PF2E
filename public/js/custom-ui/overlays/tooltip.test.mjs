@@ -9,7 +9,15 @@
 import { describe, test, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, cleanup, act } from '@testing-library/preact'
 import { html } from 'htm/preact'
-import { TooltipProvider, useTooltip } from './tooltip.mjs'
+import {
+  TooltipProvider,
+  useTooltip,
+  useTooltipHandlers,
+  tooltipHandlers,
+} from './tooltip.mjs'
+import { Button } from '../io/button.mjs'
+import { Input } from '../io/input.mjs'
+import { Pill } from '../io/pill.mjs'
 
 let api = null
 function Capture() {
@@ -89,5 +97,92 @@ describe('TooltipProvider touch handling', () => {
     showHi()
     advance(700)
     expect(box()?.textContent).toContain('Hi')
+  })
+})
+
+describe('hover text instead of native title attributes', () => {
+  function renderInProvider(vnode) {
+    cleanup()
+    return render(html`<${TooltipProvider}>${vnode}<//>`)
+  }
+
+  function hover(el) {
+    act(() => {
+      el.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))
+    })
+    advance(700)
+  }
+
+  test('useTooltipHandlers shows its text on hover and hides on mouseleave', () => {
+    function Hint() {
+      const handlers = useTooltipHandlers('Drag to move')
+      return html`<span data-testid="hint" ...${handlers}>⠿</span>`
+    }
+    const view = renderInProvider(html`<${Hint} />`)
+    const hint = view.getByTestId('hint')
+    expect(hint.hasAttribute('title')).toBe(false)
+    hover(hint)
+    expect(box()?.textContent).toContain('Drag to move')
+    act(() => {
+      hint.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))
+    })
+    expect(box()).toBeNull()
+  })
+
+  test('tooltipHandlers is empty without a provider or without text', () => {
+    expect(tooltipHandlers(null, 'Text')).toEqual({})
+    expect(tooltipHandlers({ show() {}, hide() {} }, '')).toEqual({})
+  })
+
+  test('a Button title becomes its hover tooltip, not a native title', () => {
+    const view = renderInProvider(
+      html`<${Button} icon="copy" title="Copy log" onClick=${() => {}} />`,
+    )
+    const button = view.container.querySelector('button')
+    expect(button.hasAttribute('title')).toBe(false)
+    expect(button.getAttribute('aria-label')).toBe('Copy log')
+    hover(button)
+    expect(box()?.textContent).toContain('Copy log')
+  })
+
+  test('when a Button has both, its tooltip wins over its title', () => {
+    const view = renderInProvider(
+      html`<${Button} icon="copy" title="Old title" tooltip="Copy the log" />`,
+    )
+    const button = view.container.querySelector('button')
+    hover(button)
+    expect(box()?.textContent).toContain('Copy the log')
+    expect(box()?.textContent).not.toContain('Old title')
+  })
+
+  test('a button with visible text gets no aria-label from its tooltip', () => {
+    const view = renderInProvider(
+      html`<${Button} tooltip="Saves the card">Save<//>`,
+    )
+    expect(
+      view.container.querySelector('button').hasAttribute('aria-label'),
+    ).toBe(false)
+  })
+
+  test("a field's buttonProps title becomes the embedded button's tooltip", () => {
+    const view = renderInProvider(
+      html`<${Input}
+        value=""
+        onInput=${() => {}}
+        buttonProps=${{ icon: 'x', title: 'Clear search', onClick: () => {} }}
+      />`,
+    )
+    const button = view.container.querySelector('button')
+    expect(button.hasAttribute('title')).toBe(false)
+    hover(button)
+    expect(box()?.textContent).toContain('Clear search')
+  })
+
+  test("a Pill's dismiss button says Remove on hover, with no native title", () => {
+    const view = renderInProvider(html`<${Pill} onDismiss=${() => {}}>tag<//>`)
+    const dismiss = view.container.querySelector('[data-pill-dismiss]')
+    expect(dismiss.hasAttribute('title')).toBe(false)
+    hover(dismiss)
+    expect(box()?.textContent).toContain('Remove')
   })
 })

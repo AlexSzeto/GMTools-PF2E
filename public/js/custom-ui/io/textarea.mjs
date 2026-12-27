@@ -270,8 +270,7 @@ export class Textarea extends Component {
                           color=${b.color}
                           disabled=${b.disabled || disabled}
                           loading=${b.loading}
-                          title=${b.title}
-                          tooltip=${b.tooltip}
+                          tooltip=${b.tooltip ?? b.title}
                           onClick=${b.onClick}
                         />
                       `,

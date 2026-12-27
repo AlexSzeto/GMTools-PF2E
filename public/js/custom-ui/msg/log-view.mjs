@@ -174,7 +174,7 @@ export function LogView({
         <${Button}
           size="small"
           icon="copy"
-          title="Copy log"
+          tooltip="Copy log"
           onClick=${onCopy}
         />
       </${HorizontalEdgesLayout}>

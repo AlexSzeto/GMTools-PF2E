@@ -346,7 +346,7 @@ describe('card editor', () => {
 
   test('the picker sets the illustration', async () => {
     const { editor } = await editDagon()
-    fireEvent.click(editor.querySelector('[title="Pick a picture"]'))
+    fireEvent.click(editor.querySelector('[aria-label="Pick a picture"]'))
     const pick = await waitFor(() => {
       const el = document.querySelector(
         '[data-picture="card-illustrations/dagon.png"]',
