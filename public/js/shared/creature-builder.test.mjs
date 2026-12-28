@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import {
+  CORE_STATS,
   applyRoadMap,
   buildCreature,
   dcFor,
   defaultCreature,
+  rollCore,
   strikeDamage,
 } from './creature-builder.mjs'
 
@@ -89,5 +91,39 @@ describe('dcFor', () => {
     expect(dcFor({ basis: 'proficiency', value: 0 })).toBe(10)
     expect(dcFor({ basis: 'rank', value: 1 })).toBe(15)
     expect(dcFor({ basis: 'level', value: 99 })).toBeNull()
+  })
+})
+
+describe('rollCore', () => {
+  test('a one-value table gives its value at the level and tier', () => {
+    // Perception at level 1: Extreme 11, High 10, Moderate 7, Low 4, Terrible 2.
+    expect(rollCore('perception', 1, 2)).toBe(7)
+    expect(rollCore('perception', 1, 4)).toBe(2)
+    // Spell DC and attack share a row: Moderate at level 1 is DC 14, +6.
+    expect(rollCore('spellDc', 1, 2)).toBe(14)
+    expect(rollCore('spellAttack', 1, 2)).toBe(6)
+  })
+
+  test('a ranged table rolls between its minimum and maximum', () => {
+    // HP at level 1, Moderate: 19 to 21.
+    expect(rollCore('hp', 1, 1, () => 0)).toBe(19)
+    expect(rollCore('hp', 1, 1, () => 0.999)).toBe(21)
+    expect(rollCore('hp', 1, 1, () => 0.5)).toBe(20)
+    // Resistances at level 1: 2 to 3.
+    expect(rollCore('resistance', 1, 0, () => 0)).toBe(2)
+  })
+
+  test('a level past the tables clamps; an unknown tier or stat is null', () => {
+    expect(rollCore('perception', 40, 2)).toBe(rollCore('perception', 24, 2))
+    expect(rollCore('perception', 1, 9)).toBeNull()
+    expect(rollCore('perception', 1, null)).toBeNull()
+    expect(rollCore('nope', 1, 0)).toBeNull()
+  })
+
+  test('every core stat names its tiers', () => {
+    for (const stat of Object.values(CORE_STATS)) {
+      expect(stat.tiers.length).toBeGreaterThan(0)
+      expect(stat.label).toBeTruthy()
+    }
   })
 })

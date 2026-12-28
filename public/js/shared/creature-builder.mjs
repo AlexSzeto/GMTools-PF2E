@@ -6,6 +6,8 @@ import { parseRanks } from './card-format.mjs'
 import { signed } from './rules-format.mjs'
 import {
   ARMOR_CLASS,
+  HP_TIERS,
+  TIERS,
   ATTACK_BONUS,
   ATTRIBUTE_MODIFIERS,
   HIT_POINTS,
@@ -65,6 +67,88 @@ export function tableValue(table, level, tier) {
 /** The top of a ranged table's tier (`[level, max, min, max, min, …]`). */
 export function rangeTop(table, level, tier) {
   return rowFor(table, level)[1 + Number(tier) * 2]
+}
+
+/** The bottom of a ranged table's tier (`[level, max, min, max, min, …]`). */
+export function rangeBottom(table, level, tier) {
+  return rowFor(table, level)[2 + Number(tier) * 2]
+}
+
+/**
+ * The numbers the GM Core tables give, by core stat id: the label, the
+ * table, its tier names, and whether a tier is a range (`[max, min]`) or one
+ * value. `column(tier)` reads a table whose columns are not one per tier
+ * (spell DC and attack share a row).
+ */
+export const CORE_STATS = {
+  perception: { label: 'Perception', table: PERCEPTION, tiers: TIERS },
+  str: { label: 'Str', table: ATTRIBUTE_MODIFIERS, tiers: TIERS.slice(0, 4) },
+  dex: { label: 'Dex', table: ATTRIBUTE_MODIFIERS, tiers: TIERS.slice(0, 4) },
+  con: { label: 'Con', table: ATTRIBUTE_MODIFIERS, tiers: TIERS.slice(0, 4) },
+  int: { label: 'Int', table: ATTRIBUTE_MODIFIERS, tiers: TIERS.slice(0, 4) },
+  wis: { label: 'Wis', table: ATTRIBUTE_MODIFIERS, tiers: TIERS.slice(0, 4) },
+  cha: { label: 'Cha', table: ATTRIBUTE_MODIFIERS, tiers: TIERS.slice(0, 4) },
+  ac: { label: 'AC', table: ARMOR_CLASS, tiers: TIERS.slice(0, 4) },
+  fort: { label: 'Fort', table: SAVING_THROWS, tiers: TIERS },
+  ref: { label: 'Ref', table: SAVING_THROWS, tiers: TIERS },
+  will: { label: 'Will', table: SAVING_THROWS, tiers: TIERS },
+  hp: { label: 'HP', table: HIT_POINTS, tiers: HP_TIERS, ranged: true },
+  skill: {
+    label: 'Skill',
+    table: SKILLS,
+    tiers: TIERS.slice(0, 4),
+    ranged: true,
+  },
+  strikeBonus: {
+    label: 'Attack',
+    table: ATTACK_BONUS,
+    tiers: TIERS.slice(0, 4),
+  },
+  spellDc: {
+    label: 'Spell DC',
+    table: SPELL_DC,
+    tiers: TIERS.slice(0, 3),
+    column: (tier) => tier * 2,
+  },
+  spellAttack: {
+    label: 'Spell attack',
+    table: SPELL_DC,
+    tiers: TIERS.slice(0, 3),
+    column: (tier) => tier * 2 + 1,
+  },
+  resistance: {
+    label: 'Amount',
+    table: RESISTANCES_AND_WEAKNESSES,
+    tiers: ['Table range'],
+    ranged: true,
+  },
+}
+
+/**
+ * A core stat's number at a level and tier: a one-value table gives its
+ * value; a ranged one a whole number between its minimum and maximum (the
+ * old creature creator's roll). `random` returns [0, 1).
+ *
+ * @param {keyof typeof CORE_STATS} statId
+ * @param {number} level
+ * @param {number} tier
+ * @param {() => number} [random]
+ * @returns {number|null} null for an unknown stat or tier
+ */
+export function rollCore(statId, level, tier, random = Math.random) {
+  const stat = CORE_STATS[statId]
+  const index = tier === null || tier === '' ? NaN : Number(tier)
+  if (!stat || !Number.isInteger(index) || index < 0) return null
+  if (index >= stat.tiers.length) return null
+  if (stat.ranged) {
+    const max = rangeTop(stat.table, level, index)
+    const min = rangeBottom(stat.table, level, index)
+    const low = Math.min(min, max)
+    const high = Math.max(min, max)
+    return low + Math.floor(random() * (high - low + 1))
+  }
+  const column = stat.column ? stat.column(index) : index
+  return tableValue(stat.table, level, column)
 }
 
 /** A strike's damage at a level and damage tier: `2d8+5`. */
