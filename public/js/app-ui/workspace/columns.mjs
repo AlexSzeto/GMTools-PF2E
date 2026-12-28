@@ -29,8 +29,10 @@ import {
   defaultColumnWidth,
   MIN_COLUMN_WIDTH,
   columnGroups,
+  isGridKind,
   workspace,
 } from './workspace-state.mjs'
+import { dockIntoGrid, gridDropAt, gridPointerOver } from './card-grid.mjs'
 import { DROP_AREA_BORDER_WIDTH, dropAreaBorder } from './drop-area.mjs'
 import {
   TooltipContext,
@@ -526,7 +528,9 @@ function clampPosition({ left, top }) {
 function FloatingColumn({ panel, index, state, registry, links }) {
   const tip = useContext(TooltipContext)
   const ref = useRef(null)
-  const [position, setPosition] = useState(() => startPosition(index))
+  const [position, setPosition] = useState(() =>
+    panel.position ? clampPosition(panel.position) : startPosition(index),
+  )
   const [flashing, setFlashing] = useState(false)
   const request = useStore(state.focusRequest)
 
@@ -544,16 +548,28 @@ function FloatingColumn({ panel, index, state, registry, links }) {
     const startX = event.clientX
     const startY = event.clientY
     const from = position
-    const move = (e) =>
+    // A card dropped on the Card Grid docks there, in the slot under the
+    // pointer; the grid outlines that slot while it is over it.
+    const card = isGridKind(panel.target.kind)
+    let hit = null
+    const move = (e) => {
       setPosition(
         clampPosition({
           left: from.left + e.clientX - startX,
           top: from.top + e.clientY - startY,
         }),
       )
+      if (card) {
+        hit = gridDropAt(e.clientX, e.clientY, ref.current)
+        gridPointerOver.value = hit
+      }
+    }
     const stop = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', stop)
+      if (!card) return
+      gridPointerOver.value = null
+      if (hit) dockIntoGrid(state, panel.target, panel.title, hit)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', stop)

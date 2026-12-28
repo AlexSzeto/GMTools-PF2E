@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
 import { registerColumnView } from './column-views.mjs'
+import { gridPointerOver } from './card-grid.mjs'
 import {
   CARD_DRAG_TYPE,
   CARD_TARGET_DRAG_TYPE,
@@ -45,6 +46,7 @@ beforeEach(() => {
     vi.fn(async () => new Response('{}', { status: 404 })),
   )
   registerColumnView('test-card', TestCard, { width: 350, height: 490 })
+  registerColumnView('test-panel', () => html`<p>not a card</p>`)
   setGridKind('test-card')
   onEmpty = vi.fn()
   setCardGridEmptyAction(onEmpty)
@@ -72,9 +74,11 @@ const order = (state) => state.gridCards.value.map((c) => c.target.path)
 
 // A drag event the way the browser sends it, with `dataTransfer` set (the
 // testing library's drag events do not reach Preact's handlers here).
-function fire(el, type, dataTransfer) {
+function fire(el, type, dataTransfer, at = {}) {
   const event = new Event(type, { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+  for (const [key, value] of Object.entries(at))
+    Object.defineProperty(event, key, { value })
   el.dispatchEvent(event)
   return event
 }
@@ -199,5 +203,119 @@ describe('Card Grid', () => {
     expect(order(state)).toEqual(['B', 'C', 'A'])
     dropTarget('C', document.querySelector('[data-grid-end]'))
     expect(order(state)).toEqual(['B', 'A', 'C'])
+  })
+
+  test('a card dragged out of the grid with no drop floats where it was let go', async () => {
+    const { state } = open(['A', 'B'])
+    await waitFor(() => expect(card('B')).toBeTruthy())
+    const dataTransfer = fakeTransfer()
+    // The test DOM lays nothing out, so every box is at 0, 0, empty: the
+    // grid's box is all but a point, and the pointer is outside it.
+    fire(card('A'), 'dragstart', dataTransfer, { clientX: 30, clientY: 20 })
+    fire(card('A'), 'dragend', dataTransfer, { clientX: 530, clientY: 420 })
+    expect(order(state)).toEqual(['B'])
+    expect(state.floating.value).toEqual([
+      expect.objectContaining({
+        id: 'test-card:A',
+        position: { left: 500, top: 400 },
+      }),
+    ])
+    const panel = await waitFor(() => {
+      const el = document.querySelector('[data-floating-column="test-card:A"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(panel.style.left).toBe('500px')
+    expect(panel.style.top).toBe('400px')
+  })
+
+  test('a drag that ends inside the grid, is dropped, or is cancelled does not float', async () => {
+    const { state } = open(['A', 'B'])
+    await waitFor(() => expect(card('B')).toBeTruthy())
+    const grid = document.querySelector('[data-card-grid]')
+    grid.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      right: 800,
+      bottom: 900,
+    })
+    const end = (at, dropEffect = 'none') => {
+      const dataTransfer = { ...fakeTransfer(), dropEffect }
+      fire(card('A'), 'dragstart', dataTransfer, { clientX: 10, clientY: 10 })
+      fire(card('A'), 'dragend', dataTransfer, at)
+    }
+    end({ clientX: 400, clientY: 400 })
+    end({ clientX: 1200, clientY: 400 }, 'move')
+    end({ clientX: 0, clientY: 0 })
+    expect(order(state)).toEqual(['A', 'B'])
+    expect(state.floating.value).toEqual([])
+  })
+
+  test('a floating card moved onto the grid docks there', async () => {
+    const { state } = open(['A', 'B'])
+    await waitFor(() => expect(card('B')).toBeTruthy())
+    state.openFloating({ kind: 'test-card', path: 'X' }, { title: 'X' })
+    state.openFloating({ kind: 'test-card', path: 'Y' }, { title: 'Y' })
+    state.openFloating({ kind: 'test-card', path: 'Z' }, { title: 'Z' })
+    const under = { el: null }
+    document.elementsFromPoint = () => (under.el ? [under.el] : [])
+    const moveFloating = async (name, over) => {
+      const handle = await waitFor(() => {
+        const el = document.querySelector(
+          `[data-floating-handle="test-card:${name}"]`,
+        )
+        expect(el).toBeTruthy()
+        return el
+      })
+      under.el = over
+      fireEvent.pointerDown(handle, { button: 0, clientX: 200, clientY: 150 })
+      window.dispatchEvent(
+        Object.assign(new Event('pointermove'), { clientX: 400, clientY: 300 }),
+      )
+      return () => window.dispatchEvent(new Event('pointerup'))
+    }
+    // Over card B: B is outlined, and the card takes B's slot.
+    let release = await moveFloating(
+      'X',
+      card('B').querySelector('[data-plain]'),
+    )
+    expect(gridPointerOver.value).toEqual({ card: 'test-card:B' })
+    await waitFor(() => expect(card('B').dataset.dropOver).toBe(''))
+    release()
+    expect(order(state)).toEqual(['A', 'X', 'B'])
+    expect(gridPointerOver.value).toBe(null)
+    // Over the grid's open space: last.
+    release = await moveFloating(
+      'Y',
+      document.querySelector('[data-card-grid]'),
+    )
+    release()
+    expect(order(state)).toEqual(['A', 'X', 'B', 'Y'])
+    // Anywhere else it stays floating.
+    release = await moveFloating('Z', document.body)
+    release()
+    expect(order(state)).toEqual(['A', 'X', 'B', 'Y'])
+    expect(state.floating.value.map((p) => p.id)).toEqual(['test-card:Z'])
+    delete document.elementsFromPoint
+  })
+
+  test('a floating panel that is not a card never docks into the grid', async () => {
+    const { state } = open(['A'])
+    await waitFor(() => expect(card('A')).toBeTruthy())
+    state.openFloating({ kind: 'test-panel', path: 'p' }, { title: 'P' })
+    const handle = await waitFor(() => {
+      const el = document.querySelector('[data-floating-handle="test-panel:p"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    document.elementsFromPoint = () => [card('A')]
+    fireEvent.pointerDown(handle, { button: 0, clientX: 200, clientY: 150 })
+    window.dispatchEvent(
+      Object.assign(new Event('pointermove'), { clientX: 400, clientY: 300 }),
+    )
+    window.dispatchEvent(new Event('pointerup'))
+    expect(order(state)).toEqual(['A'])
+    expect(state.floating.value.map((p) => p.id)).toEqual(['test-panel:p'])
+    delete document.elementsFromPoint
   })
 })

@@ -657,12 +657,18 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     return gridCards.value.find((card) => card.id === id)
   }
 
-  /** Takes the card with `id` out of the grid and floats it. */
-  function floatGridCard(id) {
+  /**
+   * Takes the card with `id` out of the grid and floats it, at `position`
+   * (`{ left, top }` in px) when given.
+   */
+  function floatGridCard(id, { position } = {}) {
     const card = gridCards.value.find((c) => c.id === id)
     if (!card) return false
     gridCards.value = gridCards.value.filter((c) => c.id !== id)
-    floating.value = [...floating.value, { ...card }]
+    floating.value = [
+      ...floating.value,
+      { ...card, ...(position && { position }) },
+    ]
     return true
   }
 

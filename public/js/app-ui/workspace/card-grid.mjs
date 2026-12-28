@@ -20,7 +20,7 @@ import { setColumnDragImage } from './columns.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panelMenu } from './panel-menu.mjs'
 import { panels } from './panel-registry.mjs'
-import { useStore } from './store.mjs'
+import { createStore, useStore } from './store.mjs'
 import {
   CARD_GRID_TARGET,
   CARD_GRID_TITLE,
@@ -53,6 +53,36 @@ let draggedCard = null
 // The card target being dragged, standing in when a drop zone cannot read
 // the drag's data.
 let draggedTarget = null
+
+/**
+ * Where a floating card being moved would dock: `{ card: id }` over a grid
+ * card, `{ end: true }` over the end slot or the grid's open space, or null.
+ * Read by the grid's cards and end slot to show the drop outline.
+ */
+export const gridPointerOver = createStore(null)
+
+/**
+ * What of the Card Grid is under the pointer at `x`, `y`, looking past
+ * `skip` (the floating panel being moved): `{ card: id }`, `{ end: true }`
+ * for the end slot or open space, or null when it is not the grid.
+ */
+export function gridDropAt(x, y, skip) {
+  const under = document.elementsFromPoint?.(x, y) ?? []
+  const top = under.find((el) => !skip?.contains?.(el))
+  if (!top?.closest) return null
+  const card = top.closest('[data-grid-card]')
+  if (card) return { card: card.dataset.gridCard }
+  if (top.closest('[data-card-grid]')) return { end: true }
+  return null
+}
+
+/**
+ * Docks a card into the grid where `hit` (from `gridDropAt`) says: in that
+ * card's slot, or last.
+ */
+export function dockIntoGrid(state, target, title, hit) {
+  return openDropped(state, { ...target, title }, hit?.card)
+}
 
 function hasType(event, type) {
   const types = event.dataTransfer?.types
@@ -240,6 +270,7 @@ function endClass(theme, dropping) {
 
 function EndSlot({ state, onEmpty, width, height }) {
   const tip = useContext(TooltipContext)
+  const pointer = useStore(gridPointerOver)
   const drop = useCardDrop(
     (id) => state.moveGridCard(id, state.gridCards.value.length),
     undefined,
@@ -247,11 +278,11 @@ function EndSlot({ state, onEmpty, width, height }) {
   )
   return html`<button
     type="button"
-    class=${endClass(currentTheme.value, drop.over)}
+    class=${endClass(currentTheme.value, drop.over || Boolean(pointer?.end))}
     style=${{ width: `${width}px`, height: `${height}px` }}
     aria-label="Open Rules and Homebrews"
     data-grid-end
-    data-drop-over=${drop.over ? '' : undefined}
+    data-drop-over=${drop.over || pointer?.end ? '' : undefined}
     ...${tooltipHandlers(
       tip,
       'Click to find a card in Rules and Homebrews. Drop a card here to move it last',
@@ -281,6 +312,10 @@ function GridCard({ card, state, registry, links }) {
   const [flashing, setFlashing] = useState(false)
   const [dragging, setDragging] = useState(false)
   const request = useStore(state.focusRequest)
+  const pointer = useStore(gridPointerOver)
+  // Where the pointer held the card when its drag started, so a card dragged
+  // out of the grid floats where it was let go.
+  const grip = useRef({ x: 0, y: 0 })
   const drop = useCardDrop(
     (id) => {
       const list = state.gridCards.value
@@ -307,6 +342,35 @@ function GridCard({ card, state, registry, links }) {
     return () => clearTimeout(timer)
   }, [request])
 
+  /**
+   * A drag that ended with no drop outside the grid floats the card where
+   * it was let go. A cancelled drag reports no place (0, 0) and does nothing.
+   */
+  function floatIfOutside(event) {
+    if (
+      event.dataTransfer?.dropEffect &&
+      event.dataTransfer.dropEffect !== 'none'
+    )
+      return
+    const x = event.clientX ?? 0
+    const y = event.clientY ?? 0
+    if (x === 0 && y === 0) return
+    const grid = ref.current?.closest?.('[data-card-grid]')
+    const box = grid?.getBoundingClientRect?.()
+    if (
+      box &&
+      x >= box.left &&
+      x <= box.right &&
+      y >= box.top &&
+      y <= box.bottom
+    )
+      return
+    state.floatGridCard(card.id, {
+      position: { left: x - grip.current.x, top: y - grip.current.y },
+    })
+  }
+
+  const dropping = drop.over || pointer?.card === card.id
   const View = getColumnView(card.target.kind)
   const width = defaultColumnWidth(card.target.kind)
   const column = { ...card, width, grid: true }
@@ -315,10 +379,10 @@ function GridCard({ card, state, registry, links }) {
   // bubbling up from inside the card then miss it.
   return html`<section
     ref=${ref}
-    class=${cardClass(currentTheme.value, flashing, drop.over, dragging)}
+    class=${cardClass(currentTheme.value, flashing, dropping, dragging)}
     draggable="true"
     data-dragging=${dragging ? '' : undefined}
-    data-drop-over=${drop.over ? '' : undefined}
+    data-drop-over=${dropping ? '' : undefined}
     ondragstart=${(event) => {
       if (event.target?.closest?.(NOT_A_HANDLE)) {
         event.preventDefault()
@@ -326,15 +390,21 @@ function GridCard({ card, state, registry, links }) {
       }
       if (!event.dataTransfer) return
       draggedCard = card.id
+      const box = ref.current?.getBoundingClientRect?.()
+      grip.current = {
+        x: (event.clientX ?? 0) - (box?.left ?? 0),
+        y: (event.clientY ?? 0) - (box?.top ?? 0),
+      }
       event.dataTransfer.setData(CARD_DRAG_TYPE, card.id)
       event.dataTransfer.setData('text/plain', card.title)
       event.dataTransfer.effectAllowed = 'move'
       setColumnDragImage(event, ref.current, card, currentTheme.value)
       setDragging(true)
     }}
-    ondragend=${() => {
+    ondragend=${(event) => {
       draggedCard = null
       setDragging(false)
+      floatIfOutside(event)
     }}
     ...${drop.props}
     style=${{

@@ -62,7 +62,7 @@ Cards (homebrews and rules entries) have a home: the **Card Grid** panel, a grid
   - Tests: `card-grid.test.mjs`: a target drag dropped on a card opens it in that slot; on the end slot or open space, last; one already in the grid moves. `rules.test.mjs`: dragging a homebrew result and a rules result carries the target and its link text, and dropping them on the grid's end slot adds them. `workspace-state.test.mjs`: `openInGrid` with `index`.
   - Docs: `docs/workspace.md` Card Grid section, `docs/rules.md` Rules and Homebrews panel.
 
-- [/] Floating cards drag in to dock; grid cards drag out to float
+- [x] Floating cards drag in to dock; grid cards drag out to float
   - `public/js/app-ui/workspace/columns.mjs`, `FloatingColumn`: while a floating card (a grid kind) is moved by its header, the grid card or end slot under the pointer shows the drop outline (`gridDropAt(x, y)` in `card-grid.mjs`, which finds `[data-grid-card]`, `[data-grid-end]` or `[data-card-grid]` under the pointer with `document.elementsFromPoint`, skipping the panel itself). Released there, the card docks into the grid: in that card's slot, or last on the end slot or open space (`openInGrid` with `index`). Released anywhere else it stays floating where it was put.
   - `public/js/app-ui/workspace/card-grid.mjs`, `GridCard`: a card drag that ends with no drop (`dropEffect` `none`) outside the grid container (`[data-card-grid]`'s box) floats the card (`floatGridCard(id, { position })`), with its top left where the card's top left was under the pointer.
   - `public/js/app-ui/workspace/workspace-state.mjs`: `floatGridCard(id, { position })` stores `position: { left, top }` on the floating entry; `FloatingColumn` starts there instead of the cascade when it is given.
