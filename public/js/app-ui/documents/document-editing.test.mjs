@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   waitFor,
+  within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from './index.mjs'
@@ -459,6 +460,22 @@ describe('new document', () => {
       'Zed',
     ])
     expect(app.registry.open.value).toHaveLength(0)
+  })
+
+  test('opens as a modal with no Cancel, its Create button on the right', async () => {
+    const app = createWorkspace({ extensions: [documentsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    act(() => app.registry.openPanel('new-document'))
+    const dialog = await view.findByRole('dialog', { name: 'New document' })
+    expect(
+      dialog.querySelector('[data-modal-panel="new-document"]'),
+    ).toBeTruthy()
+    expect(app.state.floating.value).toHaveLength(0)
+    const create = within(dialog).getByText('Create').closest('button')
+    expect(getComputedStyle(create.parentElement).justifyContent).toBe(
+      'flex-end',
+    )
+    expect(within(dialog).queryByText('Cancel')).toBe(null)
   })
 
   test('shows the error when the document exists', async () => {

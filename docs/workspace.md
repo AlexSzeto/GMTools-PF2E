@@ -66,7 +66,7 @@ panels.registerPanel({
 panels.openPanel('document-details', { path }, { key: path })
 ```
 
-- New registry panels are **modals** (Alex's rule from the Release 3 review); the floating kind stays for the panels built before it (Shortcuts, New document). Column views float over the columns in their own way (see Floating panels).
+- New registry panels are **modals** (Alex's rule from the Release 3 review); the floating kind stays for the panels built before it (Shortcuts). New document became a modal on 2026-12-28. Column views float over the columns in their own way (see Floating panels).
 - **Floating** panels render through custom-ui `FloatingPanel` (`floating-panel-host.mjs`). A mousedown outside every floating panel closes the unpinned ones; elements marked `data-keep-panels` (the context menu, the footer tray) do not count as outside. The pin action keeps a panel open and adds minimize; minimized panels stay mounted and show as chips in the footer tray (`panel-tray.mjs`).
 - **Full-sized** panels cover the columns area (`full-panel-host.mjs`), one at a time; Escape or the close button returns to the columns.
 - **Modal** panels open as a custom-ui `Modal` dialog over the whole page (`modal-panel-host.mjs`), titled with the `title` open prop or the definition's title, at the definition's `width` (or its `size`: small, medium, large or full). The content sits in a `data-modal-panel` element named after the panel id. An outside mousedown does not close them; Escape, the overlay or the close button does. The writing helpers' panels, Link names and the image preview are modals.

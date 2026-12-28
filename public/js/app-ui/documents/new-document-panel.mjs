@@ -1,12 +1,14 @@
-// The New document panel: a title and an optional type. Documents have no
+// The New document modal: a title and an optional type. Documents have no
 // folder: session favorites and types organise them.
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
-import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { AutocompleteInput } from '../../custom-ui/io/autocomplete-input.mjs'
-import { currentTheme } from '../../custom-ui/theme.mjs'
+import {
+  HorizontalLayout,
+  VerticalLayout,
+} from '../../custom-ui/themed-base.mjs'
 import { knownTypes } from '../workspace/document-types.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
@@ -34,17 +36,9 @@ export function addDocument(state, doc) {
   state.upsertDocument(doc)
 }
 
-function formClass(theme) {
-  return css`
-    display: flex;
-    flex-direction: column;
-    gap: ${theme.spacing.medium.gap};
-    min-width: 300px;
-  `
-}
-
 /**
- * Panel content. Creating the document opens it in the document column.
+ * Modal content. Creating the document opens it in the document column.
+ * Closing the modal is the way to cancel.
  *
  * @param {{ state?: object, close: () => void, type?: string }} props
  */
@@ -83,35 +77,40 @@ export function NewDocumentPanel({
   }
 
   return html`
-    <form class=${formClass(currentTheme.value)} onSubmit=${submit}>
-      <${Input}
-        label="Title"
-        id="new-document-title"
-        widthScale="full"
-        value=${title}
-        autoFocus
-        onInput=${(e) => setTitle(e.target.value)}
-      />
-      <${AutocompleteInput}
-        label="Type (optional)"
-        id="new-document-type"
-        widthScale="full"
-        placeholder="character"
-        suggestions=${knownTypes(documents)}
-        showSearch=${false}
-        value=${type}
-        onValueChange=${setType}
-      />
-      <${ErrorPanel} error=${error} />
-      <div>
-        <${Button}
-          type="submit"
-          icon="file-plus"
-          disabled=${!title.trim() || busy}
-          loading=${busy}
-          >Create<//
-        >
-      </div>
+    <form onSubmit=${submit} data-new-document>
+      <${VerticalLayout} gap="small">
+        <${Input}
+          label="Title"
+          id="new-document-title"
+          size="small"
+          widthScale="full"
+          value=${title}
+          autoFocus
+          onInput=${(e) => setTitle(e.target.value)}
+        />
+        <${AutocompleteInput}
+          label="Type (optional)"
+          id="new-document-type"
+          size="small"
+          widthScale="full"
+          placeholder="character"
+          suggestions=${knownTypes(documents)}
+          showSearch=${false}
+          value=${type}
+          onValueChange=${setType}
+        />
+        <${ErrorPanel} error=${error} />
+        <${HorizontalLayout} gap="small" justifyContent="flex-end">
+          <${Button}
+            type="submit"
+            size="small"
+            icon="file-plus"
+            disabled=${!title.trim() || busy}
+            loading=${busy}
+            >Create<//
+          >
+        <//>
+      <//>
     </form>
   `
 }
