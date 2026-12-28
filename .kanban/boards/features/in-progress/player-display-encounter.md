@@ -50,6 +50,8 @@ During an encounter the players' screen darkens, puts away the portraits and sho
 - [x] An 8px gap between each portrait and its label
   - `public/js/app-ui/player-display/player-display-panel.mjs`: the left and right headers (`.portrait-frame > .slot-header`) sit `theme.spacing.medium.gap` (8px) above their image (`bottom: calc(100% + 8px)`) instead of touching it.
   - Test in `player-display-panel.test.mjs`: the stylesheet places the portrait header at `calc(100% + 8px)`.
+- [x] No background behind the portrait labels
+  - `public/js/app-ui/player-display/player-display-panel.mjs`: the left and right headers (`.portrait-frame > .slot-header`) lose their dark strip (background, padding, rounded corners and light text colour), like the background's header.
 - Update `docs/player-display.md` (The players' screen, Player display column).
 
 ## Implementation Details
