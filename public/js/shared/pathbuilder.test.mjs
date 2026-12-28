@@ -4,6 +4,7 @@ import {
   pathbuilderToCard,
   pathbuilderToMember,
 } from './pathbuilder.mjs'
+import realHodor from './fixtures/pathbuilder-hodor.json'
 
 /** A trimmed Pathbuilder 2e export: a level 3 human fighter. */
 function sample() {
@@ -55,7 +56,8 @@ function sample() {
 }
 
 /**
- * A hand-built export shaped like Hodor's: a level 4 human bard with the
+ * A hand-built export shaped like Hodor's, for what the real export
+ * (fixtures/pathbuilder-hodor.json) lacks: a level 4 human bard with the
  * Skilled Human heritage, which Pathbuilder also lists in feats and specials.
  * Field shapes follow the Foundry Pathbuilder importer (no real export could
  * be fetched).
@@ -241,6 +243,45 @@ describe('pathbuilderToCard', () => {
     ])
   })
 
+  test("Hodor's real export matches his sheet", () => {
+    const card = pathbuilderToCard(structuredClone(realHodor))
+    expect(card).toMatchObject({
+      name: 'Hodor 2',
+      class: 'Bard',
+      level: 4,
+      size: 'med',
+      traits: ['human'],
+      perception: 8,
+      ac: 20,
+      hp: 48,
+      saves: { fort: 8, ref: 10, will: 8 },
+      languages: ['Common', 'Elven'],
+    })
+    expect(card.feats).not.toContain('Skilled Human')
+    expect(card.feats).toContain('Triple Time')
+    expect(card.items).toContainEqual({ name: 'Arrows', count: 10 })
+    expect(card.strikes.map((strike) => [strike.name, strike.range])).toEqual([
+      ['Club', 'melee'],
+      ['Composite Longbow', 'ranged'],
+    ])
+    expect(card.spellcasting[0]).toMatchObject({ name: 'Bard', dc: 17 })
+    expect(card.spellcasting[1]).toEqual({
+      name: 'Occult Focus Spells',
+      tradition: 'occult',
+      type: 'focus',
+      focusPoints: 1,
+      dc: 17,
+      attack: 7,
+      ranks: [
+        { rank: 2, spells: [{ name: 'Counter Performance' }] },
+        {
+          rank: 0,
+          spells: [{ name: 'Courageous Anthem' }, { name: 'Triple Time' }],
+        },
+      ],
+    })
+  })
+
   test('a Skilled Human bard: ancestry trait, focus spells, equipment', () => {
     const card = pathbuilderToCard(hodor())
     expect(card.traits).toEqual(['human'])
@@ -325,13 +366,17 @@ describe('pathbuilderToCard', () => {
     expect(pathbuilderToCard(build).spellcasting[0].type).toBe('innate')
   })
 
-  test('the Skilled Human bard passes the entry schema', async () => {
+  test('both Hodor exports pass the entry schema', async () => {
     const { validateEntry } =
       await import('../../../server/features/rules/entry-schema.mjs')
-    const card = pathbuilderToCard(hodor())
-    expect(
-      validateEntry({ id: 'card/hodor', kind: 'creature', ...card }),
-    ).toEqual([])
+    for (const card of [
+      pathbuilderToCard(hodor()),
+      pathbuilderToCard(structuredClone(realHodor)),
+    ]) {
+      expect(
+        validateEntry({ id: 'card/hodor', kind: 'creature', ...card }),
+      ).toEqual([])
+    }
   })
 
   test('the card passes the entry schema', async () => {
