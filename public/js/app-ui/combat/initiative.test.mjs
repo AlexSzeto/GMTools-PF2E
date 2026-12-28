@@ -1061,13 +1061,19 @@ describe('Initiative panel: during the encounter', () => {
     )
     fireEvent.click(name('Abyssal Hound'))
     fireEvent.click(name('Grom'))
-    // Grom's name stays plain text, though it can be clicked.
-    expect(name('Grom').classList.contains('static')).toBe(true)
     await waitFor(() =>
       expect(state.gridCards.value.map((c) => c.id)).toEqual([
         'card:Abyssal Hound',
         'card:Grom',
       ]),
+    )
+    // A name that shows something is a dotted-underline button.
+    const look = getComputedStyle(name('Abyssal Hound'))
+    expect(look.textDecorationStyle).toBe('dotted')
+    expect(look.cursor).toBe('pointer')
+    expect(getComputedStyle(name('Grom')).textDecorationStyle).toBe('dotted')
+    expect(getComputedStyle(name('Bandit')).textDecorationLine).not.toBe(
+      'underline',
     )
     // A row with no card: the click changes nothing and opens no field.
     expect(name('Bandit').getAttribute('aria-label')).toBe('Bandit')

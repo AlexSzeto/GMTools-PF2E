@@ -37,3 +37,7 @@ The GM runs combat from an Initiative panel: who acts when, whose turn it is, th
   - Renaming an NPC is only in the row's right-click menu (and the row menu button): **Rename**, as now.
   - Tests in `public/js/app-ui/combat/initiative.test.mjs`: a click on a carded NPC's name and on a PC's name puts the card in the Card Grid; a click on a plain NPC's name changes nothing and opens no field; renaming goes through the row menu's Rename (the existing rename and "click on the name leaves the turn" tests are switched to it).
   - Docs: `docs/combat.md`, the Initiative panel's name column.
+- [x] The name is a dotted-underline button
+  - `public/js/app-ui/combat/initiative-panel.mjs`: a name that shows something on a click (NPC or PC) is drawn like the condition and Items/Spells buttons: dotted underline in the secondary text colour, solid and the text colour on hover or keyboard focus, pointer cursor, no hover box (class `show` on the label). It keeps the label's padding and transparent border, so it still lines up with the second line. A name with nothing to show stays plain text with no underline.
+  - Test in `public/js/app-ui/combat/initiative.test.mjs`: a carded name's computed `text-decoration-style` is dotted with a pointer cursor; a name with nothing to show has no underline.
+  - Docs: `docs/combat.md`, the Name bullet.

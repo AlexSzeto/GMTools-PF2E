@@ -199,6 +199,21 @@ function panelClass(theme) {
       cursor: inherit;
       border-color: transparent;
     }
+    /* A name that shows its card on a click: the dotted-underline button of
+       conditions and Items/Spells, in the label's box so it lines up. */
+    & .label.show {
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-style: dotted;
+      text-decoration-color: ${theme.colors.text.secondary};
+      text-underline-offset: 2px;
+    }
+    & .label.show:hover,
+    & .label.show:focus-visible {
+      border-color: transparent;
+      text-decoration-style: solid;
+      text-decoration-color: currentColor;
+    }
     & .label.blank {
       color: ${quiet};
     }
@@ -1018,7 +1033,7 @@ export function InitiativePanel({ links = linkActions }) {
                     ? html`<${EditLabel}
                         text=${entry.name}
                         label=${shown.label}
-                        className="static"
+                        className="static show"
                         data-name-label
                         onEdit=${shown.run}
                       />`
@@ -1035,6 +1050,7 @@ export function InitiativePanel({ links = linkActions }) {
                   text=${entry.name}
                   label=${shown?.label ?? entry.name}
                   tooltip=${shown?.label ?? null}
+                  className=${shown ? 'show' : 'static'}
                   data-name-label
                   onEdit=${shown?.run}
                 />`
