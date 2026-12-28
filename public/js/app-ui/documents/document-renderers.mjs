@@ -5,7 +5,6 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { defaultRenderers } from '../../custom-ui/layout/markdown/renderers.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { H1, H2, H3 } from '../../custom-ui/themed-base.mjs'
-import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import {
   schemeCard,
@@ -13,7 +12,7 @@ import {
   schemeTarget,
 } from '../workspace/link-schemes.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
-import { endImageDrag, startImageDrag } from '../images/image-drag.mjs'
+import { ImageActionsImg } from '../images/image-actions.mjs'
 import { targetId } from '../workspace/workspace-state.mjs'
 import { resolveDocumentLink } from './document-links.mjs'
 
@@ -325,33 +324,17 @@ export function documentRenderers({
       const src = campaignImageSrc(token.href)
       if (!src) return defaultRenderers.image(token)
       const alt = token.text ?? ''
-      const target = { kind: 'image', path: campaignImagePath(token.href) }
-      const onClick = () => {
-        if (onImage) onImage(src, alt)
-        else model.viewTarget(target, { title: alt || undefined })
-      }
-      const onContextMenu = (event) => {
-        event.preventDefault()
-        showContextMenu({
-          x: event.clientX,
-          y: event.clientY,
-          items: model.getLinkActions(target),
-        })
-      }
-      return html`<${TooltipTarget}
-        as="img"
+      const path = campaignImagePath(token.href)
+      return html`<${ImageActionsImg}
         key=${token.key}
         class=${imageClass(currentTheme.value)}
+        path=${path}
         src=${src}
         alt=${alt}
+        label=${alt}
         tooltip=${token.title ?? alt}
-        data-target=${`image:${target.path}`}
-        draggable="true"
-        ondragstart=${(event) =>
-          startImageDrag(event, { path: target.path, label: alt })}
-        ondragend=${endImageDrag}
-        onClick=${onClick}
-        onContextMenu=${onContextMenu}
+        links=${model}
+        onView=${onImage ? () => onImage(src, alt) : undefined}
       />`
     },
   }
