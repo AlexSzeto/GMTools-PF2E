@@ -21,7 +21,6 @@ import {
   condensedStats,
   creatureNumbers,
   itemStats,
-  FULL_RULE_EXCERPTS,
 } from '../cards/condensed-card.mjs'
 import { entryType } from '../rules/entry-block.mjs'
 import { fetchRulesEntry, summaryOf } from '../rules/rules-api.mjs'
@@ -113,7 +112,6 @@ export async function loadLinkShown(target) {
   }
   return {
     creature: false,
-    kind: entry.kind,
     name: entry.name,
     stats: entry.kind === 'item' ? itemStats(entry) : [],
     type: entryType(entry, {
@@ -157,7 +155,6 @@ export function CondensedLinkCard({ shown, links, ...rest }) {
     rolls=${shown.rolls}
     vars=${shown.vars}
     links=${links}
-    fullExcerpt=${FULL_RULE_EXCERPTS && shown.kind === 'rule'}
     data-link-creature=${shown.creature ? '' : undefined}
     ...${rest}
   />`

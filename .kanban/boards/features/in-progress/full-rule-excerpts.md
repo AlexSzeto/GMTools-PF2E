@@ -32,3 +32,7 @@ As an experiment, a condensed card of a Rule-kind entry (a document link card, a
 
 - Only Rule-kind entries: "the condensed rule". Spells, creatures, items and homebrews keep six lines. The condensed table rules (two columns and rows, "...") stay.
 - The whole change is one commit, so `git revert` of it also restores the limit.
+
+## Reverted 2026-12-28
+
+The experiment failed (Alex): it was meant to expand every condensed card, not only Rule-kind entries, and either way the result was not wanted. `fee082d` is reverted, so `FULL_RULE_EXCERPTS` and `fullExcerpt` are gone. Instead every condensed card's description limit goes from six lines to eight (`condensed-excerpt-lines.md`).
