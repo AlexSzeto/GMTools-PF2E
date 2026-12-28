@@ -125,6 +125,10 @@ Right-clicking the open space after the last column opens a menu with **Close al
 
 After a move the first column is the document column (the one a plain link replaces and whose words the footer counts) and the rest are resource columns. The new order is saved like any other change.
 
+## Collapsing the file browser
+
+The button at the right of the filter box (`data-collapse-documents`, `chevrons-left`) collapses the file browser to a strip as wide as that button: the filter and the list are hidden, the strip stays in place, and the columns take the rest of the width (the shell's grid gives the file browser `auto` width; it is 260px open). The same button (`chevrons-right`) opens it again. The choice is kept per browser in `localStorage` (`gmtools.documentsCollapsed`, `readDocumentsCollapsed` and `writeDocumentsCollapsed`), so a reload keeps it.
+
 ## File browser groups
 
 `document-types.mjs` holds the suggested types (character, location, faction, session, world, item), `typeInfo(type)` and `typeOptions(current)` for pickers, and `groupDocuments(documents, favorites)`:

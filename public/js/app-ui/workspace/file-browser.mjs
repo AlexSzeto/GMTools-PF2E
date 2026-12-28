@@ -3,6 +3,7 @@
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Icon } from '../../custom-ui/layout/icon.mjs'
@@ -13,8 +14,14 @@ import { useStore } from './store.mjs'
 import { WorkspaceLink } from './workspace-link.mjs'
 import { targetId, workspace } from './workspace-state.mjs'
 
+// 260px wide, or as narrow as its collapse button when collapsed.
 const Side = styled('aside')`
   grid-area: files;
+  box-sizing: border-box;
+  width: 260px;
+  &[data-collapsed] {
+    width: auto;
+  }
   display: flex;
   flex-direction: column;
   gap: ${() => currentTheme.value.spacing.medium.gap};
@@ -28,7 +35,38 @@ const Side = styled('aside')`
 // main axis of a flex column, which pushed the list halfway down.
 const FilterBox = styled('div')`
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: ${() => currentTheme.value.spacing.small.gap};
+  & > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
 `
+
+/** Where the collapsed choice is kept, per browser. */
+const COLLAPSED_KEY = 'gmtools.documentsCollapsed'
+
+/** Whether the documents list was left collapsed. */
+export function readDocumentsCollapsed(storage = globalThis.localStorage) {
+  try {
+    return storage?.getItem(COLLAPSED_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+/** Keeps the documents list's collapsed choice. */
+export function writeDocumentsCollapsed(
+  storage = globalThis.localStorage,
+  collapsed,
+) {
+  try {
+    storage?.setItem(COLLAPSED_KEY, collapsed ? 'true' : 'false')
+  } catch {
+    // A full or blocked storage only loses the choice.
+  }
+}
 
 const List = styled('ul')`
   list-style: none;
@@ -180,10 +218,21 @@ function Group({ group, open, onToggle, openIds, starred, links }) {
 }
 
 /**
- * @param {{ state?: object, links?: object }} props - Workspace state and link
- *   model (default to the app's)
+ * @param {{ state?: object, links?: object, storage?: Storage }} props -
+ *   Workspace state and link model (default to the app's); `storage` keeps
+ *   the collapsed choice (default `localStorage`)
  */
-export function FileBrowser({ state = workspace, links }) {
+export function FileBrowser({
+  state = workspace,
+  links,
+  storage = globalThis.localStorage,
+}) {
+  const [folded, setFolded] = useState(() => readDocumentsCollapsed(storage))
+  const fold = () => {
+    const next = !folded
+    setFolded(next)
+    writeDocumentsCollapsed(storage, next)
+  }
   const documents = useStore(state.documents)
   const favorites = useStore(state.favorites)
   const columns = useStore(state.columns)
@@ -202,20 +251,38 @@ export function FileBrowser({ state = workspace, links }) {
   }
 
   return html`
-    <${Side}>
+    <${Side} data-collapsed=${folded ? '' : undefined} data-documents-list>
       <${FilterBox} data-filter-box>
-        <${Input}
+        ${
+          !folded &&
+          html`<div>
+            <${Input}
+              size="small"
+              widthScale="full"
+              prefix="search"
+              placeholder="Filter documents"
+              aria-label="Filter documents"
+              value=${filter}
+              onInput=${(e) => setFilter(e.target.value)}
+            />
+          </div>`
+        }
+        <${Button}
+          type="button"
           size="small"
-          widthScale="full"
-          prefix="search"
-          placeholder="Filter documents"
-          aria-label="Filter documents"
-          value=${filter}
-          onInput=${(e) => setFilter(e.target.value)}
+          color="secondary"
+          icon=${folded ? 'chevrons-right' : 'chevrons-left'}
+          aria-label=${folded ? 'Expand the documents list' : 'Collapse the documents list'}
+          aria-expanded=${!folded}
+          tooltip=${folded ? 'Expand the documents list' : 'Collapse the documents list'}
+          data-collapse-documents
+          onClick=${fold}
         />
       <//>
-      <${List} aria-label="Documents">
-        ${groups.map(
+      ${
+        !folded &&
+        html`<${List} aria-label="Documents">
+          ${groups.map(
           (group) =>
             html`<${Group}
               key=${group.id}
@@ -227,8 +294,10 @@ export function FileBrowser({ state = workspace, links }) {
               links=${links}
             />`,
         )}
-      <//>
+        <//>`
+      }
       ${
+        !folded &&
         shown.length === 0 &&
         html`<${Caption}
           >${documents.length ? 'No documents match.' : 'No documents yet.'}<//
