@@ -1,8 +1,7 @@
-// The visual card editor's Build from tables modal: the form builder's
-// layout (creature-builder-panel.mjs) cut down to the choices that roll
-// numbers — a road map, the stat tiers, the skills and the strikes. It only
-// sets tiers; Confirm writes them to the card and rolls the numbers again
-// (applyBuild in visual-draft.mjs).
+// The card editor's Build from tables modal: GM Core's creature-building
+// tables cut down to the choices that roll numbers — a road map, the stat
+// tiers, the skills and the strikes. It only sets tiers; Confirm writes them
+// to the card and rolls the numbers again (applyBuild in visual-draft.mjs).
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'

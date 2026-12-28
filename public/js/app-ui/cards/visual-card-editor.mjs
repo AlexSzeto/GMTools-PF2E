@@ -5,8 +5,8 @@
 // by drag and drop. A slot opens the field panel (one field, focused) or, for
 // a strike, ability, spellcasting group, skill, weakness or resistance, a
 // modal. Numbers with a GM Core table keep their tier, roll and adjustment
-// while the card is open (visual-draft.mjs). It sits beside the form editor
-// (card-editor.mjs) so the two can be compared. See docs/cards.md.
+// while the card is open (visual-draft.mjs). It is the app's card editor.
+// See docs/cards.md.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -36,11 +36,13 @@ import {
 } from '../rules/entry-block.mjs'
 import { findByName } from '../rules/rules-api.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
+import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { cardImageSrc, deleteCard, fetchCard, saveCard } from './card-api.mjs'
 import { BuildFromTables } from './build-from-tables.mjs'
 import { withSpellIds } from './card-draft.mjs'
-import { IllustrationPicker } from './card-editor.mjs'
+import { IllustrationPicker } from './illustration-picker.mjs'
+import { PathbuilderImport } from './pathbuilder-import.mjs'
 import { CoreNumberField, FieldPanel, numberText } from './field-panel.mjs'
 import {
   applyBuild,
@@ -57,17 +59,53 @@ import {
 
 export { withDamageDice }
 
-/** The column kind of the visual editor. Its path is the card's name. */
+/** The column kind of the card editor. Its path is the card's name. */
 export const CARD_VISUAL_EDITOR_KIND = 'card-visual-editor'
+
+/**
+ * The column kind the retired form editor had. A saved layout may still hold
+ * one, so it opens this editor too.
+ */
+export const CARD_EDITOR_KIND = 'card-editor'
 
 /** The visual editor's target for a card, or a new card when `name` is empty. */
 export function visualEditorTarget(name = '') {
   return { kind: CARD_VISUAL_EDITOR_KIND, path: name }
 }
 
-/** The visual editor's title for a card. */
+/** The card editor's title for a card. */
 export function visualEditorTitle(name) {
-  return name ? `Edit ${name} (visual)` : 'New card (visual)'
+  return name ? `Edit ${name}` : 'New card'
+}
+
+/**
+ * A card the new-card editor starts from: set by `openVisualCardEditorWith`,
+ * taken by the editor when it opens (or at once, when it is already open).
+ */
+export const startingCard = createStore(null)
+
+/**
+ * Opens the new-card editor filled in from `card` (a library creature made
+ * into a card), or puts `card` into the new-card editor already open.
+ */
+export function openVisualCardEditorWith(state, card) {
+  startingCard.value = card
+  return openVisualCardEditor(state)
+}
+
+/**
+ * The card a library entry makes: the entry's fields without its library id,
+ * kind, source and old names, with `basedOn` naming the entry.
+ */
+export function cardFromEntry(entry) {
+  const {
+    id,
+    kind: _kind,
+    source: _source,
+    aliases: _aliases,
+    ...rest
+  } = JSON.parse(JSON.stringify(entry))
+  return { ...rest, basedOn: id }
 }
 
 /** Opens the visual editor beside, or focuses it where it is. */
@@ -731,11 +769,21 @@ export function VisualCardEditor({
   const [asking, setAsking] = useState(null)
   const [picking, setPicking] = useState(false)
   const [building, setBuilding] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const starting = useStore(startingCard)
   // The open field panel or modal.
   const [open, setOpen] = useState(null)
   // What is being dragged ({ list, group, index }) and where it would drop.
   const dragging = useRef(null)
   const [dropOver, setDropOver] = useState(null)
+
+  // A new-card editor takes a card made from a library creature.
+  useEffect(() => {
+    if (originalName || !starting) return
+    startingCard.value = null
+    setDraftState(visualFromCard(starting))
+    setDirty(true)
+  }, [originalName, starting])
 
   useEffect(() => {
     if (!originalName) return
@@ -1307,6 +1355,15 @@ export function VisualCardEditor({
         onClick=${() => update((d) => rerollAll(d))}
         >Reroll<//
       >
+      <${Button}
+        type="button"
+        size="small"
+        color="secondary"
+        icon="user"
+        data-import-pathbuilder
+        onClick=${() => setImporting(true)}
+        >Import from Pathbuilder<//
+      >
     <//>
     ${card}
     <${ErrorPanel} error=${error} />
@@ -1344,6 +1401,28 @@ export function VisualCardEditor({
         onConfirm=${(build) => {
           setBuilding(false)
           update((d) => applyBuild(d, build))
+        }}
+      />`
+    }
+    ${
+      importing &&
+      html`<${PathbuilderImport}
+        onClose=${() => setImporting(false)}
+        onUse=${(imported) => {
+          setImporting(false)
+          // The character replaces the draft; the description and pictures
+          // stay, and nothing is saved before Save.
+          update((d) =>
+            visualFromCard({
+              ...imported,
+              ...(d.body ? { body: d.body } : {}),
+              ...(d.illustration ? { illustration: d.illustration } : {}),
+              ...(d.base?.fullFrameImage
+                ? { fullFrameImage: d.base.fullFrameImage }
+                : {}),
+              ...(d.base?.basedOn ? { basedOn: d.base.basedOn } : {}),
+            }),
+          )
         }}
       />`
     }

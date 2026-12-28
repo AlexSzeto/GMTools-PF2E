@@ -7,12 +7,11 @@ import { registerLinkScheme } from '../workspace/link-schemes.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { targetId, workspace } from '../workspace/workspace-state.mjs'
 import { cardTarget, cardTitle, parseCardPath } from './card-api.mjs'
-import { CardEditor, CARD_EDITOR_KIND, openCardEditor } from './card-editor.mjs'
 import { CARD_COLUMN_WIDTH, CARD_PANEL_HEIGHT } from '../rules/entry-block.mjs'
 import { CardView } from './card-view.mjs'
-import { CardBuilderTools } from './creature-builder-panel.mjs'
 import { CardsPanel } from './cards-panel.mjs'
 import {
+  CARD_EDITOR_KIND,
   CARD_VISUAL_EDITOR_KIND,
   VisualCardEditor,
   openVisualCardEditor,
@@ -44,20 +43,6 @@ export function floatCard(state, path) {
 }
 
 /**
- * Card editor buttons other features add (the creature builder and
- * Pathbuilder import): functions of `{ draft, setDraft, registry }` that
- * return buttons.
- */
-const editorTools = [
-  (props) => html`<${CardBuilderTools} key="builder" ...${props} />`,
-]
-
-/** Adds buttons to the card editor's toolbar. */
-export function registerCardEditorTool(tool) {
-  editorTools.push(tool)
-}
-
-/**
  * Registers the card views, `card:` links and their actions, and the Cards
  * menu entry for a workspace.
  *
@@ -81,30 +66,22 @@ export function cardsFor({
       },
     },
   )
-  registerColumnView(
-    CARD_VISUAL_EDITOR_KIND,
-    ({ column }) =>
-      html`<${VisualCardEditor} column=${column} state=${state} />`,
-    { title: 'Card editor (visual)' },
-  )
-  registerColumnView(
-    CARD_EDITOR_KIND,
-    ({ column }) =>
-      html`<${CardEditor}
-        column=${column}
-        state=${state}
-        tools=${(props) =>
-          editorTools.map((tool) => tool({ ...props, registry, state }))}
-      />`,
-    { title: 'Card editor' },
-  )
+  // The card editor. `card-editor` was the retired form editor's kind: a
+  // saved layout that still has one opens this editor on the same card.
+  for (const kind of [CARD_VISUAL_EDITOR_KIND, CARD_EDITOR_KIND]) {
+    registerColumnView(
+      kind,
+      ({ column }) =>
+        html`<${VisualCardEditor} column=${column} state=${state} />`,
+      { title: 'Card editor' },
+    )
+  }
   registerColumnView(
     'cards',
     () =>
       html`<${CardsPanel}
         links=${links}
-        onNew=${() => openCardEditor(state)}
-        onNewVisual=${() => openVisualCardEditor(state)}
+        onNew=${() => openVisualCardEditor(state)}
       />`,
     { title: 'Cards' },
   )
@@ -151,13 +128,6 @@ export function cardsFor({
     label: 'Edit card',
     icon: 'edit',
     // An Elite or Weak view edits the card itself.
-    run: (target) => openCardEditor(state, parseCardPath(target.path).name),
-  })
-
-  links.registerLinkAction('card', {
-    id: 'edit-visual',
-    label: 'Edit card (visual)',
-    icon: 'edit',
     run: (target) =>
       openVisualCardEditor(state, parseCardPath(target.path).name),
   })

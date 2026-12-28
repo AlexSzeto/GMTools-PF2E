@@ -42,7 +42,7 @@ Four changes Alex asked for together:
 
 ### Phase 2 — The visual editor is the card editor
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Move `IllustrationPicker` from `card-editor.mjs` to a new `public/js/app-ui/cards/illustration-picker.mjs`. The visual editor imports it from there.
   - Move `PathbuilderImport` from `creature-builder-panel.mjs` to a new `public/js/app-ui/cards/pathbuilder-import.mjs`.
   - The visual editor's panel actions gain **Import from Pathbuilder**. It replaces the draft with `visualFromCard(pathbuilderToCard(json))`, keeping the draft's description and illustration (as the old editor did).

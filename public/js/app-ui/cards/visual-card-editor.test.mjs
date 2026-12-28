@@ -14,7 +14,10 @@ import {
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
 import { cardsFor } from './index.mjs'
-import { withDamageDice } from './visual-card-editor.mjs'
+import {
+  openVisualCardEditorWith,
+  withDamageDice,
+} from './visual-card-editor.mjs'
 
 let cards
 let puts
@@ -39,9 +42,21 @@ beforeEach(() => {
       }
       if (u.pathname === '/api/campaign/cards' && method === 'PUT') {
         const body = JSON.parse(init.body)
+        const taken = cards.find(
+          (c) => c.name.toLowerCase() === body.name.toLowerCase(),
+        )
+        if (taken && taken.name !== name)
+          return Response.json(
+            { error: `There is already a card named "${taken.name}"` },
+            { status: 409 },
+          )
         puts.push(body)
         cards = [...cards.filter((c) => c.name !== name), body]
         return Response.json(body)
+      }
+      if (u.pathname === '/api/campaign/cards' && method === 'DELETE') {
+        cards = cards.filter((c) => c.name !== name)
+        return new Response(null, { status: 204 })
       }
       if (u.pathname === '/api/rules/summaries')
         return Response.json({ summaries: {} })
@@ -66,7 +81,7 @@ function open(path = '') {
   })
   app.state.openColumn(
     { kind: 'card-visual-editor', path },
-    { title: 'New card (visual)' },
+    { title: 'New card' },
   )
   return { ...app, view }
 }
@@ -101,11 +116,11 @@ function choose(id, option) {
 }
 
 describe('visual card editor', () => {
-  test('New card (visual) opens it; empty values are blank slots with hints', async () => {
+  test('New card opens it; empty values are blank slots with hints', async () => {
     const app = createWorkspace({ extensions: [cardsFor] })
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
     app.state.openFloating({ kind: 'cards', path: 'cards' }, { title: 'Cards' })
-    fireEvent.click(await view.findByText('New card (visual)'))
+    fireEvent.click(await view.findByText('New card'))
     const el = await editor('')
     const blanks = [...el.querySelectorAll('[data-blank-slot]')].map(
       (slot) => slot.textContent,
@@ -323,6 +338,129 @@ describe('visual card editor', () => {
     expect(el.querySelector('[data-entry="traits:0"]').textContent).toBe(
       'dwarf',
     )
+  })
+})
+
+describe('saving and deleting', () => {
+  test('a rename saves under the old name and the editor follows', async () => {
+    const { state } = open('Dagon')
+    const el = await editor('Dagon')
+    await typeInto(el.querySelector('[data-field="name"]'), 'Dagon the Grey')
+    fireEvent.click(within(el).getByText('Save'))
+    await waitFor(() =>
+      expect(state.columns.value.map((c) => c.id)).toContain(
+        'card-visual-editor:Dagon the Grey',
+      ),
+    )
+    expect(cards.map((c) => c.name)).toEqual(['Dagon the Grey'])
+    expect(puts[0].traits).toEqual(['dwarf'])
+  })
+
+  test('a taken name shows an error and saves nothing', async () => {
+    cards.push({ name: 'Abyssal Hound', level: 1 })
+    open('Dagon')
+    const el = await editor('Dagon')
+    await typeInto(el.querySelector('[data-field="name"]'), 'abyssal hound')
+    fireEvent.click(within(el).getByText('Save'))
+    await waitFor(() =>
+      expect(el.querySelector('[role="alert"]').textContent).toContain(
+        'There is already a card named',
+      ),
+    )
+    expect(puts).toHaveLength(0)
+  })
+
+  test('Delete asks first, then deletes and closes the editor', async () => {
+    const { state } = open('Dagon')
+    const el = await editor('Dagon')
+    fireEvent.click(within(el).getByText('Delete'))
+    const confirm = await waitFor(() => {
+      const button = document.querySelector('[data-confirm="delete"]')
+      expect(button).toBeTruthy()
+      return button
+    })
+    expect(cards).toHaveLength(1)
+    fireEvent.click(confirm)
+    await waitFor(() => expect(cards).toHaveLength(0))
+    await waitFor(() =>
+      expect(
+        state.columns.value.some((c) => c.target.kind === 'card-visual-editor'),
+      ).toBe(false),
+    )
+  })
+
+  test('openVisualCardEditorWith starts a new card from the one given', async () => {
+    const app = createWorkspace({ extensions: [cardsFor] })
+    render(html`<${WorkspaceShell} ...${app} load=${false} />`, {
+      wrapper: TooltipProvider,
+    })
+    openVisualCardEditorWith(app.state, {
+      name: 'Shrine Keeper',
+      level: 3,
+      traits: ['human'],
+    })
+    const el = await editor('')
+    await waitFor(() =>
+      expect(el.querySelector('.heading').textContent).toContain(
+        'Shrine Keeper',
+      ),
+    )
+    expect(el.querySelector('[data-entry="traits:0"]').textContent).toBe(
+      'human',
+    )
+    expect(puts).toHaveLength(0)
+  })
+})
+
+const PATHBUILDER = {
+  success: true,
+  build: {
+    name: 'Valeros',
+    class: 'Fighter',
+    level: 1,
+    ancestry: 'Human',
+    sizeName: 'Medium',
+    attributes: { ancestryhp: 8, classhp: 10, speed: 25 },
+    abilities: { str: 18, dex: 14, con: 14, int: 10, wis: 12, cha: 10 },
+    proficiencies: { perception: 4, fortitude: 4, reflex: 4, will: 2 },
+    acTotal: { acTotal: 18 },
+  },
+}
+
+describe('Import from Pathbuilder', () => {
+  async function importText(text) {
+    open('Dagon')
+    const el = await editor('Dagon')
+    fireEvent.click(within(el).getByText('Import from Pathbuilder'))
+    const modal = await waitFor(() => {
+      const found = document.querySelector('[data-pathbuilder-import]')
+      expect(found).toBeTruthy()
+      return found
+    })
+    fireEvent.input(modal.querySelector('#pathbuilder-json'), {
+      target: { value: text },
+    })
+    fireEvent.click(document.querySelector('[data-import]'))
+    return { el, modal }
+  }
+
+  test('text that is not an export shows a plain error', async () => {
+    const { modal } = await importText('hello')
+    await within(modal).findByText(/That is not JSON/)
+  })
+
+  test('an export replaces the draft with the character', async () => {
+    const { el } = await importText(JSON.stringify(PATHBUILDER))
+    await waitFor(() =>
+      expect(el.querySelector('.heading').textContent).toContain('Valeros'),
+    )
+    expect(document.querySelector('[data-pathbuilder-import]')).toBeNull()
+    expect(el.querySelector('[data-field="level"]').textContent).toContain('1')
+    expect(el.querySelector('[data-field="ac"]').textContent).toContain('18')
+    expect(el.querySelector('[data-entry="traits:0"]').textContent).toBe(
+      'human',
+    )
+    expect(puts).toHaveLength(0)
   })
 })
 

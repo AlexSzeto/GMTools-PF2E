@@ -2,7 +2,10 @@
 // the Rules search panel with its menu entry, What links here, the Link to
 // rules writing helper, and making a card from a library creature.
 import { html } from 'htm/preact'
-import { openCardEditorWith, cardFromEntry } from '../cards/card-editor.mjs'
+import {
+  cardFromEntry,
+  openVisualCardEditorWith,
+} from '../cards/visual-card-editor.mjs'
 import { registerHelper } from '../helpers/helper-registry.mjs'
 import {
   holdEditor,
@@ -189,7 +192,7 @@ export function rulesFor({
       const id = parseRulesHref(target.path)?.id
       if (!id) return
       const { entry } = await fetchRulesEntry(id)
-      openCardEditorWith(state, cardFromEntry(entry))
+      openVisualCardEditorWith(state, cardFromEntry(entry))
     },
   })
 

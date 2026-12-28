@@ -347,12 +347,16 @@ describe('rules column', () => {
     })
     fireEvent.click(within(view).getByText('Make a card'))
     const editor = await waitFor(() => {
-      const el = document.querySelector('[data-card-editor]')
-      expect(el.querySelector('#card-editor-name').value).toBe('Goblin Warrior')
+      const el = document.querySelector('[data-visual-card-editor=""]')
+      expect(el.querySelector('.heading').textContent).toContain(
+        'Goblin Warrior',
+      )
       return el
     })
-    expect(editor.querySelector('#card-editor-hp').value).toBe('6')
-    expect(editor.querySelector('#card-editor-level').value).toBe('-1')
+    expect(editor.querySelector('[data-field="hp"]').textContent).toContain('6')
+    expect(editor.querySelector('[data-field="level"]').textContent).toContain(
+      '-1',
+    )
     fireEvent.click(within(editor).getByText('Save'))
     await waitFor(() => expect(cardPuts).toHaveLength(1))
     expect(cardPuts[0]).toMatchObject({
