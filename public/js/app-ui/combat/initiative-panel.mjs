@@ -42,7 +42,7 @@ import {
   uniqueEntryName,
   updateEntry,
 } from '../../shared/combat-format.mjs'
-import { cardTarget } from '../cards/card-api.mjs'
+import { cardTarget, cardTitle } from '../cards/card-api.mjs'
 import { fetchParty, partyStore } from '../party/party-api.mjs'
 import { rulesTarget } from '../rules/rules-api.mjs'
 import { rulesTitle } from '../rules/rules-view.mjs'
@@ -615,8 +615,11 @@ export function InitiativePanel({ links = linkActions }) {
       ...${props}
     />`
 
+  // An Elite or Weak entry opens its card with the same adjustment.
   const openCard = (entry) =>
-    links.viewTarget(cardTarget(entry.card), { title: entry.card })
+    links.viewTarget(cardTarget(entry.card, entry.adjustment), {
+      title: cardTitle(entry.card, entry.adjustment),
+    })
 
   /**
    * The HP pop-up: damage to take off (a minus number heals), or the HP

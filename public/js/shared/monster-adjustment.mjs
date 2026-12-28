@@ -17,6 +17,15 @@ export function isAdjustment(adjustment) {
   return ADJUSTMENTS.includes(adjustment)
 }
 
+/** An adjusted card's own name: "Elite Gannandorf" → "Gannandorf". */
+export function baseName(name, adjustment) {
+  const prefix = `${adjustmentLabel(adjustment)} `
+  const text = String(name ?? '')
+  return adjustmentLabel(adjustment) && text.startsWith(prefix)
+    ? text.slice(prefix.length)
+    : text
+}
+
 /** Whether a card can be adjusted: a creature, not a PC or NPC (no class). */
 export function canAdjust(card) {
   return Boolean(card) && !String(card.class ?? '').trim()

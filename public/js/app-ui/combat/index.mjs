@@ -5,7 +5,8 @@ import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { entryFromCard, insertEntry } from '../../shared/combat-format.mjs'
-import { fetchCard } from '../cards/card-api.mjs'
+import { fetchCard, parseCardPath } from '../cards/card-api.mjs'
+import { adjustCard } from '../../shared/monster-adjustment.mjs'
 import {
   addRequest,
   changeCombat,
@@ -29,14 +30,18 @@ export function openInitiativePanel(state) {
  * Adds a reference card to the encounter as an NPC (a second copy gets a
  * number) and opens the Initiative panel. Before the encounter starts it
  * joins at the end; once it has started, the panel asks for its initiative
- * and places it in order. A problem shows in the panel.
+ * and places it in order. A problem shows in the panel. An Elite or Weak
+ * card (`?adjustment=` on its path) joins adjusted: "Elite Gannandorf", with
+ * the adjusted HP.
  *
  * @param {object} state - The workspace
- * @param {string} name - The card's name
+ * @param {string} path - The card's target path: its name, with any
+ *   `?adjustment=`
  */
-export async function addCardToCombat(state, name) {
+export async function addCardToCombat(state, path) {
   try {
-    const card = await fetchCard(name)
+    const { name, adjustment } = parseCardPath(path)
+    const card = adjustCard(await fetchCard(name), adjustment)
     const combat = await fetchCombat()
     if (combat.active) addRequest.value = { card }
     else

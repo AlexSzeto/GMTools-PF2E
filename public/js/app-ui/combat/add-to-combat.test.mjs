@@ -130,6 +130,51 @@ describe('Add to combat', () => {
     )
   })
 
+  test('an elite card joins adjusted from its card panel', async () => {
+    const app = open()
+    app.links.viewTarget(cardTarget('Abyssal Hound', 'elite'), {
+      title: 'Elite Abyssal Hound',
+    })
+    const view = await waitFor(() => {
+      const el = document.querySelector('[data-card-view="Abyssal Hound"]')
+      expect(el?.textContent).toContain('Elite Abyssal Hound')
+      return el
+    })
+    fireEvent.click(await within(view).findByText('Add to combat'))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].entries[0]).toMatchObject({
+      name: 'Elite Abyssal Hound',
+      hp: 28,
+      maxHp: 28,
+      card: 'Abyssal Hound',
+      adjustment: 'elite',
+    })
+  })
+
+  test('a weak card added once the encounter started shows its adjusted HP', async () => {
+    combat = { active: true, turn: 0, entries: [] }
+    const app = open()
+    await addCardToCombat(app.state, 'Abyssal Hound?adjustment=weak')
+    const field = await waitFor(() => {
+      const input = document.querySelector('#combat-add-initiative')
+      expect(input).toBeTruthy()
+      return input
+    })
+    expect(document.body.textContent).toContain('Add Weak Abyssal Hound')
+    fireEvent.input(field, { target: { value: '12' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    const joined = () =>
+      puts.at(-1)?.entries.find((e) => e.card === 'Abyssal Hound')
+    await waitFor(() => expect(joined()).toBeTruthy())
+    expect(joined()).toMatchObject({
+      name: 'Weak Abyssal Hound',
+      hp: 8,
+      card: 'Abyssal Hound',
+      adjustment: 'weak',
+      initiative: 12,
+    })
+  })
+
   test('a second copy is numbered; a card without HP joins with HP blank', async () => {
     const app = open()
     await addCardToCombat(app.state, 'Abyssal Hound')

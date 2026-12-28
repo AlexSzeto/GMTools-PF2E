@@ -9,6 +9,7 @@ import {
 import { html } from 'htm/preact'
 import { documentsFor } from '../documents/index.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
+import { schemeTarget } from '../workspace/link-schemes.mjs'
 import {
   WorkspaceShell,
   createWorkspace,
@@ -274,6 +275,19 @@ describe('monster adjustments', () => {
     )
     expect(state.columns.value.map((c) => c.id)).not.toContain(
       'card:Abyssal Hound?adjustment=weak',
+    )
+  })
+
+  test('a document link can name the adjustment', () => {
+    const { state, links } = open()
+    const target = schemeTarget('card:Abyssal Hound?adjustment=elite')
+    expect(target).toEqual({
+      kind: 'card',
+      path: 'Abyssal Hound?adjustment=elite',
+    })
+    links.viewTarget(target)
+    expect(state.floating.value).toContainEqual(
+      expect.objectContaining({ title: 'Elite Abyssal Hound' }),
     )
   })
 

@@ -45,9 +45,9 @@ A creature card (one with no class, so not a PC or NPC) can be made **Elite** or
 
 ### Phase 3 — Combat
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/combat/index.mjs`, `addCardToCombat(state, path)`: reads `{ name, adjustment }` from the path, applies `adjustCard` before `entryFromCard` (so the entry's name is "Elite Gannandorf" and its HP the adjusted HP), and passes the adjusted card to the Add form when the encounter has started.
-  - `public/js/shared/combat-format.mjs`: `newEntry` gains `adjustment: ''`; `entryFromCard(combat, card)` sets `card` to the base name and `adjustment` from the adjusted card (`adjustCard` records it on the card it returns as `adjustment`).
+  - `public/js/shared/combat-format.mjs`: `newEntry` gains `adjustment: ''`; `entryFromCard(combat, card)` sets `card` to the base name (`baseName` in `monster-adjustment.mjs` drops the "Elite " / "Weak " prefix) and `adjustment` from the adjusted card (`adjustCard` records it on the card it returns as `adjustment`).
   - `server/resource/schemas/gm-data.schema.json`: a combat entry may carry `adjustment` (`"enum": ["", "elite", "weak"]`, default `""`). No migration: entries without it read as no adjustment.
   - `public/js/app-ui/combat/initiative-panel.mjs`, `openCard`: opens `cardTarget(entry.card, entry.adjustment)` titled `cardTitle(entry.card, entry.adjustment)`.
   - Tests: `add-to-combat.test.mjs`: adding `Gannandorf?adjustment=elite` before the encounter gives an entry named "Elite Gannandorf" with HP 63 and `adjustment: 'elite'`; once started, the Add form shows the adjusted name and HP; `initiative.test.mjs`: Show the card on that entry views `Gannandorf?adjustment=elite`. `server/features/gm-data/router.test.mjs` (or combat's): an entry with `adjustment: 'weak'` is accepted and one with `'huge'` is refused.

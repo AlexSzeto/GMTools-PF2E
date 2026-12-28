@@ -111,6 +111,7 @@ describe('combat', () => {
       maxHp: 40,
       notes: '',
       card: '',
+      adjustment: '',
       uses: [],
       conditions: [],
     })
@@ -177,6 +178,16 @@ describe('combat', () => {
     const odd = structuredClone(FIGHT)
     odd.entries[0] = { ...odd.entries[0], speed: 25 }
     expect((await request(app).put('/api/combat').send(odd)).status).toBe(400)
+  })
+
+  test('keeps an Elite or Weak adjustment and refuses any other', async () => {
+    const fight = structuredClone(FIGHT)
+    fight.entries[1].adjustment = 'weak'
+    const res = await request(app).put('/api/combat').send(fight)
+    expect(res.status).toBe(200)
+    expect(res.body.entries[1].adjustment).toBe('weak')
+    fight.entries[1].adjustment = 'huge'
+    expect((await request(app).put('/api/combat').send(fight)).status).toBe(400)
   })
 
   test('keeps conditions by library id, with values', async () => {

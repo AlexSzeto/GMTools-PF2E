@@ -2,6 +2,7 @@
 // server (validation, the players' turn order) and the client. See
 // docs/combat.md.
 import { cardHp } from './card-format.mjs'
+import { baseName, isAdjustment } from './monster-adjustment.mjs'
 
 /** The most entries a combat holds. */
 export const MAX_ENTRIES = 100
@@ -33,6 +34,7 @@ export function newEntry(fields = {}) {
     maxHp: null,
     notes: '',
     card: '',
+    adjustment: '',
     uses: [],
     conditions: [],
     ...fields,
@@ -93,15 +95,21 @@ export function uniqueEntryName(combat, name) {
   return `${base} ${n}`
 }
 
-/** A combat entry for a reference card. */
+/**
+ * A combat entry for a reference card. An Elite or Weak card (from
+ * `adjustCard`) joins under its adjusted name and HP, and the entry keeps the
+ * card's own name and the adjustment, so Show the card opens it the same way.
+ */
 export function entryFromCard(combat, card) {
   const hp = cardHp(card)
+  const adjustment = isAdjustment(card.adjustment) ? card.adjustment : ''
   return newEntry({
     name: uniqueEntryName(combat, card.name),
     kind: 'npc',
     hp,
     maxHp: hp,
-    card: card.name,
+    card: adjustment ? baseName(card.name, adjustment) : card.name,
+    adjustment,
     uses: usesFromCard(card),
   })
 }

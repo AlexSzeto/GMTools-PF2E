@@ -94,6 +94,17 @@ Cards of the old DM tools (in `data.json`'s `cards` list) are not read. The serv
 - **Import from Pathbuilder** (card editor): paste a Pathbuilder 2e JSON export (Menu, Export JSON) and **Import** replaces the draft with the character: name, class, level, ancestry and heritage as traits, Perception, skills, attributes, AC, saves, HP, strikes, spellcasting and feats (`pathbuilderToCard` in `public/js/shared/pathbuilder.mjs`). Proficient ranks add the character's level. Nothing is saved before **Save**.
 - **DCs panel** (top menu **DCs**, `dcs` column view, `public/js/app-ui/cards/dc-panel.mjs`): a DC by level, by proficiency (simple DCs) or by spell rank, adjusted for difficulty and rarity, with that basis's whole table below and the chosen row in bold. It floats like the Cards panel and keeps the last choices in `localStorage` (`gmtools.dcs`). `dcFor` in `creature-builder.mjs` does the sum.
 
+### Monster adjustments
+
+A creature card (one with no `class`, so not a PC or NPC) can be shown with GM Core's **Elite** or **Weak** adjustment. Click its name in the card view (it has a dotted underline) and pick **Normal**, **Elite** or **Weak**. The panel stays where it is and shows "Elite Gannandorf" with every number adjusted; the card file is never changed. `adjustCard(card, adjustment)` in `public/js/shared/monster-adjustment.mjs` applies the rules:
+
+- **Level**: Elite +1 (+2 from level −1 or 0); Weak −1 (−2 from level 1).
+- **±2** to AC, saves, Perception, skills, strike attack bonuses, spell DCs and spell attacks, and every `DC <n>` in an ability's text.
+- **Damage ±2**: the first dice of each strike's damage (`1d8+6 B` → `1d8+8 B`) and the dice in offensive abilities' text, with any roll they link to. Dice followed by a duration (`1d4 rounds`) are left alone. GM Core gives ±4 to abilities usable a limited number of times; those are not told apart, so every damage change is the smaller ±2.
+- **HP**, by the starting level: Elite +10 (level 1 or lower), +15 (2–4), +20 (5–19), +30 (20+); Weak −10 (2 or lower), −15 (3–5), −20 (6–20), −30 (21+), never below 1.
+
+The adjustment is part of the panel's target, `Gannandorf?adjustment=elite`, as rules links carry `?rank=`. So a saved layout keeps it, a document can link `[the elite guard](<card:Gannandorf?adjustment=elite>)`, **Add to combat** adds the adjusted creature, and the initiative row opens its card adjusted again. **Edit card** edits the card itself.
+
 ### Visual editor
 
 A second editor, beside the form editor so the two can be compared: **New card (visual)** in the Cards panel, or **Edit card (visual)** on a card (`card-visual-editor` column view, `public/js/app-ui/cards/visual-card-editor.mjs`, with the draft in `visual-draft.mjs`).

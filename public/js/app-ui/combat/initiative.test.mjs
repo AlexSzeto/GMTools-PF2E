@@ -969,6 +969,27 @@ describe('Initiative panel: during the encounter', () => {
     )
   })
 
+  test('an elite row shows its card elite', async () => {
+    combat = {
+      ...combat,
+      entries: combat.entries.map((entry) =>
+        entry.card === 'Abyssal Hound'
+          ? { ...entry, name: 'Elite Abyssal Hound', adjustment: 'elite' }
+          : entry,
+      ),
+    }
+    const { panel, state } = await openInitiative()
+    await pick(rowMenu(panel, 'Elite Abyssal Hound'), 'Show the card')
+    await waitFor(() =>
+      expect(state.floating.value).toContainEqual(
+        expect.objectContaining({
+          id: 'card:Abyssal Hound?adjustment=elite',
+          title: 'Elite Abyssal Hound',
+        }),
+      ),
+    )
+  })
+
   test('a creature added from the menu joins in initiative order', async () => {
     combat = {
       ...combat,

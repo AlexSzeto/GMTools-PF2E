@@ -46,6 +46,7 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
   - `hp` and `maxHp`: whole numbers, or `null` when unknown.
   - `notes`: the GM's notes; blank when the entry joins.
   - `card`: the reference card the entry came from, if any.
+  - `adjustment`: `elite` or `weak` when the card joined with that monster adjustment, else `""`. The row's **Show the card** opens the card with it.
   - `uses`: what the entry can use up, each ticked when used. A use from the rules library has its `id`, with the rank a spell was prepared at.
   - Entries saved by an earlier build with `ac` and `perception` lose those fields when loaded or saved; any other unknown field is refused.
   - `conditions`: up to 30, each either a library condition's `id` or the GM's own `text` (1 to 80 characters), never both, and a `value` (0 to 99) or `null` for none. Any condition can have a number, whether or not the rules give it one.
@@ -62,7 +63,7 @@ Using one ticks it rather than removing it, so a mistake is undone with one clic
 ## Adding to combat
 
 - **The party:** PC rows follow the party (see [party.md](party.md)). When the Initiative panel opens or the party changes, each member who has no row gets one (by name, case ignored), with HP from max HP, and a PC row whose name is no longer in the party goes. A party that cannot load leaves the rows as they are. PC rows have no trash button, because the party decides them.
-- **A reference card:** **Add to combat** in a card's right-click menu or its card panel adds it as an NPC: HP and max HP from its HP line, its uses, and the card's name so the row can float it. A second copy gets a number; a card with no HP line joins with HP blank. Before the encounter it joins at the end. Once the encounter has started, the Initiative panel asks for its initiative first (and its HP, filled from the card) and it joins in order. The panel opens if it is closed, and shows a card that could not join.
+- **A reference card:** **Add to combat** in a card's right-click menu or its card panel adds it as an NPC: HP and max HP from its HP line, its uses, and the card's name so the row can float it. A second copy gets a number; a card with no HP line joins with HP blank. A card shown Elite or Weak joins that way: `Elite Abyssal Hound`, with the adjusted HP (see [cards.md](cards.md#monster-adjustments)). Before the encounter it joins at the end. Once the encounter has started, the Initiative panel asks for its initiative first (and its HP, filled from the card) and it joins in order. The panel opens if it is closed, and shows a card that could not join.
 - **A creature:** **Add a creature…** in the panel's menu asks for a name, an initiative and HP, all but the name optional.
 - **No rolls:** the app never rolls for anyone. Initiative is typed, by the GM or from what the players say.
 
