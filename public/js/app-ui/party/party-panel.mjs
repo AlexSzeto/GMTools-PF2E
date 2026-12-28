@@ -109,7 +109,9 @@ function panelClass(theme) {
     & .list > h3 {
       margin: 0;
     }
+    /* Each member's condensed card fills the panel's width. */
     & .member {
+      width: 100%;
       cursor: grab;
     }
     & .member[data-drop='over'] {

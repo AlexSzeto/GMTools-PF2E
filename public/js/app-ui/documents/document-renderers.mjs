@@ -186,18 +186,41 @@ function missingClass(theme) {
   `
 }
 
-/** The one link a paragraph holds and nothing else (spaces aside), or null. */
-export function loneLink(tokens) {
-  const parts = (tokens ?? []).filter(
-    (part) => !(part.type === 'text' && !String(part.text ?? '').trim()),
-  )
-  return parts.length === 1 && parts[0].type === 'link' ? parts[0] : null
+/** Text that may sit between the links of a row of link cards. */
+const CARD_ROW_SEPARATOR = /^[\s,;]*$/
+
+/**
+ * The links of a paragraph made only of links whose schemes draw cards
+ * (`card:`, `rules:`), with spaces, commas or semicolons between them, each
+ * as `{ link, index }` (`index` into the paragraph's tokens), or null.
+ */
+export function cardLinks(tokens) {
+  const found = []
+  for (const [index, part] of (tokens ?? []).entries()) {
+    if (part.type === 'text' && CARD_ROW_SEPARATOR.test(part.text ?? '')) {
+      continue
+    }
+    if (part.type !== 'link') return null
+    if (!schemeCard(part.href) || !schemeTarget(part.href)) return null
+    found.push({ link: part, index })
+  }
+  return found.length ? found : null
+}
+
+/** A row of link cards: side by side, wrapping. */
+function cardRowClass(theme) {
+  return css`
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: ${theme.spacing.small.gap};
+  `
 }
 
 /**
  * A link a registered scheme names (`card:Dagon`). A homebrew's link previews
- * its condensed card on hover; a link alone in its paragraph is drawn as the
- * card instead (the `paragraph` arm) and never comes here.
+ * its condensed card on hover; a paragraph of nothing but such links is drawn
+ * as their cards instead (the `paragraph` arm) and never comes here.
  */
 function SchemeLink({ target, name, links, children }) {
   const preview = useLinkPreview(target.kind === 'card' ? target : null, links)
@@ -234,8 +257,8 @@ function SchemeLink({ target, name, links, children }) {
  *   - Looks a document up by path; without it document links are left as is
  * @param {object} [options.links] - Link model for document links
  * @param {boolean} [options.linkCards] - A link alone in its paragraph whose
- *   scheme has a card (`card:`, `rules:`) is drawn as that card: documents'
- *   view mode
+ *   scheme has a card (`card:`, `rules:`) is drawn as that card, and several
+ *   such links on one line as a row of cards: documents' view mode
  * @returns {object} A `renderers` prop for custom-ui `Markdown`
  */
 export function documentRenderers({
@@ -249,17 +272,32 @@ export function documentRenderers({
   return {
     ...(linkCards && {
       paragraph: (token) => {
-        const link = loneLink(token.tokens)
-        const card = link && schemeCard(link.href)
-        const target = card && schemeTarget(link.href)
         const fallback = defaultRenderers.paragraph(token)
-        if (!target) return fallback
-        return card({
-          token: { ...link, key: token.key },
-          target,
-          links: model,
-          fallback,
-        })
+        const found = cardLinks(token.tokens)
+        if (!found) return fallback
+        const draw = ({ link, index }, key, alone) =>
+          schemeCard(link.href)({
+            token: { ...link, key },
+            target: schemeTarget(link.href),
+            links: model,
+            fallback: alone,
+          })
+        if (found.length === 1) return draw(found[0], token.key, fallback)
+        // Several on one line sit side by side; one that cannot load shows
+        // as its link alone.
+        return html`<div
+          key=${token.key}
+          class=${cardRowClass(currentTheme.value)}
+          data-link-card-row
+        >
+          ${found.map((one) =>
+            draw(
+              one,
+              `${token.key}-${one.index}`,
+              html`<span>${token.children?.[one.index]}</span>`,
+            ),
+          )}
+        </div>`
       },
     }),
     link: (token) => {

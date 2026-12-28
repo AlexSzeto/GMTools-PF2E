@@ -176,11 +176,11 @@ describe('Party panel', () => {
       'HP 40; AC 18; Perception +9; Fort +8; Will -1',
     )
     expect(g.querySelector('[data-from-card]')).toBeNull()
-    // One format with every condensed card: its description, 200px wide.
+    // Its description, on a card as wide as the panel.
     expect(g.querySelector('[data-condensed-excerpt]').textContent.trim()).toBe(
       'A cleric of Gorum with a temper.',
     )
-    expect(getComputedStyle(g).width).toBe('200px')
+    expect(getComputedStyle(g).width).toBe('100%')
     const r = member(panel, 'Rex')
     expect(r.querySelector('[data-condensed-excerpt]')).toBeNull()
     expect(r.querySelector('[data-member-type]').textContent).toBe('Creature 1')

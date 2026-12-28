@@ -12,6 +12,7 @@ import { cardsFor } from '../cards/index.mjs'
 import { rulesFor } from '../rules/index.mjs'
 import { combatFor } from '../combat/index.mjs'
 import { clearLinkCardEntries } from './link-card.mjs'
+import { cardLinks } from './document-renderers.mjs'
 import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
 import {
   WorkspaceShell,
@@ -32,6 +33,8 @@ const DOC = [
   '[Gone](rules:spell/gone)',
   '',
   '[Hide Armor](rules:item/hide-armor)',
+  '',
+  '[Hide Armor](rules:item/hide-armor), [Gone](rules:spell/gone) [Dagon](<card:Dagon>)',
   '',
 ].join('\n')
 
@@ -208,6 +211,50 @@ describe('link cards in documents', () => {
     expect(
       armor.querySelector('[data-condensed-excerpt]').textContent.trim(),
     ).toBe('A mix of furs and sturdy hide.')
+  })
+
+  test('several link cards on one line sit side by side', async () => {
+    await open()
+    const row = await waitFor(() => {
+      const el = document.querySelector('[data-link-card-row]')
+      expect(el?.querySelectorAll('[data-link-card]')).toHaveLength(2)
+      expect(el.querySelector('.loading')).toBeNull()
+      return el
+    })
+    expect(
+      [...row.querySelectorAll('[data-link-card]')].map(
+        (el) => el.dataset.linkCard,
+      ),
+    ).toEqual(['rules:item/hide-armor', 'card:Dagon'])
+    expect(getComputedStyle(row).display).toBe('flex')
+    expect(getComputedStyle(row).flexWrap).toBe('wrap')
+    // The one that cannot be loaded shows as its link, in its place.
+    expect(row.children[1].querySelector('[data-link-card]')).toBeNull()
+    expect(row.children[1].textContent).toContain('Gone')
+    // A sentence with links in it stays a paragraph of links.
+    const sentence = [...document.querySelectorAll('[data-snippet]')].find(
+      (el) => el.textContent.includes('at them'),
+    )
+    expect(sentence.querySelector('[data-link-card]')).toBeNull()
+  })
+
+  test('cardLinks takes links with spaces, commas or semicolons between', async () => {
+    // Opening the workspace registers the card: and rules: schemes.
+    await open()
+    const link = (href) => ({ type: 'link', href, text: 'x' })
+    const text = (t) => ({ type: 'text', text: t })
+    expect(
+      cardLinks([
+        link('card:Dagon'),
+        text(', '),
+        link('rules:spell/fireball'),
+      ])?.map((f) => f.index),
+    ).toEqual([0, 2])
+    expect(
+      cardLinks([link('card:Dagon'), text(' and '), link('card:Grom')]),
+    ).toBe(null)
+    expect(cardLinks([link('card:Dagon'), link('ambush.md')])).toBe(null)
+    expect(cardLinks([text(' ')])).toBe(null)
   })
 
   test('a link that cannot be loaded stays a link', async () => {

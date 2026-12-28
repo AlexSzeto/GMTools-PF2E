@@ -64,3 +64,7 @@ Hovering a link to a homebrew or a rules entry shows that entry's condensed card
 - **Loading first**: the preview asks for the entry on mouse enter and calls `show` once it has it, so the tooltip measures the finished card and its flip is right. Rules entries are cached for the page's life (`link-card.mjs`); a homebrew is fetched on each hover, as the link card does.
 - **Look**: the condensed card's own box (`condensedCardClass`: card background and border) at 200px wide, the tooltip's elevated shadow kept on the card. Four lines of the description. Alex asked for one format for every condensed card (2026-12-28): the same 200px width and four lines of description on a document's link cards and the Party panel's members, creatures included, under their stats line.
 - Not in this story: buttons that show a card or an entry (the tracker's names, conditions and uses, Rules and Homebrews results) keep their text tooltips.
+
+## Reversed in part 2026-12-28
+
+Alex reversed the one-width part of the one-format decision: the Party panel's members fill the panel's width, and several link cards on one line of a document sit side by side (`condensed-card-layouts.md`). Link cards and hover previews stay 200px.
