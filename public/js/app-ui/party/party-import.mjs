@@ -8,7 +8,6 @@ import { Textarea } from '../../custom-ui/io/textarea.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import {
-  pathbuilderLevel,
   pathbuilderToCard,
   pathbuilderToMember,
 } from '../../shared/pathbuilder.mjs'
@@ -52,7 +51,6 @@ export function PartyImport({ members, onImport, onClose }) {
     try {
       await onImport({
         card: pathbuilderToCard(text),
-        level: pathbuilderLevel(text),
       })
     } catch (err) {
       setError(err.message)
@@ -121,13 +119,13 @@ function pcFor(members, name) {
 /**
  * The Party panel's Import from Pathbuilder button and its modal.
  *
- * @param {{ level: number, members: object[], save: Function }} props - the
+ * @param {{ members: object[], save: Function }} props - the
  *   panel's tools props
  */
 export function PartyImportTool({ members, save }) {
   const [open, setOpen] = useState(false)
 
-  const onImport = async ({ card, level }) => {
+  const onImport = async ({ card }) => {
     const saved = await saveCard(card)
     const existing = pcFor(members, saved.name)
     const next = existing
@@ -135,9 +133,8 @@ export function PartyImportTool({ members, save }) {
           m === existing ? { ...m, card: saved.name, name: saved.name } : m,
         )
       : [...members, memberFromCard(saved, 'pc', members)]
-    const firstCharacter = !members.some((m) => m.kind !== 'npc')
     setOpen(false)
-    await save(firstCharacter ? { members: next, level } : { members: next })
+    await save({ members: next })
   }
 
   return html`

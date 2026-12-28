@@ -1,5 +1,5 @@
 /**
- * The party: the campaign's player characters and NPCs and the party level,
+ * The party: the campaign's player characters and NPCs,
  * kept in `data.json` under `party`. Each member is tied to a homebrew (a
  * card) by its name; reading the party fills in the member's class, level
  * and numbers from that card, so the party never drifts from it. Saving
@@ -16,7 +16,7 @@ import { sameCardName } from '../../../public/js/shared/card-format.mjs'
 
 /** The party when the campaign has none yet. */
 export function emptyParty() {
-  return { level: 1, members: [] }
+  return { members: [] }
 }
 
 const numberOr = (value) => (Number.isFinite(value) ? value : null)
@@ -78,7 +78,7 @@ export function createPartyService({ campaign, cards }) {
     }
   }
 
-  /** The party as stored, or an empty one at level 1. */
+  /** The party as stored, or an empty one. */
   function readStored() {
     const { data } = dataFile.read()
     const party = data.party
@@ -90,7 +90,6 @@ export function createPartyService({ campaign, cards }) {
     } catch {
       // A hand-edited party that no longer validates still shows what it can.
       return {
-        level: Number.isInteger(party.level) ? party.level : 1,
         members: Array.isArray(party.members)
           ? party.members
               .filter(
@@ -135,7 +134,7 @@ export function createPartyService({ campaign, cards }) {
   /**
    * Replace the party.
    * @param {*} body
-   * @returns {{ level: number, members: object[] }} the party as saved
+   * @returns {{ members: object[] }} the party as saved
    */
   function save(body) {
     return write(sanitizeParty(body))

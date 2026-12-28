@@ -15,7 +15,7 @@ async function errorFrom(res, fallback) {
 /** The party as last loaded or saved, or null before the first load. */
 export const partyStore = createStore(null)
 
-/** The campaign's party: `{ level, members }`. */
+/** The campaign's party: `{ members }`. */
 export async function fetchParty() {
   const res = await fetch('/api/campaign/party')
   if (!res.ok) throw await errorFrom(res, 'Could not load the party')
@@ -27,7 +27,7 @@ export async function fetchParty() {
 /**
  * Replace the party. Updates `partyStore` on success.
  *
- * @param {{ level: number, members: object[] }} party
+ * @param {{ members: object[] }} party
  * @returns {Promise<object>} The party as saved
  */
 export async function saveParty(party) {

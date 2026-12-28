@@ -70,9 +70,9 @@ async function openImport() {
   render(html`<${WorkspaceShell} ...${app} load=${false} />`)
   app.state.menuEntries.value.find((e) => e.id === 'party').onClick()
   const panel = await waitFor(() => {
-    const el = document.querySelector('[data-party-panel] #party-level')
-    expect(el).toBeTruthy()
-    return el.closest('[data-party-panel]')
+    const el = document.querySelector('[data-party-panel]')
+    expect(within(el).getByText('Import from Pathbuilder')).toBeTruthy()
+    return el
   })
   fireEvent.click(within(panel).getByText('Import from Pathbuilder'))
   const modal = await waitFor(() => {
@@ -90,7 +90,7 @@ function paste(modal, value) {
 }
 
 describe('Party import from Pathbuilder', () => {
-  test('saves the homebrew, adds the PC tied to it and sets the level', async () => {
+  test('saves the homebrew, adds the PC tied to it', async () => {
     const { panel, modal } = await openImport()
     paste(modal, JSON.stringify(EXPORT))
     expect(modal.querySelector('[data-import-plan]').textContent).toBe(
@@ -104,7 +104,7 @@ describe('Party import from Pathbuilder', () => {
       class: 'Fighter',
       level: 3,
     })
-    expect(puts[0].level).toBe(3)
+    expect(puts[0]).not.toHaveProperty('level')
     expect(puts[0].members).toEqual([
       {
         id: expect.any(String),
@@ -141,7 +141,7 @@ describe('Party import from Pathbuilder', () => {
     fireEvent.click(document.querySelector('[data-import]'))
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(cardPuts).toHaveLength(1)
-    expect(puts[0].level).toBe(5)
+    expect(puts[0]).not.toHaveProperty('level')
     expect(puts[0].members).toEqual([
       {
         id: 'm-valeros',

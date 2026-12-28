@@ -372,7 +372,7 @@ describe('Party panel', () => {
     expect(cardPuts[0]).toEqual({
       name: 'John',
       class: 'Fighter',
-      level: 3,
+      level: 1,
       size: 'med',
       traits: [],
       hp: 33,
@@ -383,18 +383,16 @@ describe('Party panel', () => {
     expect(puts[0].members[0]).toMatchObject({ id: 'm-john', card: 'John' })
   })
 
-  test('the party level saves when it changes', async () => {
+  test('has no party level: levels come from the homebrews', async () => {
     const { panel } = await openParty()
-    fireEvent.click(panel.querySelector('#party-level'))
-    const popover = document.querySelector('[data-select-popover]')
-    fireEvent.click(within(popover).getByRole('option', { name: '4' }))
-    await waitFor(() => expect(puts.at(-1)?.level).toBe(4))
+    expect(panel.querySelector('#party-level')).toBeNull()
+    expect(within(panel).queryByText('Party level')).toBeNull()
   })
 })
 
 describe('member helpers', () => {
   test('a card from an old member has only what it has', () => {
-    expect(cardFromMember({ name: 'Ada', maxHp: null }, 2)).toEqual({
+    expect(cardFromMember({ name: 'Ada', maxHp: null, level: 2 })).toEqual({
       name: 'Ada',
       class: '',
       level: 2,
@@ -405,5 +403,9 @@ describe('member helpers', () => {
       perception: undefined,
       saves: {},
     })
+  })
+
+  test('a card from an old member with no level is level 1', () => {
+    expect(cardFromMember({ name: 'Ada' }).level).toBe(1)
   })
 })
