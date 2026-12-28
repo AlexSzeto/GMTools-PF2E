@@ -279,6 +279,7 @@ export function RulesSearch({
                 startCardTargetDrag(event, rulesTarget(summary.id), {
                   title: summary.name,
                   text: rulesLinkMarkdown(summary),
+                  rulebook: summary.kind === 'rule',
                 })}
               ondragend=${endCardTargetDrag}
               onClick=${() => onChoose(summary)}

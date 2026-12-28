@@ -47,6 +47,12 @@ const NOT_A_HANDLE =
  */
 export const CARD_TARGET_DRAG_TYPE = 'application/x-gmtools-card-target'
 
+/**
+ * Data type that marks a card target drag as a Rulebook entry (a Rule
+ * result): the Rulebook takes it, the Card Grid does not.
+ */
+export const RULEBOOK_DRAG_TYPE = 'application/x-gmtools-rulebook'
+
 // The id of the card being dragged: a drag's data can only be read on drop,
 // so a card uses this to ignore itself while hovered.
 let draggedCard = null
@@ -93,20 +99,31 @@ function isCardDrag(event) {
   return hasType(event, CARD_DRAG_TYPE)
 }
 
+/** Whether a drag carries a Rulebook entry (a Rule result). */
+export function isRulebookDrag(event) {
+  return hasType(event, RULEBOOK_DRAG_TYPE)
+}
+
 /**
  * Starts dragging a card that is not open yet (a search result), to drop it
  * in the Card Grid.
  *
  * @param {DragEvent} event
  * @param {{ kind: string, path: string }} target
- * @param {{ title?: string, text?: string }} [options] - `text` is the
- *   plain-text form (the result's link markdown)
+ * @param {{ title?: string, text?: string, rulebook?: boolean }} [options] -
+ *   `text` is the plain-text form (the result's link markdown); `rulebook`
+ *   marks a Rule result, which drops in the Rulebook instead of the grid
  */
-export function startCardTargetDrag(event, target, { title, text } = {}) {
+export function startCardTargetDrag(
+  event,
+  target,
+  { title, text, rulebook = false } = {},
+) {
   if (!event.dataTransfer) return
   const payload = { kind: target.kind, path: target.path, title }
   draggedTarget = payload
   event.dataTransfer.setData(CARD_TARGET_DRAG_TYPE, JSON.stringify(payload))
+  if (rulebook) event.dataTransfer.setData(RULEBOOK_DRAG_TYPE, '1')
   if (text) event.dataTransfer.setData('text/plain', text)
   event.dataTransfer.effectAllowed = 'copyMove'
 }
@@ -165,8 +182,11 @@ export function droppedCardTarget(event) {
  */
 function useCardDrop(onCard, self, onTarget) {
   const [over, setOver] = useState(false)
+  // A Rule result goes to the Rulebook, never the grid.
   const isTargetDrag = (event) =>
-    Boolean(onTarget) && hasType(event, CARD_TARGET_DRAG_TYPE)
+    Boolean(onTarget) &&
+    hasType(event, CARD_TARGET_DRAG_TYPE) &&
+    !isRulebookDrag(event)
   const accepts = (event) =>
     (isCardDrag(event) && draggedCard !== self) || isTargetDrag(event)
   const props = {

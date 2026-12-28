@@ -47,6 +47,17 @@ import {
 } from './rules-search.mjs'
 import { cardTarget } from '../cards/card-api.mjs'
 import {
+  RULEBOOK,
+  RULEBOOK_FAVORITES,
+  RULEBOOK_HEIGHT,
+  RULEBOOK_KIND,
+  RULEBOOK_WIDTH,
+  RulebookFavoritesPanel,
+  RulebookView,
+  isRulebookHref,
+  openRulebook,
+} from './rulebook.mjs'
+import {
   BACKLINKS_KIND,
   BacklinksView,
   RulesView,
@@ -68,8 +79,12 @@ export function entryTitle(href) {
   return titleFor(known.name, parsed)
 }
 
-/** Puts a rules entry in the Card Grid's last slot, or focuses it where it is. */
+/**
+ * Opens a rules entry: a Rule-kind entry in the Rulebook (starting a new
+ * trail), any other in the Card Grid's last slot, or focuses it where it is.
+ */
 export function openRulesEntry(state, href) {
+  if (isRulebookHref(href)) return openRulebook(state, href)
   return state.openInGrid(rulesTarget(href), { title: entryTitle(href) })
 }
 
@@ -143,6 +158,17 @@ export function rulesFor({
     },
   )
   registerColumnView(
+    RULEBOOK_KIND,
+    ({ column, registry: panelRegistry }) =>
+      html`<${RulebookView}
+        column=${column}
+        state=${state}
+        links=${links}
+        registry=${panelRegistry ?? registry}
+      />`,
+    { title: RULEBOOK, width: RULEBOOK_WIDTH, height: RULEBOOK_HEIGHT },
+  )
+  registerColumnView(
     RULES_SEARCH_TARGET.kind,
     () => html`<${RulesAndHomebrewsPanel} state=${state} links=${links} />`,
     { title: RULES_AND_HOMEBREWS },
@@ -156,6 +182,13 @@ export function rulesFor({
       />`,
     { title: 'What links here' },
   )
+
+  state.registerMenuEntry({
+    id: 'rulebook',
+    label: RULEBOOK,
+    icon: 'book',
+    onClick: () => openRulebook(state, ''),
+  })
 
   state.registerMenuEntry({
     id: 'rules',
@@ -185,7 +218,16 @@ export function rulesFor({
     id: 'open-column',
     label: 'Open in the Card Grid',
     icon: 'dock-bottom-1',
+    when: (target) => !isRulebookHref(target.path),
     run: (target) => openRulesEntry(state, target.path),
+  })
+
+  links.registerLinkAction(RULES_KIND, {
+    id: 'open-rulebook',
+    label: 'Open in the Rulebook',
+    icon: 'book',
+    when: (target) => isRulebookHref(target.path),
+    run: (target) => openRulebook(state, target.path),
   })
 
   links.registerLinkAction(RULES_KIND, {
@@ -211,6 +253,15 @@ export function rulesFor({
       const { entry } = await fetchRulesEntry(id)
       openVisualCardEditorWith(state, cardFromEntry(entry))
     },
+  })
+
+  registry.registerPanel({
+    id: RULEBOOK_FAVORITES,
+    title: 'Favorite rules',
+    kind: 'modal',
+    icon: 'heart',
+    width: '420px',
+    component: RulebookFavoritesPanel,
   })
 
   registry.registerPanel({
