@@ -1,10 +1,15 @@
 // The turn order on the players' screen: PC names, runs of NPCs as "NPCs",
-// the current line marked. It fades in when an encounter starts and out
-// when it ends. It only ever gets the players' view of combat, so no HP
-// or notes reach the page.
+// the current line marked. It sits in the middle of the screen, fades in
+// when an encounter starts and out when it ends. It only ever gets the
+// players' view of combat, so no HP or notes reach the page.
+//
+// Every size is in em off one font size taken from the screen's height,
+// `--screen-h` (100vh unless an ancestor sets it), so the GM's miniature of
+// the screen draws it in proportion.
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css, keyframes } from '../../custom-ui/goober-setup.mjs'
+import { Icon } from '../../custom-ui/layout/icon.mjs'
 
 /** Fade length, the player screen's crossfade. */
 export const TURN_ORDER_FADE_MS = 500
@@ -21,19 +26,14 @@ const fadeOut = keyframes`
 
 const orderClass = css`
   position: absolute;
-  top: 1.5em;
-  right: 1.5em;
-  min-width: 12em;
-  max-width: 30vw;
-  max-height: calc(100vh - 3em);
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
-  padding: 0.75em 1em;
-  border-radius: 0.75em;
-  background: rgba(0, 0, 0, 0.72);
-  box-shadow: 0 0.5em 2em rgba(0, 0, 0, 0.6);
   color: #ddd;
   font-family: sans-serif;
-  font-size: clamp(1rem, 2.2vh, 1.6rem);
+  font-size: calc(var(--screen-h, 100vh) * 0.044);
   pointer-events: none;
   &[data-fade='in'] {
     animation: ${fadeIn} ${TURN_ORDER_FADE_MS}ms ease-in-out both;
@@ -45,11 +45,27 @@ const orderClass = css`
     margin: 0;
     padding: 0;
     list-style: none;
+    max-width: 80%;
+    max-height: 90%;
+    overflow: hidden;
   }
   & li {
-    padding: 0.15em 0 0.15em 1.2em;
-    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.25em;
+    padding: 0.1em 0;
     white-space: nowrap;
+  }
+  & li .turn {
+    flex: none;
+    width: 1em;
+    height: 1em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  & li .name {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -59,13 +75,6 @@ const orderClass = css`
   & li[data-current] {
     font-weight: bold;
     color: #fff;
-  }
-  & li[data-current]::before {
-    content: '▶';
-    position: absolute;
-    left: 0;
-    font-size: 0.8em;
-    top: 0.3em;
   }
 `
 
@@ -105,7 +114,10 @@ export function TurnOrder({ order }) {
             class=${row.npc ? 'npc' : 'pc'}
             data-current=${row.current || undefined}
           >
-            ${row.name}
+            <span class="turn"
+              >${row.current && html`<${Icon} name="chevron-right" size="1em" />`}</span
+            >
+            <span class="name">${row.name}</span>
           </li>`,
       )}
     </ol>

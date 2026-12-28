@@ -1,6 +1,7 @@
 // The players' screen: the background image and the left and right
-// portraits, each crossfading when it changes, and the turn order during
-// combat.
+// portraits, each crossfading when it changes. During an encounter a dark
+// overlay covers the background, the portraits fade away (they stay in the
+// display and come back when it ends) and the turn order shows in the middle.
 import { html } from 'htm/preact'
 import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { css, keyframes } from '../../custom-ui/goober-setup.mjs'
@@ -18,6 +19,9 @@ export const FADE_MS = 500
 
 /** How long the pointer stays visible without moving. */
 export const POINTER_IDLE_MS = 3000
+
+/** The overlay that darkens the screen during an encounter. */
+export const ENCOUNTER_OVERLAY = 'rgba(0, 0, 0, 0.7)'
 
 const fadeIn = keyframes`
   from {
@@ -51,6 +55,15 @@ const screenClass = css`
   & .layer {
     position: absolute;
     inset: 0;
+  }
+  & .overlay {
+    background: ${ENCOUNTER_OVERLAY};
+    opacity: 0;
+    transition: opacity ${FADE_MS}ms ease-in-out;
+    pointer-events: none;
+  }
+  & .overlay[data-active] {
+    opacity: 1;
   }
   & .halves {
     display: grid;
@@ -122,11 +135,13 @@ export function nextLayers(layers, next) {
 /**
  * One image slot. A new image fades in over the old one while the old one
  * fades out; clearing the slot fades the image out. Faded-out layers are
- * removed once their fade has run.
+ * removed once their fade has run. A hidden slot fades its image out the same
+ * way and keeps its path, so showing it again fades the image back in.
  *
- * @param {{ slot: string, path: string, fit: string }} props
+ * @param {{ slot: string, path: string, fit: string, hidden?: boolean }} props
  */
-function Slot({ slot, path, fit }) {
+function Slot({ slot, path: shownPath, fit, hidden = false }) {
+  const path = hidden ? '' : shownPath
   const [layers, setLayers] = useState([])
   const count = useRef(0)
   const timers = useRef(new Set())
@@ -140,7 +155,11 @@ function Slot({ slot, path, fit }) {
     timers.current.add(timer)
   }, [path, fit])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
-  return html`<div data-slot=${slot} data-path=${path}>
+  return html`<div
+    data-slot=${slot}
+    data-path=${shownPath}
+    data-hidden=${hidden || undefined}
+  >
     ${layers.map(
       (layer) =>
         html`<div key=${layer.key} data-fade=${layer.fade}>
@@ -191,6 +210,7 @@ export function PlayerScreen({
 
   const state = display ?? EMPTY_DISPLAY
   const empty = !state.background && !state.left && !state.right
+  const encounter = Boolean(order?.active)
 
   return html`<div
     class=${`${screenClass}${idle ? ' idle' : ''}`}
@@ -201,7 +221,7 @@ export function PlayerScreen({
   >
     ${
       empty &&
-      !order?.active &&
+      !encounter &&
       html`<div class="waiting">
         ${display ? 'Waiting for the GM' : 'Connecting…'}
       </div>`
@@ -213,10 +233,25 @@ export function PlayerScreen({
         fit=${state.cover ? 'cover' : 'contain'}
       />
     </div>
-    <div class="layer halves">
-      <${Slot} slot="left" path=${state.left} fit="portrait" />
-      <${Slot} slot="right" path=${state.right} fit="portrait" />
-    </div>
+    <div
+      class="layer overlay"
+      data-overlay
+      data-active=${encounter || undefined}
+    ></div>
     <${TurnOrder} order=${order} />
+    <div class="layer halves">
+      <${Slot}
+        slot="left"
+        path=${state.left}
+        fit="portrait"
+        hidden=${encounter}
+      />
+      <${Slot}
+        slot="right"
+        path=${state.right}
+        fit="portrait"
+        hidden=${encounter}
+      />
+    </div>
   </div>`
 }
