@@ -16,7 +16,9 @@ import { playerDisplayFor } from './app-ui/player-display/index.mjs'
 import { builtinsFor } from './app-ui/workspace/builtins.mjs'
 import { loadPreviewAppearance } from './app-ui/sound/preview-appearance.mjs'
 import { WorkspaceShell } from './app-ui/workspace/workspace-shell.mjs'
+import { applyModalMinWidth } from './app-ui/modal-width.mjs'
 
+applyModalMinWidth()
 builtinsFor()
 documentsFor()
 cardsFor()
