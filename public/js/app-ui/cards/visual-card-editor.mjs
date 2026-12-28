@@ -121,12 +121,20 @@ const DAMAGE_TIER_OPTIONS = [
   ...TIERS.slice(0, 4).map((label, value) => ({ label, value: String(value) })),
 ]
 
-/** Where each ability category sits on the card, and its add slot's hint. */
+/** Where each ability category sits on the card, and its add slot's prompt. */
 const ABILITY_SECTIONS = {
-  interaction: 'Ability (top)',
-  defensive: 'Ability (defenses)',
-  offensive: 'Ability (attacks)',
+  interaction: 'add interaction ability',
+  defensive: 'add defensive ability',
+  offensive: 'add offensive ability',
 }
+
+/**
+ * A blank slot's text is the section's name, in lowercase: "set …" for a
+ * single value, "add …" for a list's next entry. Example values stay in the
+ * panel and modal inputs.
+ */
+const setPrompt = (text) => `set ${text.toLowerCase()}`
+const addPrompt = (text) => `add ${text.toLowerCase()}`
 
 function editorClass(theme) {
   return css`
@@ -778,7 +786,7 @@ export function VisualCardEditor({
   const textSlot = (key, text, hint, { kind = 'text', block = false } = {}) =>
     html`<${Slot}
       empty=${!String(draft[key] ?? '').trim()}
-      hint=${hint}
+      hint=${setPrompt(text)}
       block=${block}
       data-field=${key}
       onOpen=${(e) =>
@@ -794,7 +802,7 @@ export function VisualCardEditor({
     const value = coreValue(draft[key])
     return html`<${Slot}
       empty=${value === null}
-      hint=${text}
+      hint=${setPrompt(text)}
       data-field=${key}
       onOpen=${(e) =>
         openField(
@@ -911,7 +919,7 @@ export function VisualCardEditor({
       items.length ? ' ' : '',
       html`<${Slot}
         empty=${true}
-        hint=${hint}
+        hint=${addPrompt(text)}
         data-add=${key}
         onOpen=${edit(null)}
         ...${dropProps(key, END)}
@@ -920,7 +928,7 @@ export function VisualCardEditor({
   }
 
   /** A list whose entries open a modal. */
-  const modalList = (key, items, render, hint, { group, blank } = {}) => {
+  const modalList = (key, items, render, prompt, { group, blank } = {}) => {
     const entries = items.map(
       ({ entry, index }) =>
         html`<${Slot}
@@ -935,7 +943,7 @@ export function VisualCardEditor({
       entries,
       add: html`<${Slot}
         empty=${true}
-        hint=${hint}
+        hint=${prompt}
         data-add=${group ? `${key}:${group}` : key}
         onOpen=${() => setOpen({ type: 'modal', list: key, index: null, blank })}
         ...${dropProps(key, END, group)}
@@ -953,19 +961,19 @@ export function VisualCardEditor({
     indexed('skills'),
     (skill) =>
       `${skill.name} ${numberText(coreValue(skill.value), true)}`.trim(),
-    'Athletics +9',
+    addPrompt('skill'),
   )
   const weaknesses = modalList(
     'weaknesses',
     indexed('weaknesses'),
     amountText,
-    'cold iron 5',
+    addPrompt('weakness'),
   )
   const resistances = modalList(
     'resistances',
     indexed('resistances'),
     amountText,
-    'fire 10',
+    addPrompt('resistance'),
   )
   const strikes = modalList(
     'strikes',
@@ -975,13 +983,13 @@ export function VisualCardEditor({
       ' ',
       ...strikeText(strike),
     ],
-    'Strike: jaws +9, Damage 1d6+1 piercing',
+    addPrompt('strike'),
   )
   const spellcasting = modalList(
     'spellcasting',
     indexed('spellcasting'),
     spellcastingText,
-    'Divine Innate Spells',
+    addPrompt('spellcasting'),
   )
   const abilities = (category) =>
     modalList(
@@ -1100,7 +1108,7 @@ export function VisualCardEditor({
         ${textSlot('class', 'Class', 'for characters: Cleric')}${' '}
         <${Slot}
           empty=${!Number.isFinite(draft.level)}
-          hint="Level"
+          hint=${setPrompt('Level')}
           data-field="level"
           onOpen=${(e) =>
             openField(
@@ -1115,7 +1123,7 @@ export function VisualCardEditor({
     <div class="traits" data-traits>
       <${Slot}
         empty=${!draft.rarity || draft.rarity === 'common'}
-        hint="Rarity"
+        hint=${setPrompt('Rarity')}
         data-field="rarity"
         onOpen=${(e) =>
           openField(
@@ -1154,7 +1162,7 @@ export function VisualCardEditor({
     </div>
     <${Slot}
       empty=${!illustration}
-      hint="Illustration"
+      hint=${setPrompt('Illustration')}
       block=${true}
       data-field="illustration"
       onOpen=${(e) =>
@@ -1233,7 +1241,7 @@ export function VisualCardEditor({
     <hr />
     <${Slot}
       empty=${!String(draft.body ?? '').trim()}
-      hint="Description"
+      hint=${setPrompt('Description')}
       block=${true}
       data-field="body"
       onOpen=${(e) =>

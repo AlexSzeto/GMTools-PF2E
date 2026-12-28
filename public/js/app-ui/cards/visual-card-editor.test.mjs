@@ -112,15 +112,19 @@ describe('visual card editor', () => {
     )
     expect(blanks).toEqual(
       expect.arrayContaining([
-        'Name',
-        'Perception',
-        'undead',
-        'darkvision',
-        'Athletics +9',
-        'Strike: jaws +9, Damage 1d6+1 piercing',
-        'Description',
+        'set name',
+        'set perception',
+        'add trait',
+        'add sense',
+        'add skill',
+        'add resistance',
+        'add strike',
+        'add offensive ability',
+        'set description',
       ]),
     )
+    // Every blank slot names its section in lowercase, never an example.
+    expect(blanks.every((text) => /^(set|add) [a-z ]+$/.test(text))).toBe(true)
     const column = app.state.columns.value.find(
       (c) => c.target.kind === 'card-visual-editor',
     )
@@ -130,7 +134,7 @@ describe('visual card editor', () => {
   test('a slot opens the panel with its input focused; Enter applies', async () => {
     open()
     const el = await editor('')
-    fireEvent.click(el.querySelector('[data-blank-slot="Name"]'))
+    fireEvent.click(el.querySelector('[data-blank-slot="set name"]'))
     await waitFor(() => expect(document.activeElement).toBe(panelInput()))
     fireEvent.input(panelInput(), { target: { value: 'Ghoul' } })
     fireEvent.keyDown(panelInput(), { key: 'Enter' })
@@ -138,6 +142,12 @@ describe('visual card editor', () => {
       expect(el.querySelector('.heading').textContent).toContain('Ghoul'),
     )
     expect(panel()).toBeNull()
+    // The panel's input keeps the example value as its placeholder.
+    fireEvent.click(el.querySelector('[data-blank-slot="add sense"]'))
+    await waitFor(() =>
+      expect(panelInput().getAttribute('placeholder')).toBe('darkvision'),
+    )
+    fireEvent.keyDown(panelInput(), { key: 'Escape' })
     // Escape leaves the value as it was.
     fireEvent.click(el.querySelector('[data-field="name"]'))
     await waitFor(() => expect(panelInput()).toBeTruthy())
@@ -281,7 +291,7 @@ describe('visual card editor', () => {
   test('Save writes the final numbers only', async () => {
     const { state } = open()
     const el = await editor('')
-    await typeInto(el.querySelector('[data-blank-slot="Name"]'), 'Ghoul')
+    await typeInto(el.querySelector('[data-blank-slot="set name"]'), 'Ghoul')
     fireEvent.click(el.querySelector('[data-field="perception"]'))
     await waitFor(() => expect(panelInput()).toBeTruthy())
     choose('card-field-panel-input-tier', 'Moderate')
@@ -381,7 +391,7 @@ describe('Build from tables', () => {
       expect(document.querySelector('[data-build-from-tables]')).toBeNull(),
     )
     expect(el.isConnected).toBe(true)
-    expect(el.querySelector('[data-blank-slot="Perception"]')).toBeTruthy()
+    expect(el.querySelector('[data-blank-slot="set perception"]')).toBeTruthy()
   })
 })
 

@@ -48,6 +48,10 @@ A second way to make a card, **New card (visual)**, beside the current form edit
 - [x] Drop an entry on its list's empty slot to move it to the end
   - `public/js/app-ui/cards/visual-card-editor.mjs`: the blank add slot of every draggable list (string lists through `stringList`, modal lists through `modalList`) takes a drop from the same list and group, shows the drop outline while one is over it, and moves the dragged entry to the end of the list (`moveItem(list, from, list.length)`). For a grouped list (abilities by where they're shown) the entry goes to the end of the whole array, which is the end of its group. A drop from another list is refused, as on entries.
   - Test in `visual-card-editor.test.mjs`: dragging the first trait onto the traits blank slot makes it the last trait; a sense dropped on the traits blank slot changes nothing.
+- [x] Blank slots name their section instead of an example value
+  - `public/js/app-ui/cards/visual-card-editor.mjs`: a blank slot reads `set <field>` for a single value and `add <entry>` for a list's next entry, all lowercase ("set name", "set perception", "set ac note", "add sense", "add resistance", "add strike", "add interaction ability" / "add defensive ability" / "add offensive ability", "set description"), with the same dashed outline everywhere. The field panel and the modals keep their example placeholders ("darkvision", "fire").
+  - Tests in `visual-card-editor.test.mjs`: the blank slots include those prompts and every one matches `^(set|add) [a-z ]+$`; the "add sense" panel input still has the placeholder "darkvision".
+  - Docs: the visual editor section of `docs/cards.md`.
 
 ### Phase 3 — Build from tables
 
