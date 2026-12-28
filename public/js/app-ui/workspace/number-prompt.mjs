@@ -9,6 +9,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { clampToViewport, menuOrigin } from './context-menu.mjs'
 import { createStore, useStore } from './store.mjs'
+import { pushPopupLayer } from './popup-layers.mjs'
 
 /**
  * `{ x, y, label, placeholder?, hint?, signed?, align?, onSubmit }` or null.
@@ -131,6 +132,13 @@ export function NumberPromptHost() {
   useLayoutEffect(() => {
     if (prompt && position) ref.current?.querySelector('input')?.focus()
   }, [prompt, position])
+
+  // A popup panel under this one must not take a click in it for a click
+  // outside (see popup-layers.mjs). This closes itself, so it is unmanaged.
+  useEffect(() => {
+    if (!prompt) return
+    return pushPopupLayer({ element: () => ref.current, managed: false })
+  }, [prompt])
 
   useEffect(() => {
     if (!prompt) return

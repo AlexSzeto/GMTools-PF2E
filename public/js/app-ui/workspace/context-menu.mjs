@@ -6,6 +6,7 @@ import { Icon } from '../../custom-ui/layout/icon.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { KEEP_PANELS_ATTRIBUTE } from './floating-panel-host.mjs'
 import { createStore, useStore } from './store.mjs'
+import { pushPopupLayer } from './popup-layers.mjs'
 
 /**
  * `{ x, y, items: [{ id, label, icon, run, dividerBefore? }], keepFocus?, align? }`
@@ -166,6 +167,13 @@ export function ContextMenuHost() {
     if (!menu || menu.keepFocus) return
     ref.current?.querySelectorAll('[role="menuitem"]')[active]?.focus()
   }, [menu, active])
+
+  // A popup panel under this one must not take a click in it for a click
+  // outside (see popup-layers.mjs). This closes itself, so it is unmanaged.
+  useEffect(() => {
+    if (!menu) return
+    return pushPopupLayer({ element: () => ref.current, managed: false })
+  }, [menu])
 
   useEffect(() => {
     if (!menu) return

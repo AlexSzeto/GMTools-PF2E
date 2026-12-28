@@ -22,8 +22,14 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
         "notes": "hiding behind the cart",
         "card": "Abyssal Hound",
         "uses": [
-          { "label": "healing potion", "used": true },
-          { "label": "fear", "id": "spell/fear?rank=1", "used": false }
+          { "label": "healing potion", "count": 1, "kind": "item" },
+          {
+            "label": "fear",
+            "id": "spell/fear?rank=1",
+            "count": 2,
+            "kind": "spell",
+            "rank": 1
+          }
         ],
         "conditions": [
           { "id": "condition/frightened", "value": 2 },
@@ -47,18 +53,28 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
   - `notes`: the GM's notes; blank when the entry joins.
   - `card`: the reference card the entry came from, if any.
   - `adjustment`: `elite` or `weak` when the card joined with that monster adjustment, else `""`. The row's **Show the card** opens the card with it.
-  - `uses`: what the entry can use up, each ticked when used. A use from the rules library has its `id`, with the rank a spell was prepared at.
+  - `uses`: what the entry can use up, one stack per item or spell: its `label`, how many are left (`count`, 0 to 99), its `kind` (`item` or `spell`) and a spell's `rank`. A use from the rules library has its `id`, with the rank a spell was prepared at. Uses saved by an earlier build (one `{ label, used }` per copy) become stacks of the copies not used when loaded or saved (`stackUses`).
   - Entries saved by an earlier build with `ac` and `perception` lose those fields when loaded or saved; any other unknown field is refused.
   - `conditions`: up to 30, each either a library condition's `id` or the GM's own `text` (1 to 80 characters), never both, and a `value` (0 to 99) or `null` for none. Any condition can have a number, whether or not the rules give it one.
 
 ## Uses from a card
 
-Adding a reference card lists its consumables as uses:
+Adding a reference card lists its consumables as stacks:
 
-- **Items:** each item; one with a `count` of 2 is two uses.
-- **Spells:** each spell of each spellcasting rank, one use per copy (`count`), with its library id and rank when the card has one. Cantrips, spells with a frequency (constant, at will), focus spells and rituals are not tracked, because they do not run out.
+- **Items:** a stack per item, counting its `count` (2 healing potions are one stack of 2).
+- **Spells:** a stack per spell and rank, counting its copies, with its library id and rank when the card has one. The same spell listed twice at one rank is one stack. Cantrips, spells with a frequency (constant, at will), focus spells and rituals are not tracked, because they do not run out.
 
-Using one ticks it rather than removing it, so a mistake is undone with one click.
+In the Initiative panel a combatant's second line shows **Items (n)** and **Spells (n)**, n being the stacks with any left. Each opens a popup panel under it (`PopupPanel`, `public/js/app-ui/workspace/popup-panel.mjs`): items on one line, spells on a line per rank led by its label (`1st fear ×2, bless`), as on the card. A stack used up is struck through, and stays so it can be added back.
+
+A use works like a condition. A click opens its rules entry (a spell at its rank). A right-click opens its menu: **Add one**, **Subtract one** and **Set the number…**. The popup stays open throughout. Its button closes it again, as do Escape and a click outside it.
+
+### Popup layers
+
+Popups can stack: the Items popup, its right-click menu, then the number prompt. Each joins one stack in `public/js/app-ui/workspace/popup-layers.mjs`, in the order they opened.
+
+A single listener decides what a click closes. It finds the deepest popup holding the click (or the button that opened it), and closes only the managed popups above that one. A click outside them all closes every managed popup. Escape closes the top one.
+
+The context menu and the number prompt join the stack as unmanaged layers. They still close themselves, but a click inside them no longer counts as a click outside the popup under them. Any number of layers works the same way.
 
 ## Adding to combat
 

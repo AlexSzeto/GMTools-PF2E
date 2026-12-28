@@ -85,9 +85,14 @@ beforeEach(() => {
         notes: 'Per +7',
         card: 'Abyssal Hound',
         uses: [
-          { label: 'healing potion', used: false },
-          { label: 'healing potion', used: false },
-          { label: 'Fear', id: 'spell/fear?rank=1', used: false },
+          { label: 'healing potion', count: 2, kind: 'item' },
+          {
+            label: 'Fear',
+            id: 'spell/fear?rank=1',
+            count: 1,
+            kind: 'spell',
+            rank: 1,
+          },
         ],
         conditions: [{ id: 'condition/frightened', value: 2 }],
       }),
@@ -623,29 +628,101 @@ describe('Initiative panel: during the encounter', () => {
     expect(hpText(panel, 'Grom')).toBe('40')
   })
 
-  test('ticking a use saves it; a spell use opens its entry', async () => {
+  test('items and spells sit in popups, not checkboxes', async () => {
+    const { panel } = await openInitiative()
+    const hound = row(panel, 'Abyssal Hound')
+    expect(hound.querySelector('input[type="checkbox"]')).toBe(null)
+    const items = hound.querySelector('[data-uses-button="item"]')
+    expect(items.textContent.trim()).toBe('Items (1)')
+    expect(
+      hound.querySelector('[data-uses-button="spell"]').textContent.trim(),
+    ).toBe('Spells (1)')
+    fireEvent.click(items)
+    const popup = await waitFor(() => {
+      const el = document.querySelector('[data-uses-panel="item"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(popup.getAttribute('aria-label')).toBe('Items: Abyssal Hound')
+    expect(popup.textContent).toContain('healing potion ×2')
+    // Its button toggles it.
+    fireEvent.mouseDown(items)
+    fireEvent.click(items)
+    await waitFor(() =>
+      expect(document.querySelector('[data-uses-panel]')).toBe(null),
+    )
+  })
+
+  test('a use counts down from its menu while the popup stays open', async () => {
     const { panel } = await openInitiative()
     fireEvent.click(
-      within(row(panel, 'Abyssal Hound')).getAllByLabelText(
-        'healing potion',
-      )[1],
+      row(panel, 'Abyssal Hound').querySelector('[data-uses-button="item"]'),
     )
-    await waitFor(() => expect(puts).toHaveLength(1))
-    expect(puts[0].entries[1].uses.map((u) => u.used)).toEqual([
-      false,
-      true,
-      false,
-    ])
+    const potion = () =>
+      document.querySelector('[data-uses-panel="item"] [data-use="0"] button')
+    await waitFor(() => expect(potion()).toBeTruthy())
+    fireEvent.contextMenu(potion())
+    const subtract = await within(document.body).findByRole('menuitem', {
+      name: /Subtract one \(1\)$/,
+    })
+    // A click in the menu is not a click outside the popup under it.
+    fireEvent.mouseDown(subtract)
+    fireEvent.click(subtract)
+    await waitFor(() => expect(puts.at(-1)?.entries[1].uses[0].count).toBe(1))
+    expect(document.querySelector('[data-uses-panel="item"]')).toBeTruthy()
+    expect(potion().textContent.trim()).toBe('healing potion')
+
+    // Set the number…: the prompt is a third layer.
+    fireEvent.contextMenu(potion())
+    const set = await within(document.body).findByRole('menuitem', {
+      name: /Set the number…$/,
+    })
+    fireEvent.mouseDown(set)
+    fireEvent.click(set)
+    const input = await waitFor(() => {
+      const el = document.querySelector('#number-prompt-input')
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.mouseDown(input)
+    fireEvent.input(input, { target: { value: '0' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(puts.at(-1)?.entries[1].uses[0].count).toBe(0))
+    expect(document.querySelector('[data-uses-panel="item"]')).toBeTruthy()
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-uses-panel="item"] [data-use="0"]')
+          .dataset.spent,
+      ).toBe(''),
+    )
+    // Escape closes the popup; a click outside would too.
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() =>
+      expect(document.querySelector('[data-uses-panel]')).toBe(null),
+    )
+  })
+
+  test('spells are grouped by rank, and a click opens the spell', async () => {
+    const { panel } = await openInitiative()
     fireEvent.click(
-      within(row(panel, 'Abyssal Hound')).getByRole('button', {
-        name: 'Open Fear (rank 1)',
-      }),
+      row(panel, 'Abyssal Hound').querySelector('[data-uses-button="spell"]'),
     )
+    const rank = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-uses-panel="spell"] [data-rank="1"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(rank.textContent.replace(/\s+/g, ' ').trim()).toBe('1st Fear')
+    fireEvent.click(rank.querySelector('button'))
     await waitFor(() =>
       expect(
         document.querySelector('[data-rules-view="spell/fear?rank=1"]'),
       ).toBeTruthy(),
     )
+    // Opening the spell keeps the popup open.
+    expect(document.querySelector('[data-uses-panel="spell"]')).toBeTruthy()
   })
 
   test("a condition's label opens its own menu: rules, raise, lower to 0, set, remove", async () => {

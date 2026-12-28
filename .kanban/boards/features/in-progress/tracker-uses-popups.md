@@ -39,7 +39,7 @@ In the initiative tracker, a combatant's items and spells no longer sit on its r
 
 ### Phase 2 — Popup layers and the Items and Spells panels
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/workspace/popup-layers.mjs`: a stack of open popups, in the order they opened. `pushPopupLayer({ element, exempt?, onClose?, managed })` adds one and returns a function that removes it. A single document listener (mousedown and Escape, capture phase) serves every layer:
     - A mousedown closes every **managed** layer above the deepest layer that contains the target (all of them when no layer contains it). A layer's `exempt` element (the button that opened it) counts as inside it, so clicking that button toggles the popup rather than closing and reopening it.
     - Escape closes only the top layer, and only when that layer is managed.
@@ -50,6 +50,7 @@ In the initiative tracker, a combatant's items and spells no longer sit on its r
     - It is placed with `menuOrigin` and `clampToViewport`, and portalled to `document.body`.
     - It pushes a managed layer. Each layer sits above the ones below it (z-index 14000 plus its depth), under the context menu (15000).
     - It carries `KEEP_PANELS_ATTRIBUTE`, so floating registry panels stay open while it is.
+  - New `public/js/app-ui/combat/uses-panel.mjs` holds `UsesButtons` and `UsesPanel`.
   - `public/js/app-ui/combat/initiative-panel.mjs`:
     - The second line drops the checkboxes and shows **Items (n)** and **Spells (n)** buttons, with n the stacks left above 0. Each is drawn like a condition, and shown only when the entry has that kind of use.
     - Each button opens a `PopupPanel` under it, headed "Items: <name>" or "Spells: <name>". The panel reads the live entry, so a change shows at once.

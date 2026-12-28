@@ -1,5 +1,6 @@
 // The Initiative panel: the GM's view of an encounter, as a compact table
-// with two lines per combatant (the second for conditions, uses and notes).
+// with two lines per combatant (the second for conditions, the Items and
+// Spells popups, and notes).
 // It follows the server's combat stream, so a second window stays in step,
 // and saves every change as the whole state.
 //
@@ -13,7 +14,6 @@ import { html } from 'htm/preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Icon } from '../../custom-ui/layout/icon.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
@@ -22,6 +22,7 @@ import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { cardHp } from '../../shared/card-format.mjs'
 import {
   adjustHp,
+  changeUseCount,
   endCombat,
   entryFromCard,
   insertEntry,
@@ -36,6 +37,7 @@ import {
   removeEntry,
   setCondition,
   setConditionValue,
+  setUseCount,
   startCombat,
   syncParty,
   turnTo,
@@ -45,7 +47,6 @@ import {
 import { cardTarget, cardTitle } from '../cards/card-api.mjs'
 import { fetchParty, partyStore } from '../party/party-api.mjs'
 import { rulesTarget } from '../rules/rules-api.mjs'
-import { rulesTitle } from '../rules/rules-view.mjs'
 import {
   ConditionPicker,
   ConditionsLine,
@@ -53,6 +54,7 @@ import {
   conditionEntries,
   currentConditionName,
 } from './conditions.mjs'
+import { UsesButtons, UsesPanel } from './uses-panel.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { dropAreaBorder } from '../workspace/drop-area.mjs'
@@ -283,11 +285,6 @@ function panelClass(theme) {
     & .second .notes.blank {
       color: ${quiet};
     }
-    & .use {
-      display: inline-flex;
-      align-items: center;
-      gap: ${theme.spacing.tiny.gap};
-    }
     & .add-form {
       display: flex;
       flex-wrap: wrap;
@@ -513,6 +510,8 @@ export function InitiativePanel({ links = linkActions }) {
   const request = useStore(addRequest)
   // The entry the condition picker adds to, by id.
   const [picking, setPicking] = useState(null)
+  // The open Items or Spells popup: `{ id, kind, x, y, button }`.
+  const [usesOpen, setUsesOpen] = useState(null)
   const [dragging, setDragging] = useState(null)
   // Where a dragged row would land: `{ id, side: 'before'|'after' }`.
   const [drop, setDrop] = useState(null)
@@ -644,6 +643,66 @@ export function InitiativePanel({ links = linkActions }) {
     })
   }
 
+  /** Opens an entry's Items or Spells popup under its button, or closes it. */
+  const toggleUses = (entry, kind, button) => {
+    if (usesOpen?.id === entry.id && usesOpen.kind === kind)
+      return setUsesOpen(null)
+    const rect = button.getBoundingClientRect()
+    setUsesOpen({
+      id: entry.id,
+      kind,
+      x: rect.left,
+      y: rect.bottom + 2,
+      button,
+    })
+  }
+
+  /** A use's rules entry (a spell at the rank it is cast at), beside the panel. */
+  const showUseRules = (use) =>
+    links.viewTarget(rulesTarget(use.id), { placement: 'beside' })
+
+  /** A use's own menu: one more, one fewer, or the number typed. */
+  const useMenu = (entry, index, x, y) => {
+    const use = entry.uses[index]
+    if (!use) return
+    const items = [
+      {
+        id: 'add',
+        label: `Add one (${use.count + 1})`,
+        icon: 'plus',
+        run: () =>
+          changeEntry(entry.id, (e) => ({ uses: changeUseCount(e, index, 1) })),
+      },
+    ]
+    if (use.count > 0)
+      items.push({
+        id: 'subtract',
+        label: `Subtract one (${use.count - 1})`,
+        icon: 'minus',
+        run: () =>
+          changeEntry(entry.id, (e) => ({
+            uses: changeUseCount(e, index, -1),
+          })),
+      })
+    items.push({
+      id: 'set',
+      label: 'Set the number…',
+      icon: 'edit',
+      run: () =>
+        showNumberPrompt({
+          x,
+          y,
+          label: `${use.label} for ${entry.name}`,
+          placeholder: String(use.count),
+          onSubmit: (number) =>
+            changeEntry(entry.id, (e) => ({
+              uses: setUseCount(e, index, number),
+            })),
+        }),
+    })
+    showContextMenu({ x, y, items })
+  }
+
   /** A library condition's rules, at its number, beside the panel. */
   const showConditionRules = (condition) =>
     links.viewTarget(rulesTarget(conditionHref(condition)), {
@@ -772,6 +831,12 @@ export function InitiativePanel({ links = linkActions }) {
 
   const isRowDrag = (event) =>
     [...(event.dataTransfer?.types ?? [])].includes(ROW_DRAG_TYPE)
+
+  // The entry whose Items or Spells popup is open, read live, so a change
+  // shows in it at once; the popup closes when the entry leaves.
+  const usesEntry = usesOpen
+    ? (combat?.entries.find((e) => e.id === usesOpen.id) ?? null)
+    : null
 
   if (combat === null) {
     return html`<div class=${panelClass(theme)} data-initiative-panel>
@@ -942,31 +1007,11 @@ export function InitiativePanel({ links = linkActions }) {
           onShow=${showConditionRules}
           onMenu=${(condition, x, y) => conditionMenu(entry, condition, x, y)}
         />
-        ${entry.uses.map(
-          (use, i) =>
-            html`<span class="use" key=${i} data-use=${i}
-              ><${Checkbox}
-                size="tiny"
-                widthScale="auto"
-                id=${`combat-${entry.id}-use-${i}`}
-                label=${use.label}
-                checked=${use.used}
-                onChange=${(e) =>
-                  changeEntry(entry.id, (target) => ({
-                    uses: target.uses.map((u, j) =>
-                      j === i ? { ...u, used: e.target.checked } : u,
-                    ),
-                  }))}
-              />${
-                use.id &&
-                html`<${Tool}
-                  label=${`Open ${rulesTitle(use.id)}`}
-                  icon="info-circle"
-                  onClick=${() => links.viewTarget(rulesTarget(use.id))}
-                />`
-              }</span
-            >`,
-        )}
+        <${UsesButtons}
+          entry=${entry}
+          open=${usesOpen?.id === entry.id ? usesOpen.kind : null}
+          onOpen=${(kind, button) => toggleUses(entry, kind, button)}
+        />
         ${
           isEditing(entry, 'notes')
             ? inlineEdit(entry, 'notes', {
@@ -1111,5 +1156,19 @@ export function InitiativePanel({ links = linkActions }) {
         cleared for the next encounter.
       </p>
     <//>
+    ${
+      usesEntry &&
+      html`<${UsesPanel}
+        key=${`${usesOpen.id}:${usesOpen.kind}`}
+        entry=${usesEntry}
+        kind=${usesOpen.kind}
+        x=${usesOpen.x}
+        y=${usesOpen.y}
+        exempt=${() => usesOpen.button}
+        onClose=${() => setUsesOpen(null)}
+        onShow=${showUseRules}
+        onMenu=${(index, x, y) => useMenu(usesEntry, index, x, y)}
+      />`
+    }
   </div>`
 }
