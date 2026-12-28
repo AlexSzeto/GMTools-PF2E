@@ -13,6 +13,7 @@ import {
   columnMenuItems,
   defaultFloatingHeight,
   getColumnStatus,
+  getColumnTitleView,
   getColumnView,
 } from './column-views.mjs'
 import { showContextMenu } from './context-menu.mjs'
@@ -264,6 +265,7 @@ function Column({ column, group, state, registry, links, rowStyle }) {
 
   const View = getColumnView(column.target.kind)
   const Status = getColumnStatus(column.target.kind)
+  const TitleView = getColumnTitleView(column.target.kind)
   return html`
     <section
       class=${frameClass(currentTheme.value, flashing, drop.over, dragging)}
@@ -318,7 +320,15 @@ function Column({ column, group, state, registry, links, rowStyle }) {
           />`
         }
         <${Title} ...${tooltipHandlers(tip, column.target.path)}
-          >${column.title}<//
+          >${
+            TitleView
+              ? html`<${TitleView}
+                  column=${column}
+                  state=${state}
+                  text=${column.title}
+                />`
+              : column.title
+          }<//
         >
         <${FloatButton} column=${column} state=${state} />
         <${SplitButton} column=${column} group=${group} state=${state} />
@@ -561,6 +571,7 @@ function FloatingColumn({ panel, index, state, registry, links }) {
 
   const View = getColumnView(panel.target.kind)
   const Status = getColumnStatus(panel.target.kind)
+  const TitleView = getColumnTitleView(panel.target.kind)
   const width = defaultColumnWidth(panel.target.kind)
   const column = { ...panel, width }
   return html`
@@ -602,7 +613,15 @@ function FloatingColumn({ panel, index, state, registry, links }) {
           />`
         }
         <${Title} ...${tooltipHandlers(tip, panel.target.path)}
-          >${panel.title}<//
+          >${
+            TitleView
+              ? html`<${TitleView}
+                  column=${column}
+                  state=${state}
+                  text=${panel.title}
+                />`
+              : panel.title
+          }<//
         >
         <${Button}
           size="small"

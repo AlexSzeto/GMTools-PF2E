@@ -101,8 +101,8 @@ Alex's request, 2026-12-28 (the panel's name and the full-height results came in
 
 ### Phase 4 — Rank in the title
 
-- [ ] Complete initial implementation
-  - `public/js/app-ui/workspace/column-views.mjs`: `registerColumnView` takes a new option `titleView`, a component `({ column, state, title })` that renders inside the header's title, in place of the plain text. Both `public/js/app-ui/workspace/columns.mjs` headers (docked column and floating panel) use it when the kind has one. The stored `title` string is still what the column ghost, tray and tooltip use.
+- [x] Complete initial implementation
+  - `public/js/app-ui/workspace/column-views.mjs`: `registerColumnView` takes a new option `titleView`, a component `({ column, state, text })` (`text` is the title; a `title` prop would trip the title-attribute scanner) that renders inside the header's title, in place of the plain text. Both `public/js/app-ui/workspace/columns.mjs` headers (docked column and floating panel) use it when the kind has one. The stored `title` string is still what the column ghost, tray and tooltip use.
   - `public/js/app-ui/rules/rules-api.mjs`: a new `rankChoices` store (`Map` from entry id to its `heightenRanks`), filled by `RulesView` when an entry loads.
   - `public/js/app-ui/rules/index.mjs`, the rules view's `titleView`: when the path names a rank and `rankChoices` holds more than one rank for the id, the title renders "<name> (" + a `PickText` reading "Rank N" + ")". The options are "Rank 1" to "Rank 10" for the spell's ranks, with "Cantrip" wording for cantrips kept as "Rank N" (cantrips heighten by rank too). Picking a rank points the panel at `spell/x?rank=M` (via `replaceColumn`/`replaceFloating`) and retitles it "<name> (Rank M)". Otherwise the title is plain text.
   - `RulesView`: rank comes from the path, not local state. When a spell with more than one rank opens without `?rank=`, it points the panel at its own rank, so the title shows "(Rank N)" from the start.

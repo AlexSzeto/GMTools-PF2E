@@ -6,7 +6,6 @@
 import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Select } from '../../custom-ui/io/select.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
 import { defaultRenderers } from '../../custom-ui/layout/markdown/renderers.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -368,11 +367,6 @@ export function statBlockClass(theme, { size = 'small' } = {}) {
     & .ability .text,
     & .ability .text p {
       display: inline;
-    }
-    & .rank {
-      display: flex;
-      align-items: end;
-      gap: ${theme.spacing.small.gap};
     }
   `
 }
@@ -736,10 +730,11 @@ export function entryType(entry, { rank, value } = {}) {
 }
 
 /**
- * Any rules entry as a stat block. Spells that heighten get a rank picker.
+ * Any rules entry as a stat block, at `rank` for a spell that heightens (its
+ * panel's title picks the rank).
  *
  * @param {{ entry: object, rank?: number, value?: number,
- *   onRank?: (rank: number) => void, links?: object,
+ *   links?: object,
  *   imageSrc?: (path: string) => string|null,
  *   renderName?: (text: string) => any }} props - `renderName` draws a
  *   creature's name (the Elite and Weak picker)
@@ -748,7 +743,6 @@ export function EntryBlock({
   entry,
   rank,
   value,
-  onRank,
   links = linkActions,
   imageSrc,
   renderName,
@@ -792,21 +786,6 @@ export function EntryBlock({
         <${TraitLinks}
           traits=${[...(entry.rarity && entry.rarity !== 'common' ? [entry.rarity] : []), ...(entry.traits ?? [])]}
           links=${links}
-        />
-      </div>`
-    }
-    ${
-      ranks.length > 1 &&
-      onRank &&
-      html`<div class="rank">
-        <${Select}
-          label="Rank"
-          id=${`rank-${entry.id}`}
-          size="small"
-          widthScale="compact"
-          options=${ranks.map((r) => ({ label: RANK_LABELS[r] ?? String(r), value: String(r) }))}
-          value=${String(shownRank)}
-          onChange=${(e) => onRank(Number(e.target.value))}
         />
       </div>`
     }

@@ -9,6 +9,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import {
   KIND_LABELS,
+  heightenRanks,
   parseRulesHref,
   rulesHref,
 } from '../../shared/rules-format.mjs'
@@ -24,7 +25,12 @@ import { ResultItem, ResultList } from '../result-list.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { EntryBlock } from './entry-block.mjs'
-import { fetchBacklinks, fetchRulesEntry, rulesTarget } from './rules-api.mjs'
+import {
+  fetchBacklinks,
+  fetchRulesEntry,
+  rulesTarget,
+  setRankChoices,
+} from './rules-api.mjs'
 import { resultDetail } from './rules-search.mjs'
 
 /** The column kind of What links here. Its path is an entry id. */
@@ -45,7 +51,7 @@ function viewClass(theme) {
  */
 export function titleFor(name, parsed) {
   if (Number.isFinite(parsed?.value)) return `${name} ${parsed.value}`
-  if (Number.isFinite(parsed?.rank)) return `${name} (rank ${parsed.rank})`
+  if (Number.isFinite(parsed?.rank)) return `${name} (Rank ${parsed.rank})`
   const label = adjustmentLabel(parsed?.adjustment)
   return label ? `${label} ${name}` : name
 }
@@ -94,7 +100,6 @@ export function RulesView({
   const parsed = parseRulesHref(href)
   const [entry, setEntry] = useState(null)
   const [error, setError] = useState(null)
-  const [rank, setRank] = useState(parsed?.rank ?? undefined)
 
   useEffect(() => {
     if (!parsed) {
@@ -102,12 +107,23 @@ export function RulesView({
       return
     }
     let live = true
-    setRank(parsed.rank ?? undefined)
     load(parsed.id)
       .then(({ entry: found }) => {
         if (!live) return
         setEntry(found)
         setError(null)
+        const ranks = heightenRanks(found)
+        setRankChoices(found.id, ranks)
+        // A spell that heightens shows its rank in the title from the start.
+        if (ranks.length > 1 && !Number.isFinite(parsed.rank)) {
+          const parts = { rank: found.rank }
+          showRules(
+            state,
+            column,
+            rulesHref(parsed.id, parts),
+            titleFor(found.name, parts),
+          )
+        }
       })
       .catch((err) => {
         if (!live) return
@@ -164,9 +180,8 @@ export function RulesView({
       html`<${EntryBlock}
         entry=${shown}
         renderName=${renderName}
-        rank=${rank}
+        rank=${parsed?.rank ?? undefined}
         value=${parsed?.value ?? undefined}
-        onRank=${setRank}
         links=${links}
       />`
     }
