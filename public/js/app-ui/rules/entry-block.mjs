@@ -315,6 +315,11 @@ export function statBlockClass(theme, { size = 'small' } = {}) {
       font-weight: ${theme.typography.fontWeight.medium};
       color: ${theme.colors.text.secondary};
     }
+    /* A trait link is a button, and browsers reset text-transform on buttons. */
+    & .traits button {
+      text-transform: inherit;
+      letter-spacing: inherit;
+    }
     & .illustration {
       display: block;
       max-width: 100%;

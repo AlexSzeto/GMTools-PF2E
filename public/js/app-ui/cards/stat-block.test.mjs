@@ -146,6 +146,20 @@ describe('stat block', () => {
     expect(texts.length).toBeGreaterThan(0)
     for (const text of texts) expect(text.style.fontSize).toBe('12px')
   })
+
+  test('trait links are capitalized like the rest of the traits line', () => {
+    const view = render(html`<${StatBlock} card=${dagon} />`)
+    const block = view.container.querySelector('[data-stat-block]')
+    const sheet = [...document.querySelectorAll('style#_goober')]
+      .map((style) => style.textContent)
+      .join('')
+    const scope = [...block.classList].find((c) => sheet.includes(`.${c}{`))
+    const rule = (selector) =>
+      sheet.split(`.${scope}${selector}{`)[1]?.split('}')[0] ?? ''
+    expect(rule(' .traits')).toContain('text-transform:uppercase')
+    // A link is a button, which browsers reset to text-transform: none.
+    expect(rule(' .traits button')).toContain('text-transform:inherit')
+  })
 })
 
 describe('card helpers', () => {
