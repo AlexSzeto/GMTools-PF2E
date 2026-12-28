@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Select by id",
+  "description": "The body that picks the current campaign, session or layout: PUT /api/campaigns/current, /api/campaign/session and /api/campaign/layouts/current.",
+  "type": "object",
+  "required": ["id"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 200 }
+  },
+  "additionalProperties": false
+}

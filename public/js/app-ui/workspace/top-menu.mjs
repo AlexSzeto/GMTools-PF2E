@@ -1,4 +1,5 @@
-// Top menu: campaign name and description, then the registered menu entries
+// Top menu: campaign name (opening the Campaigns modal) and description,
+// then the registered menu entries
 // as `TOP_MENU` arranges them: buttons, and groups that open a menu.
 import { html } from 'htm/preact'
 import { styled } from '../../custom-ui/goober-setup.mjs'
@@ -7,6 +8,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { showContextMenu } from './context-menu.mjs'
 import { arrangeMenu } from './menu-layout.mjs'
 import { useStore } from './store.mjs'
+import { panels } from './panel-registry.mjs'
 import { workspace } from './workspace-state.mjs'
 import { useTooltipHandlers } from '../../custom-ui/overlays/tooltip.mjs'
 
@@ -68,15 +70,20 @@ function openGroup(event, items) {
 }
 
 /**
- * @param {{ state?: object }} props - Workspace state (defaults to the app's)
+ * @param {{ state?: object, registry?: object }} props - Workspace state and
+ *   panel registry (default to the app's)
  */
-export function TopMenu({ state = workspace }) {
+export function TopMenu({ state = workspace, registry = panels }) {
   const campaign = useStore(state.campaign)
   const entries = useStore(state.menuEntries)
-  const hover = useTooltipHandlers('Close every column')
+  const hover = useTooltipHandlers('Campaigns')
   return html`
     <${Bar}>
-      <${CampaignName} ...${hover} onClick=${() => state.clearWorkspace()}
+      <${CampaignName}
+        ...${hover}
+        data-campaign-name
+        aria-haspopup="dialog"
+        onClick=${() => registry.openPanel('campaigns')}
         >${campaign?.name ?? 'GMTools'}<//
       >
       <${Description}>${campaign?.description ?? ''}<//>

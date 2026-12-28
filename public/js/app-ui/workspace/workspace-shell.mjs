@@ -87,7 +87,7 @@ export function WorkspaceShell({
   }, [])
   return html`
     <${Grid}>
-      <${TopMenu} state=${state} />
+      <${TopMenu} state=${state} registry=${registry} />
       <${FileBrowser} state=${state} links=${links} />
       <${Columns} state=${state} registry=${registry} links=${links} />
       <${FullPanelHost} registry=${registry} />

@@ -61,20 +61,19 @@ describe('workspace shell', () => {
     view.getByText('1 column open')
   })
 
-  test('closing a column and clicking the campaign name empty the workspace', async () => {
+  test('clicking the campaign name opens the Campaigns modal and leaves the columns', async () => {
     const app = createWorkspace()
-    const { state } = app
     const view = render(html`<${WorkspaceShell} ...${app} />`)
     fireEvent.click(await view.findByText('Iga'))
     await view.findByText(/A guard\./)
-    state.openColumn(
-      { kind: 'document', path: 'getting-started.md' },
-      { placement: 'beside', title: 'Getting Started' },
-    )
-    await waitFor(() => view.getByText('2 columns open'))
     fireEvent.click(view.getByText('Shadow of Ashes'))
-    await waitFor(() => view.getByText('0 columns open'))
-    view.getByText('Open a document from the list on the left.')
+    await waitFor(() =>
+      expect(app.registry.open.value.map((panel) => panel.id)).toEqual([
+        'campaigns',
+      ]),
+    )
+    view.getByRole('dialog', { name: 'Campaigns' })
+    view.getByText('1 column open')
   })
 
   test('opening an open document flashes its column', async () => {

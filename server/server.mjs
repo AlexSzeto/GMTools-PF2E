@@ -25,6 +25,8 @@ import { createCombatService } from './features/combat/service.mjs'
 import { createCombatRouter } from './features/combat/router.mjs'
 import { createCampaignService } from './features/campaign/service.mjs'
 import { createCampaignRouter } from './features/campaign/router.mjs'
+import { createCampaignList } from './features/campaign/campaigns.mjs'
+import { createCampaignsRouter } from './features/campaign/campaigns-router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
 import { createSoundLibraryService } from './features/sound/service.mjs'
@@ -95,6 +97,12 @@ try {
   log('server', 'error', `Failed to prepare the campaign folder: ${error}`)
   process.exit(1)
 }
+
+const campaignList = createCampaignList({
+  campaignsRoot: resolveCampaignsRoot(config),
+  gmData: gmDataService,
+  campaign: campaignService,
+})
 
 const sessionService = createSessionService({
   campaign: campaignService,
@@ -193,6 +201,7 @@ app.use(createGmDataRouter({ service: gmDataService }))
 app.use(createPlayerDisplayRouter({ service: playerDisplayService }))
 app.use(createCombatRouter({ service: combatService }))
 app.use(createCampaignRouter({ service: campaignService }))
+app.use(createCampaignsRouter({ campaigns: campaignList }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(
   createSoundRouter({ service: soundLibraryService, appearance: config.audio }),

@@ -26,7 +26,7 @@ The GM switches between the campaigns in the campaigns folder, creates new ones,
 
 ### Phase 1 — Campaign list and switching
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `server/features/campaign/campaigns.mjs` (new) `createCampaignList({ campaignsRoot, gmData, campaign })`: `list()` gives every folder in the campaigns root as `{ id, name, description }` (from its `data.json`, else the title-cased folder name), sorted by name, with `current`; `create({ name, description })` makes a folder named `slugify(name)` (a number added when taken) with the campaign subfolders, `data.json` and the welcome document; `update(id, { name, description })` rewrites those two fields of that campaign's `data.json`, keeping the rest; `switchTo(id)` sets gm-data `campaign` and runs `campaign.ensureFolder()`
   - `server/features/campaign/campaigns-router.mjs` (new): `GET /api/campaigns`, `POST /api/campaigns`, `PUT /api/campaigns/:id`, `PUT /api/campaigns/current` (`{ id }`); bodies checked against `server/resource/schemas/campaign-entry.schema.json` (new: `name` required non-empty string, `description` string), 400 on failure, 404 for an unknown id
   - `server/server.mjs`: mount the router

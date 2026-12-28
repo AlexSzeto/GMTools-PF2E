@@ -16,6 +16,7 @@ import { ImageGenerationSettings } from '../image-generation/generation-settings
 import { RulesSettings } from '../rules/rules-settings.mjs'
 import { BackupSettings } from './backup-settings.mjs'
 import { DocumentDetailsModal } from '../documents/document-details.mjs'
+import { CampaignsPanel } from './campaigns-panel.mjs'
 
 const Facts = styled('dl')`
   display: grid;
@@ -151,6 +152,15 @@ export function builtinsFor({
     icon: 'help-circle',
     menu: true,
     component: ShortcutsPanel,
+  })
+  // Opened by the campaign name in the top menu.
+  registry.registerPanel({
+    id: 'campaigns',
+    title: 'Campaigns',
+    kind: 'modal',
+    width: '640px',
+    icon: 'book',
+    component: CampaignsPanel,
   })
   registry.registerPanel({
     id: 'settings',

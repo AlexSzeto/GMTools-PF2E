@@ -236,15 +236,16 @@ export function createCampaignService({
   /**
    * Create the campaign folder layout where it is missing. Existing files and
    * folders are left untouched, so an old campaign loads unchanged.
+   *
+   * @param {string} [id] - The campaign folder (default: the current one)
    */
-  function ensureFolder() {
-    const folder = getFolder()
+  function ensureFolder(id = getCampaignId()) {
+    const folder = resolveInside(path.resolve(campaignsRoot), id)
     for (const sub of CAMPAIGN_SUBFOLDERS) {
       fs.mkdirSync(path.join(folder, sub), { recursive: true })
     }
     const dataPath = path.join(folder, 'data.json')
     if (!fs.existsSync(dataPath)) {
-      const id = getCampaignId()
       const data = { id, name: titleFromName(id), description: '' }
       fs.writeFileSync(dataPath, JSON.stringify(data, null, 2), 'utf8')
       const welcome = path.join(folder, 'docs', 'getting-started.md')

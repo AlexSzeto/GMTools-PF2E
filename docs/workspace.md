@@ -48,7 +48,7 @@ A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 
 ## Top menu
 
-The top menu's order and names are one list, `TOP_MENU` in `public/js/app-ui/workspace/menu-layout.mjs`, so renaming a group or an item is one edit. Features still register their entries (`registerMenuEntry`, or `menu: true` on a panel); `arrangeMenu` places them by id, left to right:
+The campaign's name, at the left, opens the **Campaigns** modal; its description follows it. The top menu's order and names are one list, `TOP_MENU` in `public/js/app-ui/workspace/menu-layout.mjs`, so renaming a group or an item is one edit. Features still register their entries (`registerMenuEntry`, or `menu: true` on a panel); `arrangeMenu` places them by id, left to right:
 
 - **Shortcuts** and **Settings**: buttons that open their modals.
 - **Assets**: Images, Audio.
@@ -56,6 +56,17 @@ The top menu's order and names are one list, `TOP_MENU` in `public/js/app-ui/wor
 - **Table**: Visuals (the player display), Mixer, Initiative, Party.
 
 A group is a button (`data-menu-group`) that opens its entries in the context menu under it; a group with none registered is left out. An entry `TOP_MENU` does not place is a button of its own after the groups. The DCs panel was removed with this menu (the Rulebook's GM Screen entry has the DC tables); a saved layout that still has it open skips it (`RETIRED_KINDS` in `session-store.mjs`).
+
+## Campaigns
+
+The **Campaigns** modal (`campaigns-panel.mjs`, registry panel `campaigns`, opened by the campaign name in the top menu) lists every folder in the campaigns folder (`campaignsRoot` in `server/config.json`) as a campaign, by name, the loaded one marked "(current)". It is a `DynamicList` whose rows are a pattern B form (Name, Description; Save, Revert), with the Save/Revert state from `useFormRecord` and `formButtonStates` (`public/js/app-ui/forms.mjs`).
+
+- **Add campaign** (the list's + button) adds a blank row; its **Create** makes a new folder named after the campaign (`kingmaker`, then `kingmaker-2` when taken) with the usual sub-folders, `data.json` and a welcome document. Making one does not switch to it.
+- **Save** writes the name and description into that campaign's `data.json`, keeping everything else in it.
+- **Switch to this campaign** (the → button on a row's header) saves the open documents and the layout, stops the layout saving, sets `campaign` in gm-data, and loads the page again on the new campaign (`switchAndReload` in `leave-workspace.mjs`). Nothing from the old campaign is written into the new one as the page unloads.
+- DM Tools does not delete campaigns: a row's delete button on a saved campaign says to remove its folder by hand. On an unsaved row it discards the row.
+
+Routes: `GET /api/campaigns`, `POST /api/campaigns`, `PUT /api/campaigns/:id`, `PUT /api/campaigns/current` ([server.md](server.md)). The combat, the player display and gm-data's other settings stay as they are across a switch.
 
 ## Column views
 
@@ -144,11 +155,11 @@ The button at the right of the filter box (`data-collapse-documents`, `chevrons-
 
 `document-types.mjs` holds the suggested types (character, location, faction, session, world, item), `typeInfo(type)` and `typeOptions(current)` for pickers, and `groupDocuments(documents, favorites)`:
 
-1. **Favorites:** every favorite document. A favorite is also listed in its own type's group (or Uncategorized).
+1. **Favorites:** every favorite document, in the favorites' order. A favorite is also listed in its own type's group (or Uncategorized).
 2. **One group per type:** the suggested types in that order, then any other type alphabetically, shown capitalized.
 3. **Uncategorized:** documents with no type.
 
-Empty groups are left out. Each group header collapses its list. Headers are larger and bolder than the document rows under them, and every row starts with a heart-wide slot that shows a heart for a favorite, so names line up. Favorites use the heart icon everywhere (the Favorites group, the Favorite button, the favorite link action). The filter box keeps its own height, so the list starts right under it. The filter matches labels, paths and aliases, and while it has text every group with a match is open.
+Empty groups are left out. Every group but Favorites keeps the document list's order, which is the GM's (see [documents.md](documents.md#rearranging-the-documents-list) for dragging documents to rearrange them). Each group header collapses its list. Headers are larger and bolder than the document rows under them, and every row starts with a heart-wide slot that shows a heart for a favorite, so names line up. Favorites use the heart icon everywhere (the Favorites group, the Favorite button, the favorite link action). The filter box keeps its own height, so the list starts right under it. The filter matches labels, paths and aliases, and while it has text every group with a match is open.
 
 Favorites belong to a campaign session, kept in the campaign's `data.json` under `sessions` (`{ id, name, favorites }`); gm-data's `session` names the current one, shown in Settings as Campaign Session. `favorites.mjs` reads and writes `/api/campaign/session/favorites`. `toggleFavorite(state, path, name?)` changes `state.favorites` at once and puts it back, with a notification, if the save fails.
 
