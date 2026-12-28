@@ -34,6 +34,7 @@ import {
 } from './workspace-state.mjs'
 import { dockIntoGrid, gridDropAt, gridPointerOver } from './card-grid.mjs'
 import { DROP_AREA_BORDER_WIDTH, dropAreaBorder } from './drop-area.mjs'
+import { placeNear } from './click-point.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
@@ -528,9 +529,18 @@ function clampPosition({ left, top }) {
 function FloatingColumn({ panel, index, state, registry, links }) {
   const tip = useContext(TooltipContext)
   const ref = useRef(null)
-  const [position, setPosition] = useState(() =>
-    panel.position ? clampPosition(panel.position) : startPosition(index),
-  )
+  const [position, setPosition] = useState(() => {
+    if (panel.position) return clampPosition(panel.position)
+    if (!panel.at) return startPosition(index)
+    // A card opened by a click appears beside the pointer, all of it on screen.
+    return placeNear(
+      panel.at,
+      defaultColumnWidth(panel.target.kind),
+      defaultFloatingHeight(panel.target.kind),
+      { width: window.innerWidth || 0, height: window.innerHeight || 0 },
+      parseFloat(currentTheme.value.spacing.small.gap),
+    )
+  })
   const [flashing, setFlashing] = useState(false)
   const request = useStore(state.focusRequest)
 

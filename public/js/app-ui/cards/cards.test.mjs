@@ -8,6 +8,8 @@ import {
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from '../documents/index.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import { resetClickPoint } from '../workspace/click-point.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import { schemeTarget } from '../workspace/link-schemes.mjs'
 import {
@@ -123,6 +125,27 @@ describe('card links in documents', () => {
     await app.view.findByText('priest')
     return app
   }
+
+  test('a card opened by a pointer click appears beside the pointer', async () => {
+    const { state, view } = await openDoc()
+    fireEvent.click(view.getByText('priest'), {
+      detail: 1,
+      clientX: 300,
+      clientY: 200,
+    })
+    await waitFor(() =>
+      expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon'),
+    )
+    const panel = await waitFor(() => {
+      const el = document.querySelector('[data-floating-column="card:Dagon"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    const gap = parseFloat(currentTheme.value.spacing.small.gap)
+    expect(panel.style.left).toBe(`${300 + gap}px`)
+    expect(panel.style.top).toBe(`${200 + gap}px`)
+    resetClickPoint()
+  })
 
   test('a card link floats the card', async () => {
     const { state, view } = await openDoc()

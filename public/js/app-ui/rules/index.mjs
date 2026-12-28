@@ -64,6 +64,7 @@ import {
   rulesTitle,
   titleFor,
 } from './rules-view.mjs'
+import { recentClickPoint } from '../workspace/click-point.mjs'
 
 /** The Rules panel's target: one search panel. */
 export const RULES_SEARCH_TARGET = Object.freeze({
@@ -87,7 +88,10 @@ export function entryTitle(href) {
 export function openRulesEntry(state, href) {
   if (isRulebookHref(href)) return openRulebook(state, href)
   const shown = openHref(state, href)
-  return state.openFloating(rulesTarget(shown), { title: entryTitle(shown) })
+  return state.openFloating(rulesTarget(shown), {
+    title: entryTitle(shown),
+    at: recentClickPoint(),
+  })
 }
 
 /**

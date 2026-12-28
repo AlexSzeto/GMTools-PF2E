@@ -558,7 +558,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    * @param {{ title?: string }} [options]
    * @returns {object} The floating or existing panel
    */
-  function openFloating(target, { title } = {}) {
+  function openFloating(target, { title, at } = {}) {
     const id = targetId(target)
     const existing =
       columns.value.find((column) => column.id === id) ??
@@ -569,7 +569,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       focusColumn(id)
       return existing
     }
-    const panel = { id, target, title: title ?? target.path }
+    const panel = { id, target, title: title ?? target.path, ...(at && { at }) }
     floating.value = [...floating.value, panel]
     return panel
   }

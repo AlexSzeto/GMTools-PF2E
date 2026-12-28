@@ -8,6 +8,7 @@ import { registerLinkScheme } from '../workspace/link-schemes.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { setGridKind, workspace } from '../workspace/workspace-state.mjs'
 import { registerCardGrid } from '../workspace/card-grid.mjs'
+import { recentClickPoint } from '../workspace/click-point.mjs'
 import { cardTarget, cardTitle, parseCardPath } from './card-api.mjs'
 import { CARD_COLUMN_WIDTH, CARD_PANEL_HEIGHT } from '../rules/entry-block.mjs'
 import { CardView } from './card-view.mjs'
@@ -35,6 +36,7 @@ export function openCard(state, path) {
   const { name, adjustment } = parseCardPath(path)
   return state.openFloating(cardTarget(name, adjustment), {
     title: cardTitle(name, adjustment),
+    at: recentClickPoint(),
   })
 }
 
