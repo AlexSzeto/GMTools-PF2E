@@ -32,7 +32,17 @@ New document actions go in this menu, not in the button row, so the row stays tw
 
 While the whole-document editor is open, a row between the action buttons and the editor holds the **Name** and **Document type** fields side by side, the same two fields as Edit details (below; `DocumentNameField` and `DocumentTypeField` in `document-details.mjs`).
 
-Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading.
+Every save updates the document's entry in the file browser from the server's answer, so a changed title, type or aliases shows without reloading. A document keeps its place in the list; one whose type changed goes last in its new type.
+
+### Rearranging the documents list
+
+The documents list is in the GM's order, kept as `documentOrder` (document paths) in the campaign's `data.json`; documents it does not name follow, by label, so a campaign that was never rearranged lists by label. A document row drags (`file-browser.mjs`, `documentDrop` in `workspace/document-types.mjs`):
+
+- **Onto a row of its own type's group** it moves before that row; **onto its own group's header** it goes last. The list saves with `PUT /api/campaign/documents/order`.
+- **Onto another type's group** (a row or the header) it takes that type: its front matter `type` is written through the document session (`setDocumentType`), and a save that changes a type puts the document last in the order, so it joins its new type at the end. Uncategorized means no type. A new document, or a copy, also goes last.
+- **Into Favorites** it becomes a favorite at that place (last on the header), or, if it already is one, moves among the favorites; Favorites list in the order of the session's favorites. Other groups keep the list's order, favorites or not.
+
+The row or header under the pointer shows the drop-area outline (`dropAreaBorder`). Drags from elsewhere, and drags of a row onto the columns, are unaffected. A failed save puts the list back and says so in the footer.
 
 ## Edit details
 
@@ -116,4 +126,4 @@ The document view has two ways to edit:
 
 ## New documents
 
-The **New document** menu entry opens a small modal (`new-document-panel.mjs`, small inputs, **Create** on the right; closing it cancels) that takes a title and an optional type (free text suggesting the known types, like Edit details' Document type). Documents have no folder: session favorites and types organise them, so a new document is always `docs/<slug>.md`. It calls `POST /api/campaign/documents` (`{ title, type? }`; any other field, such as `folder`, is refused with 400), adds the result to the file browser (`addDocument(state, doc)` keeps the list sorted by label, in its type's group) and opens it in the document column. A name that already exists shows the server's error in the panel.
+The **New document** menu entry opens a small modal (`new-document-panel.mjs`, small inputs, **Create** on the right; closing it cancels) that takes a title and an optional type (free text suggesting the known types, like Edit details' Document type). Documents have no folder: session favorites and types organise them, so a new document is always `docs/<slug>.md`. It calls `POST /api/campaign/documents` (`{ title, type? }`; any other field, such as `folder`, is refused with 400), adds the result to the file browser (`addDocument(state, doc)`: last in its type's group, as the server's order puts it) and opens it in the document column. A name that already exists shows the server's error in the panel.

@@ -1,15 +1,21 @@
 // File browser: the campaign's documents grouped by favorites and type, with
-// a filter box.
+// a filter box. Dragging a document within the list rearranges it: inside
+// its type's group it moves, onto another type's group it takes that type
+// and goes last, and into Favorites it becomes a favorite there.
 import { html } from 'htm/preact'
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Icon } from '../../custom-ui/layout/icon.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
+import { setDocumentType } from '../documents/document-details.mjs'
+import { fetchDocuments, saveDocumentOrder } from './campaign-api.mjs'
 import { startDocumentDrag } from './document-drag.mjs'
-import { groupDocuments } from './document-types.mjs'
+import { documentDrop, groupDocuments } from './document-types.mjs'
+import { dropAreaBorder } from './drop-area.mjs'
+import { saveFavorites } from './favorites.mjs'
 import { useStore } from './store.mjs'
 import { WorkspaceLink } from './workspace-link.mjs'
 import { targetId, workspace } from './workspace-state.mjs'
@@ -84,7 +90,8 @@ const Entry = styled('button')`
   gap: ${() => currentTheme.value.spacing.small.gap};
   width: 100%;
   text-align: left;
-  border: none;
+  border: ${(props) =>
+    dropAreaBorder(currentTheme.value, Boolean(props['data-drop-over']))};
   cursor: pointer;
   font-family: inherit;
   font-size: ${() => currentTheme.value.typography.fontSize.medium};
@@ -125,7 +132,9 @@ const GroupHeader = styled('button')`
   align-items: center;
   gap: ${() => currentTheme.value.spacing.small.gap};
   width: 100%;
-  border: none;
+  border: ${(props) =>
+    dropAreaBorder(currentTheme.value, Boolean(props['data-drop-over']))};
+  border-radius: ${() => currentTheme.value.border.radius.small};
   background: transparent;
   cursor: pointer;
   font-family: inherit;
@@ -168,9 +177,27 @@ export function filterDocuments(documents, filter) {
   )
 }
 
-/** One collapsible group of documents. */
-function Group({ group, open, onToggle, openIds, starred, links }) {
+/**
+ * One collapsible group of documents. `drag` wires rearranging: `start` and
+ * `end` a row's drag, `over` where a drag would land (`{ group, path }`,
+ * path null over the header), `hover(group, path)` and `drop(group, path)`.
+ */
+function Group({ group, open, onToggle, openIds, starred, links, drag }) {
   const listId = `files-${group.id.replace(/[^a-z0-9]/gi, '-')}`
+  const target = (path) => ({
+    onDragOver: (event) => {
+      if (!drag.hover(group, path)) return
+      event.preventDefault()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+    },
+    onDrop: (event) => {
+      if (!drag.active()) return
+      event.preventDefault()
+      drag.drop(group, path)
+    },
+  })
+  const over = (path) =>
+    drag.over?.group === group.id && drag.over?.path === path ? '' : undefined
   return html`
     <li>
       <${GroupHeader}
@@ -178,6 +205,9 @@ function Group({ group, open, onToggle, openIds, starred, links }) {
         aria-expanded=${open}
         aria-controls=${listId}
         onClick=${onToggle}
+        data-group-header=${group.id}
+        data-drop-over=${over(null)}
+        ...${target(null)}
       >
         <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} size="16px" />
         <${Icon} name=${group.icon} size="16px" />
@@ -200,8 +230,14 @@ function Group({ group, open, onToggle, openIds, starred, links }) {
                   title=${doc.label}
                   data-open=${isOpen}
                   data-favorite=${favorite ? '' : undefined}
+                  data-drop-over=${over(doc.path)}
                   draggable=${true}
-                  onDragStart=${(event) => startDocumentDrag(event, doc)}
+                  onDragStart=${(event) => {
+                    startDocumentDrag(event, doc)
+                    drag.start(doc)
+                  }}
+                  onDragEnd=${drag.end}
+                  ...${target(doc.path)}
                 >
                   <${HeartSlot} aria-hidden="true" data-heart-slot>
                     ${favorite && html`<${Icon} name="heart" size="14px" />`}
@@ -215,6 +251,63 @@ function Group({ group, open, onToggle, openIds, starred, links }) {
       }
     </li>
   `
+}
+
+/**
+ * Carries out a drop in the documents list (`documentDrop`): saves the
+ * favorites or the order, showing the change at once, or sets the type
+ * through the document session (so open copies of it stay current) and
+ * reads the list again. A failed save puts the list back and says so.
+ *
+ * @param {object} state - Workspace state
+ * @returns {(doc: object, group: object, before: string|null) => Promise<void>}
+ */
+function useDocumentRearrange(state) {
+  return async (doc, group, before) => {
+    const change = documentDrop({
+      documents: state.documents.value,
+      favorites: state.favorites.value,
+      dragged: doc,
+      group,
+      before,
+    })
+    if (!change) return
+    const fail = (error) =>
+      state.notify(`Could not move ${doc.label}: ${error.message}`, {
+        level: 'error',
+      })
+    if (change.favorites) {
+      const previous = state.favorites.value
+      state.favorites.value = change.favorites
+      try {
+        await saveFavorites(change.favorites)
+      } catch (error) {
+        if (state.favorites.value === change.favorites) {
+          state.favorites.value = previous
+        }
+        fail(error)
+      }
+      return
+    }
+    if (change.order) {
+      const previous = state.documents.value
+      const byPath = new Map(previous.map((d) => [d.path, d]))
+      state.documents.value = change.order.map((p) => byPath.get(p))
+      try {
+        state.documents.value = await saveDocumentOrder(change.order)
+      } catch (error) {
+        state.documents.value = previous
+        fail(error)
+      }
+      return
+    }
+    try {
+      await setDocumentType(state, doc.path, change.type)
+      state.documents.value = await fetchDocuments()
+    } catch (error) {
+      fail(error)
+    }
+  }
 }
 
 /**
@@ -248,6 +341,34 @@ export function FileBrowser({
     if (next.has(id)) next.delete(id)
     else next.add(id)
     setCollapsed(next)
+  }
+
+  // The document being dragged from this list, and where it would land.
+  const dragged = useRef(null)
+  const [over, setOver] = useState(null)
+  const rearrange = useDocumentRearrange(state)
+  const drag = {
+    over,
+    active: () => dragged.current !== null,
+    start: (doc) => {
+      dragged.current = doc
+    },
+    end: () => {
+      dragged.current = null
+      setOver(null)
+    },
+    hover: (group, path) => {
+      if (!dragged.current || path === dragged.current.path) return false
+      if (over?.group !== group.id || over?.path !== path) {
+        setOver({ group: group.id, path })
+      }
+      return true
+    },
+    drop: (group, path) => {
+      const doc = dragged.current
+      drag.end()
+      if (doc) rearrange(doc, group, path)
+    },
   }
 
   return html`
@@ -292,6 +413,7 @@ export function FileBrowser({
                 openIds=${openIds}
                 starred=${starred}
                 links=${links}
+                drag=${drag}
               />`,
           )}
         <//>`

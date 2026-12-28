@@ -23,9 +23,25 @@ export function fetchCampaign() {
   return getJson('/api/campaign')
 }
 
-/** Every campaign document as `{ path, label, type, aliases }`, sorted by label. */
+/** Every campaign document as `{ path, label, type, aliases }`, in the GM's order. */
 export function fetchDocuments() {
   return getJson('/api/campaign/documents')
+}
+
+/**
+ * Stores the GM's order of the documents.
+ *
+ * @param {string[]} paths - Every document path, first to last
+ * @returns {Promise<object[]>} The documents in their new order
+ */
+export async function saveDocumentOrder(paths) {
+  const res = await fetch('/api/campaign/documents/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paths }),
+  })
+  if (!res.ok) throw await failure(res)
+  return res.json()
 }
 
 /** The raw markdown of one document. */

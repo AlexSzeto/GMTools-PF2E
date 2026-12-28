@@ -455,9 +455,10 @@ describe('new document', () => {
         'old-ruk.md',
       ]),
     )
+    // A new document goes last, as the server orders it.
     expect(app.state.documents.value.map((d) => d.label)).toEqual([
-      'Old Ruk',
       'Zed',
+      'Old Ruk',
     ])
     expect(app.registry.open.value).toHaveLength(0)
   })
@@ -492,15 +493,18 @@ describe('new document', () => {
     expect(app.state.columns.value).toHaveLength(0)
   })
 
-  test('addDocument keeps the list sorted and replaces a duplicate', () => {
+  test('addDocument puts a new document last and replaces a duplicate in place', () => {
     const state = createWorkspaceState()
     state.documents.value = [{ path: 'b.md', label: 'B' }]
     addDocument(state, { path: 'a.md', label: 'A' })
     addDocument(state, { path: 'b.md', label: 'B2' })
     expect(state.documents.value).toEqual([
-      { path: 'a.md', label: 'A', type: null, aliases: [] },
       { path: 'b.md', label: 'B2', type: null, aliases: [] },
+      { path: 'a.md', label: 'A', type: null, aliases: [] },
     ])
+    // A changed type moves it last, into its new group's end.
+    addDocument(state, { path: 'b.md', label: 'B2', type: 'item' })
+    expect(state.documents.value.map((d) => d.path)).toEqual(['a.md', 'b.md'])
   })
 })
 

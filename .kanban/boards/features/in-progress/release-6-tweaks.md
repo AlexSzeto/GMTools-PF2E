@@ -33,7 +33,7 @@ Small changes folded into the release: the party panel has no party level, since
 
 ### Phase 2 — Documents rearranged by drag and drop
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - The campaign's `data.json` `documentOrder` (document paths) orders documents inside each type group; documents not in it follow, by label. `server/features/campaign/service.mjs` keeps it up to date on create, rename and delete
   - `PUT /api/campaign/documents/order` (`{ paths }`) stores the order; `PUT /api/campaign/documents/type` (`{ path, type }`) sets a document's front matter type and moves it to the end of its new group
   - `public/js/app-ui/workspace/file-browser.mjs` (and `document-types.mjs` `groupDocuments`): a document row drags; dropping it on another row of the same group puts it before that row; dropping it on another type group (its header or a row) changes its type and puts it last in that group; dropping on a group header puts it last; the Favorites group reorders favorites, and a drop into it from a type group favorites the document; a row or header under the pointer shows `dropAreaBorder`

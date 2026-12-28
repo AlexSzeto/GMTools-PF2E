@@ -2,7 +2,7 @@
  * Campaign routes: campaign info, the document list, document text and media.
  */
 import express from 'express'
-import { newDocumentProblems } from './sanitizer.mjs'
+import { documentOrderProblems, newDocumentProblems } from './sanitizer.mjs'
 import { CampaignPathError, DocumentConflictError } from './service.mjs'
 
 /**
@@ -62,6 +62,15 @@ export function createCampaignRouter({ service }) {
 
   router.get('/api/campaign/documents', (req, res) => {
     res.json(service.listDocuments())
+  })
+
+  // The GM's order of the documents; answers with the reordered list.
+  router.put('/api/campaign/documents/order', (req, res) => {
+    const problems = documentOrderProblems(req.body)
+    if (problems) return res.status(400).json(problems)
+    withPathErrors(res, () =>
+      res.json(service.setDocumentOrder(req.body.paths)),
+    )
   })
 
   router.get('/api/campaign/documents/search', (req, res) => {

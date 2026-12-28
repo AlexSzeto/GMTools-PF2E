@@ -100,6 +100,8 @@ export function knownTypes(documents = []) {
  * @property {string} id
  * @property {string} label
  * @property {string} icon
+ * @property {string} [type] - The type its documents have ('' for
+ *   Uncategorized); Favorites has none
  * @property {{ path: string, label: string, type?: string|null }[]} documents
  */
 
@@ -107,31 +109,25 @@ export function knownTypes(documents = []) {
  * Groups documents for the file browser: Favorites first, then one group per
  * type (suggested types in their fixed order, other types alphabetically),
  * then Uncategorized. A favorite is listed under Favorites and also in its
- * own type's group (or Uncategorized). Within each group favorites come
- * first, then the rest, each in the order of the document list. Empty groups
- * are left out.
+ * own type's group (or Uncategorized). Favorites are in the order they were
+ * added or dragged to; every other group keeps the document list's order
+ * (the GM's order, see `docs/documents.md`). Empty groups are left out.
  *
  * @param {{ path: string, label: string, type?: string|null }[]} documents
  * @param {string[]} [favorites] - Document paths
  * @returns {DocumentGroup[]}
  */
 export function groupDocuments(documents, favorites = []) {
-  const starred = new Set(favorites)
-  const favoriteDocs = []
+  const byPath = new Map(documents.map((doc) => [doc.path, doc]))
+  const favoriteDocs = favorites.map((p) => byPath.get(p)).filter(Boolean)
   const byType = new Map()
   const untyped = []
   for (const doc of documents) {
-    if (starred.has(doc.path)) favoriteDocs.push(doc)
     if (doc.type) {
       if (!byType.has(doc.type)) byType.set(doc.type, [])
       byType.get(doc.type).push(doc)
     } else untyped.push(doc)
   }
-  // A stable split, so each half keeps the document list's order.
-  const favoritesFirst = (docs) => [
-    ...docs.filter((doc) => starred.has(doc.path)),
-    ...docs.filter((doc) => !starred.has(doc.path)),
-  ]
   const order = DOCUMENT_TYPES.map((t) => t.value)
   const types = [...byType.keys()].sort((a, b) => {
     const ia = order.indexOf(a)
@@ -154,15 +150,66 @@ export function groupDocuments(documents, favorites = []) {
         id: `type:${type}`,
         label: info.plural,
         icon: info.icon,
-        documents: favoritesFirst(byType.get(type)),
+        type,
+        documents: byType.get(type),
       }
     }),
     {
       id: 'uncategorized',
       label: 'Uncategorized',
       icon: 'file',
-      documents: favoritesFirst(untyped),
+      type: '',
+      documents: untyped,
     },
   ]
   return groups.filter((group) => group.documents.length > 0)
+}
+
+/**
+ * `paths` with `moved` taken out and put back before `before`, or last when
+ * `before` is null or not in the list.
+ *
+ * @param {string[]} paths
+ * @param {string} moved
+ * @param {string|null} before
+ * @returns {string[]}
+ */
+export function movePath(paths, moved, before) {
+  const rest = paths.filter((p) => p !== moved)
+  const at = before === null ? -1 : rest.indexOf(before)
+  if (at === -1) return [...rest, moved]
+  return [...rest.slice(0, at), moved, ...rest.slice(at)]
+}
+
+/**
+ * What dropping the document `dragged` in the documents list does: on a
+ * row (`before`, a path) it goes before that row, on a group header
+ * (`before` null) it goes last in that group.
+ *
+ * - In Favorites, the favorites are reordered, the document added when it
+ *   was not one: `{ favorites }`.
+ * - In its own type's group, the documents are reordered: `{ order }`, every
+ *   document path in the new order.
+ * - In another type's group, it takes that type, which puts it last there:
+ *   `{ type }` ('' for Uncategorized).
+ *
+ * Null when the drop changes nothing.
+ *
+ * @param {{ documents: { path: string, type?: string|null }[], favorites: string[], dragged: { path: string, type?: string|null }, group: DocumentGroup, before: string|null }} drop
+ * @returns {{ favorites: string[] }|{ order: string[] }|{ type: string }|null}
+ */
+export function documentDrop({ documents, favorites, dragged, group, before }) {
+  if (before === dragged.path) return null
+  const same = (a, b) => a.length === b.length && a.every((p, i) => p === b[i])
+  if (group.id === 'favorites') {
+    const next = movePath(favorites, dragged.path, before)
+    return same(next, favorites) ? null : { favorites: next }
+  }
+  if ((dragged.type ?? '') === group.type) {
+    const paths = documents.map((doc) => doc.path)
+    // Last in the group is last in the whole list: no later document is in it.
+    const next = movePath(paths, dragged.path, before)
+    return same(next, paths) ? null : { order: next }
+  }
+  return { type: group.type }
 }

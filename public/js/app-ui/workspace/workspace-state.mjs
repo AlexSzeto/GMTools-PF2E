@@ -1026,16 +1026,22 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   }
 
   /**
-   * Adds a document to the list or replaces its entry, keeping the list
-   * sorted by label. Only `path`, `label`, `type` and `aliases` are kept.
+   * Adds a document to the list or replaces its entry. The list is in the
+   * GM's order, so a document keeps its place, and a new document or one
+   * whose type changed goes last, as the server puts it. Only `path`,
+   * `label`, `type` and `aliases` are kept.
    *
    * @param {{ path: string, label: string, type?: string|null, aliases?: string[] }} doc
    */
   function upsertDocument({ path, label, type = null, aliases = [] }) {
-    const rest = documents.value.filter((d) => d.path !== path)
-    documents.value = [...rest, { path, label, type, aliases }].sort((a, b) =>
-      a.label.localeCompare(b.label),
-    )
+    const entry = { path, label, type, aliases }
+    const list = documents.value
+    const at = list.findIndex((d) => d.path === path)
+    if (at === -1 || (list[at].type ?? null) !== type) {
+      documents.value = [...list.filter((d) => d.path !== path), entry]
+      return
+    }
+    documents.value = list.map((d, i) => (i === at ? entry : d))
   }
 
   /**

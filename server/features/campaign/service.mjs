@@ -9,6 +9,7 @@ import { log } from '../../core/logger.mjs'
 import { createFileQueue, writeFileAtomic } from '../../core/safe-write.mjs'
 import { CampaignPathError, DocumentConflictError } from './errors.mjs'
 import { createDocumentHistory } from './history.mjs'
+import { createCampaignDataFile } from './data-file.mjs'
 
 export { CampaignPathError, DocumentConflictError }
 import {
@@ -217,6 +218,12 @@ export function createCampaignService({
   // write after it cannot interleave with another save of the same file.
   const writes = createFileQueue()
   const history = createDocumentHistory({ getFolder: () => getFolder(), now })
+  // The GM's order of the documents (`documentOrder` in data.json): the file
+  // browser lists each type's documents in it.
+  const dataFile = createCampaignDataFile(
+    { getFolder: () => getFolder() },
+    'documents',
+  )
 
   function getFolder() {
     return resolveInside(path.resolve(campaignsRoot), getCampaignId())
@@ -303,11 +310,71 @@ export function createCampaignService({
       }
     }
     walk(docsDir)
-    return results.sort((a, b) => a.doc.label.localeCompare(b.doc.label))
+    // In the GM's order; documents it does not name follow, by label.
+    const rank = new Map((readOrder() ?? []).map((p, i) => [p, i]))
+    return results.sort((a, b) => {
+      const ra = rank.get(a.doc.path)
+      const rb = rank.get(b.doc.path)
+      if (ra !== undefined || rb !== undefined) {
+        return (ra ?? Infinity) - (rb ?? Infinity)
+      }
+      return a.doc.label.localeCompare(b.doc.label)
+    })
   }
 
+  /**
+   * Every document as `{ path, label, type, aliases }`: in the GM's order
+   * (`documentOrder`), then the documents it does not name, by label.
+   */
   function listDocuments() {
     return readAllDocuments().map(({ doc }) => doc)
+  }
+
+  /** The stored document order (paths), or null when there is none. */
+  function readOrder() {
+    const order = dataFile.read().data.documentOrder
+    return Array.isArray(order)
+      ? order.filter((p) => typeof p === 'string' && p)
+      : null
+  }
+
+  function writeOrder(paths) {
+    const file = dataFile.read({ forWrite: true })
+    file.data.documentOrder = [...new Set(paths)]
+    dataFile.write(file)
+  }
+
+  /**
+   * Store the GM's order of the documents.
+   * @param {string[]} paths - Document paths, first to last
+   * @returns {object[]} The documents, in their new order
+   */
+  function setDocumentOrder(paths) {
+    if (
+      !Array.isArray(paths) ||
+      paths.some((p) => typeof p !== 'string' || !p)
+    ) {
+      throw new CampaignPathError('The order must be a list of document paths')
+    }
+    writeOrder(paths)
+    return listDocuments()
+  }
+
+  /**
+   * Put a document last in the order, as a document joining a type does. A
+   * campaign with no order yet starts from the documents by label.
+   */
+  function moveToEnd(docPath) {
+    const order = readOrder() ?? listDocuments().map((doc) => doc.path)
+    writeOrder([...order.filter((p) => p !== docPath), docPath])
+  }
+
+  /** Take a deleted document out of the order. */
+  function dropFromOrder(docPath) {
+    const order = readOrder()
+    if (order?.includes(docPath)) {
+      writeOrder(order.filter((p) => p !== docPath))
+    }
   }
 
   /**
@@ -387,6 +454,9 @@ export function createCampaignService({
    * and is not forced is refused too, so a page that does not know about
    * versions cannot overwrite newer work.
    *
+   * A save that changes the document's type puts it last in the order, so
+   * it joins its new type at the end.
+   *
    * @param {string} docPath
    * @param {string} text
    * @param {{ expectedVersion?: string|null, force?: boolean }} [options]
@@ -431,6 +501,9 @@ export function createCampaignService({
         }
       }
       writeFileAtomic(file, text)
+      if (documentMeta(current).type !== documentMeta(text).type) {
+        moveToEnd(docPath)
+      }
     })
   }
 
@@ -489,6 +562,7 @@ export function createCampaignService({
       .relative(folderFor('docs'), file)
       .split(path.sep)
       .join('/')
+    moveToEnd(copyPath)
     return documentInfo(copyPath)
   }
 
@@ -518,6 +592,7 @@ export function createCampaignService({
       cleanType || null,
     )
     fs.writeFileSync(file, text, 'utf8')
+    moveToEnd(docPath)
     return { path: docPath, label: cleanTitle, ...documentMeta(text) }
   }
 
@@ -534,6 +609,7 @@ export function createCampaignService({
       const text = fs.readFileSync(file, 'utf8')
       history.snapshot(docPath, text, 'before-delete')
       fs.unlinkSync(file)
+      dropFromOrder(docPath)
       log('campaign', 'info', `Deleted ${docPath}`)
       return { path: docPath }
     })
@@ -640,6 +716,7 @@ export function createCampaignService({
     ensureFolder,
     getInfo,
     listDocuments,
+    setDocumentOrder,
     searchDocuments,
     documentFile,
     readDocument,
