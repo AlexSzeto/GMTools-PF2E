@@ -14,7 +14,7 @@ import {
 } from '../workspace/workspace-shell.mjs'
 import { partyFor } from './index.mjs'
 import { CARD_TARGET_DRAG_TYPE } from '../workspace/card-grid.mjs'
-import { cardFromMember, memberStats } from './party-panel.mjs'
+import { cardFromMember } from './party-panel.mjs'
 
 let party
 let puts
@@ -171,7 +171,7 @@ describe('Party panel', () => {
     expect(listNames(panel, 'npc')).toEqual(['Rex'])
     const g = member(panel, 'Grom')
     expect(g.querySelector('[data-member-type]').textContent).toBe('Cleric 3')
-    expect(g.querySelector('[data-member-stats]').textContent.trim()).toBe(
+    expect(g.querySelector('[data-condensed-stats]').textContent.trim()).toBe(
       'HP 40; AC 18; Perception +9; Fort +8; Will -1',
     )
     expect(g.querySelector('[data-from-card]')).toBeNull()
@@ -386,14 +386,6 @@ describe('Party panel', () => {
 })
 
 describe('member helpers', () => {
-  test('stats leave out what is not set', () => {
-    expect(memberStats(rex)).toEqual([
-      ['HP', '24'],
-      ['AC', '15'],
-      ['Perception', '+7'],
-    ])
-  })
-
   test('a card from an old member has only what it has', () => {
     expect(cardFromMember({ name: 'Ada', maxHp: null }, 2)).toEqual({
       name: 'Ada',

@@ -16,12 +16,11 @@ import { Caption, H3, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { log } from '../../custom-ui/logger.mjs'
 import {
   MAX_PARTY_LEVEL,
-  MEMBER_NUMBERS,
   memberFromCard,
   sameMemberName,
 } from '../../shared/party-format.mjs'
 import { sameCardName } from '../../shared/card-format.mjs'
-import { creatureType, signed } from '../../shared/rules-format.mjs'
+import { creatureType } from '../../shared/rules-format.mjs'
 import {
   cardChanges,
   cardTarget,
@@ -30,7 +29,7 @@ import {
   saveCard,
 } from '../cards/card-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
-import { statBlockClass } from '../rules/entry-block.mjs'
+import { CondensedCard, condensedStats } from '../cards/condensed-card.mjs'
 import { droppedCardTarget, isAnyCardDrag } from '../workspace/card-grid.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { dropAreaBorder } from '../workspace/drop-area.mjs'
@@ -72,16 +71,6 @@ const hasType = (event, type) =>
     Array.from(event.dataTransfer.types).includes(type),
   )
 
-/** `HP 40; AC 18; Perception +9; …`, as `[label, value]` pairs that are set. */
-export function memberStats(member) {
-  return MEMBER_NUMBERS.filter(({ key }) => Number.isFinite(member?.[key])).map(
-    ({ key, label, signed: isSigned }) => [
-      key === 'maxHp' ? 'HP' : label,
-      isSigned ? signed(member[key]) : String(member[key]),
-    ],
-  )
-}
-
 /** A homebrew card for an old member with no homebrew, from its numbers. */
 export function cardFromMember(member, level) {
   const number = (value) => (Number.isFinite(value) ? value : undefined)
@@ -121,37 +110,13 @@ function panelClass(theme) {
       margin: 0;
     }
     & .member {
-      box-sizing: border-box;
-      padding: ${theme.spacing.small.padding} ${theme.spacing.medium.padding};
-      background: ${theme.colors.background.card};
-      border: ${theme.border.width} ${theme.border.style}
-        ${theme.colors.border.secondary};
-      border-radius: ${theme.border.radius.medium};
       cursor: grab;
-      /* The heading's rule is a card's; here the one line under it says enough. */
-      & .heading {
-        align-items: center;
-        border-bottom: none;
-        padding-bottom: 0;
-      }
     }
     & .member[data-drop='over'] {
       border: ${dropAreaBorder(theme, true)};
     }
     & .member[data-dragging] {
       opacity: 0.4;
-    }
-    & .who {
-      display: flex;
-      align-items: baseline;
-      gap: ${theme.spacing.small.gap};
-      min-width: 0;
-    }
-    & .type {
-      display: flex;
-      align-items: center;
-      gap: ${theme.spacing.tiny.gap};
-      white-space: nowrap;
     }
     & .name-link {
       padding: 0;
@@ -169,7 +134,6 @@ function panelClass(theme) {
       text-decoration: underline solid currentColor;
       outline: none;
     }
-    & .from,
     & .note {
       font-size: ${theme.typography.fontSize.small};
       font-weight: ${theme.typography.fontWeight.normal};
@@ -253,11 +217,30 @@ function PartyMember({
   onMenu,
   dragProps,
 }) {
-  const theme = currentTheme.value
-  const stats = memberStats(member)
   const tied = member.card && !member.cardMissing
-  return html`<article
-    class=${`member ${statBlockClass(theme)}`}
+  return html`<${CondensedCard}
+    class="member"
+    name=${html`${
+      tied
+        ? html`<${NameLink} member=${member} onShow=${onShow} />`
+        : html`<span>${member.name}</span>`
+    }${
+      tied &&
+      !sameCardName(member.card, member.name) &&
+      html`<span class="quiet" data-from-card>${member.card}</span>`
+    }`}
+    type=${html`<span data-member-type>${creatureType(member)}</span>
+      <${Tool}
+        label=${`More for ${member.name}`}
+        icon="dots-horizontal"
+        data-member-menu
+        aria-haspopup="menu"
+        onClick=${(e) => {
+          const rect = e.currentTarget.getBoundingClientRect()
+          onMenu(member, rect.right, rect.bottom + 2, 'right')
+        }}
+      />`}
+    stats=${condensedStats(member)}
     data-member=${member.name}
     data-kind=${kindOf(member)}
     data-dragging=${dragging ? '' : undefined}
@@ -270,42 +253,6 @@ function PartyMember({
     }}
     ...${dragProps}
   >
-    <div class="heading">
-      <span class="who">
-        ${
-          tied
-            ? html`<${NameLink} member=${member} onShow=${onShow} />`
-            : html`<span>${member.name}</span>`
-        }
-        ${
-          tied &&
-          !sameCardName(member.card, member.name) &&
-          html`<span class="from" data-from-card>${member.card}</span>`
-        }
-      </span>
-      <span class="type">
-        <span data-member-type>${creatureType(member)}</span>
-        <${Tool}
-          label=${`More for ${member.name}`}
-          icon="dots-horizontal"
-          data-member-menu
-          aria-haspopup="menu"
-          onClick=${(e) => {
-            const rect = e.currentTarget.getBoundingClientRect()
-            onMenu(member, rect.right, rect.bottom + 2, 'right')
-          }}
-        />
-      </span>
-    </div>
-    ${
-      stats.length > 0 &&
-      html`<p class="line" data-member-stats>
-        ${stats.map(
-          ([label, value], i) =>
-            html`${i > 0 ? '; ' : ''}<span class="label">${label}</span>${' '}${value}`,
-        )}
-      </p>`
-    }
     ${
       member.cardMissing &&
       html`<p class="note" data-card-missing>
@@ -318,7 +265,7 @@ function PartyMember({
         Not tied to a homebrew yet: Make a homebrew in its menu.
       </p>`
     }
-  </article>`
+  <//>`
 }
 
 /**
