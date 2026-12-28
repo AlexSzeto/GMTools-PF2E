@@ -74,6 +74,18 @@ describe('gm-data router', () => {
     expect(after.body).toEqual({ columns: [], panels: [] })
   })
 
+  test('a new-card editor, whose path is empty, is saved', async () => {
+    const layout = {
+      columns: [{ target: { kind: 'card-visual-editor', path: '' } }],
+      floating: [],
+      panels: [],
+    }
+    const put = await request(app).put('/api/gm-data/layout').send(layout)
+    expect(put.status).toBe(200)
+    const res = await request(app).get('/api/gm-data/layout')
+    expect(res.body.columns).toEqual(layout.columns)
+  })
+
   test('a layout with split rows round-trips', async () => {
     const layout = {
       columns: [

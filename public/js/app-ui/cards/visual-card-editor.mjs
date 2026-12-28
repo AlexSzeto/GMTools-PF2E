@@ -229,7 +229,9 @@ function joined(parts, separator = ', ') {
 }
 
 /** A bold label, as the stat block draws one. */
-const label = (text) => html`<span class="label">${text}</span>`
+// The trailing space keeps a filled value off its label: htm drops the
+// newline between a label and the slot on the next template line.
+const label = (text) => [html`<span class="label">${text}</span>`, ' ']
 
 /** `cold iron 5 (except magical)` */
 function amountText(amount) {
@@ -398,7 +400,7 @@ function StrikeModal({ entry, level, onApply, onRemove, onClose }) {
         options=${ACTION_OPTIONS}
         value=${row.actions}
         onChange=${(actions) => set({ actions })}
-        widthScale="compact"
+        widthScale="auto"
       />
     <//>
     <${TextField}

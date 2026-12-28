@@ -258,7 +258,7 @@ export function BuildFromTables({ draft, onConfirm, onClose }) {
               onChange=${(e) => setRow('strikes', index, { damage: tierFrom(e.target.value) })}
             />
             <${Input}
-              label="Damage type"
+              label="Type"
               id=${`visual-build-strike-${index}-type`}
               size="small"
               widthScale="compact"

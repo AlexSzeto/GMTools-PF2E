@@ -54,6 +54,10 @@ A second way to make a card, **New card (visual)**, beside the current form edit
   - It starts from the visual draft's tiers (None where a number has none). Choosing a road map applies it. Confirm writes the tiers back and rolls the core values again (a number whose tier changed starts with no adjustment; one whose tier stayed keeps its adjustment); skills and strikes are matched to the draft's entries (kept entries keep their other fields, new ones are added, removed ones are removed). Road map abilities are not added.
   - Tests: `visual-draft.test.mjs` (a build from a draft; the Brute road map's tiers; confirm keeps an unchanged tier's adjustment, starts a changed one from the roll, leaves None alone, keeps a strike's traits and effects; the spell tier sets DC and attack) and `visual-card-editor.test.mjs` (confirming Brute sets Perception, AC, Str and the strike's attack on the card; a kept strike keeps its traits; Cancel changes nothing).
   - Docs: `docs/cards.md` gains a "Visual editor" section.
+- [/] Fix issues found on the review server
+  - A new card's editor (path `''`, form or visual) failed to save the open layout: `server/resource/schemas/gm-data.schema.json` drops `minLength` on the column and floating `target.path`; `server/features/gm-data/router.test.mjs` checks a layout holding a new-card editor saves.
+  - A filled value ran into its label ("Perception+4"): `label()` in `visual-card-editor.mjs` now ends with a space.
+  - The strike modal's Actions select fits its text (`widthScale="auto"`); the build modal's "Damage type" column is labelled "Type" so the strike row stays on one line.
 
 ## Implementation Details
 
