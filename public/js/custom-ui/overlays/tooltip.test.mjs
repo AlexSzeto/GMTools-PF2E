@@ -186,3 +186,33 @@ describe('hover text instead of native title attributes', () => {
     expect(box()?.textContent).toContain('Remove')
   })
 })
+
+describe('TooltipProvider rich content', () => {
+  test('a node with a fixed width and no frame draws inside the box at that width', () => {
+    act(() => {
+      api.show(html`<article data-preview>Fireball</article>`, 10, 10, null, {
+        width: 200,
+        bare: true,
+      })
+    })
+    advance(600)
+    advance(20)
+    expect(box().querySelector('[data-preview]').textContent).toBe('Fireball')
+    const style = getComputedStyle(box())
+    expect(style.width).toBe('200px')
+    expect(['', '0px']).toContain(style.paddingTop)
+    expect(style.borderTopStyle).not.toBe('solid')
+    expect(style.maxWidth).toBe('none')
+  })
+
+  test('text with no options keeps the padded, bordered box', () => {
+    showHi()
+    advance(600)
+    advance(20)
+    const style = getComputedStyle(box())
+    expect(box().textContent).toBe('Hi')
+    expect(['', '0px']).not.toContain(style.paddingTop)
+    expect(style.borderTopStyle).toBe('solid')
+    expect(style.maxWidth).toBe('300px')
+  })
+})
