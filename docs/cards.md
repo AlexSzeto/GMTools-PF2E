@@ -2,6 +2,8 @@
 
 Reference cards are the stat blocks of a campaign's creatures and NPCs. A card is a creature entry in the rules library's format ([rules.md](rules.md)), so one stat block shows both, and a library creature can become a card.
 
+**The app calls them homebrews.** Every label people read says "homebrew" (**New homebrew**, **Edit homebrew**, **Make a homebrew**). The code, the `card:` link scheme, the `card`/`cards` view kinds, the `/api/campaign/cards` routes and the campaign's `cards/` folder keep the old word, so documents, saved layouts and campaigns keep working. This page says "card" for the record and "homebrew" for the labels.
+
 ## Card format
 
 Each card is one file in the campaign, `cards/<slug of its name>.json`:
@@ -85,12 +87,12 @@ Cards of the old DM tools (in `data.json`'s `cards` list) are not read. The serv
 
 ## In the workspace
 
-- **Links.** `[the priest](card:Dagon)` in a document is a card link; a name with spaces is written `[two hounds](<card:Abyssal Hound>)` or `card:Abyssal%20Hound`. A click floats the card over the columns; a right-click lists **Open in a column** (which docks a floating card) and **Edit card**. The `card:` scheme is registered with `registerLinkScheme` (`public/js/app-ui/workspace/link-schemes.mjs`), which the document renderer checks before document links; `rules:` plugs in the same way.
+- **Links.** `[the priest](card:Dagon)` in a document is a card link; a name with spaces is written `[two hounds](<card:Abyssal Hound>)` or `card:Abyssal%20Hound`. A click floats the card over the columns; a right-click lists **Open in a column** (which docks a floating card) and **Edit homebrew**. The `card:` scheme is registered with `registerLinkScheme` (`public/js/app-ui/workspace/link-schemes.mjs`), which the document renderer checks before document links; `rules:` plugs in the same way.
 - **Card panel** (`card` column view): the stat block (`CreatureBlock` in `public/js/app-ui/rules/entry-block.mjs`, shared with library creatures), with the card's actions as buttons. Spells, items and traits with a library id link to their entries. It reloads whenever any card is saved or deleted (`cardChanges`).
-- **Cards panel** (top menu **Cards**, `cards` column view): every card with a filter over name, heading (`Cleric 2`) and traits. A click floats the card, a right-click lists its actions, **New card** opens the editor.
-- **Card editor**: the visual editor below, the only one. **New card** in the Cards panel, **Edit card** on a card and **Make a card** on a library creature open it docked beside.
-- **Make a card** (a library creature's actions, see [rules.md](rules.md#in-the-workspace)): the new-card editor, filled from the creature, with `basedOn` naming it (`openVisualCardEditorWith`).
-- **DCs panel** (top menu **DCs**, `dcs` column view, `public/js/app-ui/cards/dc-panel.mjs`): a DC by level, by proficiency (simple DCs) or by spell rank, adjusted for difficulty and rarity, with that basis's whole table below and the chosen row in bold. It floats like the Cards panel and keeps the last choices in `localStorage` (`gmtools.dcs`). `dcFor` in `creature-builder.mjs` does the sum.
+- **Homebrews panel** (top menu **Homebrews**, `cards` column view): every card with a filter over name, heading (`Cleric 2`) and traits. A click floats the card, a right-click lists its actions, **New homebrew** opens the editor.
+- **Homebrew editor**: the visual editor below, the only one. **New homebrew** in the Homebrews panel, **Edit homebrew** on a card and **Make a homebrew** on a library creature open it docked beside.
+- **Make a homebrew** (a library creature's actions, see [rules.md](rules.md#in-the-workspace)): the new-card editor, filled from the creature, with `basedOn` naming it (`openVisualCardEditorWith`).
+- **DCs panel** (top menu **DCs**, `dcs` column view, `public/js/app-ui/cards/dc-panel.mjs`): a DC by level, by proficiency (simple DCs) or by spell rank, adjusted for difficulty and rarity, with that basis's whole table below and the chosen row in bold. It floats like the Homebrews panel and keeps the last choices in `localStorage` (`gmtools.dcs`). `dcFor` in `creature-builder.mjs` does the sum.
 
 ### Monster adjustments
 
@@ -101,9 +103,9 @@ A creature card (one with no `class`, so not a PC or NPC) can be shown with GM C
 - **Damage ±2**: the first dice of each strike's damage (`1d8+6 B` → `1d8+8 B`) and the dice in offensive abilities' text, with any roll they link to. Dice followed by a duration (`1d4 rounds`) are left alone. GM Core gives ±4 to abilities usable a limited number of times; those are not told apart, so every damage change is the smaller ±2.
 - **HP**, by the starting level: Elite +10 (level 1 or lower), +15 (2–4), +20 (5–19), +30 (20+); Weak −10 (2 or lower), −15 (3–5), −20 (6–20), −30 (21+), never below 1.
 
-The adjustment is part of the panel's target, `Gannandorf?adjustment=elite`, as rules links carry `?rank=`. So a saved layout keeps it, a document can link `[the elite guard](<card:Gannandorf?adjustment=elite>)`, **Join encounter** adds the adjusted creature, and the initiative row opens its card adjusted again. **Edit card** edits the card itself.
+The adjustment is part of the panel's target, `Gannandorf?adjustment=elite`, as rules links carry `?rank=`. So a saved layout keeps it, a document can link `[the elite guard](<card:Gannandorf?adjustment=elite>)`, **Join encounter** adds the adjusted creature, and the initiative row opens its card adjusted again. **Edit homebrew** edits the card itself.
 
-### Card editor
+### Homebrew editor
 
 The editor shows the card as it will look and edits it in place (`card-visual-editor` column view, `public/js/app-ui/cards/visual-card-editor.mjs`, with the draft in `visual-draft.mjs`). Its path is the card's name, empty for a new card. It replaced a form editor (`card-editor.mjs`), whose `card-editor` view kind still opens this editor so saved layouts keep working.
 

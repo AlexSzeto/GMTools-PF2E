@@ -126,7 +126,7 @@ export function CardView({ column, links = linkActions, state = workspace }) {
   return html`<div class=${viewClass(theme)} data-card-view=${name}>
     ${
       actions.length > 0 &&
-      html`<${PanelActions} label="Card actions">
+      html`<${PanelActions} label="Homebrew actions">
         ${actions.map(
           (action) =>
             html`<${Button}

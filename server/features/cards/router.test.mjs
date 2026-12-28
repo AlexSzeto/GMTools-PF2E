@@ -74,7 +74,7 @@ describe('card routes', () => {
       .put('/api/campaign/cards')
       .send({ name: 'X', traits: 'medium' })
     expect(res.status).toBe(400)
-    expect(res.body.error).toMatch(/Invalid card/)
+    expect(res.body.error).toMatch(/Invalid homebrew/)
     expect(res.body.details.length).toBeGreaterThan(0)
   })
 

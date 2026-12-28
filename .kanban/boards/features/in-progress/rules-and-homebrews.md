@@ -30,7 +30,7 @@ Alex's request, 2026-12-28 (the panel's name and the full-height results came in
 
 ### Phase 1 — "Card" becomes "homebrew"
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Only words people read change. Ids, view kinds (`card`, `cards`, `card-visual-editor`), the `card:` link scheme, the `cards/` folder, API routes and data fields stay, so documents, saved layouts and campaigns keep working.
   - `public/js/app-ui/cards/index.mjs`: the editor view's title becomes "Homebrew editor", and the **Edit card** action becomes **Edit homebrew**. The Cards menu entry and panel titles are handled in phase 2.
   - `public/js/app-ui/cards/visual-card-editor.mjs`:

@@ -160,7 +160,7 @@ describe('Party panel', () => {
 
   test('the card button floats the member card', async () => {
     const { state, panel } = await openParty()
-    fireEvent.click(within(panel).getByLabelText('Show the card'))
+    fireEvent.click(within(panel).getByLabelText('Show the homebrew'))
     await waitFor(() =>
       expect(state.floating.value.map((p) => p.id)).toContain('card:Grom'),
     )

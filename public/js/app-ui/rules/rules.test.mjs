@@ -290,7 +290,7 @@ describe('rules column', () => {
     const popover = document.querySelector('[data-select-popover]')
     fireEvent.click(within(popover).getByRole('option', { name: '6th' }))
     await waitFor(() => expect(view.textContent).toContain('12d6 fire'))
-    expect(within(view).queryByText('Make a card')).toBeNull()
+    expect(within(view).queryByText('Make a homebrew')).toBeNull()
   })
 
   test('an entry opens 350px wide, floating or in a column; search stays 560px', async () => {
@@ -333,7 +333,7 @@ describe('rules column', () => {
     expect(list.textContent).toContain('1 entry links')
   })
 
-  test('Make a card fills the new-card editor from a creature', async () => {
+  test('Make a homebrew fills the new-card editor from a creature', async () => {
     const { state } = renderApp()
     state.openColumn(rulesTarget('creature/goblin-warrior'), {
       title: 'Goblin Warrior',
@@ -345,7 +345,7 @@ describe('rules column', () => {
       expect(el.querySelector('[data-stat-block]')).toBeTruthy()
       return el
     })
-    fireEvent.click(within(view).getByText('Make a card'))
+    fireEvent.click(within(view).getByText('Make a homebrew'))
     const editor = await waitFor(() => {
       const el = document.querySelector('[data-visual-card-editor=""]')
       expect(el.querySelector('.heading').textContent).toContain(

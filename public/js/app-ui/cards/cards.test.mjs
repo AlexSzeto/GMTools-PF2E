@@ -64,14 +64,14 @@ beforeEach(() => {
         const card = find(name)
         return card
           ? Response.json(card)
-          : Response.json({ error: `No card named "${name}"` }, { status: 404 })
+          : Response.json({ error: `No homebrew named "${name}"` }, { status: 404 })
       }
       if (u.pathname === '/api/campaign/cards' && method === 'PUT') {
         const body = JSON.parse(init.body)
         const taken = find(body.name)
         if (taken && taken.name.toLowerCase() !== (name ?? '').toLowerCase())
           return Response.json(
-            { error: `There is already a card named "${taken.name}"` },
+            { error: `There is already a homebrew named "${taken.name}"` },
             { status: 409 },
           )
         const old = name ? find(name) : null
@@ -174,7 +174,7 @@ describe('card links in documents', () => {
     fireEvent.contextMenu(view.getByText('priest'))
     const items = contextMenu.value.items
     expect(items.map((item) => item.label)).toEqual(
-      expect.arrayContaining(['Open in a column', 'Edit card']),
+      expect.arrayContaining(['Open in a column', 'Edit homebrew']),
     )
     items.find((item) => item.label === 'Open in a column').run()
     expect(state.columns.value.map((c) => c.id)).toContain('card:Dagon')
@@ -196,7 +196,7 @@ describe('card links in documents', () => {
     const { state } = open()
     state.openFloating({ kind: 'card', path: 'Nobody' }, { title: 'Nobody' })
     await waitFor(() =>
-      expect(document.body.textContent).toContain('No card named "Nobody"'),
+      expect(document.body.textContent).toContain('No homebrew named "Nobody"'),
     )
   })
 })
@@ -304,7 +304,7 @@ describe('monster adjustments', () => {
     expect(dagon.textContent).not.toContain('Elite')
   })
 
-  test('Edit card on an elite view edits the card itself', async () => {
+  test('Edit homebrew on an elite view edits the card itself', async () => {
     const { state } = open()
     state.openFloating(
       { kind: 'card', path: 'Abyssal Hound?adjustment=elite' },
@@ -312,7 +312,7 @@ describe('monster adjustments', () => {
     )
     await block('Abyssal Hound')
     const edit = [...document.querySelectorAll('[data-card-view] button')].find(
-      (b) => b.textContent.trim().endsWith('Edit card'),
+      (b) => b.textContent.trim().endsWith('Edit homebrew'),
     )
     fireEvent.click(edit)
     await waitFor(() =>
@@ -344,13 +344,13 @@ describe('Cards panel', () => {
     expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon')
   })
 
-  test('New card opens the editor beside', async () => {
+  test('New homebrew opens the editor beside', async () => {
     const { state } = open()
     state.openFloating({ kind: 'cards', path: 'cards' }, { title: 'Cards' })
     const button = await waitFor(() => {
       const el = [
         ...document.querySelectorAll('[data-cards-panel] button'),
-      ].find((b) => b.textContent.includes('New card'))
+      ].find((b) => b.textContent.includes('New homebrew'))
       expect(el).toBeTruthy()
       return el
     })
@@ -358,6 +358,6 @@ describe('Cards panel', () => {
     const editor = state.columns.value.find(
       (c) => c.target.kind === 'card-visual-editor',
     )
-    expect(editor.title).toBe('New card')
+    expect(editor.title).toBe('New homebrew')
   })
 })

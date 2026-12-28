@@ -47,7 +47,7 @@ beforeEach(() => {
         )
         if (taken && taken.name !== name)
           return Response.json(
-            { error: `There is already a card named "${taken.name}"` },
+            { error: `There is already a homebrew named "${taken.name}"` },
             { status: 409 },
           )
         puts.push(body)
@@ -81,7 +81,7 @@ function open(path = '') {
   })
   app.state.openColumn(
     { kind: 'card-visual-editor', path },
-    { title: 'New card' },
+    { title: 'New homebrew' },
   )
   return { ...app, view }
 }
@@ -116,11 +116,11 @@ function choose(id, option) {
 }
 
 describe('visual card editor', () => {
-  test('New card opens it; empty values are blank slots with hints', async () => {
+  test('New homebrew opens it; empty values are blank slots with hints', async () => {
     const app = createWorkspace({ extensions: [cardsFor] })
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
     app.state.openFloating({ kind: 'cards', path: 'cards' }, { title: 'Cards' })
-    fireEvent.click(await view.findByText('New card'))
+    fireEvent.click(await view.findByText('New homebrew'))
     const el = await editor('')
     const blanks = [...el.querySelectorAll('[data-blank-slot]')].map(
       (slot) => slot.textContent,
@@ -364,7 +364,7 @@ describe('saving and deleting', () => {
     fireEvent.click(within(el).getByText('Save'))
     await waitFor(() =>
       expect(el.querySelector('[role="alert"]').textContent).toContain(
-        'There is already a card named',
+        'There is already a homebrew named',
       ),
     )
     expect(puts).toHaveLength(0)

@@ -75,7 +75,7 @@ export function visualEditorTarget(name = '') {
 
 /** The card editor's title for a card. */
 export function visualEditorTitle(name) {
-  return name ? `Edit ${name}` : 'New card'
+  return name ? `Edit ${name}` : 'New homebrew'
 }
 
 /**
@@ -1148,7 +1148,7 @@ export function VisualCardEditor({
   const card = html`<article
     class=${`card ${statBlockClass(theme, { size: 'normal' })}`}
     data-visual-card
-    aria-label=${draft.name || 'New card'}
+    aria-label=${draft.name || 'New homebrew'}
   >
     <div class="heading">
       <span>${textSlot('name', 'Name', 'Name')}</span>
@@ -1336,7 +1336,7 @@ export function VisualCardEditor({
     class=${editorClass(theme)}
     data-visual-card-editor=${originalName}
   >
-    <${PanelActions} label="Card editor actions">
+    <${PanelActions} label="Homebrew editor actions">
       <${Button}
         type="button"
         size="small"
@@ -1459,15 +1459,15 @@ export function VisualCardEditor({
             size="small"
             data-confirm=${asking}
             onClick=${asking === 'delete' ? remove : () => closePanel(state, column.id)}
-            >${asking === 'delete' ? 'Delete card' : 'Close'}<//
+            >${asking === 'delete' ? 'Delete homebrew' : 'Close'}<//
           >
         <//>`}
       >
         <${Caption}
           >${
             asking === 'delete'
-              ? 'Links to this card in documents will find nothing.'
-              : 'Your changes to this card will be lost.'
+              ? 'Links to this homebrew in documents will find nothing.'
+              : 'Your changes to this homebrew will be lost.'
           }<//
         >
       <//>`

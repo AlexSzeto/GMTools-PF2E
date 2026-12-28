@@ -85,7 +85,7 @@ export function createCardLibraryService({ campaign, log = () => {} }) {
   function get(name) {
     const wanted = requireName(name)
     const found = find(wanted)
-    if (!found) throw new CampaignPathError(`No card named "${wanted}"`, 404)
+    if (!found) throw new CampaignPathError(`No homebrew named "${wanted}"`, 404)
     return found.card
   }
 
@@ -107,7 +107,7 @@ export function createCardLibraryService({ campaign, log = () => {} }) {
     const all = readAll()
     const current = all.find((item) => sameCardName(item.card.name, replacing))
     if (!current && replacing !== card.name) {
-      throw new CampaignPathError(`No card named "${replacing}"`, 404)
+      throw new CampaignPathError(`No homebrew named "${replacing}"`, 404)
     }
     const target = fileFor(card.id)
     const taken = all.find(
@@ -119,8 +119,8 @@ export function createCardLibraryService({ campaign, log = () => {} }) {
     if (taken) {
       throw new CampaignPathError(
         sameCardName(taken.card.name, card.name)
-          ? `There is already a card named "${taken.card.name}"`
-          : `"${card.name}" would share a file with the card "${taken.card.name}"`,
+          ? `There is already a homebrew named "${taken.card.name}"`
+          : `"${card.name}" would share a file with the homebrew "${taken.card.name}"`,
         409,
       )
     }
@@ -140,7 +140,7 @@ export function createCardLibraryService({ campaign, log = () => {} }) {
   async function remove(name) {
     const wanted = requireName(name)
     const found = find(wanted)
-    if (!found) throw new CampaignPathError(`No card named "${wanted}"`, 404)
+    if (!found) throw new CampaignPathError(`No homebrew named "${wanted}"`, 404)
     await queue.run(found.file, () => fs.rmSync(found.file, { force: true }))
   }
 

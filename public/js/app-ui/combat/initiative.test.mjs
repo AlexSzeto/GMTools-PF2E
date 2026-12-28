@@ -1038,7 +1038,7 @@ describe('Initiative panel: during the encounter', () => {
 
   test('the row menu floats the card', async () => {
     const { panel, state } = await openInitiative()
-    await pick(rowMenu(panel, 'Abyssal Hound'), 'Show the card')
+    await pick(rowMenu(panel, 'Abyssal Hound'), 'Show the homebrew')
     await waitFor(() =>
       expect(state.floating.value.map((p) => p.id)).toContain(
         'card:Abyssal Hound',
@@ -1056,7 +1056,7 @@ describe('Initiative panel: during the encounter', () => {
       ),
     }
     const { panel, state } = await openInitiative()
-    await pick(rowMenu(panel, 'Elite Abyssal Hound'), 'Show the card')
+    await pick(rowMenu(panel, 'Elite Abyssal Hound'), 'Show the homebrew')
     await waitFor(() =>
       expect(state.floating.value).toContainEqual(
         expect.objectContaining({

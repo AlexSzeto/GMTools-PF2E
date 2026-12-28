@@ -180,7 +180,7 @@ export function PartyPanel({ links = linkActions, tools }) {
             ${field(row, 'name', 'Name', 'normal')}
             ${field(row, 'class', 'Class', 'normal')}
             <${Input}
-              label="Card"
+              label="Homebrew"
               id=${`party-${row.key}-card`}
               size="small"
               widthScale="normal"
@@ -189,7 +189,7 @@ export function PartyPanel({ links = linkActions, tools }) {
               onFocusOut=${() => save()}
               buttonProps=${{
                 icon: 'file-detail',
-                title: 'Show the card',
+                tooltip: 'Show the homebrew',
                 disabled: !row.card.trim(),
                 onClick: () =>
                   links.viewTarget(cardTarget(row.card.trim()), {

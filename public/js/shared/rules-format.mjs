@@ -28,7 +28,7 @@ export const KIND_LABELS = {
   trait: 'Trait',
   rule: 'Rule',
   creature: 'Creature',
-  card: 'Card',
+  card: 'Homebrew',
 }
 
 /**

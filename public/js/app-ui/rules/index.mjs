@@ -185,7 +185,7 @@ export function rulesFor({
 
   links.registerLinkAction(RULES_KIND, {
     id: 'make-card',
-    label: 'Make a card',
+    label: 'Make a homebrew',
     icon: 'file-plus',
     when: (target) => target.path.startsWith('creature/'),
     run: async (target) => {

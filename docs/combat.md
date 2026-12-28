@@ -52,7 +52,7 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
   - `hp` and `maxHp`: whole numbers, or `null` when unknown.
   - `notes`: the GM's notes; blank when the entry joins.
   - `card`: the reference card the entry came from, if any.
-  - `adjustment`: `elite` or `weak` when the card joined with that monster adjustment, else `""`. The row's **Show the card** opens the card with it.
+  - `adjustment`: `elite` or `weak` when the card joined with that monster adjustment, else `""`. The row's **Show the homebrew** opens the card with it.
   - `uses`: what the entry can use up, one stack per item or spell: its `label`, how many are left (`count`, 0 to 99), its `kind` (`item` or `spell`) and a spell's `rank`. A use from the rules library has its `id`, with the rank a spell was prepared at. Uses saved by an earlier build (one `{ label, used }` per copy) become stacks of the copies not used when loaded or saved (`stackUses`).
   - Entries saved by an earlier build with `ac` and `perception` lose those fields when loaded or saved; any other unknown field is refused.
   - `conditions`: up to 30, each either a library condition's `id` or the GM's own `text` (1 to 80 characters), never both, and a `value` (0 to 99) or `null` for none. Any condition can have a number, whether or not the rules give it one.
@@ -103,7 +103,7 @@ The context menu and the number prompt join the stack as unmanaged layers. They 
 - **Display and edit:** every value is a label, and a click on the label edits it. **Init**, an NPC's name and the notes turn into a field in place, with the themed inputs' border and background; Enter or a click outside (anything that takes the focus away) keeps the change, Escape drops it. A value that does not fit (initiative that is not a number, a blank name) leaves the old one. A PC's name is a plain label, because the party decides it.
 - **HP:** a click opens a small number pop-up (`public/js/app-ui/workspace/number-prompt.mjs`) titled **Apply Damage**, with the focus in its field. Enter or a click outside takes the number off HP, so `5` is 5 damage and `-5` heals 5, kept between 0 and max HP. When HP is blank, the pop-up is **Set HP** and the number sets HP and max HP. A number that is not whole stays in the pop-up, marked; a click outside with nothing usable typed, or Escape, closes it with no change. HP at 0 shows in red.
 - **Second line:** always there: conditions by name and number, the uses as checkboxes (a use from the rules library has an info button that floats its entry at the rank it was prepared at), and the notes, always shown: a label (Notes, greyed, when empty) that a click turns into a field.
-- **Row menu** (the ⋯ button or a right-click): **Show the card**, **Add a condition…**, **Rename** for an NPC, and **Remove** for an NPC.
+- **Row menu** (the ⋯ button or a right-click): **Show the homebrew**, **Add a condition…**, **Rename** for an NPC, and **Remove** for an NPC.
 - **Alignment:** the table is one grid, and the header and every row take its columns (CSS subgrid), so they line up before, during and after the encounter. The column widths are in em of the table's own font size; the header's smaller text is set on its cells only. Every column is left aligned, and each header starts where its labels' text does.
 - **Reordering:** drag a row (not by one of its controls) onto another; the drop line, above or below the row under the pointer, uses the shared dashed drop style. The panel takes only its own rows' drags.
 

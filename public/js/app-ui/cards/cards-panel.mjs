@@ -73,19 +73,19 @@ export function CardsPanel({ links = linkActions, onNew }) {
   return html`<div class=${panelClass(theme)} data-cards-panel>
     ${
       onNew &&
-      html`<${PanelActions} label="Card library actions">
+      html`<${PanelActions} label="Homebrew actions">
         <${Button}
           type="button"
           size="small"
           color="secondary"
           icon="plus"
           onClick=${onNew}
-          >New card<//
+          >New homebrew<//
         >
       <//>`
     }
     <${Input}
-      label="Filter cards"
+      label="Filter homebrews"
       id="cards-panel-filter"
       widthScale="full"
       size="small"
@@ -94,17 +94,17 @@ export function CardsPanel({ links = linkActions, onNew }) {
       onInput=${(e) => setText(e.target.value)}
     />
     <${ErrorPanel} error=${error} />
-    ${cards === null && !error && html`<${Caption}>Loading cards…<//>`}
+    ${cards === null && !error && html`<${Caption}>Loading homebrews…<//>`}
     ${
       cards?.length === 0 &&
       html`<${Caption}
-        >This campaign has no cards yet. Make one with New card.<//
+        >This campaign has no homebrews yet. Make one with New homebrew.<//
       >`
     }
     ${
       cards?.length > 0 &&
       shown.length === 0 &&
-      html`<${Caption}>No card matches.<//>`
+      html`<${Caption}>No homebrew matches.<//>`
     }
     ${
       shown.length > 0 &&

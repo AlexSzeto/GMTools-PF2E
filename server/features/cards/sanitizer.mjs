@@ -48,17 +48,17 @@ export function cardId(name) {
  */
 export function sanitizeCard(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new CardError('Invalid card: a card is a JSON object')
+    throw new CardError('Invalid homebrew: a homebrew is a JSON object')
   }
   const card = JSON.parse(JSON.stringify(body))
   if (typeof card.name !== 'string' || !card.name.trim()) {
-    throw new CardError('Invalid card: a card needs a name')
+    throw new CardError('Invalid homebrew: a homebrew needs a name')
   }
   card.name = card.name.trim().replace(/\s+/g, ' ')
   const id = cardId(card.name)
   if (!id) {
     throw new CardError(
-      `Invalid card: "${card.name}" needs at least one letter or digit to name its file`,
+      `Invalid homebrew: "${card.name}" needs at least one letter or digit to name its file`,
     )
   }
   // id and kind come first in the file.
@@ -74,7 +74,7 @@ export function sanitizeCard(body) {
   }
   const problems = validateEntry(out)
   if (problems.length) {
-    throw new CardError(`Invalid card: ${problems.join('; ')}`, problems)
+    throw new CardError(`Invalid homebrew: ${problems.join('; ')}`, problems)
   }
   return out
 }

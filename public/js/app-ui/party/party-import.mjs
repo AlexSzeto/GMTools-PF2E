@@ -98,7 +98,7 @@ export function PartyImport({ rows, onImport, onClose }) {
         }}
       />
       <${Checkbox}
-        label="Also save as a reference card"
+        label="Also save as a homebrew"
         id="party-import-card"
         checked=${asCard}
         onChange=${(e) => setAsCard(e.target.checked)}

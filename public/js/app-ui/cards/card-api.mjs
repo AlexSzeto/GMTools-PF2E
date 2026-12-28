@@ -64,7 +64,7 @@ export function cardTitle(name, adjustment = '') {
 /** Every card in the campaign, sorted by name. */
 export async function fetchCards() {
   const res = await fetch('/api/campaign/cards')
-  if (!res.ok) throw await errorFrom(res, 'Could not list the cards')
+  if (!res.ok) throw await errorFrom(res, 'Could not list the homebrews')
   return res.json()
 }
 
@@ -73,7 +73,7 @@ export async function fetchCard(name) {
   const res = await fetch(
     `/api/campaign/cards/one?name=${encodeURIComponent(name)}`,
   )
-  if (!res.ok) throw await errorFrom(res, `Could not load the card ${name}`)
+  if (!res.ok) throw await errorFrom(res, `Could not load the homebrew ${name}`)
   return res.json()
 }
 
@@ -92,7 +92,7 @@ export async function saveCard(card, originalName) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(card),
   })
-  if (!res.ok) throw await errorFrom(res, 'Could not save the card')
+  if (!res.ok) throw await errorFrom(res, 'Could not save the homebrew')
   const saved = await res.json()
   announceCardChange()
   return saved
@@ -104,7 +104,7 @@ export async function deleteCard(name) {
     `/api/campaign/cards?name=${encodeURIComponent(name)}`,
     { method: 'DELETE' },
   )
-  if (!res.ok) throw await errorFrom(res, 'Could not delete the card')
+  if (!res.ok) throw await errorFrom(res, 'Could not delete the homebrew')
   announceCardChange()
 }
 

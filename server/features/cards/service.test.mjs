@@ -76,7 +76,7 @@ describe('card library service', () => {
 
   test('gets a card by name, ignoring case', () => {
     expect(service.get('dAGON').hp).toBe(28)
-    expect(() => service.get('Nobody')).toThrow(/No card named "Nobody"/)
+    expect(() => service.get('Nobody')).toThrow(/No homebrew named "Nobody"/)
     expect(() => service.get('  ')).toThrow(/name is required/)
   })
 
@@ -105,13 +105,13 @@ describe('card library service', () => {
   test('refuses a name another card has, or a file another card uses', async () => {
     await expect(
       service.save({ name: 'ABYSSAL HOUND' }, { originalName: 'Dagon' }),
-    ).rejects.toThrow(/already a card named "abyssal Hound"/)
+    ).rejects.toThrow(/already a homebrew named "abyssal Hound"/)
     await expect(service.save({ name: 'Abyssal-Hound!' })).rejects.toThrow(
       /share a file/,
     )
     await expect(
       service.save({ name: 'Ghost' }, { originalName: 'Nobody' }),
-    ).rejects.toThrow(/No card named "Nobody"/)
+    ).rejects.toThrow(/No homebrew named "Nobody"/)
   })
 
   test('refuses an invalid card', async () => {
@@ -128,7 +128,7 @@ describe('card library service', () => {
     await service.remove('abyssal hound')
     expect(fs.existsSync(file('abyssal-hound.json'))).toBe(false)
     await expect(service.remove('abyssal hound')).rejects.toThrow(
-      /No card named/,
+      /No homebrew named/,
     )
   })
 

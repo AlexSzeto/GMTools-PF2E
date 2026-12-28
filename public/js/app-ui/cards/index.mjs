@@ -23,7 +23,7 @@ export const CARDS_TARGET = Object.freeze({ kind: 'cards', path: 'cards' })
 
 /** Opens the Cards panel floating over the columns, or focuses it. */
 export function openCardsPanel(state) {
-  return state.openFloating(CARDS_TARGET, { title: 'Cards' })
+  return state.openFloating(CARDS_TARGET, { title: 'Homebrews' })
 }
 
 /** Opens the DCs panel floating over the columns, or focuses it. */
@@ -73,7 +73,7 @@ export function cardsFor({
       kind,
       ({ column }) =>
         html`<${VisualCardEditor} column=${column} state=${state} />`,
-      { title: 'Card editor' },
+      { title: 'Homebrew editor' },
     )
   }
   registerColumnView(
@@ -83,12 +83,12 @@ export function cardsFor({
         links=${links}
         onNew=${() => openVisualCardEditor(state)}
       />`,
-    { title: 'Cards' },
+    { title: 'Homebrews' },
   )
 
   state.registerMenuEntry({
     id: 'cards',
-    label: 'Cards',
+    label: 'Homebrews',
     icon: 'file-detail',
     onClick: () => openCardsPanel(state),
   })
@@ -125,7 +125,7 @@ export function cardsFor({
 
   links.registerLinkAction('card', {
     id: 'edit',
-    label: 'Edit card',
+    label: 'Edit homebrew',
     icon: 'edit',
     // An Elite or Weak view edits the card itself.
     run: (target) =>
