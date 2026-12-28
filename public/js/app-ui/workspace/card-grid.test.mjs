@@ -251,6 +251,75 @@ describe('Card Grid', () => {
     expect(state.floating.value).toEqual([])
   })
 
+  test('a drop outside the grid is accepted and floats the card, so the browser does not snap it back', async () => {
+    const { state } = open(['A', 'B'])
+    await waitFor(() => expect(card('B')).toBeTruthy())
+    const dataTransfer = fakeTransfer()
+    fire(card('A'), 'dragstart', dataTransfer, { clientX: 30, clientY: 20 })
+    const over = fire(document.body, 'dragover', dataTransfer, {
+      clientX: 530,
+      clientY: 420,
+    })
+    expect(over.defaultPrevented).toBe(true)
+    expect(dataTransfer.dropEffect).toBe('move')
+    const drop = fire(document.body, 'drop', dataTransfer, {
+      clientX: 530,
+      clientY: 420,
+    })
+    expect(drop.defaultPrevented).toBe(true)
+    expect(state.floating.value).toEqual([
+      expect.objectContaining({
+        id: 'test-card:A',
+        position: { left: 500, top: 400 },
+      }),
+    ])
+    // The drag's end sees the accepted drop and floats nothing more.
+    fire(document.body, 'dragend', dataTransfer, { clientX: 530, clientY: 420 })
+    expect(state.floating.value).toHaveLength(1)
+    // Once floated, a later drag over the page is not taken.
+    const later = fire(document.body, 'dragover', fakeTransfer(), {
+      clientX: 530,
+      clientY: 420,
+    })
+    expect(later.defaultPrevented).toBe(false)
+  })
+
+  test('a drop target that takes the drag keeps it, and the listeners go at dragend', async () => {
+    const { state } = open(['A', 'B'])
+    await waitFor(() => expect(card('B')).toBeTruthy())
+    const target = document.createElement('div')
+    document.body.append(target)
+    let taken = 0
+    target.addEventListener('dragover', (event) => event.preventDefault())
+    target.addEventListener('drop', (event) => {
+      event.preventDefault()
+      taken++
+    })
+    const dataTransfer = fakeTransfer()
+    fire(card('A'), 'dragstart', dataTransfer, { clientX: 30, clientY: 20 })
+    fire(target, 'dragover', dataTransfer, { clientX: 530, clientY: 420 })
+    expect(dataTransfer.dropEffect).toBe('none')
+    fire(target, 'drop', dataTransfer, { clientX: 530, clientY: 420 })
+    expect(taken).toBe(1)
+    expect(state.floating.value).toEqual([])
+    fire(
+      card('A'),
+      'dragend',
+      { ...dataTransfer, dropEffect: 'move' },
+      {
+        clientX: 530,
+        clientY: 420,
+      },
+    )
+    expect(order(state)).toEqual(['A', 'B'])
+    const after = fire(document.body, 'dragover', fakeTransfer(), {
+      clientX: 530,
+      clientY: 420,
+    })
+    expect(after.defaultPrevented).toBe(false)
+    target.remove()
+  })
+
   test('a floating card moved onto the grid docks there', async () => {
     const { state } = open(['A', 'B'])
     await waitFor(() => expect(card('B')).toBeTruthy())

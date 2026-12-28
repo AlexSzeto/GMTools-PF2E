@@ -370,9 +370,31 @@ function GridCard({ card, state, registry, links }) {
     return () => clearTimeout(timer)
   }, [request])
 
+  /** Whether a point is outside the grid (a cancelled drag's 0, 0 is not). */
+  function outsideGrid(x, y) {
+    if (x === 0 && y === 0) return false
+    const grid = ref.current?.closest?.('[data-card-grid]')
+    const box = grid?.getBoundingClientRect?.()
+    return !(
+      box &&
+      x >= box.left &&
+      x <= box.right &&
+      y >= box.top &&
+      y <= box.bottom
+    )
+  }
+
+  function floatAt(x, y) {
+    state.floatGridCard(card.id, {
+      position: { left: x - grip.current.x, top: y - grip.current.y },
+    })
+  }
+
   /**
    * A drag that ended with no drop outside the grid floats the card where
    * it was let go. A cancelled drag reports no place (0, 0) and does nothing.
+   * Normally the drop outside is taken by `acceptDropOutside` and this sees
+   * `dropEffect: 'move'`; it is the fallback for a drop nothing saw.
    */
   function floatIfOutside(event) {
     if (
@@ -382,21 +404,41 @@ function GridCard({ card, state, registry, links }) {
       return
     const x = event.clientX ?? 0
     const y = event.clientY ?? 0
-    if (x === 0 && y === 0) return
-    const grid = ref.current?.closest?.('[data-card-grid]')
-    const box = grid?.getBoundingClientRect?.()
-    if (
-      box &&
-      x >= box.left &&
-      x <= box.right &&
-      y >= box.top &&
-      y <= box.bottom
-    )
-      return
-    state.floatGridCard(card.id, {
-      position: { left: x - grip.current.x, top: y - grip.current.y },
-    })
+    if (outsideGrid(x, y)) floatAt(x, y)
   }
+
+  // While the card is dragged, a drop outside the grid that no drop target
+  // takes is accepted here and floats the card. An accepted drop ends the
+  // drag without the browser's snap-back of the drag image.
+  const stopAccepting = useRef(null)
+  function acceptDropOutside() {
+    stopAccepting.current?.()
+    const take = (event) =>
+      !event.defaultPrevented &&
+      outsideGrid(event.clientX ?? 0, event.clientY ?? 0)
+    const onDragOver = (event) => {
+      if (!take(event)) return
+      event.preventDefault()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+    }
+    const onDrop = (event) => {
+      if (!take(event)) return
+      event.preventDefault()
+      // Floating unmounts this card, so its dragend may never arrive: end
+      // the drag here first.
+      draggedCard = null
+      stopAccepting.current?.()
+      floatAt(event.clientX, event.clientY)
+    }
+    document.addEventListener('dragover', onDragOver)
+    document.addEventListener('drop', onDrop)
+    stopAccepting.current = () => {
+      document.removeEventListener('dragover', onDragOver)
+      document.removeEventListener('drop', onDrop)
+      stopAccepting.current = null
+    }
+  }
+  useEffect(() => () => stopAccepting.current?.(), [])
 
   const dropping = drop.over || pointer?.card === card.id
   const View = getColumnView(card.target.kind)
@@ -428,9 +470,11 @@ function GridCard({ card, state, registry, links }) {
       event.dataTransfer.effectAllowed = 'move'
       setColumnDragImage(event, ref.current, card, currentTheme.value)
       setDragging(true)
+      acceptDropOutside()
     }}
     ondragend=${(event) => {
       draggedCard = null
+      stopAccepting.current?.()
       setDragging(false)
       floatIfOutside(event)
     }}
