@@ -204,6 +204,17 @@ const hpText = (panel, who) =>
   row(panel, who).querySelector('[data-hp]').textContent.trim()
 
 /** Clicks a label in a row and returns the field that opens in its place. */
+/** Opens an NPC's name field through the row menu's Rename. */
+async function renameField(panel, who) {
+  await pick(rowMenu(panel, who), 'Rename')
+  return waitFor(() => {
+    const el = row(panel, who).querySelector('[data-name-field]')
+    expect(el).toBeTruthy()
+    expect(document.activeElement).toBe(el)
+    return el
+  })
+}
+
 async function editField(panel, who, label, field) {
   fireEvent.click(row(panel, who).querySelector(label))
   return waitFor(() => {
@@ -385,15 +396,10 @@ describe('Initiative panel: before the encounter', () => {
     await waitFor(() => expect(initiativeText(panel, 'Grom')).toBe('9'))
   })
 
-  test("an NPC's name edits in place; a PC's name comes from the party", async () => {
+  test("an NPC's name edits in place from Rename; a PC's name comes from the party", async () => {
     const { panel } = await openInitiative()
     expect(row(panel, 'Grom').querySelector('[data-name] button')).toBe(null)
-    const field = await editField(
-      panel,
-      'Abyssal Hound',
-      '[data-name-label]',
-      '[data-name-field]',
-    )
+    const field = await renameField(panel, 'Abyssal Hound')
     expect(field.value).toBe('Abyssal Hound')
     fireEvent.input(field, { target: { value: ' Hound leader ' } })
     fireEvent.keyDown(field, { key: 'Enter' })
@@ -403,22 +409,12 @@ describe('Initiative panel: before the encounter', () => {
       card: 'Abyssal Hound',
     })
     // A name another row has gets a number.
-    const taken = await editField(
-      panel,
-      'Hound leader',
-      '[data-name-label]',
-      '[data-name-field]',
-    )
+    const taken = await renameField(panel, 'Hound leader')
     fireEvent.input(taken, { target: { value: 'grom' } })
     fireEvent.keyDown(taken, { key: 'Enter' })
     await waitFor(() => expect(names(panel)).toEqual(['Grom', 'grom 2']))
     // A blank name keeps the old one.
-    const blank = await editField(
-      panel,
-      'grom 2',
-      '[data-name-label]',
-      '[data-name-field]',
-    )
+    const blank = await renameField(panel, 'grom 2')
     fireEvent.input(blank, { target: { value: '  ' } })
     fireEvent.focusOut(blank)
     await waitFor(() =>
@@ -548,13 +544,8 @@ describe('Initiative panel: during the encounter', () => {
     )
     fireEvent.click(panel.querySelector('[data-next]'))
     await waitFor(() => expect(puts.at(-1).turn).toBe(0))
-    // A click on the name edits it and leaves the turn.
-    const field = await editField(
-      panel,
-      'Abyssal Hound',
-      '[data-name-label]',
-      '[data-name-field]',
-    )
+    // Rename edits the name and leaves the turn.
+    const field = await renameField(panel, 'Abyssal Hound')
     fireEvent.click(field)
     fireEvent.keyDown(field, { key: 'Escape' })
     expect(puts.at(-1).turn).toBe(0)
@@ -1051,6 +1042,39 @@ describe('Initiative panel: during the encounter', () => {
     fireEvent.click(row(panel, 'Abyssal Hound').querySelector('[data-remove]'))
     await waitFor(() => expect(names(panel)).toEqual(['Grom']))
     expect(puts.at(-1)).toMatchObject({ turn: 0 })
+  })
+
+  test("a click on a name shows the row's card in the Card Grid, or does nothing", async () => {
+    combat = {
+      ...combat,
+      entries: [
+        ...combat.entries.map((e) =>
+          e.id === 'grom' ? { ...e, card: 'Grom' } : e,
+        ),
+        entry({ id: 'bandit', name: 'Bandit', initiative: 5 }),
+      ],
+    }
+    const { panel, state } = await openInitiative()
+    const name = (who) => row(panel, who).querySelector('[data-name-label]')
+    expect(name('Abyssal Hound').getAttribute('aria-label')).toBe(
+      "Show Abyssal Hound's homebrew",
+    )
+    fireEvent.click(name('Abyssal Hound'))
+    fireEvent.click(name('Grom'))
+    // Grom's name stays plain text, though it can be clicked.
+    expect(name('Grom').classList.contains('static')).toBe(true)
+    await waitFor(() =>
+      expect(state.gridCards.value.map((c) => c.id)).toEqual([
+        'card:Abyssal Hound',
+        'card:Grom',
+      ]),
+    )
+    // A row with no card: the click changes nothing and opens no field.
+    expect(name('Bandit').getAttribute('aria-label')).toBe('Bandit')
+    fireEvent.click(name('Bandit'))
+    expect(row(panel, 'Bandit').querySelector('[data-name-field]')).toBe(null)
+    expect(state.gridCards.value).toHaveLength(2)
+    expect(puts).toEqual([])
   })
 
   test('the row menu shows the card in the Card Grid', async () => {

@@ -362,8 +362,16 @@ export function InlineEdit({
 }
 
 /** A value shown as a label; a click edits it. */
-function EditLabel({ text, blank, label, className = '', onEdit, ...rest }) {
-  const hover = useTooltipHandlers(label)
+function EditLabel({
+  text,
+  blank,
+  label,
+  tooltip = label,
+  className = '',
+  onEdit,
+  ...rest
+}) {
+  const hover = useTooltipHandlers(tooltip)
   return html`<button
     type="button"
     class=${`label ${className}${text === '' ? ' blank' : ''}`}
@@ -887,9 +895,29 @@ export function InitiativePanel({ links = linkActions }) {
   const { entries, active } = combat
   const addingCard = request?.card ?? null
 
+  /**
+   * What a click on a row's name does: shows its card, or its library stat
+   * block, in the Card Grid; null when it has neither (the click does
+   * nothing). Renaming is in the row menu.
+   */
+  const nameAction = (entry) => {
+    if (entry.card)
+      return {
+        label: `Show ${entry.name}'s homebrew`,
+        run: () => openCard(entry),
+      }
+    if (entry.rules)
+      return {
+        label: `Show ${entry.name}'s stat block`,
+        run: () => openRules(entry),
+      }
+    return null
+  }
+
   const row = (entry, index) => {
     const current = active && index === combat.turn
     const down = Number.isInteger(entry.hp) && entry.hp <= 0
+    const shown = nameAction(entry)
     return html`<div
       class="row entry"
       role="row"
@@ -985,8 +1013,17 @@ export function InitiativePanel({ links = linkActions }) {
       <span class="name" role="cell" data-name>
         ${
           entry.kind === 'pc'
-            ? html`<span class="label static">${entry.name}</span
-                ><span class="kind">PC</span>`
+            ? html`${
+                  shown
+                    ? html`<${EditLabel}
+                        text=${entry.name}
+                        label=${shown.label}
+                        className="static"
+                        data-name-label
+                        onEdit=${shown.run}
+                      />`
+                    : html`<span class="label static">${entry.name}</span>`
+                }<span class="kind">PC</span>`
             : isEditing(entry, 'name')
               ? inlineEdit(entry, 'name', {
                   value: entry.name,
@@ -996,9 +1033,10 @@ export function InitiativePanel({ links = linkActions }) {
                 })
               : html`<${EditLabel}
                   text=${entry.name}
-                  label=${`Rename ${entry.name}`}
+                  label=${shown?.label ?? entry.name}
+                  tooltip=${shown?.label ?? null}
                   data-name-label
-                  onEdit=${() => edit(entry, 'name')}
+                  onEdit=${shown?.run}
                 />`
         }
       </span>
