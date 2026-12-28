@@ -8,7 +8,7 @@ import { panels } from '../workspace/panel-registry.mjs'
 import { targetId, workspace } from '../workspace/workspace-state.mjs'
 import { cardTarget, cardTitle, parseCardPath } from './card-api.mjs'
 import { CardEditor, CARD_EDITOR_KIND, openCardEditor } from './card-editor.mjs'
-import { CARD_COLUMN_WIDTH } from '../rules/entry-block.mjs'
+import { CARD_COLUMN_WIDTH, CARD_PANEL_HEIGHT } from '../rules/entry-block.mjs'
 import { CardView } from './card-view.mjs'
 import { CardBuilderTools } from './creature-builder-panel.mjs'
 import { CardsPanel } from './cards-panel.mjs'
@@ -74,6 +74,7 @@ export function cardsFor({
       html`<${CardView} column=${column} links=${links} state=${state} />`,
     {
       width: CARD_COLUMN_WIDTH,
+      height: CARD_PANEL_HEIGHT,
       title: (target) => {
         const { name, adjustment } = parseCardPath(target.path)
         return cardTitle(name, adjustment)

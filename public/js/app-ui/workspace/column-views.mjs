@@ -6,6 +6,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { fetchDocumentText } from './campaign-api.mjs'
 import {
+  DEFAULT_COLUMN_WIDTH,
   countWords,
   setDefaultColumnWidth,
   workspace,
@@ -16,6 +17,13 @@ const views = new Map()
 const titles = new Map()
 const statuses = new Map()
 const menus = new Map()
+const heights = new Map()
+
+/**
+ * Height in px of a floating panel whose kind sets none: 3/4 of the default
+ * column width.
+ */
+export const FLOATING_HEIGHT = Math.round(DEFAULT_COLUMN_WIDTH * 0.75)
 
 /**
  * Sets the component that renders columns of `kind`. It receives
@@ -27,16 +35,19 @@ const menus = new Map()
  * `menu(column, { state, registry })`, when given, returns extra items for the
  * column's right-click menu, shown above Close panel.
  * `width`, when given, is the width in px a column of that kind opens at
- * (docked or floating) instead of `DEFAULT_COLUMN_WIDTH`.
+ * (docked or floating) instead of `DEFAULT_COLUMN_WIDTH`. `height`, when
+ * given, is the height in px it has floating, instead of `FLOATING_HEIGHT`
+ * (a docked column is always as tall as the workspace).
  *
  * @param {string} kind
  * @param {Function} component
- * @param {{ title?: string|Function, status?: Function, menu?: Function, width?: number }} [options]
+ * @param {{ title?: string|Function, status?: Function, menu?: Function,
+ *   width?: number, height?: number }} [options]
  */
 export function registerColumnView(
   kind,
   component,
-  { title, status, menu, width } = {},
+  { title, status, menu, width, height } = {},
 ) {
   views.set(kind, component)
   setDefaultColumnWidth(kind, width)
@@ -46,6 +57,8 @@ export function registerColumnView(
   else statuses.delete(kind)
   if (menu) menus.set(kind, menu)
   else menus.delete(kind)
+  if (height) heights.set(kind, height)
+  else heights.delete(kind)
 }
 
 /**
@@ -54,6 +67,11 @@ export function registerColumnView(
  */
 export function columnMenuItems(column, deps) {
   return menus.get(column.target.kind)?.(column, deps) ?? []
+}
+
+/** The height in px a floating panel of `kind` has. */
+export function defaultFloatingHeight(kind) {
+  return heights.get(kind) ?? FLOATING_HEIGHT
 }
 
 /** The header status component registered for `kind`, or null. */

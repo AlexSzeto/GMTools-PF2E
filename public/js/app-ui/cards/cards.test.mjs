@@ -142,7 +142,7 @@ describe('card links in documents', () => {
     expect(block.textContent).toContain('HP 28')
   })
 
-  test('a card opens 350px wide, floating or in a column', async () => {
+  test('a card opens 350 × 490 floating, 350px wide in a column', async () => {
     const { state, view } = await openDoc()
     fireEvent.click(view.getByText('priest'))
     const panel = await waitFor(() => {
@@ -150,7 +150,9 @@ describe('card links in documents', () => {
       expect(el).toBeTruthy()
       return el
     })
+    // A playing card's 5:7.
     expect(panel.style.width).toBe('350px')
+    expect(panel.style.height).toBe('490px')
     fireEvent.contextMenu(view.getByText('priest'))
     contextMenu.value.items.find((i) => i.id === 'open-column').run()
     const widths = Object.fromEntries(

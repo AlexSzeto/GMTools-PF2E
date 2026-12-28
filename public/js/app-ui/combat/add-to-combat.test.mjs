@@ -95,12 +95,12 @@ const panel = () =>
 const names = (el) =>
   [...el.querySelectorAll('[data-entry]')].map((e) => e.dataset.entry)
 
-describe('Add to combat', () => {
+describe('Join encounter', () => {
   test('a card joins from its card panel and opens the Initiative panel', async () => {
     const app = open()
     expect(
       app.links.getLinkActions(cardTarget('Abyssal Hound')).map((a) => a.label),
-    ).toContain('Add to combat')
+    ).toContain('Join encounter')
     app.links.viewTarget(cardTarget('Abyssal Hound'), {
       title: 'Abyssal Hound',
     })
@@ -109,7 +109,7 @@ describe('Add to combat', () => {
       expect(el).toBeTruthy()
       return el
     })
-    fireEvent.click(await within(view).findByText('Add to combat'))
+    fireEvent.click(await within(view).findByText('Join encounter'))
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].entries[0]).toMatchObject({
       name: 'Abyssal Hound',
@@ -137,7 +137,7 @@ describe('Add to combat', () => {
       expect(el?.textContent).toContain('Elite Abyssal Hound')
       return el
     })
-    fireEvent.click(await within(view).findByText('Add to combat'))
+    fireEvent.click(await within(view).findByText('Join encounter'))
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].entries[0]).toMatchObject({
       name: 'Elite Abyssal Hound',

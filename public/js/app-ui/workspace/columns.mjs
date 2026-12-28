@@ -9,7 +9,9 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import {
+  FLOATING_HEIGHT,
   columnMenuItems,
+  defaultFloatingHeight,
   getColumnStatus,
   getColumnView,
 } from './column-views.mjs'
@@ -24,7 +26,6 @@ import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
 import {
-  DEFAULT_COLUMN_WIDTH,
   defaultColumnWidth,
   MIN_COLUMN_WIDTH,
   columnGroups,
@@ -495,10 +496,11 @@ function ColumnDivider({ column, state, index }) {
 }
 
 /**
- * Height of every floating panel: 3/4 of the default column width. Its width
- * is its kind's default column width (`defaultColumnWidth`).
+ * A floating panel's height is its kind's (`defaultFloatingHeight`, else 3/4
+ * of the default column width); its width is its kind's default column width
+ * (`defaultColumnWidth`).
  */
-export const FLOATING_HEIGHT = Math.round(DEFAULT_COLUMN_WIDTH * 0.75)
+export { FLOATING_HEIGHT }
 
 /** Where the `index`th floating panel first appears: a cascade from the top left. */
 function startPosition(index) {
@@ -572,7 +574,7 @@ function FloatingColumn({ panel, index, state, registry, links }) {
         left: `${position.left}px`,
         top: `${position.top}px`,
         width: `${width}px`,
-        height: `${FLOATING_HEIGHT}px`,
+        height: `${defaultFloatingHeight(panel.target.kind)}px`,
         zIndex: 900 + index,
         boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
       }}

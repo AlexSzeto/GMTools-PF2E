@@ -18,7 +18,11 @@ import { targetId, workspace } from '../workspace/workspace-state.mjs'
 import { useEffect, useState } from 'preact/hooks'
 import { ErrorPanel } from '../error-panel.mjs'
 import { parseRulesHref } from '../../shared/rules-format.mjs'
-import { CARD_COLUMN_WIDTH, RulesLink } from './entry-block.mjs'
+import {
+  CARD_COLUMN_WIDTH,
+  CARD_PANEL_HEIGHT,
+  RulesLink,
+} from './entry-block.mjs'
 import {
   RULES_KIND,
   fetchRulesEntry,
@@ -113,7 +117,7 @@ export function rulesFor({
   registerColumnView(
     RULES_KIND,
     ({ column }) => html`<${RulesView} column=${column} links=${links} />`,
-    { title: 'Rules', width: CARD_COLUMN_WIDTH },
+    { title: 'Rules', width: CARD_COLUMN_WIDTH, height: CARD_PANEL_HEIGHT },
   )
   registerColumnView(
     RULES_SEARCH_TARGET.kind,

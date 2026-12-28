@@ -80,7 +80,7 @@ export function combatFor({
 
   links.registerLinkAction('card', {
     id: 'add-to-combat',
-    label: 'Add to combat',
+    label: 'Join encounter',
     icon: 'flag',
     run: (target) => addCardToCombat(state, target.path),
   })

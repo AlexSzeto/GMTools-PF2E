@@ -276,6 +276,12 @@ export function TraitLinks({ traits, links }) {
 export const CARD_COLUMN_WIDTH = 350
 
 /**
+ * The height, in px, of a card or rules entry floating: 350 × 490 is a
+ * playing card's 5:7.
+ */
+export const CARD_PANEL_HEIGHT = 490
+
+/**
  * A stat block's styles. `size: 'small'` (cards and rules entries) draws
  * 14px names and 12px text; `'normal'` (the visual card editor) 16px and
  * 14px. Traits stay 12px.
