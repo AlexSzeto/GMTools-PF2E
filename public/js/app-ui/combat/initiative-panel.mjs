@@ -170,6 +170,18 @@ function panelClass(theme) {
       opacity: 1;
       border: ${dropAreaBorder(theme, true)};
     }
+    /* In the table the empty row starts where the names' text does: in the
+       name column of a row-shaped wrapper (the rows' border and padding,
+       past the Init or turn column), then past the labels' padding and
+       border. */
+    & .row.end-slot {
+      border-color: transparent;
+    }
+    & .row.end-slot > .row-end {
+      grid-column: 2 / -1;
+      width: auto;
+      margin-left: calc(4px + 2px);
+    }
     /* The header's smaller text is set on its cells, not the row, so
        nothing about the row's sizing differs from the entries'. */
     & .head > * {
@@ -1247,7 +1259,8 @@ export function InitiativePanel({ links = linkActions }) {
               <span role="columnheader" aria-label="Menu"></span>
               <span role="columnheader" aria-label="Remove"></span>
             </div>
-            ${entries.map(row)} ${endRow}
+            ${entries.map(row)}
+            <div class="row end-slot">${endRow}</div>
           </div>`
     }
     <${ConditionPicker}

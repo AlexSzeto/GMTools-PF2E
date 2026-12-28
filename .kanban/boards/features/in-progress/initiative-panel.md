@@ -46,3 +46,6 @@ The GM runs combat from an Initiative panel: who acts when, whose turn it is, th
   - After the last row, an empty row (`data-row-end`, a button spanning the table): a faint 2px dashed outline (the homebrew editor's blank-slot look: `border.secondary`, opacity 0.55, full opacity on hover) with the caption "Add a creature…". A row dropped on it moves to the end, with the drop outline while it is over it; a click opens **Add a creature** (the same as the encounter menu's item).
   - Tests in `public/js/app-ui/combat/initiative.test.mjs`: dragging Grom over the Hound outlines the Hound (`data-drop="over"`), and the drop puts Grom in its slot; dragging the first row onto the end row moves it last; a click on the end row opens the Add form; other drags are not taken.
   - Docs: `docs/combat.md`, Reordering.
+- [x] The end row lines up with the names
+  - `.row.end-slot` wrapper in `public/js/app-ui/combat/initiative-panel.mjs`: the rows' border and padding, the button in the name column (`grid-column: 2 / -1`), inset by the labels' padding and border (`calc(4px + 2px)`)
+  - Test: the end row's computed column starts at 2 with that inset

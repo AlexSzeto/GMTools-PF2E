@@ -541,6 +541,11 @@ describe('Initiative panel: before the encounter', () => {
     const { panel } = await openInitiative()
     const end = panel.querySelector('[data-row-end]')
     expect(end.textContent.trim()).toBe('Add a creature…')
+    // It starts in the name column, past the labels' padding and border, so
+    // its edge lines up with the names' text.
+    const style = getComputedStyle(end)
+    expect(style.gridColumn || style.gridColumnStart).toMatch(/^2/)
+    expect(style.marginLeft).toBe('calc(4px + 2px)')
     const data = dragData('grom')
     fireEvent.dragStart(row(panel, 'Grom'), { dataTransfer: data })
     fireEvent.dragOver(end, { dataTransfer: data })
