@@ -245,6 +245,11 @@
                 "maxLength": 200,
                 "default": ""
               },
+              "rules": {
+                "type": "string",
+                "maxLength": 200,
+                "default": ""
+              },
               "adjustment": {
                 "type": "string",
                 "enum": ["", "elite", "weak"],

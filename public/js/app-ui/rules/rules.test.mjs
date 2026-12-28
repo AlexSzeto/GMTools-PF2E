@@ -20,7 +20,7 @@ import {
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
 import { EntryText, keywordHref, traitHref } from './entry-block.mjs'
-import { RulesLinkHelperPanel, rulesFor } from './index.mjs'
+import { RulesLinkHelperPanel, entryTitle, rulesFor } from './index.mjs'
 import { clearSummaries, rulesTarget } from './rules-api.mjs'
 import {
   homebrewDetail,
@@ -388,6 +388,51 @@ describe('rules column', () => {
     })
     expect(cardPuts[0].source).toBeUndefined()
     expect(cardPuts[0].kind).toBeUndefined()
+  })
+})
+
+describe('library creatures, Elite and Weak', () => {
+  test("a creature's name makes it Elite in place", async () => {
+    const { state } = renderApp()
+    state.openFloating(rulesTarget('creature/goblin-warrior'), {
+      title: 'Goblin Warrior',
+    })
+    const view = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-rules-view="creature/goblin-warrior"] [data-adjust-name]',
+      )
+      expect(el).toBeTruthy()
+      return el.closest('[data-rules-view]')
+    })
+    fireEvent.click(view.querySelector('[data-adjust-name="normal"]'))
+    fireEvent.click(
+      await waitFor(() => {
+        const el = [
+          ...document.querySelectorAll('[data-pill-select-option]'),
+        ].find((o) => o.textContent.trim() === 'Elite')
+        expect(el).toBeTruthy()
+        return el
+      }),
+    )
+    const elite = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-rules-view="creature/goblin-warrior?adjustment=elite"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    const panel = state.floating.value.find((p) =>
+      p.id.startsWith('rules:creature/goblin-warrior'),
+    )
+    expect(panel.id).toBe('rules:creature/goblin-warrior?adjustment=elite')
+    expect(panel.title).toBe('Elite Goblin Warrior')
+    // Elite from level -1: level 1, AC 18, HP 16.
+    await waitFor(() => expect(elite.textContent).toContain('Creature 1'))
+    expect(elite.textContent).toContain('AC 18')
+    expect(elite.textContent).toContain('HP 16')
+    expect(entryTitle('creature/goblin-warrior?adjustment=weak')).toBe(
+      'Weak Goblin Warrior',
+    )
   })
 })
 

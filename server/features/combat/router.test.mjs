@@ -111,6 +111,7 @@ describe('combat', () => {
       maxHp: 40,
       notes: '',
       card: '',
+      rules: '',
       adjustment: '',
       uses: [],
       conditions: [],

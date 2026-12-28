@@ -47,6 +47,7 @@ import {
 import { cardTarget, cardTitle } from '../cards/card-api.mjs'
 import { fetchParty, partyStore } from '../party/party-api.mjs'
 import { rulesTarget } from '../rules/rules-api.mjs'
+import { rulesHref } from '../../shared/rules-format.mjs'
 import {
   ConditionPicker,
   ConditionsLine,
@@ -642,6 +643,12 @@ export function InitiativePanel({ links = linkActions }) {
       title: cardTitle(entry.card, entry.adjustment),
     })
 
+  // A library creature's entry opens its stat block, adjusted the same way.
+  const openRules = (entry) =>
+    links.viewTarget(
+      rulesTarget(rulesHref(entry.rules, { adjustment: entry.adjustment })),
+    )
+
   /**
    * The HP pop-up: damage to take off (a minus number heals), or the HP
    * itself when it is blank.
@@ -787,6 +794,13 @@ export function InitiativePanel({ links = linkActions }) {
         label: 'Show the homebrew',
         icon: 'file-detail',
         run: () => openCard(entry),
+      })
+    if (entry.rules)
+      items.push({
+        id: 'rules',
+        label: 'Show the stat block',
+        icon: 'file-detail',
+        run: () => openRules(entry),
       })
     items.push({
       id: 'add-condition',
@@ -1136,6 +1150,7 @@ export function InitiativePanel({ links = linkActions }) {
       }}
       onAdd=${({ name, hp, initiative, count }) => {
         const card = addingCard
+        const rules = request?.rules ?? ''
         setAdding(false)
         addRequest.value = null
         apply((state) => {
@@ -1144,7 +1159,7 @@ export function InitiativePanel({ links = linkActions }) {
           let next = state
           for (let copy = 0; copy < count; copy += 1) {
             const base = card
-              ? entryFromCard(next, card)
+              ? entryFromCard(next, card, { rules })
               : newEntry({ name: uniqueEntryName(next, name) })
             next = insertEntry(next, { ...base, hp, maxHp: hp, initiative })
           }

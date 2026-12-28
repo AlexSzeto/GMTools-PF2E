@@ -296,3 +296,18 @@ export function cardSpells(card) {
   })
   return spells
 }
+
+/**
+ * The card a library entry makes: the entry's fields without its library id,
+ * kind, source and old names, with `basedOn` naming the entry.
+ */
+export function cardFromEntry(entry) {
+  const {
+    id,
+    kind: _kind,
+    source: _source,
+    aliases: _aliases,
+    ...rest
+  } = JSON.parse(JSON.stringify(entry))
+  return { ...rest, basedOn: id }
+}

@@ -7,6 +7,9 @@ import { workspace } from '../workspace/workspace-state.mjs'
 import { entryFromCard, insertEntry } from '../../shared/combat-format.mjs'
 import { fetchCard, parseCardPath } from '../cards/card-api.mjs'
 import { adjustCard } from '../../shared/monster-adjustment.mjs'
+import { cardFromEntry } from '../../shared/card-format.mjs'
+import { parseRulesHref } from '../../shared/rules-format.mjs'
+import { fetchRulesEntry, RULES_KIND } from '../rules/rules-api.mjs'
 import {
   addRequest,
   changeCombat,
@@ -39,14 +42,47 @@ export function openInitiativePanel(state) {
  *   `?adjustment=`
  */
 export async function addCardToCombat(state, path) {
-  try {
+  await join(state, async () => {
     const { name, adjustment } = parseCardPath(path)
-    const card = adjustCard(await fetchCard(name), adjustment)
+    return { card: adjustCard(await fetchCard(name), adjustment) }
+  })
+}
+
+/**
+ * Adds a library creature to the encounter, as `addCardToCombat` adds a
+ * card: the entry is made from the creature (`cardFromEntry`) and keeps its
+ * library id as `rules`. `?adjustment=` on the link makes it Elite or Weak.
+ *
+ * @param {object} state - The workspace
+ * @param {string} href - The creature's rules link path
+ */
+export async function addRulesCreatureToCombat(state, href) {
+  await join(state, async () => {
+    const parsed = parseRulesHref(href)
+    if (!parsed) throw new Error(`"${href}" is not a link to the rules`)
+    const { entry } = await fetchRulesEntry(parsed.id)
+    return {
+      card: adjustCard(cardFromEntry(entry), parsed.adjustment),
+      rules: entry.id,
+    }
+  })
+}
+
+/**
+ * Joins what `make` returns (`{ card, rules? }`): straight in before the
+ * encounter, through the panel's add form once it has started.
+ */
+async function join(state, make) {
+  try {
+    const request = await make()
     const combat = await fetchCombat()
-    if (combat.active) addRequest.value = { card }
+    if (combat.active) addRequest.value = request
     else
       await changeCombat((latest) =>
-        insertEntry(latest, entryFromCard(latest, card)),
+        insertEntry(
+          latest,
+          entryFromCard(latest, request.card, { rules: request.rules }),
+        ),
       )
     combatProblem.value = null
   } catch (err) {
@@ -83,6 +119,14 @@ export function combatFor({
     label: 'Join encounter',
     icon: 'flag',
     run: (target) => addCardToCombat(state, target.path),
+  })
+
+  links.registerLinkAction(RULES_KIND, {
+    id: 'add-to-combat',
+    label: 'Join encounter',
+    icon: 'flag',
+    when: (target) => target.path.startsWith('creature/'),
+    run: (target) => addRulesCreatureToCombat(state, target.path),
   })
 
   return { state, registry, links }

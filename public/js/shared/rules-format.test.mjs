@@ -11,6 +11,7 @@ import {
   modifierText,
   parseDice,
   parseRulesHref,
+  rulesHref,
   plainText,
   rollText,
   slugify,
@@ -40,7 +41,23 @@ describe('ids', () => {
       id: 'condition/frightened',
       value: 2,
       rank: null,
+      adjustment: '',
     })
+    expect(
+      parseRulesHref('creature/goblin-warrior?adjustment=elite'),
+    ).toMatchObject({ id: 'creature/goblin-warrior', adjustment: 'elite' })
+    expect(parseRulesHref('creature/goblin?adjustment=huge').adjustment).toBe(
+      '',
+    )
+    expect(rulesHref('spell/fireball', { rank: 5 })).toBe(
+      'spell/fireball?rank=5',
+    )
+    expect(rulesHref('creature/goblin', { adjustment: 'weak' })).toBe(
+      'creature/goblin?adjustment=weak',
+    )
+    expect(rulesHref('creature/goblin', { adjustment: '' })).toBe(
+      'creature/goblin',
+    )
     expect(parseRulesHref('nope')).toBeNull()
   })
 })

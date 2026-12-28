@@ -93,21 +93,6 @@ export function openVisualCardEditorWith(state, card) {
   return openVisualCardEditor(state)
 }
 
-/**
- * The card a library entry makes: the entry's fields without its library id,
- * kind, source and old names, with `basedOn` naming the entry.
- */
-export function cardFromEntry(entry) {
-  const {
-    id,
-    kind: _kind,
-    source: _source,
-    aliases: _aliases,
-    ...rest
-  } = JSON.parse(JSON.stringify(entry))
-  return { ...rest, basedOn: id }
-}
-
 /** Opens the visual editor beside, or focuses it where it is. */
 export function openVisualCardEditor(state, name = '') {
   return state.openColumn(visualEditorTarget(name), {

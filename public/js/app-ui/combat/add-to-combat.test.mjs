@@ -13,8 +13,26 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
+import { rulesFor } from '../rules/index.mjs'
+import { rulesTarget } from '../rules/rules-api.mjs'
 import { combatProblem } from './combat-api.mjs'
-import { addCardToCombat, combatFor } from './index.mjs'
+import {
+  addCardToCombat,
+  addRulesCreatureToCombat,
+  combatFor,
+} from './index.mjs'
+
+const GOBLIN = {
+  id: 'creature/goblin-warrior',
+  kind: 'creature',
+  name: 'Goblin Warrior',
+  level: -1,
+  perception: 2,
+  ac: 16,
+  hp: 6,
+  items: [{ name: 'shortsword' }],
+  source: { book: 'Monster Core', foundry: { pack: 'bestiary' } },
+}
 
 const CARDS = {
   'Abyssal Hound': {
@@ -60,6 +78,8 @@ beforeEach(() => {
       }
       if (u.pathname === '/api/rules/summaries')
         return Response.json({ summaries: {} })
+      if (u.pathname === '/api/rules/entries/creature/goblin-warrior')
+        return Response.json({ entry: GOBLIN })
       if (u.pathname === '/api/campaign/party')
         return Response.json({
           level: 2,
@@ -80,7 +100,7 @@ afterEach(() => {
 })
 
 function open() {
-  const app = createWorkspace({ extensions: [cardsFor, combatFor] })
+  const app = createWorkspace({ extensions: [cardsFor, rulesFor, combatFor] })
   render(html`<${WorkspaceShell} ...${app} load=${false} />`)
   return app
 }
@@ -170,6 +190,50 @@ describe('Join encounter', () => {
       adjustment: 'weak',
       initiative: 12,
     })
+  })
+
+  test('a library creature joins Elite, and its row shows its stat block', async () => {
+    const app = open()
+    expect(
+      app.links
+        .getLinkActions(rulesTarget('creature/goblin-warrior'))
+        .map((a) => a.label),
+    ).toContain('Join encounter')
+    expect(
+      app.links
+        .getLinkActions(rulesTarget('spell/fireball'))
+        .map((a) => a.label),
+    ).not.toContain('Join encounter')
+    await addRulesCreatureToCombat(
+      app.state,
+      'creature/goblin-warrior?adjustment=elite',
+    )
+    await waitFor(() => expect(puts).toHaveLength(1))
+    // Elite from level -1: level 1, HP +10.
+    expect(puts[0].entries[0]).toMatchObject({
+      name: 'Elite Goblin Warrior',
+      hp: 16,
+      maxHp: 16,
+      card: '',
+      rules: 'creature/goblin-warrior',
+      adjustment: 'elite',
+      uses: [{ label: 'shortsword', count: 1, kind: 'item' }],
+    })
+    const el = await panel()
+    await waitFor(() => expect(names(el)).toContain('Elite Goblin Warrior'))
+    fireEvent.click(
+      el.querySelector('[data-entry="Elite Goblin Warrior"] [data-row-menu]'),
+    )
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /Show the stat block$/,
+      }),
+    )
+    await waitFor(() =>
+      expect(app.state.floating.value.map((p) => p.id)).toContain(
+        'rules:creature/goblin-warrior?adjustment=elite',
+      ),
+    )
   })
 
   test('a second copy is numbered; a card without HP joins with HP blank', async () => {

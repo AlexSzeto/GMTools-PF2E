@@ -34,6 +34,7 @@ export function newEntry(fields = {}) {
     maxHp: null,
     notes: '',
     card: '',
+    rules: '',
     adjustment: '',
     uses: [],
     conditions: [],
@@ -175,9 +176,15 @@ export function uniqueEntryName(combat, name) {
 /**
  * A combat entry for a reference card. An Elite or Weak card (from
  * `adjustCard`) joins under its adjusted name and HP, and the entry keeps the
- * card's own name and the adjustment, so Show the card opens it the same way.
+ * card's own name and the adjustment, so Show the homebrew opens it the same
+ * way. A library creature (made a card with `cardFromEntry`) passes its
+ * library id as `rules`, and the entry keeps that instead of a card name.
+ *
+ * @param {object} combat
+ * @param {object} card
+ * @param {{ rules?: string }} [from]
  */
-export function entryFromCard(combat, card) {
+export function entryFromCard(combat, card, { rules = '' } = {}) {
   const hp = cardHp(card)
   const adjustment = isAdjustment(card.adjustment) ? card.adjustment : ''
   return newEntry({
@@ -185,7 +192,8 @@ export function entryFromCard(combat, card) {
     kind: 'npc',
     hp,
     maxHp: hp,
-    card: adjustment ? baseName(card.name, adjustment) : card.name,
+    card: rules ? '' : adjustment ? baseName(card.name, adjustment) : card.name,
+    rules,
     adjustment,
     uses: usesFromCard(card),
   })

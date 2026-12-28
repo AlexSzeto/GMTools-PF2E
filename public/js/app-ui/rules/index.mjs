@@ -2,10 +2,8 @@
 // the Rules search panel with its menu entry, What links here, the Link to
 // rules writing helper, and making a card from a library creature.
 import { html } from 'htm/preact'
-import {
-  cardFromEntry,
-  openVisualCardEditorWith,
-} from '../cards/visual-card-editor.mjs'
+import { openVisualCardEditorWith } from '../cards/visual-card-editor.mjs'
+import { cardFromEntry } from '../../shared/card-format.mjs'
 import { registerHelper } from '../helpers/helper-registry.mjs'
 import {
   holdEditor,
@@ -47,6 +45,7 @@ import {
   BacklinksView,
   RulesView,
   rulesTitle,
+  titleFor,
 } from './rules-view.mjs'
 
 /** The Rules panel's target: one search panel. */
@@ -60,10 +59,7 @@ export function entryTitle(href) {
   const parsed = parseRulesHref(href)
   const known = parsed && summaryCache.value.get(parsed.id)
   if (!known) return rulesTitle(href)
-  if (Number.isFinite(parsed.value)) return `${known.name} ${parsed.value}`
-  return Number.isFinite(parsed.rank)
-    ? `${known.name} (rank ${parsed.rank})`
-    : known.name
+  return titleFor(known.name, parsed)
 }
 
 /** Floats a rules entry over the columns, or focuses it where it is. */
@@ -129,7 +125,8 @@ export function rulesFor({
 } = {}) {
   registerColumnView(
     RULES_KIND,
-    ({ column }) => html`<${RulesView} column=${column} links=${links} />`,
+    ({ column }) =>
+      html`<${RulesView} column=${column} links=${links} state=${state} />`,
     { title: 'Rules', width: CARD_COLUMN_WIDTH, height: CARD_PANEL_HEIGHT },
   )
   registerColumnView(

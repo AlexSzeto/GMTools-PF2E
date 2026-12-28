@@ -7,7 +7,18 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
-import { KIND_LABELS, parseRulesHref } from '../../shared/rules-format.mjs'
+import {
+  KIND_LABELS,
+  parseRulesHref,
+  rulesHref,
+} from '../../shared/rules-format.mjs'
+import {
+  adjustCard,
+  adjustmentLabel,
+  canAdjust,
+} from '../../shared/monster-adjustment.mjs'
+import { adjustableName } from '../cards/card-view.mjs'
+import { workspace } from '../workspace/workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
@@ -29,8 +40,20 @@ function viewClass(theme) {
 }
 
 /**
+ * A rules panel's title for an entry named `name` at the parts of its link:
+ * `Fireball (rank 5)`, `Frightened 2`, `Elite Goblin Warrior`.
+ */
+export function titleFor(name, parsed) {
+  if (Number.isFinite(parsed?.value)) return `${name} ${parsed.value}`
+  if (Number.isFinite(parsed?.rank)) return `${name} (rank ${parsed.rank})`
+  const label = adjustmentLabel(parsed?.adjustment)
+  return label ? `${label} ${name}` : name
+}
+
+/**
  * The title of a rules entry before it loads: its name from the id
- * (`spell/fireball` → `Fireball`), with the rank when the link names one.
+ * (`spell/fireball` → `Fireball`), with the rank, value or adjustment its
+ * link names.
  */
 export function rulesTitle(href) {
   const parsed = parseRulesHref(href)
@@ -40,8 +63,14 @@ export function rulesTitle(href) {
     .split('-')
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(' ')
-  if (Number.isFinite(parsed.value)) return `${name} ${parsed.value}`
-  return Number.isFinite(parsed.rank) ? `${name} (rank ${parsed.rank})` : name
+  return titleFor(name, parsed)
+}
+
+/** Points a rules panel (a column or a floating panel) at `href`, in place. */
+export function showRules(state, column, href, title) {
+  const target = rulesTarget(href)
+  if (state.replaceColumn?.(column.id, target, { title })) return
+  state.replaceFloating?.(column.id, target, { title })
 }
 
 /**
@@ -51,12 +80,13 @@ export function rulesTitle(href) {
 const SHOWN_HERE = new Set(['open-column'])
 
 /**
- * @param {{ column: { target: { path: string } }, links?: object,
- *   load?: typeof fetchRulesEntry }} props
+ * @param {{ column: { id: string, target: { path: string } },
+ *   links?: object, state?: object, load?: typeof fetchRulesEntry }} props
  */
 export function RulesView({
   column,
   links = linkActions,
+  state = workspace,
   load = fetchRulesEntry,
 }) {
   const theme = currentTheme.value
@@ -87,9 +117,24 @@ export function RulesView({
     return () => {
       live = false
     }
-  }, [href])
+  }, [parsed?.id])
 
   const target = rulesTarget(href)
+  // A creature can be shown Elite or Weak; the adjustment is in the link.
+  const adjustment = parsed?.adjustment ?? ''
+  const adjustable = entry?.kind === 'creature' && canAdjust(entry)
+  const shown = adjustable ? adjustCard(entry, adjustment) : entry
+  const renderName = adjustable
+    ? adjustableName(adjustment, (next) => {
+        const parts = { adjustment: next }
+        showRules(
+          state,
+          column,
+          rulesHref(entry.id, parts),
+          titleFor(entry.name, parts),
+        )
+      })
+    : undefined
   const actions = links
     .getLinkActions(target)
     .filter((action) => !SHOWN_HERE.has(action.id))
@@ -115,9 +160,10 @@ export function RulesView({
     <${ErrorPanel} error=${error} />
     ${!entry && !error && html`<${Caption}>Loading ${rulesTitle(href)}…<//>`}
     ${
-      entry &&
+      shown &&
       html`<${EntryBlock}
-        entry=${entry}
+        entry=${shown}
+        renderName=${renderName}
         rank=${rank}
         value=${parsed?.value ?? undefined}
         onRank=${setRank}

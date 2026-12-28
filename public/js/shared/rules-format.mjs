@@ -126,7 +126,31 @@ export function parseRulesHref(text) {
     const value = Number(params.get(key))
     return params.has(key) && Number.isFinite(value) ? value : null
   }
-  return { id, value: number('value'), rank: number('rank') }
+  const adjustment = params.get('adjustment')
+  return {
+    id,
+    value: number('value'),
+    rank: number('rank'),
+    adjustment:
+      adjustment === 'elite' || adjustment === 'weak' ? adjustment : '',
+  }
+}
+
+/**
+ * A rules link's path from its parts: `spell/fireball?rank=5`,
+ * `creature/goblin-warrior?adjustment=elite`. Empty parts are left out.
+ *
+ * @param {string} id
+ * @param {{ rank?: number|null, value?: number|null, adjustment?: string }}
+ *   [parts]
+ */
+export function rulesHref(id, { rank, value, adjustment } = {}) {
+  const params = []
+  if (Number.isFinite(rank)) params.push(`rank=${rank}`)
+  if (Number.isFinite(value)) params.push(`value=${value}`)
+  if (adjustment === 'elite' || adjustment === 'weak')
+    params.push(`adjustment=${adjustment}`)
+  return params.length ? `${id}?${params.join('&')}` : id
 }
 
 // ---------------------------------------------------------------------------

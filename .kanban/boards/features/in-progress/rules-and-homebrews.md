@@ -83,14 +83,14 @@ Alex's request, 2026-12-28 (the panel's name and the full-height results came in
 
 ### Phase 3 — Library creatures join encounters, Elite or Weak
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/shared/rules-format.mjs`, `parseRulesHref`: it also reads `adjustment` (`elite` or `weak`, otherwise ''). `rulesHref(id, { rank, value, adjustment })` builds a path again, if no builder exists yet.
   - New `public/js/app-ui/rules/pick-text.mjs`, `PickText({ value, options, onSelect, tooltip, children, ...rest })`: text with a dotted underline that opens a `PillSelectPanel` of `options` under it, by click, Enter or Space. It stops `pointerdown` from reaching the panel header, so it can sit in a floating panel's title without starting a move. `card-view.mjs`'s name picker is rewritten to use it, with no visible change and `data-adjust-name` kept.
   - `public/js/app-ui/rules/rules-view.mjs`, `RulesView`: a creature that `canAdjust` shows `adjustCard(entry, adjustment)`, and its name is a `PickText` with Normal, Elite and Weak. Picking one points the panel at `creature/x?adjustment=elite` with `replaceColumn`/`replaceFloating`, keeping its place. The title becomes "Elite Goblin Warrior".
   - `public/js/app-ui/rules/index.mjs`, `entryTitle`: an adjusted creature's title is "Elite <name>" or "Weak <name>".
   - Combat:
     - `public/js/app-ui/combat/index.mjs`: a new **Join encounter** link action on rules targets whose path starts with `creature/`, run by `addRulesCreatureToCombat(state, href)`. It fetches the entry and builds `adjustCard(cardFromEntry(entry), adjustment)`, then joins the same way a homebrew does (the add form once the encounter has started, so Count works). The entry's `card` is '' and `rules` is the entry id.
-    - `cardFromEntry` moves from `visual-card-editor.mjs` to `public/js/shared/combat-format.mjs`, so both callers share it. `visual-card-editor.mjs` and `rules/index.mjs` import it from there.
+    - `cardFromEntry` moves from `visual-card-editor.mjs` to `public/js/shared/card-format.mjs` (where card shapes live; noted at implementation), so both callers share it. `visual-card-editor.mjs` and `rules/index.mjs` import it from there.
   - New combat entry field `rules` (string, default '', at most 200 characters) in `server/resource/schemas/gm-data.schema.json` and in `newEntry`.
   - `public/js/app-ui/combat/initiative-panel.mjs`: for an entry with `rules`, the row menu has **Show the stat block**. It floats the rules entry with the entry's adjustment (`creature/x?adjustment=elite`).
   - Tests:

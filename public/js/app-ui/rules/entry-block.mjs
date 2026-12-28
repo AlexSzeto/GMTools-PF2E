@@ -740,7 +740,9 @@ export function entryType(entry, { rank, value } = {}) {
  *
  * @param {{ entry: object, rank?: number, value?: number,
  *   onRank?: (rank: number) => void, links?: object,
- *   imageSrc?: (path: string) => string|null }} props
+ *   imageSrc?: (path: string) => string|null,
+ *   renderName?: (text: string) => any }} props - `renderName` draws a
+ *   creature's name (the Elite and Weak picker)
  */
 export function EntryBlock({
   entry,
@@ -749,6 +751,7 @@ export function EntryBlock({
   onRank,
   links = linkActions,
   imageSrc,
+  renderName,
 }) {
   const theme = currentTheme.value
   if (entry.kind === 'creature') {
@@ -756,6 +759,7 @@ export function EntryBlock({
       entry=${entry}
       links=${links}
       imageSrc=${imageSrc}
+      renderName=${renderName}
     />`
   }
   const ranks = heightenRanks(entry)
