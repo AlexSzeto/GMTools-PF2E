@@ -19,7 +19,7 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
-import { EntryText } from './entry-block.mjs'
+import { EntryText, keywordHref, traitHref } from './entry-block.mjs'
 import { RulesLinkHelperPanel, rulesFor } from './index.mjs'
 import { clearSummaries, rulesTarget } from './rules-api.mjs'
 import { rulesLinkMarkdown, resultDetail } from './rules-search.mjs'
@@ -63,7 +63,21 @@ const GOBLIN = {
   },
 }
 
-const ENTRIES = { [FIREBALL.id]: FIREBALL, [GOBLIN.id]: GOBLIN }
+const SIZE_AND_REACH = {
+  id: 'rule/gm-screen/size-and-reach',
+  kind: 'rule',
+  name: 'Size and Reach',
+  body: 'Space and reach by size.',
+}
+const KEYWORD_LINKS = {
+  Small: SIZE_AND_REACH.id,
+  Medium: SIZE_AND_REACH.id,
+}
+const ENTRIES = {
+  [FIREBALL.id]: FIREBALL,
+  [GOBLIN.id]: GOBLIN,
+  [SIZE_AND_REACH.id]: SIZE_AND_REACH,
+}
 
 function summary(entry) {
   const out = { id: entry.id, kind: entry.kind, name: entry.name }
@@ -91,6 +105,9 @@ beforeEach(() => {
         return entry
           ? Response.json({ entry })
           : Response.json({ error: 'No rules entry' }, { status: 404 })
+      }
+      if (path === '/api/rules/keyword-links') {
+        return Response.json(KEYWORD_LINKS)
       }
       if (path === '/api/rules/summaries') {
         const summaries = {}
@@ -165,6 +182,44 @@ describe('rules helpers', () => {
     expect(kindCounts({ creature: 1, spell: 1520 })).toBe(
       '1,520 Spell, 1 Creature',
     )
+  })
+})
+
+describe('keyword links', () => {
+  test('a keyword is found whatever its case, hyphens or outer space', () => {
+    const table = { Medium: 'rule/gm-screen/size-and-reach' }
+    for (const word of ['medium', 'Medium', ' MEDIUM ']) {
+      expect(keywordHref(word, table)).toBe('rule/gm-screen/size-and-reach')
+    }
+    expect(keywordHref('Large', table)).toBeNull()
+    expect(keywordHref('', table)).toBeNull()
+    expect(keywordHref('cold-iron', { 'Cold Iron': 'rule/x' })).toBe('rule/x')
+  })
+
+  test('a trait links to its keyword entry, else to trait/<name>', () => {
+    const table = { Large: 'rule/gm-screen/size-and-reach' }
+    expect(traitHref('Large', table)).toBe('rule/gm-screen/size-and-reach')
+    expect(traitHref('undead', table)).toBe('trait/undead')
+    expect(traitHref('deadly-d10', table)).toBe('trait/deadly')
+    expect(traitHref('Large')).toBe('trait/large')
+  })
+
+  test("a creature's size links to Size and Reach", async () => {
+    const { state } = renderApp()
+    state.openColumn(rulesTarget(GOBLIN.id), { title: GOBLIN.name })
+    const link = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-traits] [data-rules-link="rule/gm-screen/size-and-reach"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(link.textContent).toBe('Small')
+    expect(
+      document.querySelector(
+        '[data-traits] [data-missing-rules="trait/small"]',
+      ),
+    ).toBeNull()
   })
 })
 

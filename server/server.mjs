@@ -191,7 +191,12 @@ app.use(
 )
 app.use(createSessionsRouter({ service: sessionService }))
 app.use(createCardRouter({ service: cardLibraryService }))
-app.use(createRulesRouter({ library: rulesLibrary }))
+app.use(
+  createRulesRouter({
+    library: rulesLibrary,
+    keywordLinks: config.rules?.keywordLinks,
+  }),
+)
 app.use(createPartyRouter({ service: partyService }))
 app.use(createNamesRouter({ service: nameService }))
 app.use(createImageGenerationRouter({ service: imageGenerationService }))

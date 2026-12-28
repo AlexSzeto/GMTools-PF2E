@@ -4,7 +4,7 @@
 // links open the entry they name (struck through when the library has no
 // such entry). See docs/rules.md.
 import { html } from 'htm/preact'
-import { useContext, useMemo } from 'preact/hooks'
+import { useContext, useEffect, useMemo } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
@@ -32,7 +32,9 @@ import { useStore } from '../workspace/store.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
 import {
   hrefId,
+  keywordLinks,
   libraryMissing,
+  loadKeywordLinks,
   rulesTarget,
   summaryCache,
   summaryOf,
@@ -210,18 +212,52 @@ export function EntryText({ text, rolls, vars, links }) {
   </div>`
 }
 
-/** A trait's entry: `deadly-d10` → `trait/deadly`, `Undead` → `trait/undead`. */
-export function traitHref(trait) {
+/** How a keyword is compared: case, hyphens and outer space ignored. */
+function keywordKey(word) {
+  return String(word ?? '')
+    .replace(/-/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+/**
+ * The entry config's keyword links (`rules.keywordLinks`) send `word` to, or
+ * null: `medium`, `Medium` and ` MEDIUM ` all find a `Medium` row.
+ *
+ * @param {string} word
+ * @param {Record<string, string>} [table]
+ * @returns {string|null}
+ */
+export function keywordHref(word, table = {}) {
+  const key = keywordKey(word)
+  if (!key) return null
+  for (const [keyword, href] of Object.entries(table ?? {})) {
+    if (keywordKey(keyword) === key && href) return href
+  }
+  return null
+}
+
+/**
+ * A trait's entry: a keyword link when `table` has one (`Large` → Size and
+ * Reach), else `deadly-d10` → `trait/deadly`, `Undead` → `trait/undead`.
+ */
+export function traitHref(trait, table = {}) {
+  const linked = keywordHref(trait, table)
+  if (linked) return linked
   const slug = slugify(trait).replace(/-(?:d?\d+|[bps])$/, '')
   return slug ? `trait/${slug}` : null
 }
 
 /** A list of traits, each a link to its entry. */
 export function TraitLinks({ traits, links }) {
+  const table = useStore(keywordLinks)
+  useEffect(() => {
+    loadKeywordLinks()
+  }, [])
   const list = (traits ?? []).filter((trait) => String(trait).trim())
   if (!list.length) return null
   return list.map((trait, i) => {
-    const href = traitHref(trait)
+    const href = traitHref(trait, table)
     const label = String(trait).replace(/-/g, ' ')
     return html`${i > 0 ? ', ' : ''}${
       href

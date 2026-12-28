@@ -1,7 +1,8 @@
 /**
  * Rules library routes: status, one entry (by id or an old alias), search,
- * and the entries that link to one. Until the library is imported, every
- * route but status answers 404 with the one message that says how.
+ * the entries that link to one, and config's keyword links. Until the
+ * library is imported, every route but status and keyword links answers 404
+ * with the one message that says how.
  */
 import express from 'express'
 import { ID_PATTERN } from '../../../public/js/shared/rules-format.mjs'
@@ -21,10 +22,16 @@ function number(value) {
 }
 
 /**
- * @param {{ library: ReturnType<import('./library.mjs').createRulesLibrary> }} deps
+ * @param {{ library: ReturnType<import('./library.mjs').createRulesLibrary>,
+ *   keywordLinks?: Record<string, string> }} deps - `keywordLinks` is
+ *   config's `rules.keywordLinks`: keyword → entry id
  */
-export function createRulesRouter({ library }) {
+export function createRulesRouter({ library, keywordLinks = {} }) {
   const router = express.Router()
+
+  router.get('/api/rules/keyword-links', (req, res) => {
+    res.json(keywordLinks)
+  })
 
   /** Answers 503 while loading and 404 before an import; otherwise runs `fn`. */
   const ready = (fn) => (req, res) => {

@@ -71,8 +71,9 @@ The schema is `server/resource/schemas/rules-entry.schema.json`, compiled in `se
 | GET    | `/api/rules/summaries?ids=a,b`                              | `{ summaries }`: id, kind, name, rank or level, traits and so on, or `null` for an id the library lacks (200 at most)               |
 | GET    | `/api/rules/search?q=&kind=&level=&trait=&remaster=&limit=` | `{ total, results }`: an exact name or alias first, then ranked matches; `remaster=true` hides legacy entries; no `q` lists by name |
 | GET    | `/api/rules/backlinks/<kind>/<slug>`                        | `{ id, entries }`: the entries whose text links to it                                                                               |
+| GET    | `/api/rules/keyword-links`                                  | config's `rules.keywordLinks` table (see Keyword links below)                                                                       |
 
-Until an import, every route but status answers 404 with a message that says how to import; while loading, 503.
+Until an import, every route but status and keyword links answers 404 with a message that says how to import; while loading, 503.
 
 The library folder is in the nightly backup (see [backups.md](backups.md)); the index cache is not.
 
@@ -81,7 +82,7 @@ The library folder is in the nightly backup (see [backups.md](backups.md)); the 
 `public/js/app-ui/rules/`:
 
 - **`rules:` links.** A `rules:` link in a document is a workspace link: a click floats the entry, and a right-click lists **Open in a column**, **What links here** and, for a creature, **Make a card**. While the library is imported, a link to an entry it does not have is struck through, like a link to a missing document. The scheme is registered with `registerLinkScheme(…, { render })`, which lets a scheme draw its own links in documents.
-- **Rules column** (`rules` column view; its path is the link target, such as `spell/fireball?rank=5`): the entry as a stat block, with its actions as buttons. A spell that heightens gets a rank picker, and its dice follow the rank. A valued condition shows its value. Trait names link to their trait entries.
+- **Rules column** (`rules` column view; its path is the link target, such as `spell/fireball?rank=5`): the entry as a stat block, with its actions as buttons. A spell that heightens gets a rank picker, and its dice follow the rank. A valued condition shows its value. Trait names link to their trait entries, or to the entry a keyword link names.
 - **Rules panel** (top menu **Rules**): search with a kind filter and a **Remaster only** switch (on by default). A click floats the entry.
 - **Link to rules…** (writing helper, Ctrl+Space in an editor): the same search; a click puts `[Name](rules:id)` at the cursor.
 - **What links here** (`rules-links` column view): the entries that link to one, each opening on a click.
@@ -91,6 +92,23 @@ The library folder is in the nightly backup (see [backups.md](backups.md)); the 
 **Action icons.** Action costs draw with the PF2E Actions font from the old DM tools (`public/fonts/pf2e-actions/`, declared in `public/css/fonts.css`): `a` one action, `d` two, `t` three, `f` free, `r` reaction (`ACTIONS` in `rules-format.mjs`). Rules text keeps the symbols ◆, ◆◆, ◆◆◆, ◇ and ⟲, which stay readable in a hand-edited file; `EntryText` draws them as icons (`splitActionSymbols`). Each icon is named for screen readers.
 
 `rules-api.mjs` keeps a cache of summaries, asked for in batches, which rules links use to know whether their entry exists.
+
+### Keyword links
+
+A word in a trait line (a creature's size, its rarity and traits, or an entry's traits) links to `trait/<word>` by default. `rules.keywordLinks` in `server/config.json` sends chosen words somewhere else: it is a table of keyword → entry id. By default the six sizes, which have no trait entry, link to Size and Reach:
+
+```json
+"keywordLinks": {
+  "Tiny": "rule/gm-screen/size-and-reach",
+  "Small": "rule/gm-screen/size-and-reach",
+  "Medium": "rule/gm-screen/size-and-reach",
+  "Large": "rule/gm-screen/size-and-reach",
+  "Huge": "rule/gm-screen/size-and-reach",
+  "Gargantuan": "rule/gm-screen/size-and-reach"
+}
+```
+
+Keywords match whatever their case, with hyphens read as spaces. The table is in config rather than in the library because the entries come from Foundry and a re-import would overwrite a link added to an entry file. A config without the table gets the default from the schema; a config with one keeps its own rows only, so to add a row, copy the defaults you want to keep. Restart the server after an edit. The client loads the table once (`loadKeywordLinks` in `rules-api.mjs`), and `traitHref(trait, table)` in `entry-block.mjs` checks it before `trait/<slug>`.
 
 ## Credit
 

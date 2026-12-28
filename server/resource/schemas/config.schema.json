@@ -107,10 +107,18 @@
     },
     "rules": {
       "type": "object",
-      "description": "The rules library: the folder of entry files (relative paths start at the project root), and the commit of the Foundry pf2e system that npm run rules:import reads.",
+      "description": "The rules library: the folder of entry files (relative paths start at the project root), the commit of the Foundry pf2e system that npm run rules:import reads, and `keywordLinks`, a table of keyword → rules entry id that sends a keyword in a trait line (a creature's size, say) to a chosen entry instead of trait/<keyword>. The table lives here, not in the library, so a re-import keeps it.",
       "default": {
         "rulesRoot": "rules",
-        "foundryRef": "312d70f4b2800b9ecf99e4fafab164eb904ca72b"
+        "foundryRef": "312d70f4b2800b9ecf99e4fafab164eb904ca72b",
+        "keywordLinks": {
+          "Tiny": "rule/gm-screen/size-and-reach",
+          "Small": "rule/gm-screen/size-and-reach",
+          "Medium": "rule/gm-screen/size-and-reach",
+          "Large": "rule/gm-screen/size-and-reach",
+          "Huge": "rule/gm-screen/size-and-reach",
+          "Gargantuan": "rule/gm-screen/size-and-reach"
+        }
       },
       "properties": {
         "rulesRoot": {
@@ -120,6 +128,18 @@
         "foundryRef": {
           "type": "string",
           "default": "312d70f4b2800b9ecf99e4fafab164eb904ca72b"
+        },
+        "keywordLinks": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "default": {
+            "Tiny": "rule/gm-screen/size-and-reach",
+            "Small": "rule/gm-screen/size-and-reach",
+            "Medium": "rule/gm-screen/size-and-reach",
+            "Large": "rule/gm-screen/size-and-reach",
+            "Huge": "rule/gm-screen/size-and-reach",
+            "Gargantuan": "rule/gm-screen/size-and-reach"
+          }
         }
       }
     },

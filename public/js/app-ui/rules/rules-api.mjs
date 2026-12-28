@@ -1,6 +1,8 @@
 // The rules library on the client: its status, entries, search, what links
 // to an entry, and a shared cache of entry summaries that rules links use to
-// tell whether the entry they name exists. See docs/rules.md.
+// tell whether the entry they name exists, and config's keyword links. See
+// docs/rules.md.
+import { log } from '../../custom-ui/logger.mjs'
 import { parseRulesHref } from '../../shared/rules-format.mjs'
 import { createStore } from '../workspace/store.mjs'
 
@@ -151,6 +153,42 @@ export function clearSummaries() {
   waiting.clear()
   summaryCache.value = new Map()
   libraryMissing.value = false
+  keywordLinks.value = {}
+  keywordLinksLoading = null
+}
+
+/**
+ * Config's `rules.keywordLinks`: keyword → entry id, for keywords in a trait
+ * line that link somewhere other than `trait/<keyword>`. `{}` until loaded.
+ */
+export const keywordLinks = createStore({})
+
+let keywordLinksLoading = null
+
+/** Loads the keyword links once; later calls reuse it. Failures leave `{}`. */
+export function loadKeywordLinks() {
+  if (!keywordLinksLoading) {
+    if (typeof fetch !== 'function') return Promise.resolve({})
+    keywordLinksLoading = Promise.resolve()
+      .then(() => fetch('/api/rules/keyword-links'))
+      .then(async (res) => {
+        if (!res.ok) throw await errorFrom(res, 'No keyword links')
+        return res.json()
+      })
+      .then((table) => {
+        keywordLinks.value = table && typeof table === 'object' ? table : {}
+        return keywordLinks.value
+      })
+      .catch((error) => {
+        log(
+          'rules',
+          'warn',
+          `Could not load the keyword links: ${error.message}`,
+        )
+        return {}
+      })
+  }
+  return keywordLinksLoading
 }
 
 /** The id a `rules:` link target names, or null. */
