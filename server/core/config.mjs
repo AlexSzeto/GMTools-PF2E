@@ -59,3 +59,13 @@ export function getConfig() {
 export function resolveCampaignsRoot(config) {
   return path.resolve(PROJECT_ROOT, config.campaignsRoot)
 }
+
+/**
+ * Absolute rules library folder (`config.rules.rulesRoot`), anchored at the
+ * project root like `campaignsRoot`.
+ * @param {{ rules?: { rulesRoot?: string } }} config
+ * @returns {string}
+ */
+export function resolveRulesRoot(config) {
+  return path.resolve(PROJECT_ROOT, config.rules?.rulesRoot ?? 'rules')
+}

@@ -5,6 +5,7 @@ import { html } from 'htm/preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../custom-ui/theme.mjs'
+import { useTooltipHandlers } from '../custom-ui/overlays/tooltip.mjs'
 
 /** How many rows show before the list scrolls. */
 export const RESULT_ROWS = 5
@@ -52,18 +53,25 @@ function itemClass(theme) {
 
 /**
  * The list. Its height stops at `rows` results, measured from the first
- * one, and the rest scroll inside it.
+ * one, and the rest scroll inside it. With `fill`, it instead takes all the
+ * height its flex column parent has left, and scrolls inside that.
  *
- * @param {{ label: string, rows?: number, children: any }} props -
- *   `label` names the list for screen readers; the children are
+ * @param {{ label: string, rows?: number, fill?: boolean, children: any }}
+ *   props - `label` names the list for screen readers; the children are
  *   `ResultItem`s
  */
-export function ResultList({ label, rows = RESULT_ROWS, children }) {
+export function ResultList({
+  label,
+  rows = RESULT_ROWS,
+  fill = false,
+  children,
+}) {
   const ref = useRef(null)
   const [maxHeight, setMaxHeight] = useState(null)
   const theme = currentTheme.value
 
   useLayoutEffect(() => {
+    if (fill) return
     const first = ref.current?.firstElementChild
     const height = first?.getBoundingClientRect().height ?? 0
     if (!height) return
@@ -76,10 +84,15 @@ export function ResultList({ label, rows = RESULT_ROWS, children }) {
     class=${listClass(theme)}
     aria-label=${label}
     data-result-list
-    style=${{
-      // Until a row is measured: about two lines of text per row.
-      maxHeight: maxHeight ? `${maxHeight}px` : `${rows * 3.4}em`,
-    }}
+    data-fill=${fill ? '' : undefined}
+    style=${
+      fill
+        ? { flex: '1 1 0', minHeight: '0' }
+        : {
+            // Until a row is measured: about two lines of text per row.
+            maxHeight: maxHeight ? `${maxHeight}px` : `${rows * 3.4}em`,
+          }
+    }
   >
     ${children}
   </ul>`
@@ -88,17 +101,18 @@ export function ResultList({ label, rows = RESULT_ROWS, children }) {
 /**
  * One result: a button with its main text and, optionally, a second line.
  *
- * @param {{ onClick: () => void, detail?: string, title?: string,
+ * @param {{ onClick: () => void, detail?: string, tooltip?: string,
  *   children: any }} props - `detail` is the smaller second line, cut to
- *   one line
+ *   one line; `tooltip` is hover text, shown as a custom-ui hover tooltip
  */
-export function ResultItem({ onClick, detail, title, children, ...rest }) {
+export function ResultItem({ onClick, detail, tooltip, children, ...rest }) {
+  const hover = useTooltipHandlers(tooltip)
   return html`<li>
     <button
       type="button"
       class=${itemClass(currentTheme.value)}
-      title=${title}
       onClick=${onClick}
+      ...${hover}
       ...${rest}
     >
       ${children} ${detail && html`<small>${detail}</small>`}

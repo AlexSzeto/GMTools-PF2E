@@ -1,12 +1,23 @@
 /**
  * tooltip.mjs – Custom tooltip system using context/provider pattern.
  *
+ * `show(content, x, y, sourceEl, { width, bare })`: `content` is text or a
+ * Preact node; the options fix the width and drop the box's own frame, for a
+ * rich preview such as a card.
+ *
  * Renders a single shared tooltip portal anchored to the cursor position
  * captured at hover-start. The tooltip appears after a 600ms delay and
  * stays fixed at that position (no cursor follow). Placement prefers
  * below-right of the cursor and flips to the opposite side of either axis when
  * that would overflow the viewport, resolved by `positionOverlay` after a
  * one-frame hidden measure pass so the un-flipped position is never painted.
+ *
+ * Tooltips are hover-only (mouse and pen) and suppressed after touch input:
+ * tapping on a touch screen emits compatibility `mouseenter` events that
+ * would open a tooltip 600ms later, while `mouseleave` only fires on the next
+ * tap elsewhere, leaving the tooltip stuck over content. Touch `pointerdown`
+ * also dismisses any open or pending tooltip, while mouse/pen `pointerover`
+ * restores tooltips immediately on hybrid devices.
  *
  * Usage:
  *   Wrap your app in <TooltipProvider>. Consume via useTooltip() hook or
@@ -56,20 +67,25 @@ const TooltipBox = styled('div')`
   width: ${(props) => (props.width == null ? 'auto' : `${props.width}px`)};
   z-index: 30000;
   pointer-events: none;
-  max-width: 300px;
-  padding: ${(props) => props.theme.spacing.medium.padding};
+  max-width: ${(props) => (props.fixedWidth ? 'none' : '300px')};
   border-radius: ${(props) => props.theme.border.radius.small};
-  background-color: ${(props) => props.theme.colors.overlay.glass};
+  box-shadow: ${(props) => props.theme.shadow.elevated};
+  ${(props) =>
+    props.bare
+      ? ''
+      : `
+  padding: ${props.theme.spacing.medium.padding};
+  background-color: ${props.theme.colors.overlay.glass};
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: ${(props) => `${props.theme.border.width} ${props.theme.border.style} ${props.theme.colors.border.secondary}`};
-  box-shadow: ${(props) => props.theme.shadow.elevated};
-  font-family: ${(props) => props.theme.typography.fontFamily};
-  font-size: ${(props) => props.theme.typography.fontSize.small};
-  color: ${(props) => props.theme.colors.text.primary};
+  border: ${props.theme.border.width} ${props.theme.border.style} ${props.theme.colors.border.secondary};
+  font-family: ${props.theme.typography.fontFamily};
+  font-size: ${props.theme.typography.fontSize.small};
+  color: ${props.theme.colors.text.primary};
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.4;
+  `}
 `
 TooltipBox.className = 'tooltip-box'
 
@@ -104,6 +120,8 @@ export function TooltipProvider({ children }) {
   const sourceElRef = useRef(null)
   const observerRef = useRef(null)
   const rafRef = useRef(null)
+  // Pointer type of the most recent pointer event; 'touch' suppresses show().
+  const lastPointerTypeRef = useRef('mouse')
   const theme = currentTheme.value
 
   const cancelMeasure = useCallback(() => {
@@ -131,9 +149,27 @@ export function TooltipProvider({ children }) {
     setTooltip(null)
   }, [stopWatchingSource, cancelMeasure])
 
+  // Capture phase on document, so the pointer type is known before any
+  // component's compatibility mouseenter handler calls show().
+  useEffect(() => {
+    const onPointerOver = (e) => {
+      if (e.pointerType) lastPointerTypeRef.current = e.pointerType
+    }
+    const onPointerDown = (e) => {
+      if (e.pointerType) lastPointerTypeRef.current = e.pointerType
+      if (e.pointerType === 'touch') hide()
+    }
+    document.addEventListener('pointerover', onPointerOver, true)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      document.removeEventListener('pointerover', onPointerOver, true)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [hide])
+
   const show = useCallback(
-    (text, anchorX, anchorY, sourceEl) => {
-      if (!text) return
+    (text, anchorX, anchorY, sourceEl, options = {}) => {
+      if (!text || lastPointerTypeRef.current === 'touch') return
       // Clear any pending show
       if (timerRef.current) clearTimeout(timerRef.current)
       cancelMeasure()
@@ -144,6 +180,7 @@ export function TooltipProvider({ children }) {
         // tooltip is already on screen, so new content gets its own flip.
         setTooltip({
           text,
+          options,
           anchorX,
           anchorY,
           left: anchorX + TOOLTIP_OFFSET_X,
@@ -223,7 +260,9 @@ export function TooltipProvider({ children }) {
           id=${TOOLTIP_BOX_ID}
           x=${tooltip.measured ? tooltip.left : 0}
           y=${tooltip.measured ? tooltip.top : 0}
-          width=${tooltip.measured ? tooltip.width : null}
+          width=${tooltip.options?.width ?? (tooltip.measured ? tooltip.width : null)}
+          fixedWidth=${Boolean(tooltip.options?.width)}
+          bare=${Boolean(tooltip.options?.bare)}
           visibility=${tooltip.measured ? 'visible' : 'hidden'}
           theme=${theme}
         >
@@ -254,4 +293,47 @@ export function useTooltip() {
   const ctx = useContext(TooltipContext)
   if (!ctx) throw new Error('useTooltip must be used within a TooltipProvider')
   return ctx
+}
+
+/**
+ * tooltipHandlers – Mouse handlers that show `text` as a hover tooltip.
+ *
+ * Spread onto any element in place of a native `title` attribute. Returns `{}`
+ * when there is no provider or no text, so it is safe everywhere. For class
+ * components, pass `this.context` read through `TooltipContext`.
+ *
+ * @param {{ show: Function, hide: Function } | null} ctx - Tooltip context value
+ * @param {string | preact.VNode | null | undefined} text - Tooltip text, or
+ *   a node drawn in the box
+ * @param {{ width?: number, bare?: boolean }} [options] - `width` fixes the
+ *   box's width in px; `bare` drops its padding, glass background and border
+ *   (the shadow and corner radius stay), for content with its own frame
+ * @returns {{ onMouseEnter?: Function, onMouseLeave?: Function }}
+ *
+ * @example
+ * html`<span ...${tooltipHandlers(ctx, label)}>${label}</span>`
+ */
+export function tooltipHandlers(ctx, text, options) {
+  if (!ctx || !text) return {}
+  return {
+    onMouseEnter: (e) =>
+      ctx.show(text, e.clientX, e.clientY, e.currentTarget, options),
+    onMouseLeave: () => ctx.hide(),
+  }
+}
+
+/**
+ * useTooltipHandlers – Hook form of `tooltipHandlers`, reading TooltipContext.
+ * Unlike `useTooltip`, it does not throw outside a provider.
+ *
+ * @param {string | preact.VNode | null | undefined} text - Tooltip text or node
+ * @param {{ width?: number, bare?: boolean }} [options] - As `tooltipHandlers`
+ * @returns {{ onMouseEnter?: Function, onMouseLeave?: Function }}
+ *
+ * @example
+ * const hover = useTooltipHandlers('Drag to move')
+ * return html`<div ...${hover}>⠿</div>`
+ */
+export function useTooltipHandlers(text, options) {
+  return tooltipHandlers(useContext(TooltipContext), text, options)
 }

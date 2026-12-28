@@ -3,8 +3,17 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 
-import { DATABASE_DIR, LOGS_DIR, PUBLIC_DIR } from './core/paths.mjs'
-import { loadConfig, resolveCampaignsRoot } from './core/config.mjs'
+import {
+  DATABASE_DIR,
+  LOGS_DIR,
+  PUBLIC_DIR,
+  SERVER_DIR,
+} from './core/paths.mjs'
+import {
+  loadConfig,
+  resolveCampaignsRoot,
+  resolveRulesRoot,
+} from './core/config.mjs'
 import { log } from './core/logger.mjs'
 import { migrateAll } from './core/migrator.mjs'
 import { createGmDataRepository } from './features/gm-data/repository.mjs'
@@ -12,12 +21,20 @@ import { createGmDataService } from './features/gm-data/service.mjs'
 import { createGmDataRouter } from './features/gm-data/router.mjs'
 import { createPlayerDisplayService } from './features/player-display/service.mjs'
 import { createPlayerDisplayRouter } from './features/player-display/router.mjs'
+import { createCombatService } from './features/combat/service.mjs'
+import { createCombatRouter } from './features/combat/router.mjs'
 import { createCampaignService } from './features/campaign/service.mjs'
 import { createCampaignRouter } from './features/campaign/router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
 import { createSoundLibraryService } from './features/sound/service.mjs'
 import { createSoundRouter } from './features/sound/router.mjs'
+import { createCardLibraryService } from './features/cards/service.mjs'
+import { createCardRouter } from './features/cards/router.mjs'
+import { openRulesLibrary } from './features/rules/library.mjs'
+import { createRulesRouter } from './features/rules/router.mjs'
+import { createPartyService } from './features/party/service.mjs'
+import { createPartyRouter } from './features/party/router.mjs'
 import { createSessionService } from './features/sessions/service.mjs'
 import { createSessionsRouter } from './features/sessions/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
@@ -88,12 +105,37 @@ const playerDisplayService = createPlayerDisplayService({
   gmData: gmDataService,
 })
 
+const combatService = createCombatService({ gmData: gmDataService })
+
 const imageLibraryService = createImageLibraryService({
   campaign: campaignService,
 })
 
 const soundLibraryService = createSoundLibraryService({
   campaign: campaignService,
+})
+
+// The party follows its members' homebrews: a renamed card renames a PC,
+// and a deleted one takes its members out of the party.
+const cardLibraryService = createCardLibraryService({
+  campaign: campaignService,
+  log: (level, message) => log('cards', level, message),
+  onRenamed: (oldName, newName) => partyService.cardRenamed(oldName, newName),
+  onRemoved: (name) => partyService.cardRemoved(name),
+})
+
+const partyService = createPartyService({
+  campaign: campaignService,
+  cards: cardLibraryService,
+})
+
+// The rules library loads in the background and follows changes on disk; its
+// search index is cached in server/temp (rebuilt when missing).
+const rulesLibrary = openRulesLibrary({
+  rulesRoot: resolveRulesRoot(config),
+  cacheFile: path.join(SERVER_DIR, 'temp', 'rules-index.json'),
+  watch: true,
+  log: (level, message) => log('rules', level, message),
 })
 
 // Image generation and AnyTale's language model both go to the AnyTale host
@@ -149,12 +191,21 @@ app.locals.config = config
 // ---------------------------------------------------------------------------
 app.use(createGmDataRouter({ service: gmDataService }))
 app.use(createPlayerDisplayRouter({ service: playerDisplayService }))
+app.use(createCombatRouter({ service: combatService }))
 app.use(createCampaignRouter({ service: campaignService }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(
   createSoundRouter({ service: soundLibraryService, appearance: config.audio }),
 )
 app.use(createSessionsRouter({ service: sessionService }))
+app.use(createCardRouter({ service: cardLibraryService }))
+app.use(
+  createRulesRouter({
+    library: rulesLibrary,
+    keywordLinks: config.rules?.keywordLinks,
+  }),
+)
+app.use(createPartyRouter({ service: partyService }))
 app.use(createNamesRouter({ service: nameService }))
 app.use(createImageGenerationRouter({ service: imageGenerationService }))
 app.use(createBackupRouter({ status: () => backupStatus(config) }))

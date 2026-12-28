@@ -33,6 +33,7 @@ describe('gm-data service', () => {
       session: '',
       favorites: [],
       display: { background: '', left: '', right: '', cover: false },
+      combat: { active: false, turn: 0, entries: [] },
       version: 1,
     })
   })
@@ -48,6 +49,7 @@ describe('gm-data service', () => {
       session: '',
       favorites: [],
       display: { background: '', left: '', right: '', cover: false },
+      combat: { active: false, turn: 0, entries: [] },
     })
   })
 

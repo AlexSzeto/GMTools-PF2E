@@ -1323,8 +1323,7 @@ export function ContentEditablePillInput({
                   color=${buttonProps.color}
                   disabled=${mergedButtonDisabled}
                   loading=${buttonProps.loading}
-                  title=${buttonProps.title}
-                  tooltip=${buttonProps.tooltip}
+                  tooltip=${buttonProps.tooltip ?? buttonProps.title}
                   onClick=${buttonProps.onClick}
                   style=${{
                     position: 'absolute',
@@ -1344,8 +1343,7 @@ export function ContentEditablePillInput({
                   color=${secondaryButtonProps.color}
                   disabled=${mergedSecondaryDisabled}
                   loading=${secondaryButtonProps.loading}
-                  title=${secondaryButtonProps.title}
-                  tooltip=${secondaryButtonProps.tooltip}
+                  tooltip=${secondaryButtonProps.tooltip ?? secondaryButtonProps.title}
                   onClick=${secondaryButtonProps.onClick}
                   style=${{
                     position: 'absolute',

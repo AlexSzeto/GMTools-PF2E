@@ -166,3 +166,157 @@ describe('watchDisplay', () => {
     expect(source.closed).toBe(true)
   })
 })
+
+describe('turn order', () => {
+  /** A stand-in for the turn order stream. */
+  function fakeOrder() {
+    const watch = (onState) => {
+      watch.push = (state) => act(() => onState(state))
+      return () => {
+        watch.stopped = true
+      }
+    }
+    return watch
+  }
+
+  const ORDER = {
+    active: true,
+    rows: [
+      { name: 'Grom', current: false, npc: false },
+      { name: 'NPCs', current: true, npc: true },
+      { name: 'Typha', current: false, npc: false },
+    ],
+  }
+
+  test('shows during combat with the current line marked, and fades when it ends', async () => {
+    vi.useFakeTimers()
+    const order = fakeOrder()
+    const watch = fakeWatch()
+    const view = render(
+      html`<${PlayerScreen} watch=${watch} watchOrder=${order} />`,
+    )
+    await watch.push({})
+    await order.push({ active: false, rows: [] })
+    expect(view.container.querySelector('[data-turn-order]')).toBe(null)
+    view.getByText('Waiting for the GM')
+
+    await order.push(ORDER)
+    const panel = view.container.querySelector('[data-turn-order]')
+    expect(panel.dataset.fade).toBe('in')
+    expect(view.queryByText('Waiting for the GM')).toBe(null)
+    expect(
+      [...panel.querySelectorAll('li .name')].map((name) => name.textContent),
+    ).toEqual(['Grom', 'NPCs', 'Typha'])
+    expect(panel.querySelector('li[data-current] .name').textContent).toBe(
+      'NPCs',
+    )
+    expect(panel.textContent).not.toContain('Round')
+
+    await order.push({ active: false, rows: [] })
+    expect(view.container.querySelector('[data-turn-order]').dataset.fade).toBe(
+      'out',
+    )
+    await act(() => vi.advanceTimersByTime(FADE_MS + 10))
+    expect(view.container.querySelector('[data-turn-order]')).toBe(null)
+  })
+
+  test('the portraits hide during an encounter and come back after it', async () => {
+    vi.useFakeTimers()
+    const order = fakeOrder()
+    const watch = fakeWatch()
+    const view = render(
+      html`<${PlayerScreen} watch=${watch} watchOrder=${order} />`,
+    )
+    await watch.push({
+      background: 'location-old-mill.jpg',
+      left: 'portrait-iga.jpg',
+    })
+    await act(() => vi.advanceTimersByTime(FADE_MS + 10))
+    expect(fades(view, 'left')).toEqual(['in'])
+
+    await order.push(ORDER)
+    const left = view.container.querySelector('[data-slot="left"]')
+    expect(fades(view, 'left')).toEqual(['out'])
+    expect(left.dataset.path).toBe('portrait-iga.jpg')
+    expect(left.hasAttribute('data-hidden')).toBe(true)
+    // The background stays, under the overlay.
+    expect(fades(view, 'background')).toEqual(['in'])
+
+    // A portrait sent during the encounter waits until it ends.
+    await watch.push({
+      background: 'location-old-mill.jpg',
+      right: 'portrait-iga.jpg',
+    })
+    await act(() => vi.advanceTimersByTime(FADE_MS + 10))
+    expect(images(view, 'right')).toEqual([])
+    expect(
+      view.container.querySelector('[data-slot="right"]').dataset.path,
+    ).toBe('portrait-iga.jpg')
+
+    await order.push({ active: false, rows: [] })
+    expect(images(view, 'right')).toEqual([
+      'portrait:/campaign-media/portrait-iga.jpg',
+    ])
+    expect(fades(view, 'right')).toEqual(['in'])
+    expect(
+      view.container
+        .querySelector('[data-slot="right"]')
+        .hasAttribute('data-hidden'),
+    ).toBe(false)
+    view.unmount()
+    expect(order.stopped).toBe(true)
+  })
+
+  test('an overlay darkens the screen only during an encounter, under the portraits', async () => {
+    const order = fakeOrder()
+    const view = render(
+      html`<${PlayerScreen} watch=${fakeWatch()} watchOrder=${order} />`,
+    )
+    const overlay = view.container.querySelector('[data-overlay]')
+    expect(overlay.hasAttribute('data-active')).toBe(false)
+    await order.push(ORDER)
+    expect(overlay.hasAttribute('data-active')).toBe(true)
+    const halves = view.container.querySelector('[data-slot="left"]')
+    const turnOrder = view.container.querySelector('[data-turn-order]')
+    const follows = (a, b) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(overlay, turnOrder)).toBe(true)
+    expect(follows(turnOrder, halves)).toBe(true)
+    await order.push({ active: false, rows: [] })
+    expect(overlay.hasAttribute('data-active')).toBe(false)
+  })
+
+  test('the current row carries the tracker’s turn marker', async () => {
+    const order = fakeOrder()
+    const view = render(
+      html`<${PlayerScreen} watch=${fakeWatch()} watchOrder=${order} />`,
+    )
+    await order.push(ORDER)
+    const rows = [...view.container.querySelectorAll('[data-turn-order] li')]
+    expect(rows.map((li) => Boolean(li.querySelector('.turn > *')))).toEqual([
+      false,
+      true,
+      false,
+    ])
+    expect(rows[1].querySelector('.turn').textContent).toContain(
+      'chevron_right',
+    )
+  })
+
+  test('the page follows the players’ stream, never the GM’s', async () => {
+    const { watchTurnOrder } = await import('../combat/combat-api.mjs')
+    const sources = []
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        constructor(url) {
+          sources.push(url)
+        }
+        close() {}
+      },
+    )
+    render(html`<${PlayerScreen} watch=${fakeWatch()} />`)
+    expect(sources).toEqual(['/api/combat/turn-order/events'])
+    watchTurnOrder(() => {})()
+  })
+})

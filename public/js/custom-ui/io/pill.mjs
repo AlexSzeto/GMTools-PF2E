@@ -59,7 +59,10 @@ import { currentTheme, CONTROL_SIZES, getPillSize } from '../theme.mjs'
 import { Icon } from '../layout/icon.mjs'
 import { log } from '../logger.mjs'
 import { PillSelectPanel } from './pill-select-panel.mjs'
-import { TooltipContext } from '../overlays/tooltip.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers as hoverTooltip,
+} from '../overlays/tooltip.mjs'
 import {
   checkScaleProp,
   getWidthScaleStyle,
@@ -224,9 +227,15 @@ function SlotToken({
   padding,
   onChoose,
   onOpenerMouseDown,
+  suppressTooltip = false,
 }) {
   const [hovered, setHovered] = useState(false)
   const t = currentTheme.value
+  // The pill's own tooltip, when it has one, wins over the token's.
+  const hover = hoverTooltip(
+    useContext(TooltipContext),
+    suppressTooltip ? null : canChoose ? `Click to choose (${slot})` : slot,
+  )
 
   const solidToken = !!tokenBg
   const bg = solidToken
@@ -253,8 +262,14 @@ function SlotToken({
       color: tokenText || undefined,
     }}
     onMouseDown=${canChoose ? () => onOpenerMouseDown(slot) : undefined}
-    onMouseEnter=${canChoose ? () => setHovered(true) : undefined}
-    onMouseLeave=${canChoose ? () => setHovered(false) : undefined}
+    onMouseEnter=${(e) => {
+      if (canChoose) setHovered(true)
+      hover.onMouseEnter?.(e)
+    }}
+    onMouseLeave=${() => {
+      if (canChoose) setHovered(false)
+      hover.onMouseLeave?.()
+    }}
     onClick=${
       canChoose
         ? (e) => {
@@ -263,7 +278,6 @@ function SlotToken({
           }
         : undefined
     }
-    title=${canChoose ? `Click to choose (${slot})` : slot}
     >${slot}</span
   >`
 }
@@ -429,7 +443,7 @@ export function Pill({
           e.stopPropagation()
           if (!disabled) onIconClick?.()
         }}
-        title=${icon}
+        ...${tooltip ? {} : hoverTooltip(tooltipCtx, icon)}
       >
         <${Icon}
           name=${icon}
@@ -459,6 +473,7 @@ export function Pill({
         padding=${step.slotPadding}
         onChoose=${handleSlotChoose}
         onOpenerMouseDown=${(slot) => markOpenerDown(`slot:${slot}`)}
+        suppressTooltip=${!!tooltip}
       />`
     })
   }
@@ -541,7 +556,7 @@ export function Pill({
               e.stopPropagation()
               if (!disabled) onDismiss()
             }}
-            title="Remove"
+            ...${tooltip ? {} : hoverTooltip(tooltipCtx, 'Remove')}
           >
             <${Icon} name="x" size=${step.iconSize} color=${colors.text} />
           <//>

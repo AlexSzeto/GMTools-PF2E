@@ -275,8 +275,7 @@ export class Input extends Component {
                     color=${buttonProps.color}
                     disabled=${mergedButtonDisabled}
                     loading=${buttonProps.loading}
-                    title=${buttonProps.title}
-                    tooltip=${buttonProps.tooltip}
+                    tooltip=${buttonProps.tooltip ?? buttonProps.title}
                     onClick=${buttonProps.onClick}
                     style=${{
                       position: 'absolute',

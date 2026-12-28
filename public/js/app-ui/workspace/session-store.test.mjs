@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createSessionStore, snapshotLayout } from './session-store.mjs'
 import { createWorkspace } from './workspace-shell.mjs'
+import { setGridKind } from './workspace-state.mjs'
 
 const DOCS = [
   { path: 'world.md', label: 'The World' },
@@ -33,6 +34,13 @@ afterEach(() => {
 
 function setup() {
   const app = createWorkspace()
+  // A floating panel to pin (the built-in ones are modals now).
+  app.registry.registerPanel({
+    id: 'notes',
+    title: 'Notes',
+    kind: 'floating',
+    component: () => null,
+  })
   app.state.documents.value = DOCS
   const session = createSessionStore({ ...app, delay: 1000 })
   return { ...app, session }
@@ -49,7 +57,7 @@ describe('session store', () => {
       { kind: 'document', path: 'npcs/iga.md' },
       { placement: 'beside', width: 300 },
     )
-    const pinned = registry.openPanel('shortcuts')
+    const pinned = registry.openPanel('notes')
     registry.togglePin(pinned.instanceId)
     registry.openPanel(
       'document-details',
@@ -74,8 +82,9 @@ describe('session store', () => {
         },
       ],
       floating: [],
+      grid: [],
       panels: [
-        { id: 'shortcuts', key: '', pinned: true, minimized: false, props: {} },
+        { id: 'notes', key: '', pinned: true, minimized: false, props: {} },
       ],
       widths: { 'document:world.md': 560, 'document:npcs/iga.md': 300 },
     })
@@ -97,9 +106,10 @@ describe('session store', () => {
         },
       ],
       floating: [],
+      grid: [],
       panels: [
         {
-          id: 'shortcuts',
+          id: 'notes',
           key: 'world.md',
           pinned: true,
           minimized: true,
@@ -121,7 +131,7 @@ describe('session store', () => {
     expect(state.focusRequest.value).toBe(null)
     expect(registry.open.value).toHaveLength(1)
     expect(registry.open.value[0]).toMatchObject({
-      id: 'shortcuts',
+      id: 'notes',
       pinned: true,
       minimized: true,
     })
@@ -281,6 +291,22 @@ describe('session store with split rows', () => {
     ])
   })
 
+  test('a removed panel (DCs) in a saved layout is skipped without a word', async () => {
+    saved = {
+      columns: [
+        { target: { kind: 'document', path: 'world.md' }, role: 'document' },
+        { target: { kind: 'dcs', path: 'dcs' }, role: 'resource' },
+      ],
+      floating: [{ target: { kind: 'dcs', path: 'dcs' } }],
+      panels: [],
+    }
+    const { state, session } = setup()
+    await session.restore()
+    expect(state.columns.value.map((c) => c.id)).toEqual(['document:world.md'])
+    expect(state.floating.value).toEqual([])
+    expect(state.latestNotification()).toBe(null)
+  })
+
   test('floating panels are saved and reopen floating', async () => {
     vi.useFakeTimers()
     const { state, registry, session } = setup()
@@ -315,5 +341,76 @@ describe('session store with split rows', () => {
     ])
     expect(next.state.latestNotification().message).toContain('gone.md')
     expect(snapshotLayout(next.state, next.registry).floating).toHaveLength(2)
+  })
+
+  test('the Card Grid is saved and reopens with its cards in order', async () => {
+    setGridKind('card')
+    vi.useFakeTimers()
+    const { state, registry, session } = setup()
+    session.start()
+    state.openColumn({ kind: 'document', path: 'world.md' })
+    state.openInGrid({ kind: 'card', path: 'Dagon' }, { title: 'Dagon' })
+    state.openInGrid({ kind: 'card', path: 'Iga' }, { title: 'Iga' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(puts.at(-1).grid).toEqual([
+      { target: { kind: 'card', path: 'Dagon' } },
+      { target: { kind: 'card', path: 'Iga' } },
+    ])
+    expect(puts.at(-1).columns.map((c) => c.target.kind)).toEqual([
+      'document',
+      'card-grid',
+    ])
+    session.stop()
+    vi.useRealTimers()
+
+    saved = { ...puts.at(-1) }
+    const next = setup()
+    await next.session.restore()
+    expect(next.state.gridCards.value.map((c) => c.id)).toEqual([
+      'card:Dagon',
+      'card:Iga',
+    ])
+    expect(next.state.columns.value.map((c) => c.id)).toEqual([
+      'document:world.md',
+      'card-grid:cards',
+    ])
+  })
+
+  test('cards docked as columns in an older layout move into the Card Grid', async () => {
+    setGridKind('card')
+    saved = {
+      columns: [
+        {
+          target: { kind: 'document', path: 'world.md' },
+          role: 'document',
+          width: 560,
+        },
+        {
+          target: { kind: 'card', path: 'Dagon' },
+          role: 'resource',
+          width: 350,
+          split: true,
+          rowHeight: 0.5,
+        },
+        {
+          target: { kind: 'document', path: 'npcs/iga.md' },
+          role: 'resource',
+          width: 350,
+          row: 'bottom',
+        },
+      ],
+      floating: [],
+      panels: [],
+      widths: {},
+    }
+    const { state, session } = setup()
+    await session.restore()
+    expect(state.gridCards.value.map((c) => c.id)).toEqual(['card:Dagon'])
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:world.md',
+      'document:npcs/iga.md',
+      'card-grid:cards',
+    ])
+    expect(state.latestNotification()).toBeFalsy()
   })
 })

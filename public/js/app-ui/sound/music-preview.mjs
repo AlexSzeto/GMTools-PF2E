@@ -5,6 +5,7 @@
 // (the same build as AnyTale main) to fit a square, and plays on the shared
 // globalAudioPlayer, so starting one preview stops any other.
 import { html } from 'htm/preact'
+import { TooltipTarget } from '../tooltip-target.mjs'
 import { Component } from 'preact'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
@@ -294,10 +295,12 @@ export class MusicPreview extends Component {
       ...${rest}
     >
       <div class="names">
-        ${type && html`<span class="type" title=${type}>${type}</span>`}
+        ${type && html`<${TooltipTarget} class="type" tooltip=${type}>${type}<//>`}
         ${
           category &&
-          html`<span class="category" title=${category}>${category}</span>`
+          html`<${TooltipTarget} class="category" tooltip=${category}
+            >${category}<//
+          >`
         }
       </div>
       <div class="playback">
@@ -318,7 +321,7 @@ export class MusicPreview extends Component {
             color="secondary"
             icon=${playing ? 'stop' : 'play'}
             aria-label=${`${playing ? 'Stop' : 'Play'}${what}`}
-            title=${playing ? 'Stop' : 'Play'}
+            tooltip=${playing ? 'Stop' : 'Play'}
             disabled=${!url}
             data-preview-play
             onClick=${(event) => {
@@ -333,7 +336,7 @@ export class MusicPreview extends Component {
             icon="repeat"
             aria-label=${`Loop${what}`}
             aria-pressed=${loop}
-            title=${loop ? 'Looping' : 'Loop'}
+            tooltip=${loop ? 'Looping' : 'Loop'}
             data-preview-loop
             onClick=${(event) => {
               event.stopPropagation()

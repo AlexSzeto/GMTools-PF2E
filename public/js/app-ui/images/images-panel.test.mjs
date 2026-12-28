@@ -8,6 +8,8 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
+import { expectTooltip } from '../../app-ui/expect-tooltip.test-helper.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import { createLinkActions } from '../workspace/link-actions.mjs'
 import { createWorkspaceState } from '../workspace/workspace-state.mjs'
@@ -193,12 +195,12 @@ describe('Images panel', () => {
   })
 
   test('each thumbnail shows its name above the picture', async () => {
-    const view = render(html`<${ImagesPanel} />`)
+    const view = render(html`<${ImagesPanel} />`, { wrapper: TooltipProvider })
     await view.findByText('Zekie')
     const pick = view.getByText('Zekie').closest('button')
     const [first, second] = pick.children
     expect(first.textContent).toBe('Zekie')
-    expect(first.getAttribute('title')).toBe('Zekie')
+    await expectTooltip(first, 'Zekie')
     expect(getComputedStyle(first).textAlign).toBe('left')
     expect(second.tagName).toBe('IMG')
   })

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
+import { expectTooltip } from '../../app-ui/expect-tooltip.test-helper.mjs'
 import { documentsFor } from './index.mjs'
 import { relativeDocumentLink, resolveDocumentLink } from './document-links.mjs'
 import {
@@ -81,7 +83,9 @@ async function open() {
     { path: 'npcs/brisa.md', label: 'Brisa', type: 'character', aliases: [] },
     { path: 'places/keep.md', label: 'Keep', type: 'location', aliases: [] },
   ]
-  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`, {
+    wrapper: TooltipProvider,
+  })
   app.state.openColumn(
     { kind: 'document', path: 'npcs/iga.md' },
     { title: 'Iga', placement: 'document' },
@@ -139,7 +143,7 @@ describe('document links in the formatted view', () => {
   test('a link to a missing document is struck through and opens nothing', async () => {
     const { state, view } = await open()
     const missing = view.getByText('the gods')
-    expect(missing.getAttribute('title')).toBe('No document at lore/missing.md')
+    await expectTooltip(missing, 'No document at lore/missing.md')
     expect(missing.tagName).toBe('SPAN')
     fireEvent.click(missing)
     expect(state.columns.value).toHaveLength(1)

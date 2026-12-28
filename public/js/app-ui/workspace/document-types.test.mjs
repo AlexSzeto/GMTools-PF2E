@@ -133,11 +133,15 @@ function browse(favorites = []) {
   return { state, links, view }
 }
 
-const groupNames = (view) =>
-  view
-    .getAllByRole('button', { expanded: true })
-    .concat(view.queryAllByRole('button', { expanded: false }))
+// The group headers: expandable buttons inside the Documents list (the
+// collapse button above it is not one).
+const groupNames = (view) => {
+  const list = within(view.getByRole('list', { name: 'Documents' }))
+  return list
+    .queryAllByRole('button', { expanded: true })
+    .concat(list.queryAllByRole('button', { expanded: false }))
     .map((b) => b.textContent)
+}
 
 describe('file browser groups', () => {
   test('lists each group with its documents', () => {

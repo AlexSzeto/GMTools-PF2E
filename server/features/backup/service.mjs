@@ -48,6 +48,8 @@ export function backupPaths(config, root = PROJECT_ROOT) {
     keep: { ...BACKUP_DEFAULTS.keep, ...(backup.keep ?? {}) },
     sources: [
       path.resolve(root, config.campaignsRoot ?? 'campaigns'),
+      // The rules library holds hand edits and homebrew entries.
+      path.resolve(root, config.rules?.rulesRoot ?? 'rules'),
       path.join(root, 'server', 'database'),
       path.join(root, 'server', 'config.json'),
     ],

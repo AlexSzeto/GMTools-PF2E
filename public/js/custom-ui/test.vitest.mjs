@@ -254,19 +254,19 @@ describe('AutocompleteInput', () => {
   })
 
   test('renders the browse-all button by default when suggestions exist', () => {
-    const { queryAllByTitle } = render(
+    const { queryAllByLabelText } = render(
       html`<${AutocompleteInput}
         suggestions=${['a', 'b']}
         value=""
         onValueChange=${() => {}}
       />`,
     )
-    expect(queryAllByTitle('Browse all options')).toHaveLength(1)
+    expect(queryAllByLabelText('Browse all options')).toHaveLength(1)
   })
 
   test('showSearch=false hides the browse-all button', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { queryAllByTitle } = render(
+    const { queryAllByLabelText } = render(
       html`<${AutocompleteInput}
         suggestions=${['a', 'b']}
         value=""
@@ -274,7 +274,7 @@ describe('AutocompleteInput', () => {
         showSearch=${false}
       />`,
     )
-    expect(queryAllByTitle('Browse all options')).toHaveLength(0)
+    expect(queryAllByLabelText('Browse all options')).toHaveLength(0)
     expect(spy).not.toHaveBeenCalled()
     spy.mockRestore()
   })
@@ -1948,7 +1948,9 @@ describe('SearchSelectModal', () => {
         onClose=${onClose}
       />
     `)
-    const actionButton = document.body.querySelector('button[title="Clone"]')
+    const actionButton = document.body.querySelector(
+      'button[aria-label="Clone"]',
+    )
     expect(actionButton).not.toBeNull()
     fireEvent.click(actionButton)
     expect(actionSpy).toHaveBeenCalledWith({
@@ -1978,7 +1980,9 @@ describe('SearchSelectModal', () => {
         onClose=${() => {}}
       />
     `)
-    const actionButton = document.body.querySelector('button[title="Clone"]')
+    const actionButton = document.body.querySelector(
+      'button[aria-label="Clone"]',
+    )
     expect(actionButton).not.toBeNull()
     fireEvent.click(actionButton)
     expect(actionSpy).toHaveBeenCalledWith({

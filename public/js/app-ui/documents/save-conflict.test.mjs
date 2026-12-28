@@ -234,6 +234,10 @@ describe('conflict modal', () => {
 
   test('Overwrite with mine writes my text', async () => {
     const { view } = await openConflict()
+    expect(
+      view.getByText('Overwrite with mine').closest('[data-modal-actions]')
+        .style.marginTop,
+    ).toBe('16px')
     fireEvent.click(view.getByText('Overwrite with mine'))
     await waitFor(() => expect(files['iga.md']).toBe('# Iga\n\nMy edit.\n'))
     expect(puts().at(-1).force).toBe('1')

@@ -64,10 +64,18 @@ function fakeWatch() {
   return watch
 }
 
+function fakeOrder() {
+  const watch = (onState) => {
+    watch.push = (state) => act(() => onState(state))
+    return () => {}
+  }
+  return watch
+}
+
 function slotLabels(view) {
   return Object.fromEntries(
-    [...view.container.querySelectorAll('[data-display-slot]')].map((el) => [
-      el.dataset.displaySlot,
+    [...view.container.querySelectorAll('[data-slot-header]')].map((el) => [
+      el.dataset.slotHeader,
       el.querySelector('[data-slot-label]').textContent.trim(),
     ]),
   )
@@ -96,7 +104,7 @@ describe('Player display panel', () => {
       expect(slotLabels(view)).toEqual({
         background: 'Old Mill',
         left: 'Iga',
-        right: '',
+        right: 'Right',
       }),
     )
     expect(view.container.textContent).not.toContain('location-old-mill.jpg')
@@ -105,7 +113,7 @@ describe('Player display panel', () => {
     expect(view.queryByText('What the players see')).toBeNull()
   })
 
-  test('the action buttons sit in the top row, the cover switch below the slots', async () => {
+  test('the action buttons sit in the top row, with no cover switch', async () => {
     const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
     const actions = view.getByRole('toolbar', {
       name: 'Player display actions',
@@ -115,11 +123,58 @@ describe('Player display panel', () => {
     expect(actions.textContent).toContain('Open')
     expect(actions.textContent).not.toContain('Open player display')
     expect(actions.textContent).toContain('Clear all')
-    const slots = panel.querySelector('.slots')
-    const cover = document.getElementById('player-display-cover')
-    expect(
-      slots.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    expect(document.getElementById('player-display-cover')).toBe(null)
+    expect(view.queryByText('Background covers the screen')).toBe(null)
+  })
+
+  test('a double-click on the background toggles cover', async () => {
+    const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
+    const background = view.container.querySelector(
+      '[data-display-slot="background"]',
+    )
+    await waitFor(() => expect(thumbs(view).background).not.toBe('empty'))
+    fireEvent.dblClick(background)
+    await waitFor(() => expect(puts).toEqual([{ cover: true }]))
+    await waitFor(() =>
+      expect(background.hasAttribute('data-cover')).toBe(true),
+    )
+    fireEvent.dblClick(background)
+    await waitFor(() =>
+      expect(puts).toEqual([{ cover: true }, { cover: false }]),
+    )
+    // A portrait does not.
+    fireEvent.dblClick(
+      view.container.querySelector('[data-display-slot="left"]'),
+    )
+    expect(puts).toHaveLength(2)
+  })
+
+  test('the background’s right-click menu covers or fits the screen', async () => {
+    const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
+    const background = view.container.querySelector(
+      '[data-display-slot="background"]',
+    )
+    await waitFor(() => expect(thumbs(view).background).not.toBe('empty'))
+    fireEvent.contextMenu(background)
+    let items = contextMenu.value.items
+    expect(items.map((item) => item.label)).toEqual([
+      'Select image',
+      'Cover the screen',
+    ])
+    items[1].run()
+    await waitFor(() =>
+      expect(background.hasAttribute('data-cover')).toBe(true),
+    )
+    fireEvent.contextMenu(background)
+    items = contextMenu.value.items
+    expect(items.map((item) => item.label)).toEqual([
+      'Select image',
+      'Fit the screen',
+    ])
+    items[1].run()
+    await waitFor(() =>
+      expect(puts).toEqual([{ cover: true }, { cover: false }]),
+    )
   })
 
   test('follows pushed changes', async () => {
@@ -139,7 +194,9 @@ describe('Player display panel', () => {
     await waitFor(() => expect(thumbs(view).left).not.toBe('empty'))
     fireEvent.click(view.getByLabelText('Clear the left'))
     await waitFor(() => expect(thumbs(view).left).toBe('empty'))
-    fireEvent.click(document.getElementById('player-display-cover'))
+    fireEvent.dblClick(
+      view.container.querySelector('[data-display-slot="background"]'),
+    )
     await waitFor(() => expect(puts).toHaveLength(2))
     fireEvent.click(view.getByText('Clear all'))
     await waitFor(() => expect(thumbs(view).background).toBe('empty'))
@@ -198,6 +255,88 @@ describe('Player display panel', () => {
     expect(items.map((item) => item.label)).toEqual(['Select image'])
     items[0].run()
     expect(onSelect).toHaveBeenCalledWith('left')
+  })
+
+  test('lays the slots out like the players’ screen, empty ones outlined', async () => {
+    const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
+    await waitFor(() => expect(thumbs(view).left).not.toBe('empty'))
+    const screen = view.container.querySelector('[data-screen-preview]')
+    const slot = (name) => screen.querySelector(`[data-display-slot="${name}"]`)
+    // The portraits sit in the screen's halves, the background behind them.
+    expect(slot('left').closest('.half')).toBeTruthy()
+    expect(slot('right').closest('.half')).toBeTruthy()
+    expect(slot('background').parentElement).toBe(screen)
+    expect(slot('right').hasAttribute('data-empty')).toBe(true)
+    // Each image's label and clear button come just before it.
+    const header = (name) =>
+      view.container.querySelector(`[data-slot-header="${name}"]`)
+    expect(header('background').nextElementSibling).toBe(screen)
+    for (const name of ['left', 'right']) {
+      expect(header(name).nextElementSibling).toBe(slot(name))
+    }
+    expect(
+      header('left').querySelector('[aria-label="Clear the left"]'),
+    ).toBeTruthy()
+    // The players' screen's portrait size, from the frame's size.
+    const styles = [...document.querySelectorAll('style')]
+      .map((el) => el.textContent)
+      .join('')
+    expect(styles).toContain('max-width:calc(var(--screen-w) * 0.375)')
+    expect(styles).toContain('max-height:calc(var(--screen-h) * 0.75)')
+    // A shown background has no border; its drop outline is drawn inside.
+    expect(styles).toMatch(
+      /\.slot\.background:not\(\[data-empty\]\)\{border:none;?\}/,
+    )
+    expect(styles).toContain('outline-offset:-2px')
+    // The portrait's label sits 8px above it.
+    expect(styles).toContain('bottom:calc(100% + 8px)')
+    expect(slot('left').hasAttribute('data-empty')).toBe(false)
+    expect(slot('background').hasAttribute('data-empty')).toBe(false)
+  })
+
+  test('during an encounter shows the overlay and turn order under the faded portraits', async () => {
+    const order = fakeOrder()
+    const view = render(
+      html`<${PlayerDisplayPanel} watch=${fakeWatch()} watchOrder=${order} />`,
+    )
+    await waitFor(() => expect(thumbs(view).left).not.toBe('empty'))
+    const screen = view.container.querySelector('[data-screen-preview]')
+    const left = screen.querySelector('[data-display-slot="left"]')
+    expect(screen.querySelector('[data-overlay]')).toBe(null)
+    expect(left.hasAttribute('data-hidden')).toBe(false)
+
+    await order.push({
+      active: true,
+      rows: [
+        { name: 'Grom', current: true, npc: false },
+        { name: 'NPCs', current: false, npc: true },
+      ],
+    })
+    const overlay = screen.querySelector('[data-overlay]')
+    const turnOrder = screen.querySelector('[data-turn-order]')
+    expect(
+      [...turnOrder.querySelectorAll('li .name')].map((n) => n.textContent),
+    ).toEqual(['Grom', 'NPCs'])
+    const follows = (a, b) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(overlay, turnOrder)).toBe(true)
+    expect(follows(turnOrder, left)).toBe(true)
+    expect(left.hasAttribute('data-hidden')).toBe(true)
+    const styles = [...document.querySelectorAll('style')]
+      .map((el) => el.textContent)
+      .join('')
+    expect(styles).toMatch(/\.slot\.portrait\[data-hidden\]\{opacity:0\.25;?\}/)
+    expect(
+      screen
+        .querySelector('[data-display-slot="right"]')
+        .hasAttribute('data-hidden'),
+    ).toBe(true)
+    // Hidden, not dismissed: the image is still in the slot.
+    expect(thumbs(view).left).toBe('/campaign-media/portrait-iga.jpg')
+
+    await order.push({ active: false, rows: [] })
+    expect(screen.querySelector('[data-overlay]')).toBe(null)
+    expect(left.hasAttribute('data-hidden')).toBe(false)
   })
 
   test('opens the player screen in its own window', async () => {

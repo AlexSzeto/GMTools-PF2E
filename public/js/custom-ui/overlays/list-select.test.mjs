@@ -60,7 +60,7 @@ describe('ListSelectModal searchable', () => {
   test('clear button restores all rows with enabled reorder handles', () => {
     const { container } = renderModal()
     fireEvent.input(searchInput(container), { target: { value: 'alp' } })
-    const clear = container.querySelector('button[title="Clear search"]')
+    const clear = container.querySelector('button[aria-label="Clear search"]')
     expect(clear).not.toBeNull()
     fireEvent.click(clear)
     expect(rowLabels(container)).toEqual(['Alpha', 'Beta', 'Alphabet'])

@@ -11,6 +11,7 @@ import { FloatingPanelHost } from './floating-panel-host.mjs'
 import { Footer } from './footer.mjs'
 import { FullPanelHost } from './full-panel-host.mjs'
 import { ModalPanelHost } from './modal-panel-host.mjs'
+import { NumberPromptHost } from './number-prompt.mjs'
 import { createLinkActions, linkActions } from './link-actions.mjs'
 import { PanelTray } from './panel-tray.mjs'
 import { createSessionStore, sessionStore } from './session-store.mjs'
@@ -22,7 +23,7 @@ const Grid = styled('div')`
   position: relative;
   height: 100vh;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'menu menu'
@@ -95,6 +96,7 @@ export function WorkspaceShell({
       <${FloatingPanelHost} registry=${registry} />
       <${ModalPanelHost} registry=${registry} />
       <${ContextMenuHost} />
+      <${NumberPromptHost} />
       ${children}
     <//>
   `

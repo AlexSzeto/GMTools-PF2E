@@ -4,6 +4,7 @@
 
 const schemes = new Map()
 const renderers = new Map()
+const cards = new Map()
 
 /**
  * Makes `scheme:` links point at targets.
@@ -13,20 +14,27 @@ const renderers = new Map()
  *   Turns the decoded text after the colon into a target, or null when it
  *   names nothing
  * @param {{ render?: (props: { token: object, target: object,
- *   links: object }) => any }} [options] - `render` draws the link in
- *   documents in place of the plain workspace link (rules links strike out
- *   entries the library does not have)
+ *   links: object }) => any, card?: (props: { token: object,
+ *   target: object, links: object, fallback: any }) => any }} [options] -
+ *   `render` draws the link in documents in place of the plain workspace
+ *   link (rules links strike out entries the library does not have); `card`
+ *   draws a link that stands alone in its paragraph, in place of the
+ *   paragraph (`fallback` is the paragraph as it would be drawn)
  */
-export function registerLinkScheme(scheme, toTarget, { render } = {}) {
-  schemes.set(scheme.toLowerCase(), toTarget)
-  if (render) renderers.set(scheme.toLowerCase(), render)
-  else renderers.delete(scheme.toLowerCase())
+export function registerLinkScheme(scheme, toTarget, { render, card } = {}) {
+  const key = scheme.toLowerCase()
+  schemes.set(key, toTarget)
+  if (render) renderers.set(key, render)
+  else renderers.delete(key)
+  if (card) cards.set(key, card)
+  else cards.delete(key)
 }
 
 /** Forgets a scheme (tests). */
 export function unregisterLinkScheme(scheme) {
   schemes.delete(scheme.toLowerCase())
   renderers.delete(scheme.toLowerCase())
+  cards.delete(scheme.toLowerCase())
 }
 
 /** The renderer a scheme registered for a link, or null. */
@@ -34,6 +42,13 @@ export function schemeRenderer(href) {
   if (typeof href !== 'string') return null
   const match = href.trim().match(/^([a-z][a-z0-9+.-]*):/i)
   return (match && renderers.get(match[1].toLowerCase())) ?? null
+}
+
+/** The card renderer a scheme registered for a link alone on its line, or null. */
+export function schemeCard(href) {
+  if (typeof href !== 'string') return null
+  const match = href.trim().match(/^([a-z][a-z0-9+.-]*):/i)
+  return (match && cards.get(match[1].toLowerCase())) ?? null
 }
 
 function decode(value) {

@@ -6,6 +6,7 @@ import fs from 'fs'
 import path from 'path'
 import { RESOURCE_DIR } from '../../core/paths.mjs'
 import { sanitize, validate } from '../../core/sanitizer.mjs'
+import { stackUses } from '../../../public/js/shared/combat-format.mjs'
 
 export const gmDataSchema = JSON.parse(
   fs.readFileSync(
@@ -25,7 +26,28 @@ export function sanitizeGmData(data) {
   for (const key of Object.keys(copy)) {
     if (!known.includes(key)) delete copy[key]
   }
+  dropRetiredCombatFields(copy.combat)
   return copy
+}
+
+/** Entry fields an earlier build saved that combat no longer has. */
+const RETIRED_ENTRY_FIELDS = ['ac', 'perception']
+
+/**
+ * Takes out of a combat state the fields earlier builds saved and this one
+ * dropped, so data from them still loads and saves: the round count, each
+ * entry's AC and Perception, and one use per copy (now stacks with counts).
+ * @param {*} combat
+ */
+export function dropRetiredCombatFields(combat) {
+  if (!combat || typeof combat !== 'object') return
+  delete combat.round
+  if (!Array.isArray(combat.entries)) return
+  for (const entry of combat.entries) {
+    if (!entry || typeof entry !== 'object') continue
+    for (const field of RETIRED_ENTRY_FIELDS) delete entry[field]
+    if (Array.isArray(entry.uses)) entry.uses = stackUses(entry.uses)
+  }
 }
 
 /**

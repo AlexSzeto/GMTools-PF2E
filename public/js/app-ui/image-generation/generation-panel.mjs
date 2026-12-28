@@ -6,7 +6,7 @@
 // workflows; a finished track plays in the music preview where a picture
 // would be, and Keep puts it in the sound library and opens its properties.
 import { html } from 'htm/preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
@@ -54,6 +54,10 @@ import {
 import { ErrorPanel } from '../error-panel.mjs'
 import { anytaleReconnects, unreachableText } from './generation-settings.mjs'
 import { useStore } from '../workspace/store.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 /** The Type choices: what kind of media to make. */
 export const MEDIA_TYPE_OPTIONS = [
@@ -279,11 +283,12 @@ function Progress({ job }) {
  * actions, the status lined up with the picture's top.
  */
 function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
+  const tip = useContext(TooltipContext)
   const live = job.status === 'starting' || job.status === 'running'
   const name = job.caption?.name || job.name
   const audio = job.media === 'audio'
   return html`<li class="result" data-generation=${job.id}>
-    <strong class="name" title=${job.prompt}>${name}</strong>
+    <strong class="name" ...${tooltipHandlers(tip, job.prompt)}>${name}</strong>
     <div class="body">
       ${
         audio &&
@@ -310,7 +315,10 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
             html`<img
               src=${job.imageUrl}
               alt=${name}
-              title=${job.caption?.description || 'Click to view full size'}
+              ...${tooltipHandlers(
+                tip,
+                job.caption?.description || 'Click to view full size',
+              )}
               onClick=${() => onView(job)}
               onContextMenu=${(event) => {
                 event.preventDefault()
@@ -749,7 +757,7 @@ export function GenerationPanel({
               icon="sparkles"
               disabled=${!canGenerate}
               loading=${busy}
-              title="Generate (Ctrl+Enter)"
+              tooltip="Generate (Ctrl+Enter)"
               >Generate<//
             >
           <//>

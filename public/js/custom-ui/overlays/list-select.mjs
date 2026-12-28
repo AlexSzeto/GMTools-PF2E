@@ -235,7 +235,7 @@ function ListItem({
                 key=${action.icon}
                 icon=${action.icon}
                 color=${action.color || 'secondary'}
-                title=${action.title || ''}
+                tooltip=${action.title || ''}
                 disabled=${isDisabled}
                 onClick=${(e) => handleActionClick(e, action)}
               />
@@ -267,7 +267,7 @@ function ListItem({
                 key=${action.icon}
                 icon=${action.icon}
                 color="danger"
-                title=${action.title || ''}
+                tooltip=${action.title || ''}
                 disabled=${isDisabled}
                 onClick=${(e) => handleActionClick(e, action)}
               />

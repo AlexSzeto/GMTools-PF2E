@@ -3,7 +3,7 @@
 // description; clicking one inserts it into the editor it came from, and
 // Copy description copies its description.
 import { html } from 'htm/preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
@@ -19,6 +19,10 @@ import {
   settleEditor,
 } from './editor-targets.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 /** Name kinds, in the order the helper menu lists them. */
 export const NAME_KINDS = [
@@ -165,6 +169,7 @@ export function NameHelperPanel({
   state = workspace,
   close,
 }) {
+  const tip = useContext(TooltipContext)
   const [prompt, setPrompt] = useState(initialPrompt)
   const [names, setNames] = useState([])
   const [error, setError] = useState(null)
@@ -253,7 +258,7 @@ export function NameHelperPanel({
           icon="sparkles"
           disabled=${!prompt.trim() || busy}
           loading=${busy}
-          title="Generate (Ctrl+Enter)"
+          tooltip="Generate (Ctrl+Enter)"
           >Generate<//
         >
       </div>
@@ -286,7 +291,7 @@ export function NameHelperPanel({
                         type="button"
                         class="entry"
                         aria-label=${`Insert ${n.name}`}
-                        title=${`Insert ${n.name}`}
+                        ...${tooltipHandlers(tip, `Insert ${n.name}`)}
                         onClick=${() => insert(n.name)}
                       >
                         ${body}

@@ -1,7 +1,7 @@
 // The formatted document view: snippets rendered as markdown, each editable
 // on double-click, and a whole-document editor.
 import { html } from 'htm/preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
@@ -39,9 +39,15 @@ import {
   readImageDrag,
 } from '../images/image-drag.mjs'
 import { taskView } from './task-items.mjs'
+import { linkCardMarkdown } from './link-card.mjs'
+import { droppedCardTarget, isAnyCardDrag } from '../workspace/card-grid.mjs'
 import { openHistory } from './history-panel.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { dropAreaBorder } from '../workspace/drop-area.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 const EMPTY_STORE = createStore([])
 
@@ -159,6 +165,7 @@ export function FormattedDocument({
 }) {
   // While a snippet is edited, the rest of the document is shown as it was
   // when editing began, and each keystroke splices the draft into that text.
+  const tip = useContext(TooltipContext)
   const [editing, setEditing] = useState(null)
   const base = editing ? editing.base : text
   const snippets = useMemo(() => splitSnippets(base), [base])
@@ -166,6 +173,7 @@ export function FormattedDocument({
   const renderers = useMemo(
     () =>
       documentRenderers({
+        linkCards: true,
         fromPath: path,
         findDocument: state
           ? (target) => documents.find((doc) => doc.path === target)
@@ -263,13 +271,18 @@ export function FormattedDocument({
     }
     return 'end'
   }
-  const isMediaDrag = (event) => isImageDrag(event) || isAudioDrag(event)
+  // A homebrew or rules entry (a Rules and Homebrews result, or a Card Grid
+  // card) drops the same way, as its link on its own line: a link card.
+  const isMediaDrag = (event) =>
+    isImageDrag(event) || isAudioDrag(event) || isAnyCardDrag(event)
   const dragOver = (event) => {
     if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
     const at = dropTarget(event)
     if (at !== dropAt) setDropAt(at)
-    event.dataTransfer.dropEffect = 'copy'
+    // A Card Grid card allows only a move (it stays in the grid all the same).
+    event.dataTransfer.dropEffect =
+      event.dataTransfer.effectAllowed === 'move' ? 'move' : 'copy'
   }
   const dragLeave = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null)
@@ -277,14 +290,25 @@ export function FormattedDocument({
   const drop = (event) => {
     if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
-    const audio = isAudioDrag(event)
-    const item = audio ? readAudioDrag(event) : readImageDrag(event)
     const at = dropTarget(event)
     setDropAt(null)
-    if (audio) endAudioDrag()
-    else endImageDrag()
-    if (!item) return
-    const markdown = audio ? audioMarkdown(item) : imageMarkdown(item)
+    let markdown = null
+    if (isAnyCardDrag(event)) {
+      const target = droppedCardTarget(event)
+      const title =
+        target?.title ??
+        state?.gridCards?.value.find(
+          (card) => card.id === `${target?.kind}:${target?.path}`,
+        )?.title
+      markdown = target ? linkCardMarkdown(target, title) : null
+    } else {
+      const audio = isAudioDrag(event)
+      const item = audio ? readAudioDrag(event) : readImageDrag(event)
+      if (audio) endAudioDrag()
+      else endImageDrag()
+      if (item) markdown = audio ? audioMarkdown(item) : imageMarkdown(item)
+    }
+    if (!markdown) return
     const snippet = at === 'end' ? null : snippets[at]
     onChange(
       snippet
@@ -317,7 +341,7 @@ export function FormattedDocument({
           data-add-snippet
           data-drop-over=${dropAt === 'end' ? '' : undefined}
           aria-label="Add a paragraph"
-          title="Add a paragraph"
+          ...${tooltipHandlers(tip, 'Add a paragraph')}
           onClick=${startNew}
         ></button>`
 
@@ -369,7 +393,10 @@ export function FormattedDocument({
             onToggleTask=${toggles[index]}
             data-editable=${onChange ? '' : undefined}
             data-drop-before=${dropAt === index ? '' : undefined}
-            title=${onChange ? 'Double-click to edit, right-click for more' : undefined}
+            ...${tooltipHandlers(
+              tip,
+              onChange ? 'Double-click to edit, right-click for more' : null,
+            )}
             onDblClick=${() => start(index)}
             onContextMenu=${(event) => menu(event, index)}
           />`,
@@ -440,7 +467,7 @@ export function DocumentView({ column, state, registry, links }) {
           color=${favorite ? 'primary' : 'secondary'}
           aria-pressed=${favorite}
           aria-label="Favorite"
-          title=${favorite ? 'Remove from favorites' : 'Add to favorites'}
+          tooltip=${favorite ? 'Remove from favorites' : 'Add to favorites'}
           onClick=${() => toggleFavorite(state, path)}
         />
         <${Button}
@@ -449,7 +476,7 @@ export function DocumentView({ column, state, registry, links }) {
           color="secondary"
           aria-label="Document actions"
           aria-haspopup="menu"
-          title="Document actions"
+          tooltip="Document actions"
           data-document-menu
           onClick=${openMenu}
         />

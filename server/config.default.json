@@ -17,6 +17,18 @@
     "url": "http://localhost:3000",
     "timeoutMs": 30000
   },
+  "rules": {
+    "rulesRoot": "rules",
+    "foundryRef": "312d70f4b2800b9ecf99e4fafab164eb904ca72b",
+    "keywordLinks": {
+      "Tiny": "rule/gm-screen/size-and-reach",
+      "Small": "rule/gm-screen/size-and-reach",
+      "Medium": "rule/gm-screen/size-and-reach",
+      "Large": "rule/gm-screen/size-and-reach",
+      "Huge": "rule/gm-screen/size-and-reach",
+      "Gargantuan": "rule/gm-screen/size-and-reach"
+    }
+  },
   "backup": {
     "path": "backups",
     "resticBinary": "restic",

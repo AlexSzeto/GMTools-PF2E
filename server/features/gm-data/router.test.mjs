@@ -74,6 +74,18 @@ describe('gm-data router', () => {
     expect(after.body).toEqual({ columns: [], panels: [] })
   })
 
+  test('a new-card editor, whose path is empty, is saved', async () => {
+    const layout = {
+      columns: [{ target: { kind: 'card-visual-editor', path: '' } }],
+      floating: [],
+      panels: [],
+    }
+    const put = await request(app).put('/api/gm-data/layout').send(layout)
+    expect(put.status).toBe(200)
+    const res = await request(app).get('/api/gm-data/layout')
+    expect(res.body.columns).toEqual(layout.columns)
+  })
+
   test('a layout with split rows round-trips', async () => {
     const layout = {
       columns: [
@@ -127,6 +139,32 @@ describe('gm-data router', () => {
       const bad = await request(app)
         .put('/api/gm-data/layout')
         .send({ ...layout, floating })
+      expect(bad.status).toBe(400)
+    }
+  })
+
+  test('a layout with Card Grid cards round-trips; bad grid entries are rejected', async () => {
+    const layout = {
+      columns: [{ target: { kind: 'card-grid', path: 'cards' } }],
+      floating: [],
+      grid: [
+        { target: { kind: 'card', path: 'Dagon' } },
+        { target: { kind: 'rules', path: 'spell/fireball?rank=3' } },
+      ],
+      panels: [],
+    }
+    const put = await request(app).put('/api/gm-data/layout').send(layout)
+    expect(put.status).toBe(200)
+    const res = await request(app).get('/api/gm-data/layout')
+    expect(res.body).toEqual(layout)
+    for (const grid of [
+      [{ target: { kind: 'card' } }],
+      [{ target: { kind: 'card', path: 'Dagon' }, slot: 1 }],
+      'Dagon',
+    ]) {
+      const bad = await request(app)
+        .put('/api/gm-data/layout')
+        .send({ ...layout, grid })
       expect(bad.status).toBe(400)
     }
   })

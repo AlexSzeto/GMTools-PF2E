@@ -56,7 +56,7 @@ export function PanelMenuButton({ label, items, ...rest }) {
     color="secondary"
     aria-label=${label}
     aria-haspopup="menu"
-    title=${label}
+    tooltip=${label}
     onClick=${open}
     ...${rest}
   />`

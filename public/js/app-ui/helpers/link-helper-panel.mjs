@@ -132,7 +132,7 @@ export function LinkHelperPanel({ target, close, delay = SEARCH_DELAY_MS }) {
             (doc) =>
               html`<${ResultItem}
                 key=${doc.path}
-                title=${doc.path}
+                tooltip=${doc.path}
                 detail=${doc.excerpt}
                 onClick=${() => choose(doc)}
               >

@@ -2,10 +2,12 @@
 import { columnTitle } from './column-views.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
-import { workspace } from './workspace-state.mjs'
+import { isGridKind, workspace } from './workspace-state.mjs'
 
 export const SAVE_DELAY_MS = 1000
 
+/** Column kinds that were removed; a saved layout's panels of them are skipped. */
+export const RETIRED_KINDS = new Set(['dcs'])
 /**
  * The layout to save: every panel in order (a bottom row's panel marked
  * `row: 'bottom'`, a split column's top marked `split` with its `rowHeight`),
@@ -27,6 +29,9 @@ export function snapshotLayout(state, registry) {
     })),
     floating: state.floating.value.map((panel) => ({
       target: { kind: panel.target.kind, path: panel.target.path },
+    })),
+    grid: (state.gridCards?.value ?? []).map((card) => ({
+      target: { kind: card.target.kind, path: card.target.path },
     })),
     panels: registry.open.value
       .filter((panel) => panel.kind === 'floating' && panel.pinned)
@@ -89,6 +94,7 @@ export function createSessionStore({
     stops = [
       state.columns.subscribe(schedule),
       state.floating.subscribe(schedule),
+      ...(state.gridCards ? [state.gridCards.subscribe(schedule)] : []),
       registry.open.subscribe(schedule),
     ]
   }
@@ -116,6 +122,9 @@ export function createSessionStore({
    * are skipped.
    */
   async function restore() {
+    // Panels that no longer exist (the DCs panel, removed with the
+    // two-tier menu) are dropped from a saved layout without a word.
+    const retired = (target) => RETIRED_KINDS.has(target?.kind)
     let layout
     try {
       const res = await fetch('/api/gm-data/layout')
@@ -134,10 +143,22 @@ export function createSessionStore({
     // The top panel of the saved column being read was skipped: its bottom
     // panel, if any, fills the column instead.
     let skippedTop = null
+    // Cards docked as columns in a layout saved before the Card Grid move
+    // into the grid, after the cards saved there.
+    const grid = [...(layout.grid ?? [])]
     for (const column of layout.columns ?? []) {
       const { target } = column
-      const gone = target.kind === 'document' && !known.has(target.path)
-      if (gone) missing.push(target.path)
+      if (retired(target)) {
+        // Its bottom panel, if any, fills the column, as a missing
+        // document's does.
+        if (column.row !== 'bottom') skippedTop = column.split ? column : null
+        continue
+      }
+      const card = isGridKind(target.kind)
+      if (card) grid.push({ target })
+      const gone =
+        card || (target.kind === 'document' && !known.has(target.path))
+      if (gone && !card) missing.push(target.path)
       const entry = { ...column, title: columnTitle(target, state) }
       if (column.row === 'bottom') {
         // A missing bottom document leaves its row empty.
@@ -157,6 +178,7 @@ export function createSessionStore({
     state.restoreColumns(entries)
     const floating = []
     for (const { target } of layout.floating ?? []) {
+      if (retired(target)) continue
       if (target.kind === 'document' && !known.has(target.path)) {
         missing.push(target.path)
         continue
@@ -164,6 +186,9 @@ export function createSessionStore({
       floating.push({ target, title: columnTitle(target, state) })
     }
     state.restoreFloating(floating)
+    state.restoreGrid?.(
+      grid.map(({ target }) => ({ target, title: columnTitle(target, state) })),
+    )
     for (const saved of layout.panels ?? []) {
       if (!registry.getDefinition(saved.id)) continue
       const panel = registry.openPanel(saved.id, saved.props ?? {}, {

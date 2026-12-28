@@ -43,7 +43,7 @@ External images and links to other hosts stay plain links.
 
 ## Images column
 
-**Images** in the top menu opens the library as a floating panel over the columns (target `{ kind: 'images', path: 'images' }`, column view `images`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout:
+**Assets › Images** in the top menu opens the library as a floating panel over the columns (target `{ kind: 'images', path: 'images' }`, column view `images`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout:
 
 The Images panel is the template for panels that list one kind of resource: one filter line, the results under it, and Upload and Generate in the panel menu. It doubles as the picker for that resource (`onPick`), as in Insert image.
 
@@ -62,6 +62,17 @@ Deleting and renaming image files is not in the column yet; do that in the campa
 The player display adds **Show as background**, **Show on the left** and **Show on the right** (see [player-display.md](player-display.md)).
 
 Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu, including a right-click in the Images column.
+
+## Images in the UI
+
+Every library image the UI shows behaves the same way, through `public/js/app-ui/images/image-actions.mjs`:
+
+- `imageActionProps(path, { label, links, onView, extraMenuItems })` returns the props that give an element that behaviour: a **click** views the image full size (`links.viewTarget({ kind: 'image', path })`, the image preview; `onView` replaces it), a **right-click** lists the image actions followed by `extraMenuItems`, and it is **draggable** (`startImageDrag`), so it can be dropped on the player display or into a document. With no path (a web address, card art) it returns nothing.
+- `ImageActionsImg` is an `<img>` with those props and its label as hover text.
+
+Document images (the `image` renderer in `document-renderers.mjs`) and the homebrew editor's illustration use them. A new place that shows a library image does too.
+
+Picking an image always uses the Images panel in pick mode: `ImagePickerModal` (`image-picker-modal.mjs`, 640px) for a component that opens its own modal, as the homebrew editor does, or a modal panel holding the panel (Insert image, Select image).
 
 ## Generate Media
 

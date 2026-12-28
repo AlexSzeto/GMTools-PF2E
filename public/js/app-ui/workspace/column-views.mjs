@@ -5,39 +5,60 @@ import { styled } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { fetchDocumentText } from './campaign-api.mjs'
-import { countWords, workspace } from './workspace-state.mjs'
+import {
+  DEFAULT_COLUMN_WIDTH,
+  countWords,
+  setDefaultColumnWidth,
+  workspace,
+} from './workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 
 const views = new Map()
 const titles = new Map()
 const statuses = new Map()
 const menus = new Map()
+const heights = new Map()
+
+/**
+ * Height in px of a floating panel whose kind sets none: 3/4 of the default
+ * column width.
+ */
+export const FLOATING_HEIGHT = Math.round(DEFAULT_COLUMN_WIDTH * 0.75)
 
 /**
  * Sets the component that renders columns of `kind`. It receives
  * `{ column, state, registry, links }`. `title` names a column of that kind
- * when the layout is restored; without it the column is named like a document.
+ * when the layout is restored: a string, or a function of its target (a card
+ * named from its path); without it the column is named like a document.
  * `status`, when given, is a component drawn in the column's header before
  * the Close button, with the same props (a document's save status).
  * `menu(column, { state, registry })`, when given, returns extra items for the
  * column's right-click menu, shown above Close panel.
+ * `width`, when given, is the width in px a column of that kind opens at
+ * (docked or floating) instead of `DEFAULT_COLUMN_WIDTH`. `height`, when
+ * given, is the height in px it has floating, instead of `FLOATING_HEIGHT`
+ * (a docked column is always as tall as the workspace).
  *
  * @param {string} kind
  * @param {Function} component
- * @param {{ title?: string, status?: Function, menu?: Function }} [options]
+ * @param {{ title?: string|Function, status?: Function, menu?: Function,
+ *   width?: number, height?: number }} [options]
  */
 export function registerColumnView(
   kind,
   component,
-  { title, status, menu } = {},
+  { title, status, menu, width, height } = {},
 ) {
   views.set(kind, component)
+  setDefaultColumnWidth(kind, width)
   if (title) titles.set(kind, title)
   else titles.delete(kind)
   if (status) statuses.set(kind, status)
   else statuses.delete(kind)
   if (menu) menus.set(kind, menu)
   else menus.delete(kind)
+  if (height) heights.set(kind, height)
+  else heights.delete(kind)
 }
 
 /**
@@ -48,6 +69,11 @@ export function columnMenuItems(column, deps) {
   return menus.get(column.target.kind)?.(column, deps) ?? []
 }
 
+/** The height in px a floating panel of `kind` has. */
+export function defaultFloatingHeight(kind) {
+  return heights.get(kind) ?? FLOATING_HEIGHT
+}
+
 /** The header status component registered for `kind`, or null. */
 export function getColumnStatus(kind) {
   return statuses.get(kind) ?? null
@@ -55,7 +81,9 @@ export function getColumnStatus(kind) {
 
 /** The title of a column showing `target`. */
 export function columnTitle(target, state = workspace) {
-  return titles.get(target.kind) ?? state.documentTitle(target.path)
+  const title = titles.get(target.kind)
+  if (typeof title === 'function') return title(target)
+  return title ?? state.documentTitle(target.path)
 }
 
 /** The component registered for `kind`, or a fallback that says so. */

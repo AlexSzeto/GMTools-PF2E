@@ -1,9 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import {
+  DEFAULT_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
   columnGroups,
+  defaultColumnWidth,
+  setDefaultColumnWidth,
   countWords,
   createWorkspaceState,
+  setGridKind,
   targetId,
 } from './workspace-state.mjs'
 
@@ -157,6 +161,46 @@ describe('drag and drop placement', () => {
       id: 'document:iga.md',
       width: 500,
     })
+  })
+
+  test('a kind with its own default width opens at it; others at 560px', () => {
+    setDefaultColumnWidth('narrow', 350)
+    try {
+      expect(defaultColumnWidth('narrow')).toBe(350)
+      expect(defaultColumnWidth('document')).toBe(DEFAULT_COLUMN_WIDTH)
+      const state = createWorkspaceState()
+      state.openColumn(doc('world.md'))
+      state.openColumn({ kind: 'narrow', path: 'a' }, { placement: 'beside' })
+      state.insertColumn({ kind: 'narrow', path: 'b' }, { index: 1 })
+      expect(state.columns.value.map((c) => [c.id, c.width])).toEqual([
+        ['document:world.md', 560],
+        ['narrow:b', 350],
+        ['narrow:a', 350],
+      ])
+      state.restoreColumns([
+        { target: doc('world.md') },
+        { target: { kind: 'narrow', path: 'c' } },
+      ])
+      expect(state.columns.value.map((c) => [c.id, c.width])).toEqual([
+        ['document:world.md', 560],
+        ['narrow:c', 350],
+      ])
+      // An explicit or a remembered width still wins over the kind's default.
+      state.openColumn({ kind: 'narrow', path: 'd' }, { width: 420 })
+      expect(state.columns.value.find((c) => c.id === 'narrow:d').width).toBe(
+        420,
+      )
+      state.setColumnWidth('narrow:c', 300)
+      state.closeColumn('narrow:c')
+      state.insertColumn({ kind: 'narrow', path: 'c' }, { index: 1 })
+      expect(state.columns.value.find((c) => c.id === 'narrow:c').width).toBe(
+        300,
+      )
+      setDefaultColumnWidth('narrow', undefined)
+      expect(defaultColumnWidth('narrow')).toBe(DEFAULT_COLUMN_WIDTH)
+    } finally {
+      setDefaultColumnWidth('narrow', undefined)
+    }
   })
 
   test('a document reopens at the width it last had', () => {
@@ -631,6 +675,40 @@ describe('floating panels', () => {
     expect(state.focusRequest.value.id).toBe('images:images')
   })
 
+  test('replacing a floating panel keeps its place and its key', () => {
+    const state = createWorkspaceState()
+    const hound = { kind: 'card', path: 'Hound' }
+    const elite = { kind: 'card', path: 'Hound?adjustment=elite' }
+    state.openFloating(hound, { title: 'Hound' })
+    state.openFloating(images, { title: 'Images' })
+    state.replaceFloating('card:Hound', elite, { title: 'Elite Hound' })
+    expect(state.floating.value).toEqual([
+      {
+        id: 'card:Hound?adjustment=elite',
+        key: 'card:Hound',
+        target: elite,
+        title: 'Elite Hound',
+      },
+      { id: 'images:images', target: images, title: 'Images' },
+    ])
+    // A second replace keeps the first key.
+    state.replaceFloating('card:Hound?adjustment=elite', hound, {
+      title: 'Hound',
+    })
+    expect(state.floating.value[0]).toMatchObject({
+      id: 'card:Hound',
+      key: 'card:Hound',
+    })
+    // A target open elsewhere is focused instead; nothing is replaced.
+    state.replaceFloating('card:Hound', images)
+    expect(state.floating.value.map((p) => p.id)).toEqual([
+      'card:Hound',
+      'images:images',
+    ])
+    expect(state.focusRequest.value.id).toBe('images:images')
+    expect(state.replaceFloating('nope', images)).toBeNull()
+  })
+
   test('opening a target that is already floating focuses it, never docks a copy', () => {
     const state = createWorkspaceState()
     state.openFloating(images)
@@ -748,5 +826,106 @@ describe('floating panels', () => {
     ])
     state.setColumnTitle('images:images', 'Pictures')
     expect(state.floating.value[0].title).toBe('Pictures')
+  })
+})
+
+describe('Card Grid', () => {
+  setGridKind('card')
+  const card = (name) => ({ kind: 'card', path: name })
+  const ids = (state) => state.gridCards.value.map((c) => c.id)
+  const setup = () => {
+    const state = createWorkspaceState()
+    state.openColumn({ kind: 'document', path: 'a.md' })
+    return state
+  }
+
+  test('a card opens in the last slot, and the grid opens once', () => {
+    const state = setup()
+    state.openColumn(card('Dagon'), { title: 'Dagon' })
+    state.openInGrid(card('Iga'), { title: 'Iga' })
+    expect(ids(state)).toEqual(['card:Dagon', 'card:Iga'])
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:a.md',
+      'card-grid:cards',
+    ])
+    expect(state.columns.value[1].title).toBe('Card Grid')
+    expect(state.focusRequest.value.id).toBe('card:Iga')
+    // Opening it again only focuses it.
+    state.openInGrid(card('Dagon'))
+    expect(ids(state)).toEqual(['card:Dagon', 'card:Iga'])
+    expect(state.focusRequest.value.id).toBe('card:Dagon')
+    state.openFloating(card('Dagon'))
+    expect(state.floating.value).toEqual([])
+  })
+
+  test('a floating card docks into the grid; a grid card floats and closes', () => {
+    const state = setup()
+    state.openFloating(card('Dagon'), { title: 'Dagon' })
+    state.dockFloating('card:Dagon')
+    expect(state.floating.value).toEqual([])
+    expect(ids(state)).toEqual(['card:Dagon'])
+    state.floatGridCard('card:Dagon')
+    expect(ids(state)).toEqual([])
+    expect(state.floating.value.map((p) => [p.id, p.title])).toEqual([
+      ['card:Dagon', 'Dagon'],
+    ])
+    state.dockFloating('card:Dagon')
+    state.openInGrid(card('Iga'))
+    state.closeGridCard('card:Dagon')
+    expect(ids(state)).toEqual(['card:Iga'])
+  })
+
+  test('retargeting keeps the slot; one already open is focused instead', () => {
+    const state = setup()
+    for (const name of ['A', 'B', 'C']) state.openInGrid(card(name))
+    state.replaceGridCard('card:B', card('B?adjustment=elite'), {
+      title: 'Elite B',
+    })
+    expect(ids(state)).toEqual(['card:A', 'card:B?adjustment=elite', 'card:C'])
+    state.replaceGridCard('card:A', card('C'))
+    expect(ids(state)).toEqual(['card:A', 'card:B?adjustment=elite', 'card:C'])
+    expect(state.focusRequest.value.id).toBe('card:C')
+  })
+
+  test('cards move to a slot counted before the move', () => {
+    const state = setup()
+    for (const name of ['A', 'B', 'C', 'D']) state.openInGrid(card(name))
+    expect(state.moveGridCard('card:A', 3)).toBe(true)
+    expect(ids(state)).toEqual(['card:B', 'card:C', 'card:A', 'card:D'])
+    state.moveGridCard('card:D', 0)
+    expect(ids(state)).toEqual(['card:D', 'card:B', 'card:C', 'card:A'])
+    state.moveGridCard('card:B', 4)
+    expect(ids(state)).toEqual(['card:D', 'card:C', 'card:A', 'card:B'])
+    expect(state.moveGridCard('card:B', 4)).toBe(false)
+  })
+
+  test('openInGrid with an index opens a card in that slot, or moves it there', () => {
+    const state = setup()
+    for (const name of ['A', 'B']) state.openInGrid(card(name))
+    state.openInGrid(card('X'), { index: 1, title: 'X' })
+    expect(ids(state)).toEqual(['card:A', 'card:X', 'card:B'])
+    state.openInGrid(card('A'), { index: 3 })
+    expect(ids(state)).toEqual(['card:X', 'card:B', 'card:A'])
+    state.openInGrid(card('Y'), { index: 99 })
+    expect(ids(state)).toEqual(['card:X', 'card:B', 'card:A', 'card:Y'])
+  })
+
+  test('closing the grid closes its cards; floating it keeps them', () => {
+    const state = setup()
+    state.openInGrid(card('A'))
+    state.openInGrid(card('B'))
+    state.floatColumn('card-grid:cards')
+    expect(ids(state)).toEqual(['card:A', 'card:B'])
+    state.openInGrid(card('C'))
+    // The grid floats, so it does not open again in the columns.
+    expect(state.columns.value.map((c) => c.id)).toEqual(['document:a.md'])
+    state.closeFloating('card-grid:cards')
+    expect(ids(state)).toEqual([])
+    state.openInGrid(card('D'))
+    state.closeColumn('card-grid:cards')
+    expect(ids(state)).toEqual([])
+    state.openInGrid(card('E'))
+    state.clearWorkspace()
+    expect(ids(state)).toEqual([])
   })
 })

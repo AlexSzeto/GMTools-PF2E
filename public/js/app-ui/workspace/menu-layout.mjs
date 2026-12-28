@@ -1,0 +1,73 @@
+// The top menu's order and names, in one place so a rename is one edit.
+// Each item is a top-level button (`entry`: a registered menu entry's id)
+// or a group (`id`, `label`, `icon`, `items`) that opens a menu of entries.
+// `label` replaces the registered entry's own label in the menu.
+
+/** The top menu, left to right. */
+export const TOP_MENU = Object.freeze([
+  { entry: 'panel:shortcuts' },
+  { entry: 'panel:settings' },
+  {
+    id: 'assets',
+    label: 'Assets',
+    icon: 'image',
+    items: [{ entry: 'images' }, { entry: 'sound', label: 'Audio' }],
+  },
+  {
+    id: 'reference',
+    label: 'Reference',
+    icon: 'book',
+    items: [
+      { entry: 'rules', label: 'Search' },
+      { entry: 'rulebook' },
+      { entry: 'card-grid', label: 'Card grid' },
+      { entry: 'panel:new-document', label: 'New document…' },
+      { entry: 'new-homebrew', label: 'New homebrew…' },
+    ],
+  },
+  {
+    id: 'table',
+    label: 'Table',
+    icon: 'dice-5',
+    items: [
+      { entry: 'player-display', label: 'Visuals' },
+      { entry: 'mixer' },
+      { entry: 'initiative' },
+      { entry: 'party' },
+    ],
+  },
+])
+
+/**
+ * The menu to draw from the registered entries: `{ entry }` buttons and
+ * `{ group, items }` groups, each entry with its label as `TOP_MENU` names
+ * it. A group with no registered entry is left out, and registered entries
+ * `TOP_MENU` does not place follow as buttons of their own.
+ *
+ * @param {{ id: string, label: string }[]} entries - The registered entries
+ * @param {readonly object[]} [layout]
+ */
+export function arrangeMenu(entries, layout = TOP_MENU) {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]))
+  const placed = new Set()
+  const take = ({ entry, label }) => {
+    const found = byId.get(entry)
+    if (!found) return null
+    placed.add(entry)
+    return label ? { ...found, label } : found
+  }
+  const menu = []
+  for (const item of layout) {
+    if (item.entry) {
+      const entry = take(item)
+      if (entry) menu.push({ entry })
+      continue
+    }
+    const items = item.items.map(take).filter(Boolean)
+    if (items.length) menu.push({ group: item, items })
+  }
+  for (const entry of entries) {
+    if (!placed.has(entry.id)) menu.push({ entry })
+  }
+  return menu
+}

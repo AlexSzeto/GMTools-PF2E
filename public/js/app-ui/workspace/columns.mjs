@@ -3,13 +3,15 @@
 // above the columns at a fixed size.
 import { html } from 'htm/preact'
 import { createPortal } from 'preact/compat'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { css, styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import {
+  FLOATING_HEIGHT,
   columnMenuItems,
+  defaultFloatingHeight,
   getColumnStatus,
   getColumnView,
 } from './column-views.mjs'
@@ -24,12 +26,19 @@ import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
 import {
-  DEFAULT_COLUMN_WIDTH,
+  defaultColumnWidth,
   MIN_COLUMN_WIDTH,
   columnGroups,
+  isGridKind,
   workspace,
 } from './workspace-state.mjs'
+import { dockIntoGrid, gridDropAt, gridPointerOver } from './card-grid.mjs'
 import { DROP_AREA_BORDER_WIDTH, dropAreaBorder } from './drop-area.mjs'
+import { placeNear } from './click-point.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 export const FLASH_MS = 900
 
@@ -232,6 +241,7 @@ function FloatButton({ column, state }) {
  * for a full column); its column sets the width.
  */
 function Column({ column, group, state, registry, links, rowStyle }) {
+  const tip = useContext(TooltipContext)
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -277,7 +287,10 @@ function Column({ column, group, state, registry, links, rowStyle }) {
     >
       <${Header}
         draggable="true"
-        title="Click to scroll into view. Drag onto another column to swap, or between columns to move"
+        ...${tooltipHandlers(
+          tip,
+          'Click to scroll into view. Drag onto another column to swap, or between columns to move',
+        )}
         data-column-handle=${column.id}
         onClick=${(event) => {
           if (event.target.closest?.('button')) return
@@ -307,7 +320,9 @@ function Column({ column, group, state, registry, links, rowStyle }) {
             links=${links}
           />`
         }
-        <${Title} title=${column.target.path}>${column.title}<//>
+        <${Title} ...${tooltipHandlers(tip, column.target.path)}
+          >${column.title}<//
+        >
         <${FloatButton} column=${column} state=${state} />
         <${SplitButton} column=${column} group=${group} state=${state} />
         <${Button}
@@ -375,6 +390,7 @@ function EmptyRow({ group, state, rowStyle }) {
 
 /** The bar between a split column's rows; dragging it sets the row heights. */
 function RowResizer({ group, state }) {
+  const tip = useContext(TooltipContext)
   function start(event) {
     event.preventDefault()
     const stack = event.currentTarget.parentElement
@@ -392,7 +408,7 @@ function RowResizer({ group, state }) {
   return html`<${RowDivider}
     role="separator"
     aria-orientation="horizontal"
-    title="Drag to resize the rows"
+    ...${tooltipHandlers(tip, 'Drag to resize the rows')}
     data-row-divider=${group.top.id}
     onPointerDown=${start}
   />`
@@ -449,6 +465,7 @@ function ColumnStack({ group, state, registry, links }) {
  * counts columns; a panel dropped on it moves there as a new column.
  */
 function ColumnDivider({ column, state, index }) {
+  const tip = useContext(TooltipContext)
   const drop = useDocumentDrop(
     (doc) =>
       state.insertColumn(
@@ -473,7 +490,7 @@ function ColumnDivider({ column, state, index }) {
   return html`<${Divider}
     role="separator"
     aria-orientation="vertical"
-    title=${`Drag to resize (at least ${MIN_COLUMN_WIDTH}px)`}
+    ...${tooltipHandlers(tip, `Drag to resize (at least ${MIN_COLUMN_WIDTH}px)`)}
     onPointerDown=${start}
     data-drop-index=${index}
     data-drop-over=${drop.over ? '' : undefined}
@@ -481,9 +498,12 @@ function ColumnDivider({ column, state, index }) {
   />`
 }
 
-/** Size of every floating panel: the default column width, 3/4 as tall. */
-export const FLOATING_WIDTH = DEFAULT_COLUMN_WIDTH
-export const FLOATING_HEIGHT = Math.round(DEFAULT_COLUMN_WIDTH * 0.75)
+/**
+ * A floating panel's height is its kind's (`defaultFloatingHeight`, else 3/4
+ * of the default column width); its width is its kind's default column width
+ * (`defaultColumnWidth`).
+ */
+export { FLOATING_HEIGHT }
 
 /** Where the `index`th floating panel first appears: a cascade from the top left. */
 function startPosition(index) {
@@ -507,8 +527,20 @@ function clampPosition({ left, top }) {
  * where a newly opened panel goes) and Close.
  */
 function FloatingColumn({ panel, index, state, registry, links }) {
+  const tip = useContext(TooltipContext)
   const ref = useRef(null)
-  const [position, setPosition] = useState(() => startPosition(index))
+  const [position, setPosition] = useState(() => {
+    if (panel.position) return clampPosition(panel.position)
+    if (!panel.at) return startPosition(index)
+    // A card opened by a click appears beside the pointer, all of it on screen.
+    return placeNear(
+      panel.at,
+      defaultColumnWidth(panel.target.kind),
+      defaultFloatingHeight(panel.target.kind),
+      { width: window.innerWidth || 0, height: window.innerHeight || 0 },
+      parseFloat(currentTheme.value.spacing.small.gap),
+    )
+  })
   const [flashing, setFlashing] = useState(false)
   const request = useStore(state.focusRequest)
 
@@ -526,16 +558,28 @@ function FloatingColumn({ panel, index, state, registry, links }) {
     const startX = event.clientX
     const startY = event.clientY
     const from = position
-    const move = (e) =>
+    // A card dropped on the Card Grid docks there, in the slot under the
+    // pointer; the grid outlines that slot while it is over it.
+    const card = isGridKind(panel.target.kind)
+    let hit = null
+    const move = (e) => {
       setPosition(
         clampPosition({
           left: from.left + e.clientX - startX,
           top: from.top + e.clientY - startY,
         }),
       )
+      if (card) {
+        hit = gridDropAt(e.clientX, e.clientY, ref.current)
+        gridPointerOver.value = hit
+      }
+    }
     const stop = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', stop)
+      if (!card) return
+      gridPointerOver.value = null
+      if (hit) dockIntoGrid(state, panel.target, panel.title, hit)
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', stop)
@@ -543,7 +587,8 @@ function FloatingColumn({ panel, index, state, registry, links }) {
 
   const View = getColumnView(panel.target.kind)
   const Status = getColumnStatus(panel.target.kind)
-  const column = { ...panel, width: FLOATING_WIDTH }
+  const width = defaultColumnWidth(panel.target.kind)
+  const column = { ...panel, width }
   return html`
     <section
       class=${frameClass(currentTheme.value, flashing, false, false)}
@@ -554,8 +599,8 @@ function FloatingColumn({ panel, index, state, registry, links }) {
         position: 'fixed',
         left: `${position.left}px`,
         top: `${position.top}px`,
-        width: `${FLOATING_WIDTH}px`,
-        height: `${FLOATING_HEIGHT}px`,
+        width: `${width}px`,
+        height: `${defaultFloatingHeight(panel.target.kind)}px`,
         zIndex: 900 + index,
         boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
       }}
@@ -569,7 +614,7 @@ function FloatingColumn({ panel, index, state, registry, links }) {
     >
       <${Header}
         style=${{ cursor: 'move' }}
-        title="Drag to move"
+        ...${tooltipHandlers(tip, 'Drag to move')}
         data-floating-handle=${panel.id}
         onPointerDown=${startMove}
       >
@@ -582,7 +627,9 @@ function FloatingColumn({ panel, index, state, registry, links }) {
             links=${links}
           />`
         }
-        <${Title} title=${panel.target.path}>${panel.title}<//>
+        <${Title} ...${tooltipHandlers(tip, panel.target.path)}
+          >${panel.title}<//
+        >
         <${Button}
           size="small"
           icon="dock-bottom-1"
@@ -622,12 +669,15 @@ export function FloatingColumns({
   if (floating.length === 0) return null
   // Drawn in a steady order, so raising a panel never moves it in the page
   // (a click on it still lands); its place in the list sets how high it is.
-  const steady = [...floating].sort((a, b) => (a.id < b.id ? -1 : 1))
+  // A panel's `key` outlives a retarget (`replaceFloating`), so it keeps its
+  // place on screen.
+  const keyOf = (panel) => panel.key ?? panel.id
+  const steady = [...floating].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1))
   return createPortal(
     html`${steady.map(
       (panel) =>
         html`<${FloatingColumn}
-          key=${panel.id}
+          key=${keyOf(panel)}
           panel=${panel}
           index=${floating.indexOf(panel)}
           state=${state}
@@ -666,6 +716,7 @@ export function Columns({
   registry = panels,
   links = linkActions,
 }) {
+  const tip = useContext(TooltipContext)
   const columns = useStore(state.columns)
   const openSpace = useDocumentDrop(
     (doc) =>
@@ -706,7 +757,7 @@ export function Columns({
       <${OpenSpace}
         data-open-space
         data-drop-over=${openSpace.over ? '' : undefined}
-        title="Right-click for workspace actions"
+        ...${tooltipHandlers(tip, 'Right-click for workspace actions')}
         onContextMenu=${(event) => openSpaceMenu(event, state)}
         ...${openSpace.props}
       />

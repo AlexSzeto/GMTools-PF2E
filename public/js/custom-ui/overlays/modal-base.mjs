@@ -64,6 +64,28 @@ export function OverlayDismiss({ onClose, children, ...rest }) {
   `
 }
 
+// A floor under every modal's and dialog's width, set by the app with
+// setModalMinWidth. Unset, containers keep their own min-width.
+let modalMinWidth = null
+
+/**
+ * Sets the smallest width of every modal and dialog: a CSS length such as
+ * `min(560px, calc(100vw - 32px))`, or null for none. A container's own
+ * `minWidth` still applies when it is larger.
+ *
+ * @param {string|null} value
+ */
+export function setModalMinWidth(value) {
+  modalMinWidth = value || null
+}
+
+/** A container's min-width, with the floor under it. */
+function containerMinWidth(own) {
+  if (!modalMinWidth) return own || 'auto'
+  if (!own || own === 'auto') return modalMinWidth
+  return `max(${own}, ${modalMinWidth})`
+}
+
 /**
  * BaseContainer - Styled container box for modal/dialog content
  * Provides consistent padding, shadows, and scrolling
@@ -78,10 +100,13 @@ export const BaseContainer = styled('div')`
   height: ${(props) => props.height || 'auto'};
   max-width: ${(props) => props.maxWidth};
   max-height: ${(props) => props.maxHeight};
-  min-width: ${(props) => props.minWidth || 'auto'};
+  min-width: ${(props) => containerMinWidth(props.minWidth)};
   overflow: auto;
   box-shadow: 0 4px 12px ${(props) => props.shadowColor};
 `
+
+/** The space under a modal's or dialog's title. */
+export const MODAL_TITLE_MARGIN = '16px'
 
 /**
  * BaseHeader - Styled header for modal/dialog title

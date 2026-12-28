@@ -12,6 +12,7 @@ import {
   BaseTitle,
   BaseContent,
   BaseFooter,
+  MODAL_TITLE_MARGIN,
   CloseButton,
 } from './modal-base.mjs'
 
@@ -138,7 +139,7 @@ export function Modal({
         ${
           showHeader &&
           html`
-          <${BaseHeader} marginBottom="16px">
+          <${BaseHeader} marginBottom=${MODAL_TITLE_MARGIN}>
             <${BaseTitle}
               id="modal-title"
               color=${theme.colors.text.primary}

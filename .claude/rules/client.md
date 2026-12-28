@@ -10,7 +10,10 @@ These override anything below that says otherwise.
 - **Modals, not floating panels.** A new panel or dialog is a modal (`kind: 'modal'` in the panel registry, or custom-ui `Modal`), never a floating panel.
 - **Clickable results look like document paragraphs.** A list of results to choose from uses `ResultList` / `ResultItem` (`public/js/app-ui/result-list.mjs`), which scrolls inside about five rows.
 - **Errors use `ErrorPanel`.** An error shown inside a panel, form or view uses `ErrorPanel` (`public/js/app-ui/error-panel.mjs`), the outlined danger panel from custom-ui's `FormStatusPanel` with `role="alert"`. Inside a form, put it directly above the action buttons. Never a bare `Caption` for an error.
+- **No `title` attributes.** Hover text is a custom-ui tooltip, never a native `title`: `tooltip=` on `Button`, `ResultItem` and `Pill`, `tooltip:` in `buttonProps`, `useTooltipHandlers(text)` / `tooltipHandlers(tip, text)` (`custom-ui/overlays/tooltip.mjs`) on plain elements, and `TooltipTarget` (`app-ui/tooltip-target.mjs`) where a hook cannot be called. A page that shows tooltips renders inside `TooltipProvider`. `public/js/no-title-attributes.test.mjs` fails on any `title=` in a template, except on the components it lists whose `title` prop is a heading or a column title.
 - **Drop areas look the same everywhere.** Anything that takes a drop (a column, the space after the last column, a column divider, a document paragraph, the empty space under a document) shows a 2px dashed outline in the theme's highlight colour while something droppable is over it, from `dropAreaBorder(theme, active)` in `public/js/app-ui/workspace/drop-area.mjs`. Keep a transparent border of the same width when idle so nothing moves. No solid lines, shadows or fills for drop targets.
+- **One picker per media type.** Once a media or data type has a picker, every place that picks that type uses it. Images are picked with the Images panel in pick mode (`ImagesPanel` with `onPick`): `ImagePickerModal` (`app-ui/images/image-picker-modal.mjs`) where a component opens its own modal, or a `kind: 'modal'` panel holding it (Insert image, Select image). Audio is picked with the Sound panel in pick mode (`SoundPanel` with `onPick`). Never a new list or search for a type that already has one.
+- **Images shown in the UI behave the same.** A library image drawn anywhere uses `ImageActionsImg` or `imageActionProps` (`app-ui/images/image-actions.mjs`): a click views it full size, a right-click lists the image actions (View full size, Edit details, Show as background / on the left / on the right) plus any of the place's own, and dragging it carries it to the player display or into a document.
 
 ## Frontend Architecture
 
@@ -82,7 +85,7 @@ These override anything below that says otherwise.
       color?: string,        // button color theme
       disabled?: boolean,    // merged with component's own disabled via OR
       onClick: () => void,
-      title?: string,        // native tooltip text
+      title?: string,        // older alias of tooltip; never a native title
       tooltip?: string,      // TooltipContext tooltip; shows even while disabled
       loading?: boolean,     // shows spinner
     }

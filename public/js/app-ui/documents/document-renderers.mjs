@@ -1,14 +1,19 @@
 // custom-ui Markdown renderer overrides for campaign documents.
 import { html } from 'htm/preact'
+import { TooltipTarget } from '../tooltip-target.mjs'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { defaultRenderers } from '../../custom-ui/layout/markdown/renderers.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { H1, H2, H3 } from '../../custom-ui/themed-base.mjs'
-import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { schemeRenderer, schemeTarget } from '../workspace/link-schemes.mjs'
+import {
+  schemeCard,
+  schemeRenderer,
+  schemeTarget,
+} from '../workspace/link-schemes.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
-import { endImageDrag, startImageDrag } from '../images/image-drag.mjs'
+import { useLinkPreview } from '../cards/link-preview.mjs'
+import { ImageActionsImg } from '../images/image-actions.mjs'
 import { targetId } from '../workspace/workspace-state.mjs'
 import { resolveDocumentLink } from './document-links.mjs'
 
@@ -181,6 +186,54 @@ function missingClass(theme) {
   `
 }
 
+/** Text that may sit between the links of a row of link cards. */
+const CARD_ROW_SEPARATOR = /^[\s,;]*$/
+
+/**
+ * The links of a paragraph made only of links whose schemes draw cards
+ * (`card:`, `rules:`), with spaces, commas or semicolons between them, each
+ * as `{ link, index }` (`index` into the paragraph's tokens), or null.
+ */
+export function cardLinks(tokens) {
+  const found = []
+  for (const [index, part] of (tokens ?? []).entries()) {
+    if (part.type === 'text' && CARD_ROW_SEPARATOR.test(part.text ?? '')) {
+      continue
+    }
+    if (part.type !== 'link') return null
+    if (!schemeCard(part.href) || !schemeTarget(part.href)) return null
+    found.push({ link: part, index })
+  }
+  return found.length ? found : null
+}
+
+/** A row of link cards: side by side, wrapping. */
+function cardRowClass(theme) {
+  return css`
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: ${theme.spacing.small.gap};
+  `
+}
+
+/**
+ * A link a registered scheme names (`card:Dagon`). A homebrew's link previews
+ * its condensed card on hover; a paragraph of nothing but such links is drawn
+ * as their cards instead (the `paragraph` arm) and never comes here.
+ */
+function SchemeLink({ target, name, links, children }) {
+  const preview = useLinkPreview(target.kind === 'card' ? target : null, links)
+  return html`<${WorkspaceLink}
+    target=${target}
+    title=${name}
+    links=${links}
+    data-scheme-link=${`${target.kind}:${target.path}`}
+    ...${preview}
+    >${children}<//
+  >`
+}
+
 /**
  * Renderer overrides: document-scale headings, inline campaign images,
  * links to other documents and fenced blocks whose lines wrap.
@@ -203,6 +256,9 @@ function missingClass(theme) {
  * @param {(path: string) => { label: string }|undefined} [options.findDocument]
  *   - Looks a document up by path; without it document links are left as is
  * @param {object} [options.links] - Link model for document links
+ * @param {boolean} [options.linkCards] - A link alone in its paragraph whose
+ *   scheme has a card (`card:`, `rules:`) is drawn as that card, and several
+ *   such links on one line as a row of cards: documents' view mode
  * @returns {object} A `renderers` prop for custom-ui `Markdown`
  */
 export function documentRenderers({
@@ -210,9 +266,40 @@ export function documentRenderers({
   fromPath = '',
   findDocument,
   links,
+  linkCards = false,
 } = {}) {
   const model = links ?? linkActions
   return {
+    ...(linkCards && {
+      paragraph: (token) => {
+        const fallback = defaultRenderers.paragraph(token)
+        const found = cardLinks(token.tokens)
+        if (!found) return fallback
+        const draw = ({ link, index }, key, alone) =>
+          schemeCard(link.href)({
+            token: { ...link, key },
+            target: schemeTarget(link.href),
+            links: model,
+            fallback: alone,
+          })
+        if (found.length === 1) return draw(found[0], token.key, fallback)
+        // Several on one line sit side by side; one that cannot load shows
+        // as its link alone.
+        return html`<div
+          key=${token.key}
+          class=${cardRowClass(currentTheme.value)}
+          data-link-card-row
+        >
+          ${found.map((one) =>
+            draw(
+              one,
+              `${token.key}-${one.index}`,
+              html`<span>${token.children?.[one.index]}</span>`,
+            ),
+          )}
+        </div>`
+      },
+    }),
     link: (token) => {
       const imagePath = imageLinkPath(token.href)
       if (imagePath) {
@@ -232,12 +319,11 @@ export function documentRenderers({
         const render = schemeRenderer(token.href)
         if (render) return render({ token, target: schemed, links: model })
         const content = token.children ?? token.text
-        return html`<${WorkspaceLink}
+        return html`<${SchemeLink}
           key=${token.key}
           target=${schemed}
-          title=${token.text || schemed.path}
+          name=${token.text || schemed.path}
           links=${model}
-          data-scheme-link=${`${schemed.kind}:${schemed.path}`}
           >${content}<//
         >`
       }
@@ -258,12 +344,12 @@ export function documentRenderers({
       const content = token.children ?? token.text
       const doc = findDocument(path)
       if (!doc) {
-        return html`<span
+        return html`<${TooltipTarget}
           key=${token.key}
           class=${missingClass(currentTheme.value)}
-          title=${`No document at ${path}`}
+          tooltip=${`No document at ${path}`}
           data-missing-document=${path}
-          >${content}</span
+          >${content}<//
         >`
       }
       return html`<${WorkspaceLink}
@@ -293,32 +379,17 @@ export function documentRenderers({
       const src = campaignImageSrc(token.href)
       if (!src) return defaultRenderers.image(token)
       const alt = token.text ?? ''
-      const target = { kind: 'image', path: campaignImagePath(token.href) }
-      const onClick = () => {
-        if (onImage) onImage(src, alt)
-        else model.viewTarget(target, { title: alt || undefined })
-      }
-      const onContextMenu = (event) => {
-        event.preventDefault()
-        showContextMenu({
-          x: event.clientX,
-          y: event.clientY,
-          items: model.getLinkActions(target),
-        })
-      }
-      return html`<img
+      const path = campaignImagePath(token.href)
+      return html`<${ImageActionsImg}
         key=${token.key}
         class=${imageClass(currentTheme.value)}
+        path=${path}
         src=${src}
         alt=${alt}
-        title=${token.title ?? alt}
-        data-target=${`image:${target.path}`}
-        draggable="true"
-        ondragstart=${(event) =>
-          startImageDrag(event, { path: target.path, label: alt })}
-        ondragend=${endImageDrag}
-        onClick=${onClick}
-        onContextMenu=${onContextMenu}
+        label=${alt}
+        tooltip=${token.title ?? alt}
+        links=${model}
+        onView=${onImage ? () => onImage(src, alt) : undefined}
       />`
     },
   }

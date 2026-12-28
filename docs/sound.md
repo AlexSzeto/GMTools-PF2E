@@ -6,7 +6,7 @@ Music plays in the GM's browser only, as it did in the old DM tools app; the pla
 
 ## The Audio panel
 
-The top menu's **Audio** button opens the Audio panel floating over the columns, like the other special panels, or focuses it where it is (target `{ kind: 'sound', path: 'audio' }`, `openSoundColumn(state)` in `public/js/app-ui/sound/index.mjs`). It only manages the library, laid out like the Images panel (see [images.md](images.md)); live playback is in the Mixer.
+The top menu's **Assets › Audio** opens the Audio panel floating over the columns, like the other special panels, or focuses it where it is (target `{ kind: 'sound', path: 'audio' }`, `openSoundColumn(state)` in `public/js/app-ui/sound/index.mjs`). It only manages the library, laid out like the Images panel (see [images.md](images.md)); live playback is in the Mixer.
 
 - **Filter:** one text box; every word must appear in the name, path, Type (music, ambience), Category (the music type) or a tag.
 - **Menu:** the menu button on its own row at the top right holds **Upload** and **Generate** (Generate Media set to music). A picking panel has no menu.
@@ -17,7 +17,7 @@ The top menu's **Audio** button opens the Audio panel floating over the columns,
 
 ## The Mixer
 
-The top menu's **Mixer** opens the live sound controls floating over the columns (target `{ kind: 'mixer', path: 'mixer' }`, `openMixer(state)`; `mixer-panel.mjs`). The menu button on its own row at the top right holds **Stop All Playback**. Under it is one row per channel of the sound player, **Channel 1** to **Channel 3**; any track, music or ambience, plays on any channel:
+The top menu's **Table › Mixer** opens the live sound controls floating over the columns (target `{ kind: 'mixer', path: 'mixer' }`, `openMixer(state)`; `mixer-panel.mjs`). The menu button on its own row at the top right holds **Stop All Playback**. Under it is one row per channel of the sound player, **Channel 1** to **Channel 3**; any track, music or ambience, plays on any channel:
 
 - At the left, the loaded track's name (the channel's name while it is empty) and under it its Type · Category ("Music · Combat", "Ambience"; "Empty" with nothing loaded), from the cached library index.
 - To their right, centred, three icon buttons: **Choose** (a folder) opens the Audio panel as the **Select Audio** modal, and choosing a track plays it on that channel; **Play** / **Stop**; and **Unload**, which stops the channel and frees it. After a Stop the row keeps the track, so Play starts it again.

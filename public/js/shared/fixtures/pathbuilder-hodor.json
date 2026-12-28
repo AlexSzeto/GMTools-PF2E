@@ -1,0 +1,312 @@
+{
+  "success": true,
+  "build": {
+    "name": "Hodor 2",
+    "class": "Bard",
+    "dualClass": null,
+    "level": 4,
+    "xp": 0,
+    "ancestry": "Human",
+    "heritage": "Skilled Human",
+    "background": "Barkeep",
+    "alignment": "N",
+    "gender": "Male",
+    "age": "24",
+    "deity": "Not set",
+    "size": 2,
+    "sizeName": "Medium",
+    "keyability": "cha",
+    "languages": ["Common", "Elven"],
+    "rituals": [],
+    "resistances": [],
+    "inventorMods": [],
+    "abilities": {
+      "str": 16,
+      "dex": 14,
+      "con": 14,
+      "int": 12,
+      "wis": 10,
+      "cha": 12,
+      "breakdown": {
+        "ancestryFree": ["Str", "Dex"],
+        "ancestryBoosts": [],
+        "ancestryFlaws": [],
+        "backgroundBoosts": ["Con", "Str"],
+        "classBoosts": ["Cha"],
+        "mapLevelledBoosts": {
+          "1": ["Str", "Con", "Dex", "Int"]
+        }
+      }
+    },
+    "attributes": {
+      "ancestryhp": 8,
+      "classhp": 8,
+      "bonushp": 0,
+      "bonushpPerLevel": 0,
+      "speed": 25,
+      "speedBonus": 0
+    },
+    "proficiencies": {
+      "classDC": 2,
+      "perception": 4,
+      "fortitude": 2,
+      "reflex": 4,
+      "will": 4,
+      "heavy": 0,
+      "medium": 0,
+      "light": 2,
+      "unarmored": 2,
+      "advanced": 0,
+      "martial": 2,
+      "simple": 2,
+      "unarmed": 2,
+      "castingArcane": 0,
+      "castingDivine": 0,
+      "castingOccult": 2,
+      "castingPrimal": 0,
+      "acrobatics": 0,
+      "arcana": 0,
+      "athletics": 0,
+      "crafting": 2,
+      "deception": 2,
+      "diplomacy": 2,
+      "intimidation": 2,
+      "medicine": 2,
+      "nature": 2,
+      "occultism": 2,
+      "performance": 2,
+      "religion": 2,
+      "society": 2,
+      "stealth": 0,
+      "survival": 0,
+      "thievery": 0,
+      "piloting": 0,
+      "computers": 0
+    },
+    "mods": {},
+    "feats": [
+      ["Hobnobber", null, "Awarded Feat", 1],
+      ["Versatile Performance", null, "Awarded Feat", 1],
+      [
+        "Skilled Human",
+        null,
+        "Heritage",
+        1,
+        "Heritage Feat",
+        "standardChoice",
+        null
+      ],
+      [
+        "Natural Skill",
+        null,
+        "Ancestry Feat",
+        1,
+        "Human Feat 1",
+        "standardChoice",
+        null
+      ],
+      [
+        "Eye for Numbers",
+        null,
+        "Skill Feat",
+        2,
+        "Skill Feat 2",
+        "standardChoice",
+        null
+      ],
+      [
+        "Emotional Push",
+        null,
+        "Class Feat",
+        2,
+        "Bard Feat 2",
+        "standardChoice",
+        null
+      ],
+      [
+        "Keen Follower",
+        null,
+        "General Feat",
+        3,
+        "General Feat 3",
+        "standardChoice",
+        null
+      ],
+      [
+        "Courtly Graces",
+        null,
+        "Skill Feat",
+        4,
+        "Skill Feat 4",
+        "standardChoice",
+        null
+      ],
+      [
+        "Triple Time",
+        null,
+        "Class Feat",
+        4,
+        "Bard Feat 4",
+        "standardChoice",
+        null
+      ]
+    ],
+    "specials": [
+      "Polymath",
+      "Composition Spells",
+      "Composition Cantrips",
+      "Bard Spellcasting",
+      "Intimidation",
+      "Occultism",
+      "Society",
+      "Reflex Expertise",
+      "Signature Spells",
+      "Skilled Human"
+    ],
+    "lores": [["Alcohol", 2]],
+    "equipmentContainers": {},
+    "equipment": [
+      ["Backpack", 1, "Invested"],
+      ["Bedroll", 1, "Invested"],
+      ["Chalk", 1, "Invested"],
+      ["Arrows", 10, "Invested"]
+    ],
+    "specificProficiencies": {
+      "trained": [],
+      "expert": [],
+      "master": [],
+      "legendary": []
+    },
+    "weapons": [
+      {
+        "name": "Club",
+        "qty": 1,
+        "prof": "simple",
+        "die": "d6",
+        "pot": 0,
+        "str": "",
+        "mat": null,
+        "display": "Club",
+        "runes": [],
+        "damageType": "B",
+        "attack": 9,
+        "damageBonus": 3,
+        "extraDamage": [],
+        "increasedDice": false,
+        "isInventor": false,
+        "grade": ""
+      },
+      {
+        "name": "Composite Longbow",
+        "qty": 1,
+        "prof": "martial",
+        "die": "d8",
+        "pot": 0,
+        "str": "",
+        "mat": null,
+        "display": "Composite Longbow",
+        "runes": [],
+        "damageType": "P",
+        "attack": 8,
+        "damageBonus": 1,
+        "extraDamage": [],
+        "increasedDice": false,
+        "isInventor": false,
+        "grade": ""
+      }
+    ],
+    "money": {
+      "cp": 320,
+      "sp": 2,
+      "gp": 15,
+      "pp": 33
+    },
+    "armor": [
+      {
+        "name": "Chain Shirt",
+        "qty": 1,
+        "prof": "light",
+        "pot": 0,
+        "res": "",
+        "mat": null,
+        "display": "Chain Shirt",
+        "worn": true,
+        "runes": [],
+        "grade": ""
+      },
+      {
+        "name": "Silver Buckler (Low-Grade)",
+        "qty": 1,
+        "prof": "shield",
+        "pot": 0,
+        "res": "",
+        "mat": null,
+        "display": "",
+        "worn": true,
+        "runes": [],
+        "grade": ""
+      }
+    ],
+    "spellCasters": [
+      {
+        "name": "Bard",
+        "magicTradition": "occult",
+        "spellcastingType": "spontaneous",
+        "ability": "cha",
+        "proficiency": 2,
+        "focusPoints": 0,
+        "innate": false,
+        "perDay": [5, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0],
+        "spells": [
+          {
+            "spellLevel": 0,
+            "list": [
+              "Light",
+              "Message",
+              "Forbidding Ward",
+              "Detect Magic",
+              "Telekinetic Hand"
+            ]
+          },
+          {
+            "spellLevel": 1,
+            "list": [
+              "Dizzying Colors",
+              "Grim Tendrils",
+              "Charm",
+              "Phantasmal Minion"
+            ]
+          },
+          {
+            "spellLevel": 2,
+            "list": ["Clear Mind", "Everlight", "Darkvision"]
+          }
+        ],
+        "prepared": [],
+        "blendedSpells": []
+      }
+    ],
+    "focusPoints": 1,
+    "focus": {
+      "occult": {
+        "cha": {
+          "abilityBonus": 1,
+          "proficiency": 2,
+          "itemBonus": 0,
+          "focusCantrips": ["Courageous Anthem", "Triple Time"],
+          "focusSpells": ["Counter Performance"]
+        }
+      }
+    },
+    "formula": [],
+    "acTotal": {
+      "acProfBonus": 6,
+      "acAbilityBonus": 2,
+      "acItemBonus": 2,
+      "acTotal": 20,
+      "shieldBonus": "1"
+    },
+    "pets": [],
+    "familiars": []
+  }
+}

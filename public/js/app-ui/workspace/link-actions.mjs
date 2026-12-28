@@ -11,6 +11,8 @@ import { workspace } from './workspace-state.mjs'
  *   ICON_MAP key, or a function of the target
  * @property {(target: object, context: object) => void} run - Receives the
  *   target and `{ state, registry }`
+ * @property {(target: object, context: object) => boolean} [when] - Lists the
+ *   action only for targets this accepts (Make a card: creatures only)
  */
 
 /**
@@ -34,12 +36,14 @@ export function createLinkActions({
   function getLinkActions(target) {
     const resolve = (value) =>
       typeof value === 'function' ? value(target, context) : value
-    return (actions.get(target.kind) ?? []).map((action) => ({
-      ...action,
-      label: resolve(action.label),
-      icon: resolve(action.icon),
-      run: () => action.run(target, context),
-    }))
+    return (actions.get(target.kind) ?? [])
+      .filter((action) => !action.when || action.when(target, context))
+      .map((action) => ({
+        ...action,
+        label: resolve(action.label),
+        icon: resolve(action.icon),
+        run: () => action.run(target, context),
+      }))
   }
 
   /** Replaces what viewing a target of `kind` does. */

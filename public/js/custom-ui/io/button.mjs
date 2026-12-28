@@ -144,7 +144,8 @@ function hasContent(children) {
  *   Also shows while `disabled`/`loading` (the hover target is then a wrapper
  *   span, since a disabled button fires no mouse events) — use it to explain why.
  * @param {Function} [props.onClick] - Click handler
- * @param {string} [props.title] - Native tooltip text
+ * @param {string} [props.title] - Deprecated alias of `tooltip`, used when `tooltip`
+ *   is not set. Never rendered as a native `title` attribute.
  * @param {string} [props.type='button'] - Button type attribute
  * @param {'compact'|'normal'|'wide'|'full'|'auto'} [props.widthScale='auto'] - Width: compact 80px | normal 160px | wide 320px | full 100% + flex-grow | auto fits content. Default `auto`; `auto` accepted.
  * @param {preact.ComponentChildren} [props.children] - Button text
@@ -209,7 +210,8 @@ export class Button extends Component {
       disabled = false,
       icon = null,
       label = null,
-      tooltip = null,
+      tooltip: tooltipProp = null,
+      title = null,
       widthScale,
       heightScale,
       children,
@@ -217,6 +219,8 @@ export class Button extends Component {
     } = this.props
     const { theme } = this.state
     const tooltipCtx = this.context
+    // An explicit tooltip wins; a `title` becomes the tooltip, never a native one.
+    const tooltip = tooltipProp ?? title
 
     // Validate the scale props only when they change, so a re-render (e.g. a
     // theme change) does not repeat the same warning.
@@ -390,6 +394,7 @@ export class Button extends Component {
         activeBg=${colorStyles.active}
         activeBorder=${colorStyles.activeBorder}
         transition=${`background-color ${theme.transitions.fast}, border-color ${theme.transitions.fast}, box-shadow ${theme.transitions.fast}`}
+        aria-label=${isIconOnly && tooltip ? tooltip : undefined}
         ...${useWrapper ? {} : tooltipHandlers}
         ...${buttonRest}
       >

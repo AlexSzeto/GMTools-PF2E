@@ -37,8 +37,7 @@
                     "minLength": 1
                   },
                   "path": {
-                    "type": "string",
-                    "minLength": 1
+                    "type": "string"
                   }
                 }
               },
@@ -82,8 +81,7 @@
                     "minLength": 1
                   },
                   "path": {
-                    "type": "string",
-                    "minLength": 1
+                    "type": "string"
                   }
                 }
               }
@@ -123,6 +121,30 @@
           "additionalProperties": {
             "type": "number",
             "minimum": 0
+          }
+        },
+        "grid": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["target"],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "object",
+                "required": ["kind", "path"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -170,6 +192,175 @@
         "cover": {
           "type": "boolean",
           "default": false
+        }
+      }
+    },
+    "combat": {
+      "type": "object",
+      "description": "The initiative list: who is in the fight, whose turn it is and what each has used up. See docs/combat.md.",
+      "default": {
+        "active": false,
+        "turn": 0,
+        "entries": []
+      },
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": "boolean",
+          "default": false
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99,
+          "default": 0
+        },
+        "entries": {
+          "type": "array",
+          "maxItems": 100,
+          "default": [],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "pattern": "\\S"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["pc", "npc"],
+                "default": "npc"
+              },
+              "initiative": {
+                "type": ["number", "null"],
+                "default": null,
+                "minimum": -99,
+                "maximum": 999
+              },
+              "hp": {
+                "type": ["integer", "null"],
+                "default": null,
+                "minimum": -9999,
+                "maximum": 99999
+              },
+              "maxHp": {
+                "type": ["integer", "null"],
+                "default": null,
+                "minimum": -9999,
+                "maximum": 99999
+              },
+              "notes": {
+                "type": "string",
+                "maxLength": 2000,
+                "default": ""
+              },
+              "card": {
+                "type": "string",
+                "maxLength": 200,
+                "default": ""
+              },
+              "rules": {
+                "type": "string",
+                "maxLength": 200,
+                "default": ""
+              },
+              "member": {
+                "type": "string",
+                "maxLength": 80,
+                "default": "",
+                "description": "The id of the party member this row is for (docs/party.md); empty for a creature that is not in the party."
+              },
+              "adjustment": {
+                "type": "string",
+                "enum": ["", "elite", "weak"],
+                "default": ""
+              },
+              "uses": {
+                "type": "array",
+                "maxItems": 100,
+                "default": [],
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["label"],
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "id": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 99,
+                      "default": 1
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["item", "spell"],
+                      "default": "item"
+                    },
+                    "rank": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10
+                    }
+                  }
+                }
+              },
+              "conditions": {
+                "type": "array",
+                "maxItems": 30,
+                "default": [],
+                "description": "Conditions: from the rules library by id, or free text the GM typed, each with an optional number (Frightened 2, Marked 0).",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "oneOf": [
+                    {
+                      "required": ["id"]
+                    },
+                    {
+                      "required": ["text"]
+                    }
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "pattern": "^condition/[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "\\S"
+                    },
+                    "value": {
+                      "type": ["integer", "null"],
+                      "minimum": 0,
+                      "maximum": 99,
+                      "default": null
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

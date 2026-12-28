@@ -50,7 +50,7 @@ The generator is not in the top menu. Opened with no editor (`panels.openPanel('
 
 ## Link to document
 
-**Link to document…** opens a modal with a search box. Typing searches the campaign (`GET /api/campaign/documents/search?q=`): every word must appear in the label, an alias or the text, and label matches come first, then aliases, then text. Each result shows its label, type and a one-line excerpt, in the shared `ResultList` (`app-ui/result-list.mjs`): rows drawn like a document's clickable paragraphs, five tall, with the rest scrolling inside. The document being edited is left out. Choosing one inserts `[Label](path)` at the cursor, relative to the edited document (`relativeDocumentLink` in `documents/document-links.mjs`), so the link opens beside in the formatted view.
+**Link to document…** opens a modal with a search box. Typing searches the campaign (`GET /api/campaign/documents/search?q=`): every word must appear in the label, an alias or the text, and label matches come first, then aliases, then text. Each result shows its label, type and a one-line excerpt, in the shared `ResultList` (`app-ui/result-list.mjs`): rows drawn like a document's clickable paragraphs, five tall, with the rest scrolling inside (or, with `fill`, as tall as the panel leaves room for). The document being edited is left out. Choosing one inserts `[Label](path)` at the cursor, relative to the edited document (`relativeDocumentLink` in `documents/document-links.mjs`), so the link opens beside in the formatted view.
 
 ## Link known names
 

@@ -35,10 +35,10 @@ export function documentsFor({
   registry.registerPanel({
     id: 'new-document',
     title: 'New document',
-    kind: 'floating',
+    kind: 'modal',
+    width: '400px',
     icon: 'file-plus',
     menu: true,
-    position: 'center',
     component: (props) =>
       html`<${NewDocumentPanel} state=${state} ...${props} />`,
   })

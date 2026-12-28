@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Party",
+  "description": "The campaign data.json party: the body of PUT /api/campaign/party. A member is tied to a homebrew by `card`; GET fills in its class, level and numbers from it (docs/party.md). Unknown member fields are kept as they are.",
+  "type": "object",
+  "properties": {
+    "level": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20,
+      "default": 1
+    },
+    "members": {
+      "type": "array",
+      "maxItems": 50,
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "kind": { "type": "string", "enum": ["pc", "npc"], "default": "pc" },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "\\S"
+          },
+          "class": { "type": "string", "maxLength": 200, "default": "" },
+          "maxHp": { "type": ["integer", "null"], "default": null },
+          "ac": { "type": ["integer", "null"], "default": null },
+          "perception": { "type": ["integer", "null"], "default": null },
+          "fort": { "type": ["integer", "null"], "default": null },
+          "ref": { "type": ["integer", "null"], "default": null },
+          "will": { "type": ["integer", "null"], "default": null },
+          "description": {
+            "type": "string",
+            "description": "Filled in from the member's homebrew (its body) when the party is read; never stored."
+          },
+          "card": { "type": "string", "maxLength": 200, "default": "" }
+        }
+      }
+    }
+  }
+}

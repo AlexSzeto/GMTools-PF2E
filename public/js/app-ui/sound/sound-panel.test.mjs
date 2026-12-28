@@ -7,6 +7,8 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
+import { expectTooltip } from '../../app-ui/expect-tooltip.test-helper.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import { createLinkActions } from '../workspace/link-actions.mjs'
 import { createWorkspaceState } from '../workspace/workspace-state.mjs'
@@ -137,7 +139,9 @@ function rows(view) {
 }
 
 async function open(links = createLinkActions(), props = {}) {
-  const view = render(html`<${SoundPanel} links=${links} ...${props} />`)
+  const view = render(html`<${SoundPanel} links=${links} ...${props} />`, {
+    wrapper: TooltipProvider,
+  })
   await view.findByText('Market Day')
   return view
 }
@@ -241,7 +245,11 @@ describe('Sound column', () => {
     expect(duel.firstElementChild.classList.contains('pick')).toBe(true)
     // The name is left-aligned (read from goober's sheet: happy-dom does not
     // compute this panel's grid rules).
-    const sheet = document.getElementById('_goober')?.textContent ?? ''
+    // Every goober style element: a rule made when a module loads can sit in
+    // one of its own.
+    const sheet = [...document.querySelectorAll('style#_goober')]
+      .map((el) => el.textContent)
+      .join('')
     const panel = view.container.querySelector('[data-sound-panel]')
     const scope = [...panel.classList].find((c) =>
       sheet.includes(`.${c} .grid .pick{`),
@@ -251,7 +259,8 @@ describe('Sound column', () => {
     // One line, ending in an ellipsis, with the full name as its tooltip.
     expect(rule).toContain('white-space:nowrap')
     expect(rule).toContain('text-overflow:ellipsis')
-    expect(duel.firstElementChild.getAttribute('title')).toBe(
+    await expectTooltip(
+      duel.firstElementChild,
       duel.firstElementChild.textContent.trim(),
     )
     expect(duel.firstElementChild.nextElementSibling.textContent).toContain(

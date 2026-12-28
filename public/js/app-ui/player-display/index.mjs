@@ -9,6 +9,9 @@ import { SLOT_LABELS, updateDisplay } from './display-api.mjs'
 import { PlayerDisplayPanel } from './player-display-panel.mjs'
 import { ImagesPanel } from '../images/images-panel.mjs'
 
+/** The panel's title (it was Player Display), in the menu and on the panel. */
+export const VISUALS_TITLE = 'Visuals'
+
 /** The Player display column's target: one display, so one column. */
 export const PLAYER_DISPLAY_TARGET = Object.freeze({
   kind: 'player-display',
@@ -23,7 +26,7 @@ export const PLAYER_DISPLAY_TARGET = Object.freeze({
  */
 export function openPlayerDisplayColumn(state) {
   return state.openFloating(PLAYER_DISPLAY_TARGET, {
-    title: 'Player Display',
+    title: VISUALS_TITLE,
   })
 }
 
@@ -112,11 +115,11 @@ export function playerDisplayFor({
   registerColumnView(
     'player-display',
     () => html`<${PlayerDisplayPanel} onSelect=${selectImage} />`,
-    { title: 'Player Display' },
+    { title: VISUALS_TITLE },
   )
   state.registerMenuEntry({
     id: 'player-display',
-    label: 'Player display',
+    label: VISUALS_TITLE,
     icon: 'image-alt',
     onClick: () => openPlayerDisplayColumn(state),
   })

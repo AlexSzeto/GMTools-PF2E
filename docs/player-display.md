@@ -9,8 +9,10 @@ Open `/player` on the server (on the GM's machine the Player Display column's **
 - **Background:** fills the screen area, contained with a small margin, or covering the whole screen when cover is on.
 - **Left and right:** each half of the screen holds a portrait at 75% of the half's size, with rounded corners, over the background.
 - **Changes:** a new image fades in over 500 ms while the old one fades out under it, in the background and both portrait slots, including the first image after a page load. Clearing a slot fades its image out. Each image is its own layer (`data-fade="in"` or `"out"`, CSS keyframe animations), removed once it has faded out.
+- **Encounter:** while an encounter runs, a dark overlay (`[data-overlay]`, 70% black) fades in over the background and the left and right portraits fade out. They are only hidden: the display keeps them, an image sent to a portrait slot during the encounter waits, and both fade back in when it ends.
+- **Turn order:** during an encounter the turn order sits in the middle of the screen, over the overlay: each PC by name, each run of NPCs as one "NPCs" line, the names left-aligned in one centered block at 4.4% of the screen height. The current line is bold, with the Initiative panel's turn marker (`chevron-right`) before it. It fades in when combat starts and out when it ends. Its sizes are all in `em` off one font size taken from `--screen-h` (default `100vh`), so the Player Display panel's miniature draws it in proportion. It follows `GET /api/combat/turn-order/events`, which carries no HP, notes or uses; see [combat.md](combat.md).
 - **Double-click** toggles full screen. The pointer hides after three seconds without moving.
-- With nothing to show it reads "Waiting for the GM" ("Connecting…" before the first state arrives).
+- With nothing to show and no combat it reads "Waiting for the GM" ("Connecting…" before the first state arrives).
 
 The page follows `GET /api/player-display/events` and the browser reconnects by itself when the stream drops, so the screen catches up after a server restart.
 
@@ -22,22 +24,24 @@ An image can also be dragged onto a slot in the Player display column: an Images
 
 ## Player display column
 
-**Player display** in the top menu opens a floating panel over the columns (target `{ kind: 'player-display', path: 'player-display' }`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout. Its title is **Player Display**. It holds:
+**Table › Visuals** in the top menu opens the **Visuals** panel (it was called Player display) as a floating panel over the columns (target `{ kind: 'player-display', path: 'player-display' }`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout. Its title is **Player Display**. It holds:
 
 - **Open** (opens `/player` in its own window) and **Clear all**, in the action row at the top right (`PanelActions`).
-- A thumbnail per slot (Background, Left, Right) with a clear button, and the image's label from the library under it (the file name only for an image the library does not list).
+- A 16:9 miniature of the players' screen (`[data-screen-preview]`) at the panel's full width, laid out like it (and like the old editor's image frame): the background fills the frame (contained, or covering it when cover is on), and the left and right slots sit centered in each half. Each portrait is sized from the frame exactly as the players' screen sizes it from the screen (at most 75% of a half's width and of the height, contained, through `--screen-w` and `--screen-h`), so it keeps the same proportions. An empty slot shows a visible dashed outline; a portrait with an image keeps a transparent outline of the same width, and a shown background has no border at all (its drop outline is drawn 2px inside it), so it fills the frame edge to edge.
+- During an encounter the miniature shows the overlay and the players' turn order, scaled to the frame (the frame is a size container and sets `--screen-h: 100cqh`), under the left and right slots, whose images show at 25% opacity because the players' screen hides them.
+- Above each image, its label from the library (the file name only for an image the library does not list; the slot's name when it is empty), cut with an ellipsis, and its clear button (`[data-slot-header]`): above the frame for the background, and 8px (`theme.spacing.medium.gap`) above each portrait, outside the layout so the portrait keeps its size.
 - Each slot is a drop area for images (see Sending images). Right-clicking a slot lists **Select image**, which opens the **Select Image** modal (`image-picker`, registered in `player-display/index.mjs`: the Images panel in pick mode, titled with the slot); picking an image shows it in that slot (`sendToDisplay`).
-- **Background covers the screen**, the cover switch, below the slots.
+- **Cover:** double-clicking the background in the miniature switches between covering the screen and fitting inside it. The background's right-click menu offers the same, after Select image: **Cover the screen** (`expand-right`) or, while it covers, **Fit the screen** (`collapse-right`). There is no cover switch.
 
 Changes made in another window or tab show at once.
 
 ## Code
 
-| File                       | What it holds                                                                            |
-| -------------------------- | ---------------------------------------------------------------------------------------- |
-| `display-api.mjs`          | `fetchDisplay`, `updateDisplay`, `watchDisplay` (an `EventSource`)                       |
-| `player-screen.mjs`        | The players' screen; `nextLayers` keeps each slot's fading layers                        |
-| `player-display-panel.mjs` | The GM's Player display column body                                                      |
-| `index.mjs`                | `playerDisplayFor`: registers the column, its menu entry and the send-to-display actions |
+| File                       | What it holds                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| `display-api.mjs`          | `fetchDisplay`, `updateDisplay`, `watchDisplay` (an `EventSource`)                               |
+| `player-screen.mjs`        | The players' screen; `nextLayers` keeps each slot's fading layers; draws `combat/turn-order.mjs` |
+| `player-display-panel.mjs` | The GM's Player display column body                                                              |
+| `index.mjs`                | `playerDisplayFor`: registers the column, its menu entry and the send-to-display actions         |
 
 The state lives in GM data's `display`; see [server.md](server.md#player-display).

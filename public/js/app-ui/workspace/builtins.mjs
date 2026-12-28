@@ -13,6 +13,7 @@ import { useStore } from './store.mjs'
 import { workspace } from './workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ImageGenerationSettings } from '../image-generation/generation-settings.mjs'
+import { RulesSettings } from '../rules/rules-settings.mjs'
 import { BackupSettings } from './backup-settings.mjs'
 import { DocumentDetailsModal } from '../documents/document-details.mjs'
 
@@ -69,7 +70,7 @@ function FactList({ rows }) {
   `
 }
 
-/** Floating: every listed keyboard shortcut. */
+/** A modal: every listed keyboard shortcut. */
 export function ShortcutsPanel() {
   const list = useStore(shortcuts)
   if (list.length === 0) return html`<${Caption}>No shortcuts yet.<//>`
@@ -78,7 +79,7 @@ export function ShortcutsPanel() {
   />`
 }
 
-/** Full-sized: where the campaign lives and how to change it. */
+/** A modal: where the campaign lives and how to change it, and the other settings. */
 export function SettingsPanel() {
   const { data, error } = useJson('/api/campaign/location')
   const session = useJson('/api/campaign/session')
@@ -112,6 +113,10 @@ export function SettingsPanel() {
       <${H2} id="settings-image-generation">Image generation<//>
       <${ImageGenerationSettings} />
     </section>
+    <section aria-labelledby="settings-rules">
+      <${H2} id="settings-rules">Rules library<//>
+      <${RulesSettings} />
+    </section>
     <section aria-labelledby="settings-backups">
       <${H2} id="settings-backups">Backups<//>
       <${BackupSettings} />
@@ -141,7 +146,8 @@ export function builtinsFor({
   registry.registerPanel({
     id: 'shortcuts',
     title: 'Shortcuts',
-    kind: 'floating',
+    kind: 'modal',
+    width: '480px',
     icon: 'help-circle',
     menu: true,
     component: ShortcutsPanel,
@@ -149,7 +155,8 @@ export function builtinsFor({
   registry.registerPanel({
     id: 'settings',
     title: 'Settings',
-    kind: 'full',
+    kind: 'modal',
+    size: 'large',
     icon: 'cog',
     menu: true,
     component: SettingsPanel,
@@ -193,7 +200,7 @@ export function builtinsFor({
   registerShortcut({
     id: 'escape',
     keys: 'Escape',
-    description: 'Close the context menu, or else the full-sized panel',
+    description: 'Close the context menu, or else the open dialog',
   })
   registerShortcut({
     id: 'right-click',

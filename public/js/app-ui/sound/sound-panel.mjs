@@ -5,7 +5,7 @@
 // `onPick` it picks a track instead, as the Mixer does. Live playback is the
 // Mixer's job.
 import { html } from 'htm/preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -35,6 +35,10 @@ import {
 import { endAudioDrag, startAudioDrag } from './audio-drag.mjs'
 import { audioUrl } from './sound-player.mjs'
 import { TrackDetailsModal } from './track-details-modal.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 /** A track's type and category as one line: "Music · Combat". */
 export function trackDetail(track) {
@@ -128,6 +132,7 @@ export function SoundPanel({
   onGenerate = () => {},
   autoFocus = false,
 }) {
+  const tip = useContext(TooltipContext)
   const theme = currentTheme.value
   const [tracks, setTracks] = useState(null)
   const [error, setError] = useState(null)
@@ -301,7 +306,7 @@ export function SoundPanel({
             <button
               type="button"
               class="pick"
-              title=${track.label}
+              ...${tooltipHandlers(tip, track.label)}
               onClick=${(event) => {
                 event.stopPropagation()
                 choose(track)

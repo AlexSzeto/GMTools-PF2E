@@ -1,16 +1,27 @@
 // The players' screen: the background image and the left and right
-// portraits, each crossfading when it changes.
+// portraits, each crossfading when it changes. During an encounter a dark
+// overlay covers the background, the portraits fade away (they stay in the
+// display and come back when it ends) and the turn order shows in the middle.
 import { html } from 'htm/preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { css, keyframes } from '../../custom-ui/goober-setup.mjs'
+import { watchTurnOrder } from '../combat/combat-api.mjs'
+import { TurnOrder } from '../combat/turn-order.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { EMPTY_DISPLAY, watchDisplay } from './display-api.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
 
 /** Crossfade length, the old app's. */
 export const FADE_MS = 500
 
 /** How long the pointer stays visible without moving. */
 export const POINTER_IDLE_MS = 3000
+
+/** The overlay that darkens the screen during an encounter. */
+export const ENCOUNTER_OVERLAY = 'rgba(0, 0, 0, 0.7)'
 
 const fadeIn = keyframes`
   from {
@@ -44,6 +55,15 @@ const screenClass = css`
   & .layer {
     position: absolute;
     inset: 0;
+  }
+  & .overlay {
+    background: ${ENCOUNTER_OVERLAY};
+    opacity: 0;
+    transition: opacity ${FADE_MS}ms ease-in-out;
+    pointer-events: none;
+  }
+  & .overlay[data-active] {
+    opacity: 1;
   }
   & .halves {
     display: grid;
@@ -115,11 +135,13 @@ export function nextLayers(layers, next) {
 /**
  * One image slot. A new image fades in over the old one while the old one
  * fades out; clearing the slot fades the image out. Faded-out layers are
- * removed once their fade has run.
+ * removed once their fade has run. A hidden slot fades its image out the same
+ * way and keeps its path, so showing it again fades the image back in.
  *
- * @param {{ slot: string, path: string, fit: string }} props
+ * @param {{ slot: string, path: string, fit: string, hidden?: boolean }} props
  */
-function Slot({ slot, path, fit }) {
+function Slot({ slot, path: shownPath, fit, hidden = false }) {
+  const path = hidden ? '' : shownPath
   const [layers, setLayers] = useState([])
   const count = useRef(0)
   const timers = useRef(new Set())
@@ -133,7 +155,11 @@ function Slot({ slot, path, fit }) {
     timers.current.add(timer)
   }, [path, fit])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
-  return html`<div data-slot=${slot} data-path=${path}>
+  return html`<div
+    data-slot=${slot}
+    data-path=${shownPath}
+    data-hidden=${hidden || undefined}
+  >
     ${layers.map(
       (layer) =>
         html`<div key=${layer.key} data-fade=${layer.fade}>
@@ -154,13 +180,19 @@ function toggleFullscreen() {
 }
 
 /**
- * @param {{ watch?: typeof watchDisplay }} [props]
+ * @param {{ watch?: typeof watchDisplay, watchOrder?: typeof watchTurnOrder }} [props]
  */
-export function PlayerScreen({ watch = watchDisplay } = {}) {
+export function PlayerScreen({
+  watch = watchDisplay,
+  watchOrder = watchTurnOrder,
+} = {}) {
+  const tip = useContext(TooltipContext)
   const [display, setDisplay] = useState(null)
+  const [order, setOrder] = useState(null)
   const [idle, setIdle] = useState(false)
 
   useEffect(() => watch(setDisplay), [watch])
+  useEffect(() => watchOrder(setOrder), [watchOrder])
 
   useEffect(() => {
     let timer = setTimeout(() => setIdle(true), POINTER_IDLE_MS)
@@ -178,16 +210,18 @@ export function PlayerScreen({ watch = watchDisplay } = {}) {
 
   const state = display ?? EMPTY_DISPLAY
   const empty = !state.background && !state.left && !state.right
+  const encounter = Boolean(order?.active)
 
   return html`<div
     class=${`${screenClass}${idle ? ' idle' : ''}`}
     data-player-screen
     data-cover=${state.cover}
-    title="Double-click for full screen"
+    ...${tooltipHandlers(tip, 'Double-click for full screen')}
     onDblClick=${toggleFullscreen}
   >
     ${
       empty &&
+      !encounter &&
       html`<div class="waiting">
         ${display ? 'Waiting for the GM' : 'Connecting…'}
       </div>`
@@ -199,9 +233,25 @@ export function PlayerScreen({ watch = watchDisplay } = {}) {
         fit=${state.cover ? 'cover' : 'contain'}
       />
     </div>
+    <div
+      class="layer overlay"
+      data-overlay
+      data-active=${encounter || undefined}
+    ></div>
+    <${TurnOrder} order=${order} />
     <div class="layer halves">
-      <${Slot} slot="left" path=${state.left} fit="portrait" />
-      <${Slot} slot="right" path=${state.right} fit="portrait" />
+      <${Slot}
+        slot="left"
+        path=${state.left}
+        fit="portrait"
+        hidden=${encounter}
+      />
+      <${Slot}
+        slot="right"
+        path=${state.right}
+        fit="portrait"
+        hidden=${encounter}
+      />
     </div>
   </div>`
 }
