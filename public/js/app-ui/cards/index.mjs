@@ -69,7 +69,11 @@ export function cardsFor({
     registerColumnView(
       kind,
       ({ column }) =>
-        html`<${VisualCardEditor} column=${column} state=${state} />`,
+        html`<${VisualCardEditor}
+          column=${column}
+          state=${state}
+          links=${links}
+        />`,
       { title: 'Homebrew editor' },
     )
   }

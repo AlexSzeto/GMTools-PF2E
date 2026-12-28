@@ -30,6 +30,7 @@ const TITLE_IS_HEADING = new Set([
   'Dialog',
   'TextPromptDialog',
   'ListSelectModal',
+  'ImagePickerModal',
   'SearchSelectModal',
   'DynamicListItem',
   'WorkspaceLink',

@@ -326,12 +326,14 @@ export function statBlockClass(theme, { size = 'small' } = {}) {
       text-transform: inherit;
       letter-spacing: inherit;
     }
+    /* A card's illustration: a banner the card's width, 80px tall, cropped
+       from the top. */
     & .illustration {
       display: block;
-      max-width: 100%;
-      max-height: 200px;
-      object-fit: contain;
-      align-self: center;
+      width: 100%;
+      height: 80px;
+      object-fit: cover;
+      object-position: top;
       border-radius: ${theme.border.radius.small};
     }
     & .frame {

@@ -63,6 +63,17 @@ The player display adds **Show as background**, **Show on the left** and **Show 
 
 Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu, including a right-click in the Images column.
 
+## Images in the UI
+
+Every library image the UI shows behaves the same way, through `public/js/app-ui/images/image-actions.mjs`:
+
+- `imageActionProps(path, { label, links, onView, extraMenuItems })` returns the props that give an element that behaviour: a **click** views the image full size (`links.viewTarget({ kind: 'image', path })`, the image preview; `onView` replaces it), a **right-click** lists the image actions followed by `extraMenuItems`, and it is **draggable** (`startImageDrag`), so it can be dropped on the player display or into a document. With no path (a web address, card art) it returns nothing.
+- `ImageActionsImg` is an `<img>` with those props and its label as hover text.
+
+Document images (the `image` renderer in `document-renderers.mjs`) and the homebrew editor's illustration use them. A new place that shows a library image does too.
+
+Picking an image always uses the Images panel in pick mode: `ImagePickerModal` (`image-picker-modal.mjs`, 640px) for a component that opens its own modal, as the homebrew editor does, or a modal panel holding the panel (Insert image, Select image).
+
 ## Generate Media
 
 **Generate** in the Images or Audio panel menu opens the Generate Media panel, floating over the columns (target `{ kind: 'image-generation', path: 'image-generation' }`, column view `image-generation`). The server talks to AnyTale (see [server.md](server.md#image-generation)); the browser only talks to the server. Code is in `public/js/app-ui/image-generation/`:

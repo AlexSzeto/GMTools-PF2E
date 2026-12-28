@@ -14,6 +14,10 @@ import {
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
 import { cardsFor } from './index.mjs'
+import { imagesFor } from '../images/index.mjs'
+import { playerDisplayFor } from '../player-display/index.mjs'
+import { contextMenu } from '../workspace/context-menu.mjs'
+import { endImageDrag, startImageDrag } from '../images/image-drag.mjs'
 import {
   openVisualCardEditorWith,
   withDamageDice,
@@ -58,6 +62,15 @@ beforeEach(() => {
         cards = cards.filter((c) => c.name !== name)
         return new Response(null, { status: 204 })
       }
+      if (u.pathname === '/api/campaign/images')
+        return Response.json([
+          {
+            path: 'portraits/iga.png',
+            label: 'Iga',
+            subtype: 'portrait',
+            tags: [],
+          },
+        ])
       if (u.pathname === '/api/rules/summaries')
         return Response.json({ summaries: {} })
       if (u.pathname === '/api/rules/search')
@@ -578,5 +591,151 @@ describe('withDamageDice', () => {
     expect(withDamageDice('1d6+1 piercing', '2d8+5')).toBe('2d8+5 piercing')
     expect(withDamageDice('', '1d6')).toBe('1d6')
     expect(withDamageDice('fire', '1d6')).toBe('1d6 fire')
+  })
+})
+
+describe('the illustration', () => {
+  function openWithImages() {
+    const app = createWorkspace({
+      extensions: [cardsFor, imagesFor, playerDisplayFor],
+    })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`, {
+      wrapper: TooltipProvider,
+    })
+    app.state.openColumn(
+      { kind: 'card-visual-editor', path: '' },
+      { title: 'New homebrew' },
+    )
+    return { ...app, view }
+  }
+
+  const area = (el) => el.querySelector('[data-field="illustration"]')
+
+  async function pickIga(view, el) {
+    fireEvent.click(within(area(el)).getByText('set illustration'))
+    const dialog = await view.findByRole('dialog', { name: 'Set illustration' })
+    expect(dialog.querySelector('[data-images-panel]')).toBeTruthy()
+    const pick = await waitFor(() => {
+      const button = dialog.querySelector('button.pick')
+      expect(button).toBeTruthy()
+      return button
+    })
+    fireEvent.click(pick)
+    await waitFor(() =>
+      expect(view.queryByRole('dialog', { name: 'Set illustration' })).toBe(
+        null,
+      ),
+    )
+  }
+
+  afterEach(() => {
+    contextMenu.value = null
+    endImageDrag()
+  })
+
+  test('the empty slot opens the Images picker, and a pick sets it', async () => {
+    const { view } = openWithImages()
+    const el = await editor('')
+    await pickIga(view, el)
+    const img = area(el).querySelector('img.illustration')
+    expect(img.getAttribute('src')).toBe('/campaign-media/portraits/iga.png')
+    expect(img.dataset.target).toBe('image:portraits/iga.png')
+  })
+
+  test('a right-click lists the image actions, then Change and Remove', async () => {
+    const { view } = openWithImages()
+    const el = await editor('')
+    await pickIga(view, el)
+    fireEvent.contextMenu(area(el).querySelector('img.illustration'))
+    const labels = contextMenu.value.items.map((item) => item.label)
+    expect(labels).toEqual([
+      'View full size',
+      'Edit details',
+      'Show as background',
+      'Show on the left',
+      'Show on the right',
+      'Change illustration',
+      'Remove illustration',
+    ])
+    contextMenu.value.items.at(-1).run()
+    await waitFor(() =>
+      expect(area(el).querySelector('img.illustration')).toBe(null),
+    )
+    expect(within(area(el)).getByText('set illustration')).toBeTruthy()
+  })
+
+  test('a dropped image becomes the illustration, outlined while over it', async () => {
+    openWithImages()
+    const el = await editor('')
+    const target = area(el)
+    const data = new Map()
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      setData: (type, value) => data.set(type, value),
+      dropEffect: 'none',
+    }
+    startImageDrag({ dataTransfer }, { path: 'maps/keep.png', label: 'Keep' })
+    const fire = (type) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+      target.dispatchEvent(event)
+      return event
+    }
+    expect(fire('dragover').defaultPrevented).toBe(true)
+    await waitFor(() => expect(target.hasAttribute('data-dropping')).toBe(true))
+    fire('drop')
+    await waitFor(() =>
+      expect(
+        target.querySelector('img.illustration')?.getAttribute('src'),
+      ).toBe('/campaign-media/maps/keep.png'),
+    )
+    expect(target.hasAttribute('data-dropping')).toBe(false)
+  })
+
+  test('card art has no image actions, only Change and Remove', async () => {
+    openWithImages()
+    const el = await editor('')
+    const target = area(el)
+    const data = new Map()
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      setData: (type, value) => data.set(type, value),
+    }
+    startImageDrag(
+      { dataTransfer },
+      { path: 'card-illustrations/dagon.png', label: 'Dagon' },
+    )
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+    Object.defineProperty(drop, 'dataTransfer', { value: dataTransfer })
+    target.dispatchEvent(drop)
+    const img = await waitFor(() => {
+      const found = target.querySelector('img.illustration')
+      expect(found).toBeTruthy()
+      return found
+    })
+    expect(img.getAttribute('src')).toBe('/campaign-card-art/dagon.png')
+    expect(img.hasAttribute('draggable')).toBe(false)
+    fireEvent.contextMenu(img)
+    expect(contextMenu.value.items.map((item) => item.label)).toEqual([
+      'Change illustration',
+      'Remove illustration',
+    ])
+  })
+
+  test('the illustration is the stat block’s 80px banner, cropped from the top', async () => {
+    openWithImages()
+    await editor('')
+    const styles = [...document.querySelectorAll('style')]
+      .map((el) => el.textContent)
+      .join('')
+    expect(styles).toMatch(
+      / \.illustration\{[^}]*width:100%;[^}]*height:80px;[^}]*object-fit:cover;[^}]*object-position:top;/,
+    )
   })
 })

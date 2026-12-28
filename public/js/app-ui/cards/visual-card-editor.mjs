@@ -38,10 +38,26 @@ import { findByName } from '../rules/rules-api.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
-import { cardImageSrc, deleteCard, fetchCard, saveCard } from './card-api.mjs'
+import {
+  CARD_ART_PREFIX,
+  cardImageSrc,
+  deleteCard,
+  fetchCard,
+  saveCard,
+} from './card-api.mjs'
+import { campaignImagePath } from '../documents/document-renderers.mjs'
 import { BuildFromTables } from './build-from-tables.mjs'
 import { withSpellIds } from './card-draft.mjs'
-import { IllustrationPicker } from './illustration-picker.mjs'
+import { ImageActionsImg } from '../images/image-actions.mjs'
+import { dropAreaBorder } from '../workspace/drop-area.mjs'
+import { showContextMenu } from '../workspace/context-menu.mjs'
+import { linkActions } from '../workspace/link-actions.mjs'
+import {
+  endImageDrag,
+  isImageDrag,
+  readImageDrag,
+} from '../images/image-drag.mjs'
+import { ImagePickerModal } from '../images/image-picker-modal.mjs'
 import { PathbuilderImport } from './pathbuilder-import.mjs'
 import { CoreNumberField, FieldPanel, numberText } from './field-panel.mjs'
 import {
@@ -217,6 +233,17 @@ function editorClass(theme) {
     & .heading .slot,
     & .heading .blank {
       font-weight: inherit;
+    }
+    /* The illustration (sized by the stat block) takes dropped images. */
+    & .illustration-area {
+      border: ${dropAreaBorder(theme, false)};
+      border-radius: ${theme.border.radius.small};
+    }
+    & .illustration-area[data-dropping] {
+      border: ${dropAreaBorder(theme, true)};
+    }
+    & .illustration-area .illustration {
+      cursor: pointer;
     }
   `
 }
@@ -736,11 +763,13 @@ function retarget(state, column, name) {
  * The visual card editor column view.
  *
  * @param {{ column: { id: string, target: { path: string } }, state?: object,
- *   find?: typeof findByName }} props - `find` looks spells up on save
+ *   links?: object, find?: typeof findByName }} props - `find` looks spells
+ *   up on save; `links` gives the illustration its image actions
  */
 export function VisualCardEditor({
   column,
   state = workspace,
+  links = linkActions,
   find = findByName,
 }) {
   const theme = currentTheme.value
@@ -752,6 +781,7 @@ export function VisualCardEditor({
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState(null)
   const [picking, setPicking] = useState(false)
+  const [droppingImage, setDroppingImage] = useState(false)
   const [building, setBuilding] = useState(false)
   const [importing, setImporting] = useState(false)
   const starting = useStore(startingCard)
@@ -1119,6 +1149,86 @@ export function VisualCardEditor({
   // ---- the card ------------------------------------------------------------
 
   const illustration = cardImageSrc(draft.illustration)
+  // The library image the illustration is, if it is one: card art and web
+  // addresses have no image actions.
+  const illustrationPath =
+    draft.illustration && !draft.illustration.startsWith(CARD_ART_PREFIX)
+      ? campaignImagePath(draft.illustration)
+      : null
+  const illustrationItems = [
+    {
+      id: 'change-illustration',
+      label: 'Change illustration',
+      icon: 'image',
+      run: () => setPicking(true),
+    },
+    {
+      id: 'remove-illustration',
+      label: 'Remove illustration',
+      icon: 'trash',
+      run: () => patch({ illustration: '' }),
+    },
+  ]
+  // The illustration takes an image dropped on it, empty or set.
+  const illustrationDrop = {
+    ondragover: (event) => {
+      if (!isImageDrag(event)) return
+      event.preventDefault()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+      if (!droppingImage) setDroppingImage(true)
+    },
+    ondragleave: (event) => {
+      if (event.currentTarget.contains(event.relatedTarget)) return
+      setDroppingImage(false)
+    },
+    ondrop: (event) => {
+      setDroppingImage(false)
+      if (!isImageDrag(event)) return
+      event.preventDefault()
+      const image = readImageDrag(event)
+      endImageDrag()
+      if (image) patch({ illustration: image.path })
+    },
+  }
+  const illustrationArea = html`<div
+    class="illustration-area"
+    data-field="illustration"
+    data-dropping=${droppingImage ? '' : undefined}
+    ...${illustrationDrop}
+  >
+    ${
+      !illustration
+        ? html`<${Slot}
+            empty=${true}
+            hint=${setPrompt('Illustration')}
+            block=${true}
+            onOpen=${() => setPicking(true)}
+          />`
+        : illustrationPath
+          ? html`<${ImageActionsImg}
+              class="illustration"
+              path=${illustrationPath}
+              src=${illustration}
+              label=${illustrationPath.split('/').pop()}
+              links=${links}
+              extraMenuItems=${illustrationItems}
+            />`
+          : html`<img
+              class="illustration"
+              src=${illustration}
+              alt=""
+              onClick=${() => setPicking(true)}
+              onContextMenu=${(event) => {
+                event.preventDefault()
+                showContextMenu({
+                  x: event.clientX,
+                  y: event.clientY,
+                  items: illustrationItems,
+                })
+              }}
+            />`
+    }
+  </div>`
   const card = html`<article
     class=${`card ${statBlockClass(theme, { size: 'normal' })}`}
     data-visual-card
@@ -1182,20 +1292,7 @@ export function VisualCardEditor({
         >${SIZES[draft.size] ?? draft.size}<//
       >${', '} ${stringList('traits', 'Trait', 'undead')}
     </div>
-    <${Slot}
-      empty=${!illustration}
-      hint=${setPrompt('Illustration')}
-      block=${true}
-      data-field="illustration"
-      onOpen=${(e) =>
-        openField(
-          e,
-          { kind: 'text', label: 'Illustration', value: draft.illustration },
-          (value) => patch({ illustration: String(value).trim() }),
-          undefined,
-        )}
-      >${illustration && html`<img class="illustration" src=${illustration} alt="" />`}<//
-    >
+    ${illustrationArea}
     <p class="line" data-stat="Perception">
       ${label('Perception')}
       ${coreSlot('perception', 'Perception', 'perception', true)}${'; '}
@@ -1290,20 +1387,6 @@ export function VisualCardEditor({
       }}
       onCancel=${close}
       onRemove=${open.remove}
-      extra=${
-        open.field.label === 'Illustration' &&
-        html`<${Button}
-          type="button"
-          size="small"
-          color="secondary"
-          icon="image"
-          onClick=${() => {
-            close()
-            setPicking(true)
-          }}
-          >Pick a picture<//
-        >`
-      }
     />`
 
   return html`<div
@@ -1399,11 +1482,13 @@ export function VisualCardEditor({
     }
     ${
       picking &&
-      html`<${IllustrationPicker}
+      html`<${ImagePickerModal}
+        title="Set illustration"
+        state=${state}
         onClose=${() => setPicking(false)}
-        onPick=${(path) => {
+        onPick=${(image) => {
           setPicking(false)
-          patch({ illustration: path })
+          patch({ illustration: image.path })
         }}
       />`
     }

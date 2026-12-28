@@ -11,14 +11,13 @@ export const IMAGE_PICKER_WIDTH = '640px'
 
 /**
  * @param {{ title?: string, onPick: (image: object) => void,
- *   onClose: () => void, state?: object, onGenerate?: () => void }} props
+ *   onClose: () => void, state?: object }} props
  */
 export function ImagePickerModal({
   title = 'Select Image',
   onPick,
   onClose,
   state = workspace,
-  onGenerate,
 }) {
   return html`<${Modal}
     isOpen=${true}
@@ -27,12 +26,7 @@ export function ImagePickerModal({
     width=${IMAGE_PICKER_WIDTH}
   >
     <div data-image-picker>
-      <${ImagesPanel}
-        state=${state}
-        autoFocus
-        onPick=${onPick}
-        onGenerate=${onGenerate}
-      />
+      <${ImagesPanel} state=${state} autoFocus onPick=${onPick} />
     </div>
   <//>`
 }
