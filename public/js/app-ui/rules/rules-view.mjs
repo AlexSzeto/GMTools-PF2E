@@ -25,12 +25,7 @@ import { ResultItem, ResultList } from '../result-list.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { EntryBlock } from './entry-block.mjs'
-import {
-  fetchBacklinks,
-  fetchRulesEntry,
-  rulesTarget,
-  setRankChoices,
-} from './rules-api.mjs'
+import { fetchBacklinks, fetchRulesEntry, rulesTarget } from './rules-api.mjs'
 import { resultDetail } from './rules-search.mjs'
 
 /** The column kind of What links here. Its path is an entry id. */
@@ -113,7 +108,6 @@ export function RulesView({
         setEntry(found)
         setError(null)
         const ranks = heightenRanks(found)
-        setRankChoices(found.id, ranks)
         // A spell that heightens shows its rank in the title from the start.
         if (ranks.length > 1 && !Number.isFinite(parsed.rank)) {
           const parts = { rank: found.rank }
@@ -182,6 +176,15 @@ export function RulesView({
         renderName=${renderName}
         rank=${parsed?.rank ?? undefined}
         value=${parsed?.value ?? undefined}
+        onRank=${(rank) => {
+          const parts = { rank }
+          showRules(
+            state,
+            column,
+            rulesHref(entry.id, parts),
+            titleFor(entry.name, parts),
+          )
+        }}
         links=${links}
       />`
     }

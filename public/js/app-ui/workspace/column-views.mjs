@@ -16,7 +16,6 @@ import { ErrorPanel } from '../error-panel.mjs'
 const views = new Map()
 const titles = new Map()
 const statuses = new Map()
-const titleViews = new Map()
 const menus = new Map()
 const heights = new Map()
 
@@ -39,20 +38,16 @@ export const FLOATING_HEIGHT = Math.round(DEFAULT_COLUMN_WIDTH * 0.75)
  * (docked or floating) instead of `DEFAULT_COLUMN_WIDTH`. `height`, when
  * given, is the height in px it has floating, instead of `FLOATING_HEIGHT`
  * (a docked column is always as tall as the workspace).
- * `titleView`, when given, is a component that draws the header's title,
- * with `{ column, state, text }`, in place of the plain text (a spell's
- * clickable rank). The column's stored title is still what the tray, the
- * drag image and the tooltip use.
  *
  * @param {string} kind
  * @param {Function} component
  * @param {{ title?: string|Function, status?: Function, menu?: Function,
- *   width?: number, height?: number, titleView?: Function }} [options]
+ *   width?: number, height?: number }} [options]
  */
 export function registerColumnView(
   kind,
   component,
-  { title, status, menu, width, height, titleView } = {},
+  { title, status, menu, width, height } = {},
 ) {
   views.set(kind, component)
   setDefaultColumnWidth(kind, width)
@@ -60,8 +55,6 @@ export function registerColumnView(
   else titles.delete(kind)
   if (status) statuses.set(kind, status)
   else statuses.delete(kind)
-  if (titleView) titleViews.set(kind, titleView)
-  else titleViews.delete(kind)
   if (menu) menus.set(kind, menu)
   else menus.delete(kind)
   if (height) heights.set(kind, height)
@@ -79,11 +72,6 @@ export function columnMenuItems(column, deps) {
 /** The height in px a floating panel of `kind` has. */
 export function defaultFloatingHeight(kind) {
   return heights.get(kind) ?? FLOATING_HEIGHT
-}
-
-/** The header title component registered for `kind`, or null. */
-export function getColumnTitleView(kind) {
-  return titleViews.get(kind) ?? null
 }
 
 /** The header status component registered for `kind`, or null. */

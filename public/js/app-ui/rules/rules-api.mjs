@@ -6,21 +6,6 @@ import { log } from '../../custom-ui/logger.mjs'
 import { parseRulesHref } from '../../shared/rules-format.mjs'
 import { createStore } from '../workspace/store.mjs'
 
-/**
- * The ranks each loaded spell can be shown at, by entry id (`heightenRanks`):
- * filled by the rules view, read by its title to offer them.
- */
-export const rankChoices = createStore(new Map())
-
-/** Records the ranks of the entry `id`. */
-export function setRankChoices(id, ranks) {
-  const known = rankChoices.value.get(id)
-  if (known && known.join() === ranks.join()) return
-  const next = new Map(rankChoices.value)
-  next.set(id, ranks)
-  rankChoices.value = next
-}
-
 /** The column kind of a rules entry. Its path is a `rules:` link target. */
 export const RULES_KIND = 'rules'
 

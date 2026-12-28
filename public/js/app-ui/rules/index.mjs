@@ -18,7 +18,7 @@ import { panels } from '../workspace/panel-registry.mjs'
 import { targetId, workspace } from '../workspace/workspace-state.mjs'
 import { useEffect, useState } from 'preact/hooks'
 import { ErrorPanel } from '../error-panel.mjs'
-import { parseRulesHref, rulesHref } from '../../shared/rules-format.mjs'
+import { parseRulesHref } from '../../shared/rules-format.mjs'
 import {
   CARD_COLUMN_WIDTH,
   CARD_PANEL_HEIGHT,
@@ -27,12 +27,9 @@ import {
 import {
   RULES_KIND,
   fetchRulesEntry,
-  rankChoices,
   rulesTarget,
   summaryCache,
 } from './rules-api.mjs'
-import { PickText } from './pick-text.mjs'
-import { useStore } from '../workspace/store.mjs'
 import {
   RULES_AND_HOMEBREWS,
   RulesAndHomebrewsPanel,
@@ -48,7 +45,6 @@ import {
   BacklinksView,
   RulesView,
   rulesTitle,
-  showRules,
   titleFor,
 } from './rules-view.mjs'
 
@@ -64,46 +60,6 @@ export function entryTitle(href) {
   const known = parsed && summaryCache.value.get(parsed.id)
   if (!known) return rulesTitle(href)
   return titleFor(known.name, parsed)
-}
-
-/**
- * A rules panel's title. A spell that heightens shows "Fireball (Rank 3)"
- * with "Rank 3" clickable: it picks another rank, and the panel follows.
- */
-export function RulesTitle({ column, state, text: title }) {
-  const choices = useStore(rankChoices)
-  const parsed = parseRulesHref(column.target.path)
-  const ranks = parsed ? (choices.get(parsed.id) ?? []) : []
-  const rankText = `Rank ${parsed?.rank}`
-  const suffix = ` (${rankText})`
-  if (
-    !parsed ||
-    ranks.length < 2 ||
-    !Number.isFinite(parsed.rank) ||
-    !String(title).endsWith(suffix)
-  ) {
-    return title
-  }
-  const name = String(title).slice(0, -suffix.length)
-  return html`${name} (<${PickText}
-      value=${String(parsed.rank)}
-      options=${ranks.map((rank) => ({
-        value: String(rank),
-        label: `Rank ${rank}`,
-      }))}
-      tooltip="Click to pick another rank"
-      data-title-rank=${parsed.rank}
-      onSelect=${(value) => {
-        const parts = { rank: Number(value) }
-        showRules(
-          state,
-          column,
-          rulesHref(parsed.id, parts),
-          titleFor(name, parts),
-        )
-      }}
-      >${rankText}<//
-    >)`
 }
 
 /** Floats a rules entry over the columns, or focuses it where it is. */
@@ -175,7 +131,6 @@ export function rulesFor({
       title: 'Rules',
       width: CARD_COLUMN_WIDTH,
       height: CARD_PANEL_HEIGHT,
-      titleView: RulesTitle,
     },
   )
   registerColumnView(

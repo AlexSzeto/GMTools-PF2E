@@ -298,7 +298,7 @@ describe('rules links in documents', () => {
 })
 
 describe('rules column', () => {
-  test("a spell's rank is picked in its title, and the panel follows", async () => {
+  test("a spell's rank is picked in its heading, and the panel follows", async () => {
     const { state } = renderApp()
     state.openFloating(rulesTarget('spell/fireball'), { title: 'Fireball' })
     // Opened without a rank, it points itself at its own.
@@ -306,27 +306,35 @@ describe('rules column', () => {
       state.floating.value.find((p) => p.id.startsWith('rules:spell/fireball'))
     await waitFor(() => expect(panel().id).toBe('rules:spell/fireball?rank=3'))
     expect(panel().title).toBe('Fireball (Rank 3)')
-    const rank = await waitFor(() => {
-      const el = document.querySelector('[data-title-rank="3"]')
+    const pick = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-rules-view="spell/fireball?rank=3"] .heading [data-rank-pick="3"]',
+      )
       expect(el).toBeTruthy()
       return el
     })
-    expect(rank.textContent).toBe('Rank 3')
-    expect(rank.closest('h2').textContent).toBe('Fireball (Rank 3)')
-    const view = document.querySelector(
-      '[data-rules-view="spell/fireball?rank=3"]',
-    )
-    expect(view.textContent).toContain('Spell 3')
+    expect(pick.textContent).toBe('Spell 3')
+    const view = pick.closest('[data-rules-view]')
     expect(view.textContent).toContain('6d6 fire')
-    expect(view.querySelector('#rank-spell\\/fireball')).toBeNull()
-    fireEvent.click(rank)
+    // The title is plain text.
+    expect(document.querySelector('h2 [role="button"]')).toBeNull()
+    fireEvent.click(pick)
     const options = await waitFor(() => {
       const found = [...document.querySelectorAll('[data-pill-select-option]')]
-      expect(found.length).toBeGreaterThan(1)
+      expect(found.length).toBe(8)
       return found
     })
-    expect(options[0].textContent.trim()).toBe('Rank 3')
-    fireEvent.click(options.find((o) => o.textContent.trim() === 'Rank 5'))
+    expect(options.map((o) => o.textContent.trim())).toEqual([
+      'Rank 3',
+      'Rank 4',
+      'Rank 5',
+      'Rank 6',
+      'Rank 7',
+      'Rank 8',
+      'Rank 9',
+      'Rank 10',
+    ])
+    fireEvent.click(options[2])
     await waitFor(() => expect(panel().id).toBe('rules:spell/fireball?rank=5'))
     expect(panel().title).toBe('Fireball (Rank 5)')
     const five = await waitFor(() => {
@@ -336,7 +344,7 @@ describe('rules column', () => {
       expect(el.textContent).toContain('10d6 fire')
       return el
     })
-    expect(five.textContent).toContain('Spell 5')
+    expect(five.querySelector('[data-rank-pick]').textContent).toBe('Spell 5')
     expect(within(five).queryByText('Make a homebrew')).toBeNull()
   })
 
@@ -352,7 +360,7 @@ describe('rules column', () => {
         ),
       ).toBeTruthy(),
     )
-    expect(document.querySelector('[data-title-rank]')).toBeNull()
+    expect(document.querySelector('[data-rank-pick]')).toBeNull()
     expect(
       state.floating.value.find((p) => p.id === 'rules:creature/goblin-warrior')
         .title,

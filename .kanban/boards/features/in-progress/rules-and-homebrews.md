@@ -80,6 +80,15 @@ Alex's request, 2026-12-28 (the panel's name and the full-height results came in
     - The library search test checks `kind: 'homebrew'`.
     - `cards.test.mjs` "Cards panel" tests move to the combined panel, or are removed where `rules.test.mjs` covers them.
   - Docs: `docs/rules.md` and `docs/cards.md` describe the one panel.
+- [ ] Kind is a multi-select
+  - `public/js/app-ui/rules/rules-search.mjs`: the Kind `Select` becomes custom-ui's `MultiSelect` (`io/multi-select.mjs`), with value `string[]` and placeholder "Everything". Its options are Homebrew, then the rules kinds; no option selected means everything.
+  - The campaign's homebrews are listed when no kind is picked, or when Homebrew is.
+  - Rules are searched when words are typed and some rules kind is picked, or Homebrew is, or nothing is. The request sends `kind=spell,creature` (comma-separated, `homebrew` included when picked). When only Homebrew is picked, the request is `kind=homebrew`.
+  - `server/features/rules/library.mjs`, `search`: `kind` may be a list (array, or a comma-separated string). An entry is kept when its kind is in the list, or when `homebrew` is in the list and it is a library homebrew. `server/features/rules/router.mjs` splits `kind` on commas.
+  - Tests:
+    - `rules.test.mjs`: picking Spell and Homebrew sends `kind=spell,homebrew` and keeps homebrews. Picking Creature alone hides homebrews.
+    - `library.test.mjs`: `kind: ['spell', 'homebrew']` keeps both.
+  - Docs: `docs/rules.md`.
 
 ### Phase 3 — Library creatures join encounters, Elite or Weak
 
@@ -98,6 +107,16 @@ Alex's request, 2026-12-28 (the panel's name and the full-height results came in
     - Combat: Join encounter on `creature/goblin-warrior?adjustment=weak` adds "Weak Goblin Warrior" with the adjusted HP and `rules: 'creature/goblin-warrior'`. Its row menu's Show the stat block floats `creature/goblin-warrior?adjustment=weak`.
     - `parseRulesHref` reads `adjustment`.
   - Docs: `docs/combat.md` and `docs/rules.md`.
+- [ ] Actions in a menu; What links here only when something links
+  - `public/js/app-ui/cards/card-view.mjs` and `public/js/app-ui/rules/rules-view.mjs`: the row of action buttons (`PanelActions` with a `Button` per link action) becomes one `PanelMenuButton` (`workspace/panel-actions.mjs`, the menu icon at the top right, as documents have), labelled "Homebrew actions" or "Rules actions". It lists the same actions (Edit homebrew, Join encounter, Make a homebrew, What links here), read when it opens. With no actions there is no button.
+  - `server/features/rules/library.mjs`, `summary(id)` (served by `/api/rules/summaries`): adds `backlinks`, the number of entries that link to it.
+  - `public/js/app-ui/rules/index.mjs`, the `links-here` action: its `when` hides it once the entry's summary is known with `backlinks: 0` (`summaryOf(id)` in `rules-api.mjs`). While the count is unknown it shows. `RulesView` asks for its entry's summary when it loads, so the panel's menu knows the count.
+  - Tests:
+    - `cards.test.mjs` and `rules.test.mjs`: actions come from the menu button (Edit homebrew, Join encounter, Make a homebrew), and no action buttons show in the panel.
+    - What links here is missing for an entry whose summary says `backlinks: 0` and present for one with links.
+    - Library test: `summary()` counts backlinks.
+    - Update the tests that clicked action buttons (`add-to-combat.test.mjs`, `cards.test.mjs`, `rules.test.mjs`).
+  - Docs: `docs/cards.md` and `docs/rules.md`.
 
 ### Phase 4 — Rank in the title
 
@@ -112,6 +131,13 @@ Alex's request, 2026-12-28 (the panel's name and the full-height results came in
     - `rules.test.mjs`: a heightening spell opened without a rank is titled "Fireball (Rank 3)". Clicking "Rank 3" in the title lists its ranks; picking 5 retitles the panel "Fireball (Rank 5)", retargets it to `?rank=5`, and shows the damage at rank 5. A spell with one rank has a plain title. The old Select test is replaced.
     - The title helpers write "Rank".
   - Docs: `docs/rules.md` and `docs/workspace.md` (`titleView`).
+- [x] The rank picker moves to the stat block heading
+  - `public/js/app-ui/rules/entry-block.mjs`, `EntryBlock`: a new prop `onRank(rank)`. When it is given and the spell has more than one rank, the heading's type ("Spell 1", "Cantrip 3") is a `PickText` (`data-rank-pick`) listing the ranks as "Rank 1" … "Rank 10".
+  - `RulesView` passes `onRank`, which retargets the panel to `?rank=N` and retitles it "Charm (Rank N)" (`showRules`). The title is plain text again and keeps the capital R.
+  - Removed because nothing uses them any more: `RulesTitle` and its `titleView` registration, `rankChoices`/`setRankChoices` in `rules-api.mjs`, and the `titleView` option in `column-views.mjs` and `columns.mjs`.
+  - A spell opened without a rank still points itself at its own rank.
+  - Tests: `rules.test.mjs`. Clicking "Spell 3" in the heading lists Rank 3 to Rank 10. Picking Rank 5 retitles the panel "Fireball (Rank 5)", retargets it, shows "Spell 5" and 10d6. The title has no picker.
+  - Docs: `docs/rules.md` and `docs/workspace.md` (the `titleView` text is removed).
 
 ## Implementation Details
 

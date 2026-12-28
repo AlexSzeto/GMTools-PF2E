@@ -3,6 +3,7 @@
 // too. Rolls in the text show their numbers at the chosen rank, and `rules:`
 // links open the entry they name (struck through when the library has no
 // such entry). See docs/rules.md.
+import { PickText } from './pick-text.mjs'
 import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -730,11 +731,12 @@ export function entryType(entry, { rank, value } = {}) {
 }
 
 /**
- * Any rules entry as a stat block, at `rank` for a spell that heightens (its
- * panel's title picks the rank).
+ * Any rules entry as a stat block, at `rank` for a spell that heightens.
+ * With `onRank`, such a spell's type in the heading ("Spell 3") picks the
+ * rank.
  *
  * @param {{ entry: object, rank?: number, value?: number,
- *   links?: object,
+ *   onRank?: (rank: number) => void, links?: object,
  *   imageSrc?: (path: string) => string|null,
  *   renderName?: (text: string) => any }} props - `renderName` draws a
  *   creature's name (the Elite and Weak picker)
@@ -743,6 +745,7 @@ export function EntryBlock({
   entry,
   rank,
   value,
+  onRank,
   links = linkActions,
   imageSrc,
   renderName,
@@ -777,7 +780,23 @@ export function EntryBlock({
       <span
         >${entry.name}${entry.actions && html` <${ActionGlyph} actions=${entry.actions} />`}</span
       >
-      <span>${entryType(entry, { rank: shownRank, value })}</span>
+      <span
+        >${
+          onRank && ranks.length > 1
+            ? html`<${PickText}
+                value=${String(shownRank)}
+                options=${ranks.map((r) => ({
+                  value: String(r),
+                  label: `Rank ${r}`,
+                }))}
+                tooltip="Click to pick another rank"
+                data-rank-pick=${shownRank}
+                onSelect=${(next) => onRank(Number(next))}
+                >${entryType(entry, { rank: shownRank, value })}<//
+              >`
+            : entryType(entry, { rank: shownRank, value })
+        }</span
+      >
     </div>
     ${
       (entry.traits?.length > 0 ||
