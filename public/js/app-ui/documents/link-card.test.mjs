@@ -17,6 +17,7 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
+import { FULL_RULE_EXCERPTS } from '../cards/condensed-card.mjs'
 
 const DOC = [
   '# Notes',
@@ -32,6 +33,8 @@ const DOC = [
   '[Gone](rules:spell/gone)',
   '',
   '[Hide Armor](rules:item/hide-armor)',
+  '',
+  '[Flanking](rules:rule/flanking)',
   '',
 ].join('\n')
 
@@ -60,6 +63,13 @@ const HIDE_ARMOR = {
     'AC Bonus': '+3',
   },
   body: 'A mix of furs and sturdy hide.',
+}
+
+const FLANKING = {
+  id: 'rule/flanking',
+  kind: 'rule',
+  name: 'Flanking',
+  body: 'One.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.\n\nSix.\n\nSeven.\n\nEight.',
 }
 
 const FIREBALL = {
@@ -95,6 +105,8 @@ beforeEach(() => {
           : Response.json({ error: 'No homebrew' }, { status: 404 })
       if (u.pathname === '/api/rules/entries/spell/fireball')
         return Response.json({ entry: FIREBALL })
+      if (u.pathname === '/api/rules/entries/rule/flanking')
+        return Response.json({ entry: FLANKING })
       if (u.pathname === '/api/rules/entries/item/hide-armor')
         return Response.json({ entry: HIDE_ARMOR })
       if (u.pathname === '/api/rules/summaries') {
@@ -195,6 +207,15 @@ describe('link cards in documents', () => {
     expect(styles).toMatch(
       /\.excerpt\{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;line-clamp:6;overflow:hidden;\}/,
     )
+  })
+
+  test('a rule shows its whole description (the FULL_RULE_EXCERPTS experiment)', async () => {
+    await open()
+    const flanking = await card('rules:rule/flanking')
+    expect(flanking.hasAttribute('data-full-excerpt')).toBe(FULL_RULE_EXCERPTS)
+    expect(flanking.textContent).toContain('Eight.')
+    const fireball = await card('rules:spell/fireball?rank=4')
+    expect(fireball.hasAttribute('data-full-excerpt')).toBe(false)
   })
 
   test('an item shows its price, category and AC bonus above its description', async () => {

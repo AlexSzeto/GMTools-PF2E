@@ -15,6 +15,13 @@ export const CONDENSED_CARD_WIDTH = 200
 /** How many lines of its description a condensed card shows. */
 export const CONDENSED_EXCERPT_LINES = 6
 
+/**
+ * EXPERIMENT (full-rule-excerpts): a condensed card of a Rule-kind entry
+ * shows its whole description, with no line limit. Set to `false` (or
+ * revert the commit that added it) to bring the six-line limit back.
+ */
+export const FULL_RULE_EXCERPTS = true
+
 const numberOr = (value) => (Number.isFinite(value) ? value : null)
 
 /**
@@ -114,6 +121,12 @@ export function condensedCardClass(theme) {
       line-clamp: ${CONDENSED_EXCERPT_LINES};
       overflow: hidden;
     }
+    &[data-full-excerpt] .excerpt {
+      display: block;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+      overflow: visible;
+    }
     & .excerpt p {
       margin: 0;
     }
@@ -129,7 +142,9 @@ export function condensedCardClass(theme) {
  *
  * @param {{ name: any, type: any, stats?: [string, string][],
  *   excerpt?: string, rolls?: object, vars?: object, links?: object,
- *   class?: string, children?: any }} props - `name` and `type` are the
+ *   class?: string, fullExcerpt?: boolean, children?: any }} props -
+ *   `fullExcerpt` shows the whole description (see `FULL_RULE_EXCERPTS`);
+ *   `name` and `type` are the
  *   heading's two ends (text or elements), `stats` the stats line (none when
  *   empty), `excerpt` the description (markdown, cut to six lines; `rolls`,
  *   `vars` and `links` are for its text), and `children` follow; other props
@@ -144,6 +159,7 @@ export function CondensedCard({
   vars,
   links,
   class: extra = '',
+  fullExcerpt = false,
   children,
   ...rest
 }) {
@@ -151,6 +167,7 @@ export function CondensedCard({
   return html`<article
     class=${`${statBlockClass(theme)} ${condensedCardClass(theme)} ${extra}`.trim()}
     data-condensed-card
+    data-full-excerpt=${fullExcerpt ? '' : undefined}
     ...${rest}
   >
     <div class="heading">
