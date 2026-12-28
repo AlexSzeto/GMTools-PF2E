@@ -253,6 +253,31 @@ describe('visual card editor', () => {
     expect(traits()).toEqual(['ghoul', 'undead'])
   })
 
+  test('an entry dropped on its list blank slot moves to the end', async () => {
+    open()
+    const el = await editor('')
+    for (const trait of ['undead', 'ghoul', 'medium'])
+      await typeInto(el.querySelector('[data-add="traits"]'), trait)
+    const traits = () =>
+      [...el.querySelectorAll('[data-entry^="traits:"]')].map(
+        (t) => t.textContent,
+      )
+    const blank = el.querySelector('[data-add="traits"]')
+    fireEvent.dragStart(el.querySelector('[data-entry="traits:0"]'))
+    fireEvent.dragOver(blank)
+    await waitFor(() => expect(blank.hasAttribute('data-drop-over')).toBe(true))
+    fireEvent.drop(blank)
+    await waitFor(() => expect(traits()).toEqual(['ghoul', 'medium', 'undead']))
+    // A sense dropped on the traits blank slot changes nothing.
+    await typeInto(el.querySelector('[data-add="senses"]'), 'darkvision')
+    fireEvent.dragStart(el.querySelector('[data-entry="senses:0"]'))
+    fireEvent.drop(el.querySelector('[data-add="traits"]'))
+    expect(traits()).toEqual(['ghoul', 'medium', 'undead'])
+    expect(el.querySelector('[data-entry="senses:0"]').textContent).toBe(
+      'darkvision',
+    )
+  })
+
   test('Save writes the final numbers only', async () => {
     const { state } = open()
     const el = await editor('')

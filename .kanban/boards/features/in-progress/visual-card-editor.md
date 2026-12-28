@@ -45,6 +45,9 @@ A second way to make a card, **New card (visual)**, beside the current form edit
     - Panel actions: **Build from tables** (Phase 3), **Reroll** (every tiered number, tiers untouched), and Save / Cancel / Delete with the same rules as the form editor (Save needs a name; a dirty Cancel asks; Delete asks).
   - `public/js/app-ui/cards/cards-panel.mjs`: a **New card (visual)** button beside **New card**; `public/js/app-ui/cards/index.mjs`: an **Edit card (visual)** link action beside **Edit card**.
   - Tests in new `public/js/app-ui/cards/visual-card-editor.test.mjs`: a new card shows blank slots with hint text; clicking Name opens the panel with its input focused and Enter writes the name; a Perception tier sets the value to the table's roll, typing a number keeps the tier and shows the adjustment, and Reroll keeps the adjustment; adding a strike through its modal shows it on the card; dragging the second trait onto the first reorders them; Save posts the card with the final numbers only.
+- [x] Drop an entry on its list's empty slot to move it to the end
+  - `public/js/app-ui/cards/visual-card-editor.mjs`: the blank add slot of every draggable list (string lists through `stringList`, modal lists through `modalList`) takes a drop from the same list and group, shows the drop outline while one is over it, and moves the dragged entry to the end of the list (`moveItem(list, from, list.length)`). For a grouped list (abilities by where they're shown) the entry goes to the end of the whole array, which is the end of its group. A drop from another list is refused, as on entries.
+  - Test in `visual-card-editor.test.mjs`: dragging the first trait onto the traits blank slot makes it the last trait; a sense dropped on the traits blank slot changes nothing.
 
 ### Phase 3 — Build from tables
 

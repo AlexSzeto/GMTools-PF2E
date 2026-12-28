@@ -231,6 +231,9 @@ function joined(parts, separator = ', ') {
 /** A bold label, as the stat block draws one. */
 // The trailing space keeps a filled value off its label: htm drops the
 // newline between a label and the slot on the next template line.
+/** The drop spot of a list's blank slot: the end of the list. */
+const END = 'end'
+
 const label = (text) => [html`<span class="label">${text}</span>`, ' ']
 
 /** `cold iron 5 (except magical)` */
@@ -812,20 +815,13 @@ export function VisualCardEditor({
 
   // ---- lists ---------------------------------------------------------------
 
-  /** Drag-and-drop handlers for entry `index` of `list` (within `group`). */
-  const dragProps = (list, index, group = list) => ({
-    draggable: 'true',
-    'data-dragging':
-      dragging.current?.list === list && dragging.current?.index === index
-        ? ''
-        : undefined,
+  /**
+   * Drop handlers for a spot in `list` (within `group`): entry `index`, or
+   * `END` for the list's blank slot, which moves the entry to the end.
+   */
+  const dropProps = (list, index, group = list) => ({
     'data-drop-over':
       dropOver?.list === list && dropOver?.index === index ? '' : undefined,
-    onDragStart: (e) => {
-      dragging.current = { list, group, index }
-      e.dataTransfer?.setData?.('text/plain', String(index))
-      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-    },
     onDragOver: (e) => {
       const from = dragging.current
       if (!from || from.list !== list || from.group !== group) return
@@ -841,7 +837,25 @@ export function VisualCardEditor({
       setDropOver(null)
       if (!from || from.list !== list || from.group !== group) return
       e.preventDefault()
-      update((d) => ({ ...d, [list]: moveItem(d[list], from.index, index) }))
+      update((d) => {
+        const to = index === END ? (d[list] ?? []).length : index
+        return { ...d, [list]: moveItem(d[list], from.index, to) }
+      })
+    },
+  })
+
+  /** Drag-and-drop handlers for entry `index` of `list` (within `group`). */
+  const dragProps = (list, index, group = list) => ({
+    ...dropProps(list, index, group),
+    draggable: 'true',
+    'data-dragging':
+      dragging.current?.list === list && dragging.current?.index === index
+        ? ''
+        : undefined,
+    onDragStart: (e) => {
+      dragging.current = { list, group, index }
+      e.dataTransfer?.setData?.('text/plain', String(index))
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
     },
     onDragEnd: () => {
       dragging.current = null
@@ -900,6 +914,7 @@ export function VisualCardEditor({
         hint=${hint}
         data-add=${key}
         onOpen=${edit(null)}
+        ...${dropProps(key, END)}
       />`,
     ]
   }
@@ -923,6 +938,7 @@ export function VisualCardEditor({
         hint=${hint}
         data-add=${group ? `${key}:${group}` : key}
         onOpen=${() => setOpen({ type: 'modal', list: key, index: null, blank })}
+        ...${dropProps(key, END, group)}
       />`,
     }
   }
