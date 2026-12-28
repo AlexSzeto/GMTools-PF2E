@@ -1,6 +1,7 @@
 /**
  * Rules library routes: status, one entry (by id or an old alias), search,
- * the entries that link to one, and config's keyword links. Until the
+ * the entries that link to one, the item entries item names link to, and
+ * config's keyword links. Until the
  * library is imported, every route but status and keyword links answers 404
  * with the one message that says how.
  */
@@ -99,6 +100,23 @@ export function createRulesRouter({ library, keywordLinks = {} }) {
           limit: number(query.limit) ?? 50,
         }),
       )
+    }),
+  )
+
+  /** `?name=Longsword&name=Rope` → `{ links: { Longsword: 'item/longsword', Rope: null } }`. */
+  router.get(
+    '/api/rules/item-links',
+    ready((req, res) => {
+      const raw = req.query.name
+      const names = [
+        ...new Set(
+          (Array.isArray(raw) ? raw : [raw])
+            .filter((name) => typeof name === 'string')
+            .map((name) => name.trim().slice(0, 200))
+            .filter(Boolean),
+        ),
+      ].slice(0, ENTRY_LIMIT)
+      res.json({ links: library.itemIds(names) })
     }),
   )
 

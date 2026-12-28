@@ -15,6 +15,7 @@ import {
 import { rulesFor } from '../rules/index.mjs'
 import { combatFor } from './index.mjs'
 import { clearSummaries } from '../rules/rules-api.mjs'
+import { clearItemLinks } from '../rules/item-links.mjs'
 import { clearConditions } from './conditions.mjs'
 import { partyStore } from '../party/party-api.mjs'
 import { hideContextMenu } from '../workspace/context-menu.mjs'
@@ -62,7 +63,11 @@ class FakeEventSource {
   }
 }
 
+/** Item name → item entry id, as the item links route answers. */
+let itemLinks = {}
+
 beforeEach(() => {
+  itemLinks = {}
   party = { level: 1, members: [{ name: 'Grom', maxHp: 40 }] }
   combat = {
     active: false,
@@ -126,6 +131,21 @@ beforeEach(() => {
         return Response.json({
           entry: { id: 'spell/fear', kind: 'spell', name: 'Fear', rank: 1 },
         })
+      if (u.pathname === '/api/rules/item-links') {
+        const links = {}
+        for (const name of u.searchParams.getAll('name'))
+          links[name] = itemLinks[name] ?? null
+        return Response.json({ links })
+      }
+      if (u.pathname === '/api/rules/entries/item/healing-potion')
+        return Response.json({
+          entry: {
+            id: 'item/healing-potion',
+            kind: 'item',
+            name: 'Healing Potion',
+            level: 1,
+          },
+        })
       if (u.pathname === '/api/rules/summaries') {
         const summaries = {}
         for (const id of u.searchParams.get('ids').split(','))
@@ -158,6 +178,7 @@ afterEach(() => {
   addRequest.value = null
   clearConditions()
   clearSummaries()
+  clearItemLinks()
   vi.unstubAllGlobals()
 })
 
@@ -759,6 +780,43 @@ describe('Initiative panel: during the encounter', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-uses-panel]')).toBe(null),
     )
+  })
+
+  test('an item use with no id links to the item entry of its name', async () => {
+    itemLinks = { 'healing potion': 'item/healing-potion' }
+    const { panel } = await openInitiative()
+    fireEvent.click(
+      row(panel, 'Abyssal Hound').querySelector('[data-uses-button="item"]'),
+    )
+    const potion = () =>
+      document.querySelector('[data-uses-panel="item"] [data-use="0"] button')
+    await waitFor(() =>
+      expect(potion()?.hasAttribute('aria-haspopup')).toBe(false),
+    )
+    fireEvent.click(potion())
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-rules-view="item/healing-potion"]'),
+      ).toBeTruthy(),
+    )
+    // The use itself is not rewritten.
+    expect(puts.every((put) => !put.entries[1].uses[0].id)).toBe(true)
+  })
+
+  test('an item use whose name matches no item entry keeps its count menu', async () => {
+    const { panel } = await openInitiative()
+    fireEvent.click(
+      row(panel, 'Abyssal Hound').querySelector('[data-uses-button="item"]'),
+    )
+    const potion = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-uses-panel="item"] [data-use="0"] button',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(potion.getAttribute('aria-haspopup')).toBe('menu')
   })
 
   test('spells are grouped by rank, and a click opens the spell', async () => {

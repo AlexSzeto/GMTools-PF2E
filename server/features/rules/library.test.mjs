@@ -172,6 +172,43 @@ describe('rules library', () => {
     expect(again.backlinks('condition/dazzled').length).toBeGreaterThan(0)
   })
 
+  it('links item names to item entries, the remaster one first', () => {
+    // The fixture has a legacy and a remaster Longsword.
+    expect(
+      library.itemIds(['longsword', 'Greatsword', 'Sack for Holding Rocks']),
+    ).toEqual({
+      longsword: 'item/longsword-2',
+      Greatsword: 'item/greatsword',
+      'Sack for Holding Rocks': null,
+    })
+  })
+
+  it('links a homebrew item once it appears, and logs a miss once', () => {
+    const logs = []
+    const lib = createRulesLibrary({
+      rulesRoot: root,
+      log: (level, message) => logs.push(message),
+    })
+    lib.loadNow()
+    expect(lib.itemIds(['Storm Rope'])['Storm Rope']).toBeNull()
+    lib.itemIds(['storm rope'])
+    expect(logs.filter((line) => line.includes('Storm Rope'))).toEqual([
+      'No item entry named "Storm Rope"; it shows as plain text',
+    ])
+    writeEntry('item/storm-rope.json', {
+      id: 'item/storm-rope',
+      kind: 'item',
+      name: 'Storm Rope',
+      level: 2,
+      body: 'Crackles.',
+      source: { book: 'Homebrew' },
+    })
+    lib.notice('item/storm-rope.json')
+    lib.flush()
+    expect(lib.itemIds(['Storm Rope'])['Storm Rope']).toBe('item/storm-rope')
+    lib.close()
+  })
+
   it('folds names for exact matches', () => {
     expect(nameKey("Champion's  Sacrifice")).toBe('champions sacrifice')
   })
@@ -204,6 +241,12 @@ describe('rules routes', () => {
     expect(summaries.body.summaries).toEqual({
       'spell/fireball': expect.objectContaining({ name: 'Fireball' }),
       'spell/nope': null,
+    })
+    const items = await request(app).get(
+      '/api/rules/item-links?name=Longsword&name=Rock&name=Longsword&name=',
+    )
+    expect(items.body).toEqual({
+      links: { Longsword: 'item/longsword-2', Rock: null },
     })
     expect(
       (await request(app).get('/api/rules/entries/spell/nope')).status,

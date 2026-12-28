@@ -26,6 +26,16 @@ const GEAR_TYPES = new Set([
   'backpack',
 ])
 
+/** The spellcasting types and ability categories the entry format knows. */
+const SPELLCASTING_TYPES = [
+  'prepared',
+  'spontaneous',
+  'innate',
+  'focus',
+  'ritual',
+]
+const ABILITY_CATEGORIES = ['interaction', 'defensive', 'offensive']
+
 /** `scent (imprecise) 30 feet`, `darkvision`. */
 function senseText(sense) {
   if (typeof sense === 'string') return sense
@@ -93,7 +103,11 @@ function spellcastingOf(doc, ctx) {
   for (const item of items) {
     if (item.type !== 'spellcastingEntry') continue
     const system = item.system ?? {}
-    const type = system.prepared?.value ?? 'innate'
+    // Foundry has a few more casting types than the entry format (`items`,
+    // a scroll thaumaturge's casting from scrolls); they read as innate.
+    const type = SPELLCASTING_TYPES.includes(system.prepared?.value)
+      ? system.prepared.value
+      : 'innate'
     const out = {
       name: item.name,
       tradition: system.tradition?.value ?? '',
@@ -315,7 +329,11 @@ export function mapCreature(doc, pack, ctx) {
       const ability = { name: item.name }
       const actions = actionCost(item.system)
       if (actions) ability.actions = actions
-      ability.category = item.system?.category ?? 'offensive'
+      // A category outside the three (a familiar's `familiar`) reads as
+      // offensive, like an ability with none.
+      ability.category = ABILITY_CATEGORIES.includes(item.system?.category)
+        ? item.system.category
+        : 'offensive'
       const traits = traitsOf(item.system)
       if (traits.length) ability.traits = traits
       ability.body = body(item.system?.description?.value)

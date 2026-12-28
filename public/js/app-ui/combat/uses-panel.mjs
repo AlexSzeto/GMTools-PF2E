@@ -12,6 +12,7 @@ import {
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { RANK_LABELS } from '../../shared/rules-format.mjs'
 import { PopupPanel } from '../workspace/popup-panel.mjs'
+import { itemLinkFor, useItemLinks } from '../rules/item-links.mjs'
 
 /** What each kind of use is called, on its button and its panel. */
 export const USE_KINDS = { item: 'Items', spell: 'Spells' }
@@ -137,8 +138,17 @@ export function UsesPanel({
   const tip = useContext(TooltipContext)
   const stacks = stacksOf(entry, kind)
 
-  const useButton = ({ use, index }) =>
-    html`<span
+  useItemLinks()
+  // An item use without its own id links to the item entry of its name.
+  const linked = (use) => {
+    if (use.id || kindOf(use) !== 'item') return use
+    const id = itemLinkFor(use.label)
+    return id ? { ...use, id } : use
+  }
+
+  const useButton = ({ use: stored, index }) => {
+    const use = linked(stored)
+    return html`<span
       key=${index}
       data-use=${index}
       data-spent=${use.count > 0 ? undefined : ''}
@@ -166,6 +176,7 @@ export function UsesPanel({
         ${useText(use)}
       </button>
     </span>`
+  }
 
   const joined = (list) =>
     list.flatMap((stack, i) =>

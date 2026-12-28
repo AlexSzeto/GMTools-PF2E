@@ -21,6 +21,7 @@ import {
 } from '../workspace/workspace-shell.mjs'
 import { EntryText, keywordHref, traitHref } from './entry-block.mjs'
 import { RulesLinkHelperPanel, entryTitle, rulesFor } from './index.mjs'
+import { clearItemLinks } from './item-links.mjs'
 import { clearSummaries, rulesTarget, summaryCache } from './rules-api.mjs'
 import {
   homebrewDetail,
@@ -68,6 +69,30 @@ const GOBLIN = {
   },
 }
 
+const OGRE = {
+  id: 'creature/ogre-warrior',
+  kind: 'creature',
+  name: 'Ogre Warrior',
+  level: 3,
+  hp: 50,
+  items: [
+    { name: 'Ogre Hook' },
+    { name: 'hide armor' },
+    { name: 'Sack for Holding Rocks' },
+  ],
+  source: { book: 'Monster Core' },
+}
+
+const HIDE_ARMOR = {
+  id: 'item/hide-armor',
+  kind: 'item',
+  name: 'Hide Armor',
+  level: 0,
+  category: 'Armor',
+  stats: { Price: '2 gp', Bulk: '2', 'AC Bonus': '+3' },
+  body: 'A mix of furs, sturdy hide and sometimes molded boiled leather.',
+}
+
 const SIZE_AND_REACH = {
   id: 'rule/gm-screen/size-and-reach',
   kind: 'rule',
@@ -82,6 +107,8 @@ const ENTRIES = {
   [FIREBALL.id]: FIREBALL,
   [GOBLIN.id]: GOBLIN,
   [SIZE_AND_REACH.id]: SIZE_AND_REACH,
+  [OGRE.id]: OGRE,
+  [HIDE_ARMOR.id]: HIDE_ARMOR,
 }
 
 function summary(entry) {
@@ -96,8 +123,10 @@ function summary(entry) {
 let searches
 let cardPuts
 let homebrews
+let itemLinkAsks
 
 beforeEach(() => {
+  itemLinkAsks = []
   searches = []
   cardPuts = []
   homebrews = []
@@ -112,6 +141,18 @@ beforeEach(() => {
         return entry
           ? Response.json({ entry })
           : Response.json({ error: 'No rules entry' }, { status: 404 })
+      }
+      if (path === '/api/rules/item-links') {
+        itemLinkAsks.push(u.searchParams.getAll('name'))
+        const links = {}
+        for (const name of u.searchParams.getAll('name'))
+          links[name] =
+            Object.values(ENTRIES).find(
+              (entry) =>
+                entry.kind === 'item' &&
+                entry.name.toLowerCase() === name.toLowerCase(),
+            )?.id ?? null
+        return Response.json({ links })
       }
       if (path === '/api/rules/keyword-links') {
         return Response.json(KEYWORD_LINKS)
@@ -165,6 +206,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   clearSummaries()
+  clearItemLinks()
   contextMenu.value = null
   vi.unstubAllGlobals()
 })
@@ -581,6 +623,40 @@ describe('library creatures, Elite and Weak', () => {
     expect(elite.textContent).toContain('HP 16')
     expect(entryTitle('creature/goblin-warrior?adjustment=weak')).toBe(
       'Weak Goblin Warrior',
+    )
+  })
+})
+
+describe('item names', () => {
+  test("a creature's items link to the item entry of their name, in one ask", async () => {
+    const { state } = renderApp()
+    state.openFloating(rulesTarget(OGRE.id), { title: OGRE.name })
+    const line = await waitFor(() => {
+      const el = document.querySelector(
+        `[data-rules-view="${OGRE.id}"] [data-stat="Items"]`,
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    const link = await waitFor(() => {
+      const el = line.querySelector('[data-rules-link="item/hide-armor"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(link.textContent).toBe('hide armor')
+    // Names no item entry has stay plain text, not struck through.
+    expect(line.querySelectorAll('[data-rules-link]')).toHaveLength(1)
+    expect(line.querySelector('[data-missing-rules]')).toBe(null)
+    expect(line.textContent).toContain('Sack for Holding Rocks')
+    expect(itemLinkAsks).toEqual([
+      ['Ogre Hook', 'hide armor', 'Sack for Holding Rocks'],
+    ])
+    fireEvent.click(link)
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-rules-view="item/hide-armor"]')
+          ?.textContent,
+      ).toContain('AC Bonus +3'),
     )
   })
 })

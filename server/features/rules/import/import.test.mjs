@@ -25,7 +25,7 @@ describe('runImport on real Foundry files', () => {
       spell: 4,
       action: 1,
       effect: 1,
-      creature: 3,
+      creature: 4,
       item: 5,
       rule: 1,
     })
@@ -68,6 +68,17 @@ describe('runImport on real Foundry files', () => {
       hp: 235,
       source: { book: 'Pathfinder Bestiary', remaster: false },
     })
+  })
+
+  it('reads casting types and ability categories it does not know', () => {
+    // A copy of the air scamp whose casting is from items (a scroll
+    // thaumaturge) and whose first ability is a familiar's.
+    const odd = byId.get('creature/odd-caster')
+    expect(odd.spellcasting[0].type).toBe('innate')
+    expect(odd.abilities.map((ability) => ability.category)).not.toContain(
+      'familiar',
+    )
+    expect(odd.abilities[0].category).toBe('offensive')
   })
 
   it('reports item traits that have no trait entry', () => {

@@ -35,11 +35,14 @@ The rules library holds every Foundry equipment entry and the creatures of every
   - Traits: `mapTraits` already maps every trait description in the language files; the report adds **Item traits with no trait entry**, each trait items carry whose base name (`deadly-d10` → `deadly`) has no trait entry.
   - Tests: fixtures under `server/features/rules/import/fixtures/` for a weapon, a price-only treasure, two items sharing a name (legacy and remaster), and a creature from a second bestiary carrying a matched and an unmatched item. `import.test.mjs` asserts the item entries (stats, empty body for the price-only one, source), the creature from the new pack, and the report's unmatched list. `item-names.test.mjs` asserts the matcher (case, apostrophes, remaster preferred, no match → null).
 
+- [x] Read the two casting types and ability categories the entry format lacks
+  - `server/features/rules/import/mappers/creature.mjs`: a spellcasting type outside prepared/spontaneous/innate/focus/ritual (Foundry's `items`, Heh Shan-Bao's scroll thaumaturgy) reads as innate; an ability category outside interaction/defensive/offensive (Inizkar's `familiar`) reads as offensive. The full import was blocked on these two creatures.
+
 ### Phase 2 — Link items by name
 
-- [ ] Complete initial implementation
-  - `server/features/rules/library.mjs`: keeps a `createItemIndex` over its summaries (rebuilt with them) and adds `itemIds(names)` → `{ [name]: id|null }`. New route `GET /api/rules/item-links?name=…&name=…` (`router.mjs`, at most 200 names) returns `{ links }`. After each load it logs, at info level on source `rules`, how many item names on library creatures and on the campaign's homebrew cards match, and the unmatched names (warn when any).
-  - New `public/js/app-ui/rules/item-links.mjs`: `useItemLinks(names)` resolves names through that route, batching the names asked for in one tick and caching answers (unmatched too) for the page's life; `itemLinkFor(name)` reads the cache.
+- [x] Complete initial implementation
+  - `server/features/rules/library.mjs`: keeps a `createItemIndex` over its summaries (rebuilt with them) and adds `itemIds(names)` → `{ [name]: id|null }`. New route `GET /api/rules/item-links?name=…&name=…` (`router.mjs`, at most 200 names) returns `{ links }`. Each name that matches nothing is logged once, at info level on source `rules` ("No item entry named …"); the match rate over library creatures is in the import report (Phase 1), since creature summaries carry no items.
+  - New `public/js/app-ui/rules/item-links.mjs`: `itemLinkFor(name)` resolves a name through that route, batching the names asked for within 30 ms and caching answers (unmatched too) for the page's life; `useItemLinks()` redraws a component as answers arrive; `clearItemLinks()` for tests.
   - `public/js/app-ui/rules/entry-block.mjs` (creature Items line): an item with no `id` uses the resolved id, drawn as the existing `RulesLink` (the document link style); unmatched names stay plain text. Homebrew cards draw through the same block.
   - `public/js/app-ui/combat/uses-panel.mjs`: an item use with no `id` uses the resolved id, so a click shows its entry like any other linked use; unmatched stays as it is (right-click menu).
   - Tests: library `itemIds` (remaster preferred, unmatched null) and the route; entry-block links a resolved item and leaves an unmatched one plain; the uses panel opens a resolved item's entry.

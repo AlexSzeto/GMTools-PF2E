@@ -23,6 +23,10 @@ import {
 } from '../../../public/js/shared/rules-format.mjs'
 import { validateEntry } from './entry-schema.mjs'
 import {
+  createItemIndex,
+  itemNameKey,
+} from '../../../public/js/shared/item-names.mjs'
+import {
   ALIASES_FILE,
   FOUNDRY_SUFFIX,
   IMPORT_FOLDER,
@@ -176,6 +180,8 @@ export function createRulesLibrary({
       manifest: null,
       search: new MiniSearch(SEARCH_OPTIONS),
       signature: null,
+      /** The item name matcher, built on first use; null after a change. */
+      itemIndex: null,
     }
   }
 
@@ -267,6 +273,7 @@ export function createRulesLibrary({
       for (const alias of old.aliasNames ?? [])
         removeName(target, alias, entry.id)
     }
+    target.itemIndex = null
     const summary = entrySummary(entry)
     if (entry.aliases?.length) summary.aliasNames = entry.aliases
     target.summaries.set(entry.id, summary)
@@ -283,6 +290,7 @@ export function createRulesLibrary({
     target.paths.delete(relative)
     target.problems.delete(relative)
     if (!id) return
+    target.itemIndex = null
     const old = target.summaries.get(id)
     if (old) {
       target.search.discard(id)
@@ -598,6 +606,28 @@ export function createRulesLibrary({
     }
   }
 
+  /** Unmatched item names already logged, so each is logged once. */
+  const loggedUnmatched = new Set()
+
+  /**
+   * The item entry each name links to, or null: matched case-insensitively,
+   * the remaster entry first (see `public/js/shared/item-names.mjs`). Logs
+   * each name that matches nothing the first time it is asked for.
+   */
+  function itemIds(names) {
+    state.itemIndex ??= createItemIndex(state.summaries.values())
+    const links = {}
+    for (const name of names) {
+      links[name] = state.itemIndex.idFor(name)
+      const key = itemNameKey(name)
+      if (!links[name] && key && !loggedUnmatched.has(key)) {
+        loggedUnmatched.add(key)
+        log('info', `No item entry named "${name}"; it shows as plain text`)
+      }
+    }
+    return links
+  }
+
   function status() {
     const kinds = {}
     for (const item of state.summaries.values())
@@ -625,6 +655,7 @@ export function createRulesLibrary({
     resolveId,
     backlinks,
     search,
+    itemIds,
     status,
     isLoaded: () => state.loaded,
     /**

@@ -29,6 +29,7 @@ import {
 import { documentRenderers } from '../documents/document-renderers.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
+import { itemLinkFor, useItemLinks } from './item-links.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
 import {
   hrefId,
@@ -246,6 +247,19 @@ export function traitHref(trait, table = {}) {
   if (linked) return linked
   const slug = slugify(trait).replace(/-(?:d?\d+|[bps])$/, '')
   return slug ? `trait/${slug}` : null
+}
+
+/**
+ * An item a creature or card carries: a link to its item entry, by its own id
+ * or, without one, by name (`item-links.mjs`); plain text when no item entry
+ * has that name.
+ */
+export function ItemName({ item, links }) {
+  useItemLinks()
+  const id = item.id || itemLinkFor(item.name)
+  return id
+    ? html`<${RulesLink} href=${id} links=${links}>${item.name}<//>`
+    : item.name
 }
 
 /** A list of traits, each a link to its entry. */
@@ -595,11 +609,7 @@ export function CreatureBlock({
       html`<${Line} label="Items" data-stat="Items"
         >${list(
           entry.items.map((item) => [
-            item.id
-              ? html`<${RulesLink} href=${item.id} links=${links}
-                  >${item.name}<//
-                >`
-              : item.name,
+            html`<${ItemName} item=${item} links=${links} />`,
             item.count > 1 ? ` (${item.count})` : '',
           ]),
           ', ',
