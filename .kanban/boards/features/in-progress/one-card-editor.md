@@ -82,6 +82,10 @@ Four changes Alex asked for together:
     - The hint text is gone.
     - Count 0 shows the error and adds nothing.
 
+- [x] No Cancel button
+  - `public/js/app-ui/cards/visual-card-editor.mjs`: the editor's **Cancel** goes, with `cancel`, the `dirty` flag and the "Close without saving?" confirmation it opened; closing the panel does the same. The row keeps **Delete** (for a saved homebrew) and **Save**; the confirmation modal is only for Delete.
+  - Test in `public/js/app-ui/cards/visual-card-editor.test.mjs`: the editor's action row has Save (and Delete for a saved homebrew) and no Cancel.
+
 ## Implementation Details
 
 - **Why the `card-editor` kind stays registered**: a saved layout stores open columns by kind and path. Without the kind, the restored column would say "Nothing can show a card-editor yet". It now opens the one editor on the same path.

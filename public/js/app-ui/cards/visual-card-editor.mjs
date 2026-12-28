@@ -748,7 +748,6 @@ export function VisualCardEditor({
   const [draft, setDraftState] = useState(
     originalName ? null : visualFromCard(blankCard()),
   )
-  const [dirty, setDirty] = useState(false)
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState(null)
@@ -767,7 +766,6 @@ export function VisualCardEditor({
     if (originalName || !starting) return
     startingCard.value = null
     setDraftState(visualFromCard(starting))
-    setDirty(true)
   }, [originalName, starting])
 
   useEffect(() => {
@@ -781,10 +779,7 @@ export function VisualCardEditor({
     }
   }, [originalName])
 
-  const setDraft = (next) => {
-    setDraftState(next)
-    setDirty(true)
-  }
+  const setDraft = (next) => setDraftState(next)
   // Changes go through the latest draft, so a panel applied by a click
   // elsewhere never writes over a change made since it opened.
   const latest = useRef(draft)
@@ -1102,7 +1097,6 @@ export function VisualCardEditor({
       const card = await withSpellIds(cardFromVisual(draft), find)
       const saved = await saveCard(card, originalName)
       setDraftState(visualFromCard(saved))
-      setDirty(false)
       if (saved.name !== originalName) retarget(state, column, saved.name)
     } catch (err) {
       setError(err.message)
@@ -1120,11 +1114,6 @@ export function VisualCardEditor({
     } catch (err) {
       setError(err.message)
     }
-  }
-
-  const cancel = () => {
-    if (dirty) setAsking('discard')
-    else closePanel(state, column.id)
   }
 
   // ---- the card ------------------------------------------------------------
@@ -1364,9 +1353,6 @@ export function VisualCardEditor({
           >Delete<//
         >`
       }
-      <${Button} type="button" size="small" color="secondary" onClick=${cancel}
-        >Cancel<//
-      >
       <${Button}
         type="button"
         size="small"
@@ -1426,7 +1412,7 @@ export function VisualCardEditor({
       html`<${Modal}
         isOpen=${true}
         onClose=${() => setAsking(null)}
-        title=${asking === 'delete' ? `Delete ${originalName}?` : 'Close without saving?'}
+        title=${`Delete ${originalName}?`}
         size="small"
         footer=${html`<${HorizontalLayout}
           gap="small"
@@ -1443,18 +1429,12 @@ export function VisualCardEditor({
             type="button"
             size="small"
             data-confirm=${asking}
-            onClick=${asking === 'delete' ? remove : () => closePanel(state, column.id)}
-            >${asking === 'delete' ? 'Delete homebrew' : 'Close'}<//
+            onClick=${remove}
+            >Delete homebrew<//
           >
         <//>`}
       >
-        <${Caption}
-          >${
-            asking === 'delete'
-              ? 'Links to this homebrew in documents will find nothing.'
-              : 'Your changes to this homebrew will be lost.'
-          }<//
-        >
+        <${Caption}>Links to this homebrew in documents will find nothing.<//>
       <//>`
     }
   </div>`

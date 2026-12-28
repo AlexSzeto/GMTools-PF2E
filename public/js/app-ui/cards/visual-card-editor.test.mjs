@@ -542,6 +542,16 @@ describe('Build from tables', () => {
     )
   })
 
+  test('the editor has Save, and Delete for a saved homebrew, but no Cancel', async () => {
+    open()
+    const fresh = await editor('')
+    const buttons = (el) =>
+      [...el.querySelectorAll('[aria-label="Save or delete"] button')].map(
+        (b) => b.textContent.trim().replace(/^(save|trash)/, ''),
+      )
+    expect(buttons(fresh)).toEqual(['Save'])
+  })
+
   test('Cancel changes nothing', async () => {
     open()
     const el = await editor('')
