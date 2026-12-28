@@ -285,8 +285,6 @@ describe('workspace links and built-in panels', () => {
   test('the Shortcuts panel lists the shortcuts', async () => {
     const { view } = await shell()
     fireEvent.click(view.getByText('Shortcuts'))
-    await view.findByText(
-      'Close the context menu, or else the open dialog',
-    )
+    await view.findByText('Close the context menu, or else the open dialog')
   })
 })

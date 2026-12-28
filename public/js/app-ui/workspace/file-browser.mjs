@@ -283,17 +283,17 @@ export function FileBrowser({
         !folded &&
         html`<${List} aria-label="Documents">
           ${groups.map(
-          (group) =>
-            html`<${Group}
-              key=${group.id}
-              group=${group}
-              open=${filtering || !collapsed.has(group.id)}
-              onToggle=${() => toggle(group.id)}
-              openIds=${openIds}
-              starred=${starred}
-              links=${links}
-            />`,
-        )}
+            (group) =>
+              html`<${Group}
+                key=${group.id}
+                group=${group}
+                open=${filtering || !collapsed.has(group.id)}
+                onToggle=${() => toggle(group.id)}
+                openIds=${openIds}
+                starred=${starred}
+                links=${links}
+              />`,
+          )}
         <//>`
       }
       ${
