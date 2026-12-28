@@ -27,9 +27,11 @@ An image can also be dragged onto a slot in the Player display column: an Images
 **Player display** in the top menu opens a floating panel over the columns (target `{ kind: 'player-display', path: 'player-display' }`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout. Its title is **Player Display**. It holds:
 
 - **Open** (opens `/player` in its own window) and **Clear all**, in the action row at the top right (`PanelActions`).
-- A thumbnail per slot (Background, Left, Right) with a clear button, and the image's label from the library under it (the file name only for an image the library does not list).
+- A 16:9 miniature of the players' screen (`[data-screen-preview]`) at the panel's full width, laid out like it (and like the old editor's image frame): the background fills the frame (contained, or covering it when cover is on), and the left and right slots sit centered in each half at the players' screen's portrait size (75%). An empty slot shows its name in a visible dashed outline; a slot with an image keeps a transparent outline of the same width.
+- During an encounter the miniature shows the overlay and the players' turn order, scaled to the frame (the frame is a size container and sets `--screen-h: 100cqh`), under the left and right slots, whose images show at 50% opacity because the players' screen hides them.
+- Under the miniature, one entry per slot (Background, Left, Right) with a clear button and the image's label from the library (the file name only for an image the library does not list).
 - Each slot is a drop area for images (see Sending images). Right-clicking a slot lists **Select image**, which opens the **Select Image** modal (`image-picker`, registered in `player-display/index.mjs`: the Images panel in pick mode, titled with the slot); picking an image shows it in that slot (`sendToDisplay`).
-- **Background covers the screen**, the cover switch, below the slots.
+- **Background covers the screen**, the cover switch, below the miniature.
 
 Changes made in another window or tab show at once.
 

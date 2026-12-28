@@ -1,7 +1,11 @@
-// The GM's Player display column: what the players' screen shows, each image
-// over its label with a clear button, the cover switch and a way to open the
-// screen. Each region takes an image dragged onto it, and its right-click
-// menu offers Select image.
+// The GM's Player display column: a 16:9 miniature of the players' screen,
+// laid out like it (the background filling the frame, a portrait centered in
+// each half), each slot's label and clear button under it, the cover switch
+// and a way to open the screen. Each slot takes an image dragged onto it,
+// and its right-click menu offers Select image. During an encounter the
+// miniature shows the overlay and the players' turn order, under the
+// portraits, which show at half opacity because the players' screen hides
+// them.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -9,6 +13,8 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalEdgesLayout } from '../../custom-ui/themed-base.mjs'
+import { watchTurnOrder } from '../combat/combat-api.mjs'
+import { TurnOrder } from '../combat/turn-order.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { fetchImageLibrary } from '../images/image-library.mjs'
 import {
@@ -17,7 +23,10 @@ import {
   readImageDrag,
 } from '../images/image-drag.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
-import { dropAreaBorder } from '../workspace/drop-area.mjs'
+import {
+  DROP_AREA_BORDER_WIDTH,
+  dropAreaBorder,
+} from '../workspace/drop-area.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import {
   DISPLAY_SLOTS,
@@ -27,50 +36,109 @@ import {
   watchDisplay,
 } from './display-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { ENCOUNTER_OVERLAY } from './player-screen.mjs'
 
 /** The window name the player screen opens in, so a second press reuses it. */
 export const PLAYER_WINDOW = 'gmtools-player'
 
 function panelClass(theme) {
+  const idle = dropAreaBorder(theme, false)
+  const empty = `${DROP_AREA_BORDER_WIDTH} dashed ${theme.colors.border.primary}`
   return css`
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
     width: 100%;
-    & .slots {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: ${theme.spacing.small.gap};
+    & .screen {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      container-type: size;
+      --screen-h: 100cqh;
+      --screen-w: 100cqw;
+      background: #000;
+      border-radius: ${theme.border.radius.small};
+      overflow: hidden;
+    }
+    & .screen > * {
+      position: absolute;
+      inset: 0;
     }
     & .slot {
-      display: flex;
-      flex-direction: column;
-      gap: ${theme.spacing.tiny.gap};
-      min-width: 0;
-      padding: ${theme.spacing.tiny.padding};
-      border: ${dropAreaBorder(theme, false)};
+      box-sizing: border-box;
+      border: ${idle};
       border-radius: ${theme.border.radius.small};
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      color: ${theme.colors.text.muted};
+      font-size: ${theme.typography.fontSize.small};
+    }
+    & .slot[data-empty] {
+      border: ${empty};
     }
     & .slot[data-dropping] {
       border: ${dropAreaBorder(theme, true)};
     }
-    & .thumb {
-      aspect-ratio: 4 / 3;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: ${theme.border.radius.small};
-      background: ${theme.colors.background.tertiary};
-      color: ${theme.colors.text.muted};
-      font-size: ${theme.typography.fontSize.small};
-      overflow: hidden;
+    & .slot.background[data-empty] {
+      align-items: flex-end;
+      padding-bottom: ${theme.spacing.small.padding};
     }
-    & .thumb img {
+    & .slot.background img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    & .slot.background[data-cover] img {
       width: 100%;
       height: 100%;
       object-fit: cover;
     }
-    & .slot p {
+    & .overlay {
+      background: ${ENCOUNTER_OVERLAY};
+      pointer-events: none;
+    }
+    & .halves {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      pointer-events: none;
+    }
+    & .half {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: 0;
+    }
+    & .slot.portrait {
+      pointer-events: auto;
+      max-width: 75%;
+      max-height: 75%;
+    }
+    & .slot.portrait[data-empty] {
+      width: 50%;
+      height: 75%;
+    }
+    & .slot.portrait img {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    & .slot.portrait[data-hidden] {
+      opacity: 0.5;
+    }
+    & .legend {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: ${theme.spacing.small.gap};
+    }
+    & .legend > div {
+      min-width: 0;
+    }
+    & .legend p {
       margin: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -81,12 +149,14 @@ function panelClass(theme) {
 
 /**
  * @param {{ watch?: typeof watchDisplay,
+ *   watchOrder?: typeof watchTurnOrder,
  *   openWindow?: (url: string, name: string) => void,
  *   onSelect?: (slot: string) => void }} props
  *   `onSelect` is a region's Select image: it picks an image for that slot
  */
 export function PlayerDisplayPanel({
   watch = watchDisplay,
+  watchOrder = watchTurnOrder,
   openWindow = (url, name) => window.open(url, name),
   onSelect = () => {},
 }) {
@@ -94,6 +164,9 @@ export function PlayerDisplayPanel({
   const [display, setDisplay] = useState(null)
   const [error, setError] = useState(null)
   const [labels, setLabels] = useState({})
+  const [order, setOrder] = useState(null)
+  useEffect(() => watchOrder(setOrder), [watchOrder])
+  const encounter = Boolean(order?.active)
 
   useEffect(() => {
     let live = true
@@ -179,6 +252,29 @@ export function PlayerDisplayPanel({
   }, [missing, shown.join('|')])
   const labelOf = (path) => labels[path] || path.split('/').pop()
 
+  // One slot of the miniature: the image, or the slot's name in a dashed
+  // outline when it has none.
+  const slotView = (slot) => {
+    const path = display?.[slot] ?? ''
+    const portrait = slot !== 'background'
+    return html`<div
+      class=${`slot ${portrait ? 'portrait' : 'background'}`}
+      data-display-slot=${slot}
+      data-empty=${path ? undefined : ''}
+      data-cover=${!portrait && display?.cover ? '' : undefined}
+      data-hidden=${portrait && encounter ? '' : undefined}
+      data-dropping=${dropping === slot ? '' : undefined}
+      onContextMenu=${(event) => slotMenu(event, slot)}
+      ...${dropProps(slot)}
+    >
+      ${
+        path
+          ? html`<img src=${campaignImageSrc(path)} alt="" draggable="false" />`
+          : SLOT_LABELS[slot]
+      }
+    </div>`
+  }
+
   return html`<div class=${panelClass(theme)} data-player-display-panel>
     <${PanelActions} label="Player display actions">
       <${Button}
@@ -198,37 +294,36 @@ export function PlayerDisplayPanel({
       >
     <//>
     <${ErrorPanel} error=${error} />
-    <div class="slots">
+    <div class="screen" data-screen-preview>
+      ${slotView('background')}
+      ${
+        encounter &&
+        html`<div class="overlay" data-overlay></div>
+          <${TurnOrder} order=${order} />`
+      }
+      <div class="halves">
+        <div class="half">${slotView('left')}</div>
+        <div class="half">${slotView('right')}</div>
+      </div>
+    </div>
+    <div class="legend">
       ${DISPLAY_SLOTS.map((slot) => {
         const path = display?.[slot] ?? ''
-        return html`<div
-          class="slot"
-          key=${slot}
-          data-display-slot=${slot}
-          data-dropping=${dropping === slot ? '' : undefined}
-          onContextMenu=${(event) => slotMenu(event, slot)}
-          ...${dropProps(slot)}
-        >
+        const name = SLOT_LABELS[slot].toLowerCase()
+        return html`<div key=${slot} data-slot-legend=${slot}>
           <${HorizontalEdgesLayout}>
             <${Caption} style=${{ margin: 0 }}>${SLOT_LABELS[slot]}<//>
             <${Button}
               size="tiny"
               icon="x"
               color="transparent"
-              tooltip=${`Clear the ${SLOT_LABELS[slot].toLowerCase()}`}
-              aria-label=${`Clear the ${SLOT_LABELS[slot].toLowerCase()}`}
+              tooltip=${`Clear the ${name}`}
+              aria-label=${`Clear the ${name}`}
               disabled=${!path}
               onClick=${() => change({ [slot]: '' })}
             />
           <//>
-          <div class="thumb">
-            ${
-              path
-                ? html`<img src=${campaignImageSrc(path)} alt="" />`
-                : 'Empty'
-            }
-          </div>
-          <p data-slot-label>${path ? labelOf(path) : ' '}</p>
+          <p data-slot-label>${path ? labelOf(path) : ' '}</p>
         </div>`
       })}
     </div>

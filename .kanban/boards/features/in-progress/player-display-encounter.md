@@ -33,7 +33,7 @@ During an encounter the players' screen darkens, puts away the portraits and sho
 
 ### Phase 2 — Editor-side miniature
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/player-display/player-display-panel.mjs` (`PlayerDisplayPanel`): the three slot thumbnails become one 16:9 frame (`[data-screen-preview]`) at the panel's full width, laid out like the players' screen and like the old editor's `.images-layout`: the background fills the frame (contained or covering, by the cover switch), and the left and right slots sit centered in each half at the players' screen's portrait size (75%).
   - Each slot (`[data-display-slot]`) stays a drop area and keeps its Select image right-click menu. An empty slot shows a visible dashed outline with the slot's name; a slot with an image keeps a transparent one of the same width; the drop highlight is `dropAreaBorder(theme, true)`.
   - Under the frame, one row per slot (`[data-slot-legend]`) holds the slot name, the image's label (`[data-slot-label]`) and its clear button (aria-label `Clear the <slot>`).
