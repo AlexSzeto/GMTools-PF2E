@@ -17,6 +17,7 @@ export const ENTRY_KINDS = [
   'trait',
   'rule',
   'creature',
+  'item',
 ]
 
 /** Plain names of entry kinds, for headers and filters. */
@@ -28,6 +29,7 @@ export const KIND_LABELS = {
   trait: 'Trait',
   rule: 'Rule',
   creature: 'Creature',
+  item: 'Item',
   card: 'Homebrew',
 }
 

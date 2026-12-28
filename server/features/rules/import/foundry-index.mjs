@@ -151,5 +151,11 @@ export function createFoundryIndex(root) {
     resolveUuid,
     language,
     hasPack: (name) => packFolders.has(name),
+    /** The packs `system.pf2e.json` lists, in its order: `{ name, type }`. */
+    packList: () =>
+      (system.packs ?? []).map((entry) => ({
+        name: entry.name,
+        type: entry.type,
+      })),
   }
 }

@@ -25,9 +25,66 @@ describe('runImport on real Foundry files', () => {
       spell: 4,
       action: 1,
       effect: 1,
-      creature: 2,
+      creature: 3,
+      item: 5,
       rule: 1,
     })
+  })
+
+  it('maps equipment with its price, bulk and kind-specific stats', () => {
+    expect(byId.get('item/greatsword')).toMatchObject({
+      kind: 'item',
+      category: 'Weapon',
+      traits: ['versatile-p'],
+      stats: {
+        Price: '2 gp',
+        Bulk: '2',
+        Hands: '2',
+        Damage: '1d12 slashing',
+        Category: 'martial',
+        Group: 'sword',
+      },
+      source: { book: 'Pathfinder Player Core', remaster: true },
+    })
+    expect(byId.get('item/sturdy-shield-minor')).toMatchObject({
+      level: 4,
+      category: 'Shield',
+      stats: { 'AC Bonus': '+2', Hardness: '8', HP: '64', BT: '32' },
+    })
+  })
+
+  it('keeps an item that has only a price', () => {
+    expect(byId.get('item/etched-copper-ewer')).toMatchObject({
+      category: 'Treasure',
+      stats: { Price: '10 gp', Bulk: '—', Category: 'art object' },
+      body: '',
+      source: { license: 'ORC' },
+    })
+  })
+
+  it('imports creatures from every other bestiary pack', () => {
+    expect(byId.get('creature/storm-giant')).toMatchObject({
+      level: 13,
+      hp: 235,
+      source: { book: 'Pathfinder Bestiary', remaster: false },
+    })
+  })
+
+  it('reports item traits that have no trait entry', () => {
+    // The fixture's language file describes neither trait.
+    expect(report.itemTraits).toEqual([
+      ['versatile-p', 3],
+      ['magical', 1],
+    ])
+  })
+
+  it('reports creature items that match no item entry', () => {
+    expect(report.items.total).toBe(7)
+    expect(report.items.matched).toBe(1)
+    expect(report.items.unmatched).toContainEqual(['Sack for Holding Rocks', 1])
+    expect(report.items.unmatched.map(([name]) => name)).not.toContain(
+      'Greatsword',
+    )
   })
 
   it('binds a spell’s damage prose to its roll and heightens by interval', () => {

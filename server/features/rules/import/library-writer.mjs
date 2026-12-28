@@ -281,6 +281,32 @@ export function reportMarkdown({ report, changes, ref, at, dryRun }) {
       list(report.errors.map((item) => `${item.document}: ${item.message}`)),
     )
   }
+  if (report.items?.total) {
+    const { total, matched, unmatched } = report.items
+    lines.push('## Creature items with no item entry')
+    lines.push('')
+    lines.push(
+      `${matched.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} items carried by creatures (${Math.round((matched / total) * 100)}%) match an item entry by name and link to it. These names match none, so they show as plain text (creatures carrying each):`,
+    )
+    lines.push('')
+    lines.push(
+      list(
+        unmatched.map(([name, count]) => `${name} (${count})`),
+        5000,
+      ),
+    )
+  }
+  if (report.itemTraits?.length) {
+    lines.push('## Item traits with no trait entry')
+    lines.push('')
+    lines.push(
+      'Items carry these traits, but the language files describe none of them, so they show unlinked (items carrying each):',
+    )
+    lines.push('')
+    lines.push(
+      list(report.itemTraits.map(([trait, count]) => `${trait} (${count})`)),
+    )
+  }
   lines.push('## Damage text not linked to its roll')
   lines.push('')
   lines.push(

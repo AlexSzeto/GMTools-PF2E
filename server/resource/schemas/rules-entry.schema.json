@@ -66,7 +66,8 @@
         "effect",
         "trait",
         "rule",
-        "creature"
+        "creature",
+        "item"
       ]
     },
     "name": {

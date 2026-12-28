@@ -48,6 +48,20 @@ describe('writeLibrary', () => {
     )
   })
 
+  it('lists creature items that match no item entry in the report', () => {
+    write([spell('spell/fireball', 'Fireball')], {
+      report: {
+        ...report,
+        items: { total: 4, matched: 3, unmatched: [['Rock', 2]] },
+        itemTraits: [['clockwork', 2]],
+      },
+    })
+    const text = read('_import/report.md')
+    expect(text).toContain('- clockwork (2)')
+    expect(text).toContain('3 of 4 items carried by creatures (75%)')
+    expect(text).toContain('- Rock (2)')
+  })
+
   it('replaces a file nobody edited', () => {
     write([spell('spell/fireball', 'Fireball')])
     const result = write([

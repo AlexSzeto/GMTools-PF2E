@@ -25,6 +25,8 @@ import {
   mapTraits,
 } from './mappers/simple.mjs'
 import { mapCreature } from './mappers/creature.mjs'
+import { ITEM_TYPES, mapItem } from './mappers/item.mjs'
+import { createItemIndex } from '../../../../public/js/shared/item-names.mjs'
 import { slugify } from '../../../../public/js/shared/rules-format.mjs'
 import { validateEntry } from '../entry-schema.mjs'
 
@@ -52,7 +54,78 @@ export const LIBRARY_PACKS = [
     map: mapCreature,
     types: ['npc'],
   },
+  // Added after the first import: listed after the packs above so that no id
+  // they were given changes.
+  { kind: 'item', pack: 'equipment-srd', map: mapItem },
 ]
+
+/**
+ * Every pack the import maps: `LIBRARY_PACKS`, then each other Actor pack the
+ * checkout lists (the bestiaries, the NPC Gallery…), in its order, for their
+ * creatures.
+ */
+export function libraryPacks(index) {
+  const listed = new Set(LIBRARY_PACKS.map((source) => source.pack))
+  const creaturePacks = index
+    .packList()
+    .filter((pack) => pack.type === 'Actor' && !listed.has(pack.name))
+    .map((pack) => ({
+      kind: 'creature',
+      pack: pack.name,
+      map: mapCreature,
+      types: ['npc'],
+    }))
+  return [...LIBRARY_PACKS, ...creaturePacks]
+}
+
+/**
+ * The item names creatures carry that match no item entry, with how many
+ * creatures carry each, most common first, and the share that matched.
+ */
+export function creatureItemMatches(entries) {
+  const index = createItemIndex(entries)
+  let total = 0
+  let matched = 0
+  const missing = new Map()
+  for (const entry of entries) {
+    if (entry.kind !== 'creature') continue
+    for (const item of entry.items ?? []) {
+      total++
+      if (index.idFor(item.name)) matched++
+      else missing.set(item.name, (missing.get(item.name) ?? 0) + 1)
+    }
+  }
+  return {
+    total,
+    matched,
+    unmatched: [...missing.entries()].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    ),
+  }
+}
+
+/**
+ * Traits items carry that have no trait entry, with how many items carry
+ * each, most common first. A trait links by its base name (`deadly-d10` →
+ * `trait/deadly`), as the client's `traitHref` does.
+ */
+export function itemTraitsWithoutEntry(entries) {
+  const traitIds = new Set(
+    entries.filter((entry) => entry.kind === 'trait').map((entry) => entry.id),
+  )
+  const missing = new Map()
+  for (const entry of entries) {
+    if (entry.kind !== 'item') continue
+    for (const trait of entry.traits ?? []) {
+      const base = String(trait).replace(/-(?:d?\d+|[bps])$/, '')
+      if (traitIds.has(`trait/${base}`)) continue
+      missing.set(trait, (missing.get(trait) ?? 0) + 1)
+    }
+  }
+  return [...missing.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  )
+}
 
 /** The journal whose every page is imported as a rule entry. */
 export const GM_SCREEN = { pack: 'journals', id: 'S55aqwWIzpQRFhcq' }
@@ -123,11 +196,15 @@ export function runImport({ root, ref = '', log = () => {} }) {
   const spellIds = new Map()
   const valued = new Set()
   const jobs = []
-  for (const source of LIBRARY_PACKS) {
+  for (const source of libraryPacks(index)) {
     const docs = index.pack(source.pack)
     if (!docs.known) throw new Error(`The checkout has no ${source.pack} pack`)
     const chosen = docs.all
-      .filter((doc) => !source.types || source.types.includes(doc.type))
+      .filter((doc) =>
+        source.types
+          ? source.types.includes(doc.type)
+          : source.kind !== 'item' || doc.type in ITEM_TYPES,
+      )
       .sort(
         (a, b) =>
           String(a.name).localeCompare(String(b.name)) ||
@@ -255,6 +332,8 @@ export function runImport({ root, ref = '', log = () => {} }) {
       unbound,
       errors,
       blocked,
+      items: creatureItemMatches(entries),
+      itemTraits: itemTraitsWithoutEntry(entries),
     },
   }
 }

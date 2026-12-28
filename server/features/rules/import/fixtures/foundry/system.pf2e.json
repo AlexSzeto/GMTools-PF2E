@@ -105,6 +105,18 @@
         "ASSISTANT": "OWNER"
       },
       "flags": {}
+    },
+    {
+      "name": "equipment-srd",
+      "path": "packs/equipment",
+      "type": "Item",
+      "label": "Equipment"
+    },
+    {
+      "name": "pathfinder-bestiary",
+      "path": "packs/pathfinder-bestiary",
+      "type": "Actor",
+      "label": "Pathfinder Bestiary"
     }
   ]
 }
