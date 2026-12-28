@@ -26,7 +26,7 @@ The GM adds, renames, reorders, removes and switches between the sessions of the
 
 ### Phase 1 — Session management
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `server/features/sessions/service.mjs`: `list()` gives `{ sessions: [{ id, name }], current }` in stored order; `create({ name })` appends; `rename(id, name)`; `remove(id)` (refused for the last session; when it was current, the next session, else the previous, becomes current); `reorder(ids)` (must name every session once); `switchTo(id)`; the first session is named `Session 1` instead of `Session 1: The Ashfall`
   - `server/features/sessions/router.mjs`: `GET /api/campaign/sessions`, `POST /api/campaign/sessions`, `PUT /api/campaign/sessions/order` (`{ ids }`), `PUT /api/campaign/sessions/:id` (`{ name }`), `DELETE /api/campaign/sessions/:id`, `PUT /api/campaign/session` (`{ id }`, switch); bodies checked against `server/resource/schemas/session-entry.schema.json` (new); 400 for a bad body or deleting the last session, 404 for an unknown id
   - Tests in `server/features/sessions/service.test.mjs` and `router.test.mjs` for each route above, including the current session moving when it is deleted and an order missing an id being refused

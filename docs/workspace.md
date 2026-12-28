@@ -68,6 +68,18 @@ The **Campaigns** modal (`campaigns-panel.mjs`, registry panel `campaigns`, open
 
 Routes: `GET /api/campaigns`, `POST /api/campaigns`, `PUT /api/campaigns/:id`, `PUT /api/campaigns/current` ([server.md](server.md)). The combat, the player display and gm-data's other settings stay as they are across a switch.
 
+## Sessions
+
+A campaign is played as sessions, in play order, kept in its `data.json` under `sessions` (`{ id, name, favorites }`); gm-data's `session` names the current one. The footer starts with the current session's name (`data-session-button`, `state.campaignSession`, loaded with the campaign); a click opens the **Sessions** modal (`sessions-panel.mjs`, registry panel `sessions`), a `DynamicList` of the sessions, the current one marked "(current)":
+
+- Each row is a pattern B form: Name; Save, Revert, Delete. Renaming the current session renames it in the footer too.
+- **Drag** a row by its handle to move it; the new order saves at once (`PUT /api/campaign/sessions/order`).
+- **Add session** (+) adds a blank row; its **Create** adds the session where the row is (the server adds it last, then the order is saved when the row is elsewhere).
+- **Delete** asks first. A session's favorites, and the layouts kept for it, go with it; the last session cannot be deleted. Deleting the current session saves the workspace and loads the page again on the next session (else the one before).
+- **Switch to this session** (→ on a row's header) saves the open documents and layout and loads the page again on that session (`switchAndReload`).
+
+The first session of a campaign is named "Session 1", made on first use from the favorites gm-data held before sessions. Routes: [server.md](server.md).
+
 ## Column views
 
 `column-views.mjs` maps a target kind to the component that renders its column body (`registerColumnView(kind, Component, { title, width })`). The component receives `{ column, state, registry, links }`. `width` is the width in px a column of that kind opens at, docked or floating, instead of the 560 px default (`defaultColumnWidth(kind)` in `workspace-state.mjs`); a reference card or a rules entry opens at 350 px (`CARD_COLUMN_WIDTH` in `rules/entry-block.mjs`). A width the caller passes, or the width the target had last time, still wins. A view that is not a document (the Images column, for example) passes a fixed `title`; `columnTitle(target, state)` gives that title, or the document's title for other kinds, and the session store uses it when it reopens saved columns. The built-in `document` view shows the raw markdown and reports its word count; `useDocumentText(column, state)` is the shared loader.

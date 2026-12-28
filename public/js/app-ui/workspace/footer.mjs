@@ -1,7 +1,10 @@
-// Footer: word count, open column count and the latest notification.
+// Footer: the current session (opening the Sessions modal), word count,
+// open column count and the latest notification.
 import { html } from 'htm/preact'
 import { styled } from '../../custom-ui/goober-setup.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { panels } from './panel-registry.mjs'
 import { useStore } from './store.mjs'
 import { columnGroups, workspace } from './workspace-state.mjs'
 
@@ -45,17 +48,32 @@ export function formatTime(date) {
 }
 
 /**
- * @param {{ state?: object, children?: any }} props - `children` render between
- *   the counts and the notification (later features add a tray there).
+ * @param {{ state?: object, registry?: object, children?: any }} props -
+ *   `children` render between the counts and the notification (later
+ *   features add a tray there)
  */
-export function Footer({ state = workspace, children }) {
+export function Footer({ state = workspace, registry = panels, children }) {
   const words = useStore(state.wordCount)
   const columns = useStore(state.columns)
   const notifications = useStore(state.notifications)
+  const session = useStore(state.campaignSession)
   const latest = notifications[notifications.length - 1]
   const color = latest && LEVEL_COLOR[latest.level]?.()
   return html`
     <${Bar}>
+      ${
+        session &&
+        html`<${Button}
+          size="tiny"
+          color="transparent"
+          icon="calendar"
+          tooltip="Sessions"
+          aria-haspopup="dialog"
+          data-session-button
+          onClick=${() => registry.openPanel('sessions')}
+          >${session.name}<//
+        >`
+      }
       <span>${plural(words, 'word')}</span>
       <span>${plural(columnGroups(columns).length, 'column')} open</span>
       ${children}

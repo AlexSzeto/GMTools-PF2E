@@ -17,6 +17,7 @@ import { RulesSettings } from '../rules/rules-settings.mjs'
 import { BackupSettings } from './backup-settings.mjs'
 import { DocumentDetailsModal } from '../documents/document-details.mjs'
 import { CampaignsPanel } from './campaigns-panel.mjs'
+import { SessionsPanel } from './sessions-panel.mjs'
 
 const Facts = styled('dl')`
   display: grid;
@@ -103,9 +104,9 @@ export function SettingsPanel() {
             ]}
           />
           <${Caption} style=${{ marginTop: '16px' }}>
-            To load another campaign, change <code>campaign</code> in
-            <code>server/database/gm-data.json</code>. To keep campaigns
-            elsewhere, set <code>campaignsRoot</code> in
+            To load another campaign, click the campaign's name in the top menu;
+            to change session, click the session's name in the footer. To keep
+            campaigns elsewhere, set <code>campaignsRoot</code> in
             <code>server/config.json</code> and restart the server.
           <//>`
       }
@@ -161,6 +162,15 @@ export function builtinsFor({
     width: '640px',
     icon: 'book',
     component: CampaignsPanel,
+  })
+  // Opened by the session's name in the footer.
+  registry.registerPanel({
+    id: 'sessions',
+    title: 'Sessions',
+    kind: 'modal',
+    width: '560px',
+    icon: 'calendar',
+    component: SessionsPanel,
   })
   registry.registerPanel({
     id: 'settings',

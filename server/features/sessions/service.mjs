@@ -4,28 +4,31 @@
  * gm-data.json. Favorites belong to a session, so anything favorited goes to
  * the current one.
  *
- * Managing sessions comes later. Until then the first use makes one session,
- * moving in the favorites gm-data.json held before sessions existed.
+ * The sessions are in play order: the GM adds, renames, reorders, removes
+ * and switches between them. The first use makes one session, moving in
+ * the favorites gm-data.json held before sessions existed.
  */
 import crypto from 'crypto'
 import { log } from '../../core/logger.mjs'
 import { createCampaignDataFile } from '../campaign/data-file.mjs'
-import { checkFavorites, cleanSession } from './sanitizer.mjs'
+import { checkFavorites, cleanSession, SessionError } from './sanitizer.mjs'
 
-/** The name the first session gets, until sessions can be named. */
-export const FIRST_SESSION_NAME = 'Session 1: The Ashfall'
+/** The name the first session gets. */
+export const FIRST_SESSION_NAME = 'Session 1'
 
 /**
  * @param {{
  *   campaign: { getFolder: () => string },
  *   gmData: { get: () => object, setProperty: (key: string, value: any) => object },
  *   makeId?: () => string,
- * }} deps
+ *   onRemoved?: (id: string) => void,
+ * }} deps - `onRemoved` runs after a session is deleted (its layouts go too)
  */
 export function createSessionService({
   campaign,
   gmData,
   makeId = () => `session-${crypto.randomUUID()}`,
+  onRemoved = () => {},
 }) {
   const dataFile = createCampaignDataFile(campaign, 'sessions')
 
@@ -96,5 +99,112 @@ export function createSessionService({
     return next
   }
 
-  return { current, getFavorites, setFavorites }
+  /** The sessions in play order as `{ id, name }`, and the current one's id. */
+  function list() {
+    const { id } = ensure()
+    const sessions = sessionsOf(dataFile.read().data).map(({ id, name }) => ({
+      id,
+      name,
+    }))
+    return { sessions, current: id }
+  }
+
+  /**
+   * Reads data.json for a change to its sessions, after making sure there is
+   * a first one.
+   */
+  function editSessions(change) {
+    ensure()
+    const file = dataFile.read({ forWrite: true })
+    const sessions = Array.isArray(file.data.sessions) ? file.data.sessions : []
+    const result = change(sessions, file.data)
+    dataFile.write(file)
+    return result
+  }
+
+  function find(sessions, id) {
+    const index = sessions.findIndex((s) => s?.id === id)
+    if (index === -1) throw new SessionError('No such session', 404)
+    return index
+  }
+
+  /** Adds a session at the end. @returns {{ id: string, name: string }} */
+  function create({ name }) {
+    ensure()
+    const session = { id: makeId(), name: name.trim(), favorites: [] }
+    editSessions((sessions, data) => {
+      data.sessions = [...sessions, session]
+    })
+    return { id: session.id, name: session.name }
+  }
+
+  /** Renames a session. @returns {{ id: string, name: string }} */
+  function rename(id, { name }) {
+    return editSessions((sessions) => {
+      const entry = sessions[find(sessions, id)]
+      entry.name = name.trim()
+      return { id, name: entry.name }
+    })
+  }
+
+  /**
+   * Deletes a session with its favorites. The last one cannot go. When it
+   * was current, the next session (else the one before) becomes current.
+   */
+  function remove(id) {
+    const { id: currentId } = ensure()
+    const result = editSessions((sessions, data) => {
+      const index = find(sessions, id)
+      if (sessions.filter((s) => cleanSession(s)).length <= 1) {
+        throw new SessionError('A campaign keeps at least one session', 400)
+      }
+      data.sessions = sessions.filter((_, i) => i !== index)
+      if (id !== currentId) return null
+      return (data.sessions[index] ?? data.sessions[index - 1]).id
+    })
+    if (result) gmData.setProperty('session', result)
+    onRemoved(id)
+    log('sessions', 'info', `Deleted session ${id}`)
+    return list()
+  }
+
+  /** Puts the sessions in the order of `ids`, which names each once. */
+  function reorder(ids) {
+    editSessions((sessions, data) => {
+      const known = sessions.filter((s) => cleanSession(s)).map((s) => s.id)
+      const same =
+        ids.length === known.length &&
+        new Set(ids).size === ids.length &&
+        ids.every((id) => known.includes(id))
+      if (!same) {
+        throw new SessionError('The order must name every session once', 400)
+      }
+      const byId = new Map(sessions.map((s) => [s?.id, s]))
+      data.sessions = [
+        ...ids.map((id) => byId.get(id)),
+        // Entries without an id stay, at the end.
+        ...sessions.filter((s) => !cleanSession(s)),
+      ]
+    })
+    return list()
+  }
+
+  /** Makes `id` the current session. */
+  function switchTo(id) {
+    find(sessionsOf(dataFile.read().data), id)
+    gmData.setProperty('session', id)
+    return list()
+  }
+
+  return {
+    current,
+    getFavorites,
+    setFavorites,
+    list,
+    create,
+    rename,
+    remove,
+    reorder,
+    switchTo,
+  }
 }
