@@ -34,7 +34,7 @@ The Party panel becomes two lists, **PCs** and **NPCs**, of condensed homebrew c
 
 ### Phase 2 — The panel: two lists of condensed cards
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - Rewrite `public/js/app-ui/party/party-panel.mjs` `PartyPanel`: the party level select, then **PCs** and **NPCs** headings, each over a list of `PartyMember` items and a blank drop slot.
   - `PartyMember` (same file): the stat block look (`statBlockClass(theme)` from `public/js/app-ui/rules/entry-block.mjs`): a heading line with the name (a dotted-underline button that shows the homebrew in the Card Grid) and the class and level (`creatureType`), then one line `HP 33; AC 18; Perception +5; Fort +6; Ref +6; Will +8` with bold labels, leaving out what is not set; and a ⋯ button (`dots-horizontal`, `showContextMenu`) as in the initiative rows. An NPC whose party name is not its homebrew's name shows the homebrew's name after it, quieter.
   - ⋯ menu: **Edit homebrew** (the card's `edit` link action), **Rename** (NPCs only: a small modal with the name), **Remove from the party** (a confirmation modal, as now). An old member with no homebrew has **Make a homebrew** (saves a card from its name, class, party level and numbers, then ties the member to it) instead of Edit homebrew; a member whose homebrew is missing says so.
@@ -46,7 +46,7 @@ The Party panel becomes two lists, **PCs** and **NPCs**, of condensed homebrew c
 
 ### Phase 3 — Initiative follows the roster
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - `server/resource/schemas/gm-data.schema.json` combat entry: add `member` (string, max 80, default `''`): the party member the row is for.
   - `public/js/shared/combat-format.mjs`: `entryFromMember(member)` sets `kind` from the member (`pc` or `npc`), `member: member.id`, `card`, HP from `maxHp`. `syncParty(combat, members)` matches rows to members by `member` id (an old PC row with no `member` is claimed by name), renames and re-points a matched row in place (keeping HP, initiative, conditions and uses), removes party rows whose member left, and adds new members with `insertEntry` (at the end when they have no initiative, mid-encounter too). `endCombat` keeps party rows. `turnOrder` names a party NPC to the players instead of folding it into "NPCs".
   - `public/js/app-ui/combat/initiative-panel.mjs`: a party row (`member` set) shows its name as PC rows do (no inline rename, the card on a click) with a `PC` or `NPC` tag, and has no Rename or Remove (those are the Party panel's). The panel's sync passes every member.

@@ -90,12 +90,13 @@ function paste(modal, value) {
 }
 
 describe('Party import from Pathbuilder', () => {
-  test('adds the character, saves its card and sets the level', async () => {
+  test('saves the homebrew, adds the PC tied to it and sets the level', async () => {
     const { panel, modal } = await openImport()
     paste(modal, JSON.stringify(EXPORT))
     expect(modal.querySelector('[data-import-plan]').textContent).toBe(
-      'This adds Valeros to the party.',
+      'This saves Valeros as a homebrew and adds them to the PCs.',
     )
+    expect(modal.querySelector('#party-import-card')).toBeNull()
     fireEvent.click(document.querySelector('[data-import]'))
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(cardPuts[0]).toMatchObject({
@@ -103,62 +104,55 @@ describe('Party import from Pathbuilder', () => {
       class: 'Fighter',
       level: 3,
     })
-    expect(puts[0]).toEqual({
-      level: 3,
-      members: [
-        {
-          name: 'Valeros',
-          class: 'Fighter',
-          maxHp: 44,
-          ac: 18,
-          perception: 8,
-          fort: 9,
-          ref: 9,
-          will: 6,
-          card: 'Valeros',
-        },
-      ],
-    })
+    expect(puts[0].level).toBe(3)
+    expect(puts[0].members).toEqual([
+      {
+        id: expect.any(String),
+        name: 'Valeros',
+        kind: 'pc',
+        card: 'Valeros',
+      },
+    ])
     await waitFor(() =>
       expect(panel.querySelector('[data-member="Valeros"]')).toBeTruthy(),
     )
   })
 
-  test('a second import updates the character, without a card when unticked', async () => {
+  test('a second import updates the PC, tying an old one to its new homebrew', async () => {
     party = {
       level: 5,
       members: [
         {
+          id: 'm-valeros',
           name: 'valeros',
-          class: 'Fighter',
-          maxHp: 10,
-          ac: null,
-          perception: null,
-          fort: null,
-          ref: null,
-          will: null,
+          kind: 'pc',
           card: '',
+          maxHp: 10,
           pet: 'Hawk',
         },
+        { id: 'm-rex', name: 'Rex', kind: 'npc', card: 'Wolf' },
       ],
     }
     const { modal } = await openImport()
     paste(modal, JSON.stringify(EXPORT))
     expect(modal.querySelector('[data-import-plan]').textContent).toBe(
-      "This updates valeros's numbers.",
+      "This updates valeros's homebrew.",
     )
-    fireEvent.click(modal.querySelector('#party-import-card'))
     fireEvent.click(document.querySelector('[data-import]'))
     await waitFor(() => expect(puts).toHaveLength(1))
-    expect(cardPuts).toHaveLength(0)
+    expect(cardPuts).toHaveLength(1)
     expect(puts[0].level).toBe(5)
-    expect(puts[0].members).toHaveLength(1)
-    expect(puts[0].members[0]).toMatchObject({
-      name: 'Valeros',
-      maxHp: 44,
-      pet: 'Hawk',
-      card: '',
-    })
+    expect(puts[0].members).toEqual([
+      {
+        id: 'm-valeros',
+        name: 'Valeros',
+        kind: 'pc',
+        card: 'Valeros',
+        maxHp: 10,
+        pet: 'Hawk',
+      },
+      { id: 'm-rex', name: 'Rex', kind: 'npc', card: 'Wolf' },
+    ])
   })
 
   test('a bad paste shows the error', async () => {

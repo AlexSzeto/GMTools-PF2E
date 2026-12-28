@@ -1,10 +1,9 @@
-// Import from Pathbuilder: a Party panel button and modal that add a player
-// character from a Pathbuilder 2e export, or update the one with its name,
-// and can keep the character as a reference card too.
+// Import from Pathbuilder: a Party panel button and modal that save a
+// Pathbuilder 2e export as the character's homebrew and add the PC tied to
+// it, or update the homebrew of the PC already there.
 import { html } from 'htm/preact'
 import { useMemo, useState } from 'preact/hooks'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
@@ -13,10 +12,10 @@ import {
   pathbuilderToCard,
   pathbuilderToMember,
 } from '../../shared/pathbuilder.mjs'
-import { sameMemberName } from '../../shared/party-format.mjs'
+import { memberFromCard, sameMemberName } from '../../shared/party-format.mjs'
+import { sameCardName } from '../../shared/card-format.mjs'
 import { saveCard } from '../cards/card-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
-import { rowFromMember } from './party-panel.mjs'
 
 const NOT_JSON =
   'That is not JSON. In Pathbuilder, use Menu, Export JSON, and paste all of it.'
@@ -34,18 +33,15 @@ function readPaste(text) {
 /**
  * The import modal.
  *
- * @param {{ rows: object[], onImport: (result: object) => Promise<void>,
+ * @param {{ members: object[], onImport: (result: object) => Promise<void>,
  *   onClose: () => void }} props
  */
-export function PartyImport({ rows, onImport, onClose }) {
+export function PartyImport({ members, onImport, onClose }) {
   const [text, setText] = useState('')
-  const [asCard, setAsCard] = useState(true)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const paste = useMemo(() => readPaste(text), [text])
-  const existing = paste?.member
-    ? rows.find((row) => sameMemberName(row.name, paste.member.name))
-    : null
+  const existing = paste?.member ? pcFor(members, paste.member.name) : null
 
   const run = async () => {
     if (!paste || paste.error) {
@@ -55,8 +51,7 @@ export function PartyImport({ rows, onImport, onClose }) {
     setBusy(true)
     try {
       await onImport({
-        member: paste.member,
-        card: asCard ? pathbuilderToCard(text) : null,
+        card: pathbuilderToCard(text),
         level: pathbuilderLevel(text),
       })
     } catch (err) {
@@ -97,19 +92,13 @@ export function PartyImport({ rows, onImport, onClose }) {
           setError(null)
         }}
       />
-      <${Checkbox}
-        label="Also save as a homebrew"
-        id="party-import-card"
-        checked=${asCard}
-        onChange=${(e) => setAsCard(e.target.checked)}
-      />
       ${
         paste?.member &&
         html`<${Caption} data-import-plan
           >${
             existing
-              ? `This updates ${existing.name}'s numbers.`
-              : `This adds ${paste.member.name} to the party.`
+              ? `This updates ${existing.name}'s homebrew.`
+              : `This saves ${paste.member.name} as a homebrew and adds them to the PCs.`
           }<//
         >`
       }
@@ -118,35 +107,37 @@ export function PartyImport({ rows, onImport, onClose }) {
   <//>`
 }
 
+/** The PC a character of this name is: tied to its homebrew, or named so. */
+function pcFor(members, name) {
+  return (
+    members.find(
+      (m) =>
+        m.kind !== 'npc' &&
+        (sameCardName(m.card, name) || sameMemberName(m.name, name)),
+    ) ?? null
+  )
+}
+
 /**
  * The Party panel's Import from Pathbuilder button and its modal.
  *
- * @param {{ level: number, rows: object[], setRows: Function,
- *   setLevel: Function, save: Function }} props - the panel's tools props
+ * @param {{ level: number, members: object[], save: Function }} props - the
+ *   panel's tools props
  */
-export function PartyImportTool({ rows, setRows, setLevel, save }) {
+export function PartyImportTool({ members, save }) {
   const [open, setOpen] = useState(false)
 
-  const onImport = async ({ member, card, level }) => {
-    let saved = { ...member }
-    if (card) {
-      const kept = await saveCard(card)
-      saved.card = kept.name
-    }
-    const index = rows.findIndex((row) => sameMemberName(row.name, member.name))
-    const next =
-      index === -1
-        ? [...rows, rowFromMember(saved)]
-        : rows.map((row, i) =>
-            i === index
-              ? { ...rowFromMember({ ...row, ...saved }), key: row.key }
-              : row,
-          )
-    const firstCharacter = !rows.some((row) => row.name.trim())
-    setRows(next)
-    if (firstCharacter) setLevel(level)
+  const onImport = async ({ card, level }) => {
+    const saved = await saveCard(card)
+    const existing = pcFor(members, saved.name)
+    const next = existing
+      ? members.map((m) =>
+          m === existing ? { ...m, card: saved.name, name: saved.name } : m,
+        )
+      : [...members, memberFromCard(saved, 'pc', members)]
+    const firstCharacter = !members.some((m) => m.kind !== 'npc')
     setOpen(false)
-    await save(firstCharacter ? { rows: next, level } : { rows: next })
+    await save(firstCharacter ? { members: next, level } : { members: next })
   }
 
   return html`
@@ -161,7 +152,7 @@ export function PartyImportTool({ rows, setRows, setLevel, save }) {
     ${
       open &&
       html`<${PartyImport}
-        rows=${rows}
+        members=${members}
         onImport=${onImport}
         onClose=${() => setOpen(false)}
       />`

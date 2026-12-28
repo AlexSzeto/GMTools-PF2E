@@ -131,6 +131,34 @@ function readCardTargetDrag(event) {
 }
 
 /**
+ * Whether a drag carries a card from elsewhere: a Card Grid card or a card
+ * target (a Rules and Homebrews result). Only the types can be read before
+ * the drop.
+ */
+export function isAnyCardDrag(event) {
+  return isCardDrag(event) || hasType(event, CARD_TARGET_DRAG_TYPE)
+}
+
+/**
+ * The target a dropped card stands for, `{ kind, path, title }`, or null:
+ * a card target's own, or a grid card's from its panel id (`kind:path`).
+ * Clears the drag it reads.
+ */
+export function droppedCardTarget(event) {
+  if (hasType(event, CARD_TARGET_DRAG_TYPE) && !isCardDrag(event)) {
+    const payload = readCardTargetDrag(event)
+    draggedTarget = null
+    return payload
+  }
+  if (!isCardDrag(event)) return null
+  const id = event.dataTransfer?.getData(CARD_DRAG_TYPE) || draggedCard
+  draggedCard = null
+  const at = typeof id === 'string' ? id.indexOf(':') : -1
+  if (at <= 0) return null
+  return { kind: id.slice(0, at), path: id.slice(at + 1) }
+}
+
+/**
  * Drop-zone handlers for a dragged grid card or card target: `over` while
  * one hovers the zone (never the zone's own card, `self`); `onCard(id)` on a
  * card's drop, `onTarget({ kind, path, title })` on a target's.
