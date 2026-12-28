@@ -48,10 +48,11 @@ A second way to make a card, **New card (visual)**, beside the current form edit
 
 ### Phase 3 — Build from tables
 
-- [/] Complete initial implementation
-  - New `BuildFromTables` modal in `public/js/app-ui/cards/visual-card-editor.mjs` (reusing the form builder's layout from `creature-builder-panel.mjs`): the card's level as text, a Road map select, the tier selects for Perception, attributes, AC, saves, HP and spell DC, the skills (name and tier) and the strikes (name, attack tier, damage tier, damage type). Nothing else.
-  - It starts from the visual draft's tiers. Choosing a road map applies `applyRoadMap`. Confirm writes the tiers back and rolls the core values again (a number whose tier changed starts with no adjustment; one whose tier stayed keeps its adjustment); skills and strikes are matched to the draft's entries (kept entries keep their other fields, new ones are added, removed ones are removed). Road map abilities are not added.
-  - Tests: confirming with the Brute road map sets the tiers and numbers on the card; a kept strike keeps its traits; Cancel changes nothing.
+- [x] Complete initial implementation
+  - New `BuildFromTables` modal in `public/js/app-ui/cards/build-from-tables.mjs`, opened by the editor's **Build from tables** action (reusing the form builder's layout from `creature-builder-panel.mjs`): the card's level as text, a Road map select, the tier selects for Perception, attributes, AC, saves, HP and spell DC, the skills (name and tier) and the strikes (name, attack tier, damage tier, damage type). Nothing else.
+  - Logic in `public/js/app-ui/cards/visual-draft.mjs`: `buildFromVisual(draft)`, `applyRoadMapToBuild(build, name)` (a road map's skills are matched by name, its strikes' tiers go on the card's strikes in order, extra map strikes are added) and `applyBuild(draft, build, random)`; `withDamageDice` moves here too.
+  - It starts from the visual draft's tiers (None where a number has none). Choosing a road map applies it. Confirm writes the tiers back and rolls the core values again (a number whose tier changed starts with no adjustment; one whose tier stayed keeps its adjustment); skills and strikes are matched to the draft's entries (kept entries keep their other fields, new ones are added, removed ones are removed). Road map abilities are not added.
+  - Tests: `visual-draft.test.mjs` (a build from a draft; the Brute road map's tiers; confirm keeps an unchanged tier's adjustment, starts a changed one from the roll, leaves None alone, keeps a strike's traits and effects; the spell tier sets DC and attack) and `visual-card-editor.test.mjs` (confirming Brute sets Perception, AC, Str and the strike's attack on the card; a kept strike keeps its traits; Cancel changes nothing).
   - Docs: `docs/cards.md` gains a "Visual editor" section.
 
 ## Implementation Details

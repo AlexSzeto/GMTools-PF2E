@@ -13,7 +13,8 @@ import {
   parseRanks,
   parseSpeeds,
 } from '../../shared/card-format.mjs'
-import { rollCore } from '../../shared/creature-builder.mjs'
+import { rollCore, strikeDamage } from '../../shared/creature-builder.mjs'
+import { ROAD_MAPS } from '../../shared/gm-core-tables.mjs'
 import { ATTRIBUTES, SAVES } from '../../shared/rules-format.mjs'
 
 const clone = (value) => JSON.parse(JSON.stringify(value ?? {}))
@@ -368,5 +369,195 @@ export function moveItem(list, from, to) {
   if (from === to || from < 0 || from >= next.length) return next
   const [item] = next.splice(from, 1)
   next.splice(Math.max(0, Math.min(to, next.length)), 0, item)
+  return next
+}
+
+// ---------------------------------------------------------------------------
+// Build from tables
+// ---------------------------------------------------------------------------
+
+/** The damage dice of `text` swapped for `dice`: `1d6+1 piercing` → `2d8+5 piercing`. */
+export function withDamageDice(text, dice) {
+  const rest = String(text ?? '')
+    .trim()
+    .replace(/^\d+d\d+(?:\s*[+-]\s*\d+)?/i, '')
+    .trim()
+  return rest ? `${dice} ${rest}` : dice
+}
+
+/** The damage type of a strike's damage text: `1d6+1 piercing` → `piercing`. */
+function damageType(text) {
+  return withDamageDice(text, '').trim()
+}
+
+/** The tiers Build from tables sets, by draft key. */
+export const BUILD_TIERS = [...Object.keys(NUMBER_STATS), 'spell']
+
+/** A road map's stat keys that are named differently in the draft. */
+const ROAD_MAP_KEYS = { per: 'perception', spellDC: 'spell' }
+
+/** A road map's damage letters, and its action numbers, as a card writes them. */
+const DAMAGE_TYPES = { B: 'bludgeoning', P: 'piercing', S: 'slashing' }
+const STRIKE_ACTIONS = { 1: 'free', 2: 'reaction', 3: '1', 4: '2', 5: '3' }
+
+const tierOf = (number) => (Number.isInteger(number?.tier) ? number.tier : null)
+
+/**
+ * What Build from tables starts from: the draft's tiers (null for a number
+ * without one), its skills and its strikes.
+ */
+export function buildFromVisual(draft) {
+  const tiers = {}
+  for (const key of Object.keys(NUMBER_STATS)) tiers[key] = tierOf(draft[key])
+  const groups = draft.spellcasting ?? []
+  tiers.spell = groups.length ? tierOf(groups[0].dc) : null
+  return {
+    tiers,
+    skills: (draft.skills ?? []).map((skill) => ({
+      uid: skill.uid,
+      name: skill.name,
+      tier: tierOf(skill.value),
+    })),
+    strikes: (draft.strikes ?? []).map((strike) => ({
+      uid: strike.uid,
+      range: strike.range,
+      name: strike.name,
+      bonus: tierOf(strike.bonus),
+      damage: Number.isInteger(strike.damageTier) ? strike.damageTier : null,
+      type: damageType(strike.damage),
+    })),
+  }
+}
+
+/**
+ * A build with a road map's choices: each stat's first tier, its skills
+ * (a skill already listed takes the map's tier, others are added) and its
+ * strikes' tiers on the build's strikes in order (extra map strikes are
+ * added). Road map abilities are not used.
+ */
+export function applyRoadMapToBuild(build, mapName) {
+  const map = ROAD_MAPS.find((entry) => entry.name === mapName)
+  if (!map) return build
+  const tiers = { ...build.tiers }
+  for (const [key, value] of Object.entries(map)) {
+    const target = ROAD_MAP_KEYS[key] ?? key
+    if (
+      Array.isArray(value) &&
+      target in tiers &&
+      typeof value[0] === 'number'
+    ) {
+      tiers[target] = value[0]
+    }
+  }
+  const skills = build.skills.map((skill) => ({ ...skill }))
+  for (const skill of map.skills ?? []) {
+    const name = Array.isArray(skill.name) ? skill.name[0] : skill.name
+    if (!name || name === 'Other') continue
+    const tier = skill.value[0]
+    const known = skills.find(
+      (s) => String(s.name).toLowerCase() === name.toLowerCase(),
+    )
+    if (known) known.tier = tier
+    else skills.push({ uid: null, name, tier })
+  }
+  const strikes = build.strikes.map((strike) => ({ ...strike }))
+  ;(map.strikes ?? []).forEach((mapped, index) => {
+    if (strikes[index]) {
+      strikes[index].bonus = mapped.bonus
+      strikes[index].damage = mapped.damage
+    } else {
+      strikes.push({
+        uid: null,
+        range: /ranged/i.test(mapped.name) ? 'ranged' : 'melee',
+        name: mapped.description || mapped.name,
+        actions: STRIKE_ACTIONS[mapped.actions] ?? '1',
+        bonus: mapped.bonus,
+        damage: mapped.damage,
+        type: DAMAGE_TYPES[mapped.type] ?? mapped.type ?? '',
+      })
+    }
+  })
+  return { tiers, skills, strikes }
+}
+
+/**
+ * A number on the tier the build gives it: a changed tier starts from the
+ * table's roll with no adjustment; the same tier is rolled again and keeps
+ * its adjustment; no tier leaves the number as it is.
+ */
+function onTier(number, statId, level, tier, random) {
+  if (!Number.isInteger(tier)) {
+    return { value: coreValue(number), tier: null, roll: null }
+  }
+  if (tierOf(number) === tier) return rerollCore(number, statId, level, random)
+  const roll = rollCore(statId, level, tier, random)
+  return roll === null ? number : { value: roll, tier, roll }
+}
+
+/**
+ * The draft with a build applied: every tier written back and its number
+ * rolled again (see `onTier`); skills and strikes matched to the draft's by
+ * id (kept entries keep their other fields, new ones are added, ones the
+ * build removed are removed). The spell tier sets every spellcasting
+ * group's DC and attack.
+ */
+export function applyBuild(draft, build, random) {
+  const level = numberOr(draft.level) ?? 0
+  const next = { ...draft }
+  for (const [key, statId] of Object.entries(NUMBER_STATS)) {
+    next[key] = onTier(draft[key], statId, level, build.tiers[key], random)
+  }
+  next.spellcasting = (draft.spellcasting ?? []).map((group) => ({
+    ...group,
+    dc: onTier(group.dc, 'spellDc', level, build.tiers.spell, random),
+    attack: onTier(
+      group.attack,
+      'spellAttack',
+      level,
+      build.tiers.spell,
+      random,
+    ),
+  }))
+  next.skills = build.skills
+    .filter((skill) => String(skill.name ?? '').trim())
+    .map((skill) => {
+      const old = (draft.skills ?? []).find((s) => s.uid === skill.uid)
+      return {
+        ...(old ?? { uid: newUid() }),
+        name: skill.name.trim(),
+        value: onTier(old?.value ?? core(), 'skill', level, skill.tier, random),
+      }
+    })
+  next.strikes = build.strikes
+    .filter((strike) => String(strike.name ?? '').trim())
+    .map((strike) => {
+      const old = (draft.strikes ?? []).find((s) => s.uid === strike.uid)
+      const row = old ?? {
+        uid: newUid(),
+        actions: strike.actions ?? '1',
+        traits: [],
+        damage: '',
+      }
+      const damageTier = Number.isInteger(strike.damage) ? strike.damage : null
+      const type = String(strike.type ?? '').trim()
+      const damage =
+        damageTier === null
+          ? row.damage || type
+          : [strikeDamage(level, damageTier), type].filter(Boolean).join(' ')
+      return {
+        ...row,
+        range: strike.range === 'ranged' ? 'ranged' : 'melee',
+        name: strike.name.trim(),
+        bonus: onTier(
+          row.bonus ?? core(),
+          'strikeBonus',
+          level,
+          strike.bonus,
+          random,
+        ),
+        damageTier,
+        damage,
+      }
+    })
   return next
 }

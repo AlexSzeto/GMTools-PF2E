@@ -46,14 +46,6 @@ const editorTools = [
   (props) => html`<${CardBuilderTools} key="builder" ...${props} />`,
 ]
 
-/** Panel actions other features add to the visual card editor. */
-const visualEditorTools = []
-
-/** Adds buttons to the visual card editor's toolbar. */
-export function registerVisualEditorTool(tool) {
-  visualEditorTools.push(tool)
-}
-
 /** Adds buttons to the card editor's toolbar. */
 export function registerCardEditorTool(tool) {
   editorTools.push(tool)
@@ -78,11 +70,7 @@ export function cardsFor({
   registerColumnView(
     CARD_VISUAL_EDITOR_KIND,
     ({ column }) =>
-      html`<${VisualCardEditor}
-        column=${column}
-        state=${state}
-        tools=${(props) => visualEditorTools.map((tool) => tool({ ...props, state }))}
-      />`,
+      html`<${VisualCardEditor} column=${column} state=${state} />`,
     { title: 'Card editor (visual)' },
   )
   registerColumnView(

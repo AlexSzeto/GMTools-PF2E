@@ -38,10 +38,12 @@ import { findByName } from '../rules/rules-api.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { cardImageSrc, deleteCard, fetchCard, saveCard } from './card-api.mjs'
+import { BuildFromTables } from './build-from-tables.mjs'
 import { withSpellIds } from './card-draft.mjs'
 import { IllustrationPicker } from './card-editor.mjs'
 import { CoreNumberField, FieldPanel, numberText } from './field-panel.mjs'
 import {
+  applyBuild,
   cardFromVisual,
   core,
   coreValue,
@@ -50,7 +52,10 @@ import {
   rerollAll,
   setLevel,
   visualFromCard,
+  withDamageDice,
 } from './visual-draft.mjs'
+
+export { withDamageDice }
 
 /** The column kind of the visual editor. Its path is the card's name. */
 export const CARD_VISUAL_EDITOR_KIND = 'card-visual-editor'
@@ -365,15 +370,6 @@ function ChoiceField({
     value=${value}
     onChange=${(e) => onChange(e.target.value)}
   />`
-}
-
-/** The damage dice of `text` swapped for `dice`: `1d6+1 piercing` → `2d8+5 piercing`. */
-export function withDamageDice(text, dice) {
-  const rest = String(text ?? '')
-    .trim()
-    .replace(/^\d+d\d+(?:\s*[+-]\s*\d+)?/i, '')
-    .trim()
-  return rest ? `${dice} ${rest}` : dice
 }
 
 function StrikeModal({ entry, level, onApply, onRemove, onClose }) {
@@ -704,14 +700,11 @@ function retarget(state, column, name) {
  * The visual card editor column view.
  *
  * @param {{ column: { id: string, target: { path: string } }, state?: object,
- *   tools?: (props: { draft: object, setDraft: Function }) => any,
- *   find?: typeof findByName }} props - `tools` draws extra panel actions
- *   (Build from tables); `find` looks spells up on save
+ *   find?: typeof findByName }} props - `find` looks spells up on save
  */
 export function VisualCardEditor({
   column,
   state = workspace,
-  tools,
   find = findByName,
 }) {
   const theme = currentTheme.value
@@ -724,6 +717,7 @@ export function VisualCardEditor({
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState(null)
   const [picking, setPicking] = useState(false)
+  const [building, setBuilding] = useState(false)
   // The open field panel or modal.
   const [open, setOpen] = useState(null)
   // What is being dragged ({ list, group, index }) and where it would drop.
@@ -1269,12 +1263,20 @@ export function VisualCardEditor({
     data-visual-card-editor=${originalName}
   >
     <${PanelActions} label="Card editor actions">
-      ${tools?.({ draft, setDraft })}
       <${Button}
         type="button"
         size="small"
         color="secondary"
         icon="dice-5"
+        data-build-tables
+        onClick=${() => setBuilding(true)}
+        >Build from tables<//
+      >
+      <${Button}
+        type="button"
+        size="small"
+        color="secondary"
+        icon="refresh"
         data-reroll-all
         onClick=${() => update((d) => rerollAll(d))}
         >Reroll<//
@@ -1308,6 +1310,17 @@ export function VisualCardEditor({
       >
     <//>
     ${panel} ${modal}
+    ${
+      building &&
+      html`<${BuildFromTables}
+        draft=${draft}
+        onClose=${() => setBuilding(false)}
+        onConfirm=${(build) => {
+          setBuilding(false)
+          update((d) => applyBuild(d, build))
+        }}
+      />`
+    }
     ${
       picking &&
       html`<${IllustrationPicker}

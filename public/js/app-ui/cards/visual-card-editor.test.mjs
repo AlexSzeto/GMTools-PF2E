@@ -291,6 +291,75 @@ describe('visual card editor', () => {
   })
 })
 
+describe('Build from tables', () => {
+  async function addStrike(el) {
+    fireEvent.click(el.querySelector('[data-add="strikes"]'))
+    await waitFor(() =>
+      expect(document.getElementById('visual-strike-name')).toBeTruthy(),
+    )
+    fireEvent.input(document.getElementById('visual-strike-name'), {
+      target: { value: 'claw' },
+    })
+    fireEvent.input(document.getElementById('visual-strike-traits'), {
+      target: { value: 'agile' },
+    })
+    fireEvent.click(document.querySelector('[data-apply-entry]'))
+    await waitFor(() =>
+      expect(el.querySelector('[data-entry="strikes:0"]')).toBeTruthy(),
+    )
+  }
+
+  test('confirming a road map sets the numbers; a kept strike keeps its traits', async () => {
+    open()
+    const el = await editor('')
+    await addStrike(el)
+    fireEvent.click(el.querySelector('[data-build-tables]'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-build-from-tables]')).toBeTruthy(),
+    )
+    choose('visual-build-road-map', 'Brute')
+    await waitFor(() =>
+      expect(
+        document.getElementById('visual-build-tier-ac').textContent,
+      ).toContain('Moderate'),
+    )
+    fireEvent.click(document.querySelector('[data-confirm-build]'))
+    // Brute at level 1: Perception Low +4, AC Moderate 15, Str Extreme +5;
+    // the strike's attack Extreme +11.
+    await waitFor(() => {
+      expect(el.querySelector('[data-field="perception"]').textContent).toBe(
+        '+4',
+      )
+      expect(el.querySelector('[data-field="ac"]').textContent).toBe('15')
+      expect(el.querySelector('[data-field="str"]').textContent).toBe('+5')
+    })
+    const strike = el.querySelector('[data-entry="strikes:0"]').textContent
+    expect(strike).toContain('claw +11')
+    expect(strike).toContain('(agile)')
+    expect(document.querySelector('[data-build-from-tables]')).toBeNull()
+  })
+
+  test('Cancel changes nothing', async () => {
+    open()
+    const el = await editor('')
+    fireEvent.click(el.querySelector('[data-build-tables]'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-build-from-tables]')).toBeTruthy(),
+    )
+    choose('visual-build-road-map', 'Brute')
+    // The modal's Cancel, not the editor's.
+    const cancel = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Cancel' && !el.contains(b),
+    )
+    fireEvent.click(cancel)
+    await waitFor(() =>
+      expect(document.querySelector('[data-build-from-tables]')).toBeNull(),
+    )
+    expect(el.isConnected).toBe(true)
+    expect(el.querySelector('[data-blank-slot="Perception"]')).toBeTruthy()
+  })
+})
+
 describe('withDamageDice', () => {
   test('swaps the dice and keeps the rest', () => {
     expect(withDamageDice('1d6+1 piercing', '2d8+5')).toBe('2d8+5 piercing')

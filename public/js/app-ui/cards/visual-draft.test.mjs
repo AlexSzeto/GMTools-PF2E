@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
+import { strikeDamage } from '../../shared/creature-builder.mjs'
 import {
+  applyBuild,
+  applyRoadMapToBuild,
+  buildFromVisual,
   cardFromVisual,
   coreAdjustment,
   coreValue,
@@ -161,5 +165,80 @@ describe('moveItem', () => {
     expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a'])
     expect(moveItem(['a', 'b'], 1, 1)).toEqual(['a', 'b'])
     expect(moveItem(['a', 'b'], 5, 0)).toEqual(['a', 'b'])
+  })
+})
+
+describe('build from tables', () => {
+  test('a build starts from the draft and the Brute road map sets tiers', () => {
+    const draft = visualFromCard(ghoul)
+    draft.perception = setCoreTier(draft.perception, 'perception', 1, 2)
+    const build = buildFromVisual(draft)
+    expect(build.tiers.perception).toBe(2)
+    expect(build.tiers.ac).toBeNull()
+    expect(build.skills.map((s) => [s.name, s.tier])).toEqual([
+      ['Acrobatics', null],
+      ['Stealth', null],
+    ])
+    expect(build.strikes[0]).toMatchObject({
+      name: 'jaws',
+      bonus: null,
+      damage: null,
+      type: 'piercing',
+    })
+    const brute = applyRoadMapToBuild(build, 'Brute')
+    // Brute: Perception Low, Str Extreme, AC Moderate, HP High.
+    expect(brute.tiers).toMatchObject({ perception: 3, str: 0, ac: 2, hp: 0 })
+    // Its club's tiers go on the first strike; the strike keeps its name.
+    expect(brute.strikes[0]).toMatchObject({
+      name: 'jaws',
+      bonus: 0,
+      damage: 1,
+    })
+    expect(brute.strikes).toHaveLength(1)
+  })
+
+  test('confirming writes the tiers and rolls the numbers', () => {
+    let draft = visualFromCard(ghoul)
+    // Perception Moderate (7) with a +2 adjustment.
+    draft.perception = setCoreValue(
+      setCoreTier(draft.perception, 'perception', 1, 2),
+      9,
+    )
+    const build = applyRoadMapToBuild(buildFromVisual(draft), 'Brute')
+    build.tiers.perception = 2
+    build.skills[0].tier = 1
+    build.skills.splice(1, 1)
+    build.skills.push({ uid: null, name: 'Athletics', tier: 2 })
+    draft = applyBuild(draft, build, fixed(0))
+    // Perception kept its tier, so it keeps the +2.
+    expect(draft.perception).toEqual({ value: 9, tier: 2, roll: 7 })
+    // AC is new on Moderate (15 at level 1): no adjustment.
+    expect(draft.ac).toEqual({ value: 15, tier: 2, roll: 15 })
+    // HP High at level 1 rolls 24 to 26.
+    expect(draft.hp).toEqual({ value: 24, tier: 0, roll: 24 })
+    // Stats the build leaves at None keep their numbers.
+    expect(draft.will).toEqual({ value: 7, tier: 2, roll: 7 })
+    expect(draft.cha).toEqual({ value: 1, tier: null, roll: null })
+    expect(draft.skills.map((s) => [s.name, s.value.value])).toEqual([
+      ['Acrobatics', 7],
+      ['Athletics', 6],
+    ])
+    // The strike keeps its traits and effects; its numbers come from tables.
+    const [strike] = draft.strikes
+    expect(strike.traits).toEqual(['finesse'])
+    expect(strike.base.effects).toEqual(['ghoul fever'])
+    expect(strike.bonus).toEqual({ value: 11, tier: 0, roll: 11 })
+    expect(strike.damage).toBe(`${strikeDamage(1, 1)} piercing`)
+    expect(cardFromVisual(draft).strikes[0].bonus).toBe(11)
+  })
+
+  test('the spell tier sets every spellcasting DC and attack', () => {
+    let draft = visualFromCard(ghoul)
+    const build = buildFromVisual(draft)
+    build.tiers.spell = 2
+    draft = applyBuild(draft, build)
+    // Moderate at level 1: DC 14, attack +6.
+    expect(coreValue(draft.spellcasting[0].dc)).toBe(14)
+    expect(coreValue(draft.spellcasting[0].attack)).toBe(6)
   })
 })
