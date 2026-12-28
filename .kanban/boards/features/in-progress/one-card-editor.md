@@ -72,7 +72,7 @@ Four changes Alex asked for together:
 
 ### Phase 3 — Counted joins
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/combat/initiative-panel.mjs`, `AddForm`:
     - The "It joins in initiative order; without one, at the end." caption is removed.
     - A **Count** input (`#combat-add-count`, compact, numeric, default 1) sits after HP. It takes a whole number from 1 to 20; anything else shows the form error "Count is a whole number from 1 to 20."

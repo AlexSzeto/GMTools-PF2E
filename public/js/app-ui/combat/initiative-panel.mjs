@@ -375,15 +375,20 @@ function EditLabel({ text, blank, label, className = '', onEdit, ...rest }) {
   </button>`
 }
 
+/** The most copies the Add form adds at once. */
+const MAX_ADD_COUNT = 20
+
 /**
  * The form for a creature joining: from the menu (name, initiative and HP
  * typed in) or from a card once the encounter has started (name and HP from
- * the card, initiative to type).
+ * the card, initiative to type). Count adds that many copies.
  */
-function AddForm({ isOpen, card, active, onAdd, onClose }) {
+
+function AddForm({ isOpen, card, onAdd, onClose }) {
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
   const [initiative, setInitiative] = useState('')
+  const [count, setCount] = useState('1')
   const [problem, setProblem] = useState(null)
   const form = useRef(null)
 
@@ -393,6 +398,7 @@ function AddForm({ isOpen, card, active, onAdd, onClose }) {
     setName(card?.name ?? '')
     setHp(numberText(card ? cardHp(card) : null))
     setInitiative('')
+    setCount('1')
     setProblem(null)
   }, [isOpen, card])
 
@@ -413,7 +419,20 @@ function AddForm({ isOpen, card, active, onAdd, onClose }) {
     if (typedInit === undefined) return setProblem('Initiative is a number.')
     if (typedHp === undefined || (typedHp !== null && typedHp < 0))
       return setProblem('HP is a whole number.')
-    onAdd({ name: typedName.trim(), hp: typedHp, initiative: typedInit })
+    const typedCount = parseNumber(field('combat-add-count', count), true)
+    if (
+      typedCount === undefined ||
+      typedCount === null ||
+      typedCount < 1 ||
+      typedCount > MAX_ADD_COUNT
+    )
+      return setProblem(`Count is a whole number from 1 to ${MAX_ADD_COUNT}.`)
+    onAdd({
+      name: typedName.trim(),
+      hp: typedHp,
+      initiative: typedInit,
+      count: typedCount,
+    })
   }
 
   return html`<${Modal}
@@ -482,13 +501,16 @@ function AddForm({ isOpen, card, active, onAdd, onClose }) {
           value=${hp}
           onInput=${(e) => setHp(e.target.value)}
         />
+        <${Input}
+          label="Count"
+          id="combat-add-count"
+          size="small"
+          widthScale="compact"
+          inputMode="numeric"
+          value=${count}
+          onInput=${(e) => setCount(e.target.value)}
+        />
       </div>
-      ${
-        active &&
-        html`<${Caption}
-          >It joins in initiative order; without one, at the end.<//
-        >`
-      }
       <${ErrorPanel} error=${problem} />
     </div>
   <//>`
@@ -1108,20 +1130,25 @@ export function InitiativePanel({ links = linkActions }) {
     <${AddForm}
       isOpen=${adding || addingCard !== null}
       card=${addingCard}
-      active=${active}
       onClose=${() => {
         setAdding(false)
         addRequest.value = null
       }}
-      onAdd=${({ name, hp, initiative }) => {
+      onAdd=${({ name, hp, initiative, count }) => {
         const card = addingCard
         setAdding(false)
         addRequest.value = null
         apply((state) => {
-          const base = card
-            ? entryFromCard(state, card)
-            : newEntry({ name: uniqueEntryName(state, name) })
-          return insertEntry(state, { ...base, hp, maxHp: hp, initiative })
+          // Each copy is its own entry; uniqueEntryName numbers the second
+          // and later ones ("Goblin 2").
+          let next = state
+          for (let copy = 0; copy < count; copy += 1) {
+            const base = card
+              ? entryFromCard(next, card)
+              : newEntry({ name: uniqueEntryName(next, name) })
+            next = insertEntry(next, { ...base, hp, maxHp: hp, initiative })
+          }
+          return next
         })
       }}
     />

@@ -1110,6 +1110,55 @@ describe('Initiative panel: during the encounter', () => {
     expect(row(panel, 'Grom').hasAttribute('data-current')).toBe(true)
   })
 
+  test('Count adds that many numbered copies; the old hint is gone', async () => {
+    const { panel } = await openInitiative()
+    await pick(menu(panel), 'Add a creature…')
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-add-form]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(form.textContent).not.toContain('It joins in initiative order')
+    expect(form.querySelector('#combat-add-count').value).toBe('1')
+    fireEvent.input(form.querySelector('#combat-add-name'), {
+      target: { value: 'Goblin' },
+    })
+    fireEvent.input(form.querySelector('#combat-add-initiative'), {
+      target: { value: '15' },
+    })
+    fireEvent.input(form.querySelector('#combat-add-hp'), {
+      target: { value: '6' },
+    })
+    // Nothing is added for a count out of range.
+    fireEvent.input(form.querySelector('#combat-add-count'), {
+      target: { value: '0' },
+    })
+    const before = puts.length
+    fireEvent.click(document.querySelector('[data-confirm="add"]'))
+    await within(form).findByText('Count is a whole number from 1 to 20.')
+    expect(puts).toHaveLength(before)
+    fireEvent.input(form.querySelector('#combat-add-count'), {
+      target: { value: '3' },
+    })
+    fireEvent.click(document.querySelector('[data-confirm="add"]'))
+    await waitFor(() =>
+      expect(names(panel)).toEqual(
+        expect.arrayContaining(['Goblin', 'Goblin 2', 'Goblin 3']),
+      ),
+    )
+    const goblins = puts
+      .at(-1)
+      .entries.filter((entry) => entry.name.startsWith('Goblin'))
+    expect(goblins.map((entry) => entry.name)).toEqual([
+      'Goblin',
+      'Goblin 2',
+      'Goblin 3',
+    ])
+    expect(new Set(goblins.map((entry) => entry.id)).size).toBe(3)
+    for (const goblin of goblins)
+      expect(goblin).toMatchObject({ initiative: 15, hp: 6, maxHp: 6 })
+  })
+
   test('End encounter asks first, then keeps the party only', async () => {
     const { panel } = await openInitiative()
     await pick(menu(panel), 'End encounter…')
