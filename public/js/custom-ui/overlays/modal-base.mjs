@@ -83,6 +83,9 @@ export const BaseContainer = styled('div')`
   box-shadow: 0 4px 12px ${(props) => props.shadowColor};
 `
 
+/** The space under a modal's or dialog's title. */
+export const MODAL_TITLE_MARGIN = '16px'
+
 /**
  * BaseHeader - Styled header for modal/dialog title
  */

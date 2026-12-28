@@ -142,6 +142,10 @@ describe('document history', () => {
         document.querySelector('[data-history-preview]')?.textContent,
       ).toBe('# Iga\n\nLast week.\n'),
     )
+    expect(
+      view.getByText('Restore this version').closest('[data-modal-actions]')
+        .style.marginTop,
+    ).toBe('16px')
     fireEvent.click(view.getByText('Restore this version'))
     await view.findByText('Last week.')
     expect(restores).toEqual([

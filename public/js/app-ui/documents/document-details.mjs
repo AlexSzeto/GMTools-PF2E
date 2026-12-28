@@ -4,6 +4,7 @@
 // confirmation. The text is kept in the document's history before it goes.
 // The Name and Document type fields are also the whole-document edit form's.
 import { html } from 'htm/preact'
+import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { AutocompleteInput } from '../../custom-ui/io/autocomplete-input.mjs'
@@ -233,7 +234,12 @@ export function DocumentDetailsModal({ path, state = workspace, close }) {
     />
     ${status?.text && html`<${Caption} role="status">${status.text}<//>`}
     <${ErrorPanel} error=${status?.error} />
-    <${HorizontalLayout} gap="small" justifyContent="flex-end">
+    <${HorizontalLayout}
+      gap="small"
+      justifyContent="flex-end"
+      style=${MODAL_ACTIONS_STYLE}
+      data-modal-actions
+    >
       <${Button}
         type="button"
         size="small"

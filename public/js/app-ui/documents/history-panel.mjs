@@ -2,6 +2,7 @@
 // text of the one chosen, and Restore. A restore keeps the text it replaces,
 // so it can be undone straight away.
 import { html } from 'htm/preact'
+import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
@@ -208,7 +209,11 @@ export function HistoryPanel({ path, state }) {
           data-history-preview
         >
 ${preview ?? 'Loading…'}</pre>
-        <div class=${actionsClass(theme)}>
+        <div
+          class=${actionsClass(theme)}
+          style=${MODAL_ACTIONS_STYLE}
+          data-modal-actions
+        >
           <${Button}
             size="small"
             icon="undo"

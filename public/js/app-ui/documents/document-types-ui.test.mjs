@@ -212,6 +212,16 @@ describe('document name and type in Edit details', () => {
     )
   })
 
+  test('the Delete row stands apart by the title’s margin', async () => {
+    const { registry } = await open('keep.md', 'Keep')
+    await typeField(registry, 'keep.md')
+    const modal = document.querySelector('[data-document-details]')
+    const row = within(modal)
+      .getByText('Delete')
+      .closest('[data-modal-actions]')
+    expect(row.style.marginTop).toBe('16px')
+  })
+
   test('shows the type from the front matter', async () => {
     const { registry } = await open('keep.md', 'Keep')
     expect((await typeField(registry, 'keep.md')).value).toBe('location')

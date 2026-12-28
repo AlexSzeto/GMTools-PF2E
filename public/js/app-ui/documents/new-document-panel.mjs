@@ -1,6 +1,7 @@
 // The New document modal: a title and an optional type. Documents have no
 // folder: session favorites and types organise them.
 import { html } from 'htm/preact'
+import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { useState } from 'preact/hooks'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
@@ -100,7 +101,12 @@ export function NewDocumentPanel({
           onValueChange=${setType}
         />
         <${ErrorPanel} error=${error} />
-        <${HorizontalLayout} gap="small" justifyContent="flex-end">
+        <${HorizontalLayout}
+          gap="small"
+          justifyContent="flex-end"
+          style=${MODAL_ACTIONS_STYLE}
+          data-modal-actions
+        >
           <${Button}
             type="submit"
             size="small"

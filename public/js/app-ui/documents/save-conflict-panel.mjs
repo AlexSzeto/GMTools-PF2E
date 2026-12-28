@@ -3,6 +3,7 @@
 // keeps the saved version, overwrites it with theirs, or saves theirs as a
 // copy.
 import { html } from 'htm/preact'
+import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
@@ -83,7 +84,11 @@ export function SaveConflictPanel({ path, state, session, close }) {
       in the document's history.
     <//>
     <${ErrorPanel} error=${error} />
-    <div class=${choicesClass(theme)}>
+    <div
+      class=${choicesClass(theme)}
+      style=${MODAL_ACTIONS_STYLE}
+      data-modal-actions
+    >
       <${Button}
         size="small"
         icon="file"

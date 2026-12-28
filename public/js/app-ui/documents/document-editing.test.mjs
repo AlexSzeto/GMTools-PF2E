@@ -476,6 +476,8 @@ describe('new document', () => {
       'flex-end',
     )
     expect(within(dialog).queryByText('Cancel')).toBe(null)
+    // The action row stands apart by the title's margin.
+    expect(create.closest('[data-modal-actions]').style.marginTop).toBe('16px')
   })
 
   test('shows the error when the document exists', async () => {

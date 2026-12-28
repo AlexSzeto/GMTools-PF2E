@@ -12,6 +12,7 @@ import {
   BaseTitle,
   BaseContent,
   BaseFooter,
+  MODAL_TITLE_MARGIN,
 } from './modal-base.mjs'
 
 // ============================================================================
@@ -123,7 +124,7 @@ class Dialog extends Component {
             maxHeight="400px"
             shadowColor=${theme.shadow.colorStrong}
           >
-            <${BaseHeader} marginBottom="16px">
+            <${BaseHeader} marginBottom=${MODAL_TITLE_MARGIN}>
               <${BaseTitle} 
                 color=${theme.colors.text.primary}
                 fontFamily=${theme.typography.fontFamily}
@@ -232,7 +233,7 @@ class TextPromptDialog extends Component {
             minWidth="400px"
             shadowColor=${theme.shadow.colorStrong}
           >
-            <${BaseHeader} marginBottom="16px">
+            <${BaseHeader} marginBottom=${MODAL_TITLE_MARGIN}>
             <${BaseTitle}
               color=${theme.colors.text.primary}
               fontFamily=${theme.typography.fontFamily}
