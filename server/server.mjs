@@ -115,11 +115,19 @@ const soundLibraryService = createSoundLibraryService({
   campaign: campaignService,
 })
 
+// The party follows its members' homebrews: a renamed card renames a PC,
+// and a deleted one takes its members out of the party.
 const cardLibraryService = createCardLibraryService({
   campaign: campaignService,
+  log: (level, message) => log('cards', level, message),
+  onRenamed: (oldName, newName) => partyService.cardRenamed(oldName, newName),
+  onRemoved: (name) => partyService.cardRemoved(name),
 })
 
-const partyService = createPartyService({ campaign: campaignService })
+const partyService = createPartyService({
+  campaign: campaignService,
+  cards: cardLibraryService,
+})
 
 // The rules library loads in the background and follows changes on disk; its
 // search index is cached in server/temp (rebuilt when missing).

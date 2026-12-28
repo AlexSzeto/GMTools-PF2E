@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Party",
-  "description": "The campaign data.json party: the body of PUT /api/campaign/party. Unknown member fields are kept as they are.",
+  "description": "The campaign data.json party: the body of PUT /api/campaign/party. A member is tied to a homebrew by `card`; GET fills in its class, level and numbers from it (docs/party.md). Unknown member fields are kept as they are.",
   "type": "object",
   "properties": {
     "level": {
@@ -18,6 +18,13 @@
         "type": "object",
         "required": ["name"],
         "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "kind": { "type": "string", "enum": ["pc", "npc"], "default": "pc" },
           "name": {
             "type": "string",
             "minLength": 1,

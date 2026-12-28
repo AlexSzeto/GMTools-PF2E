@@ -9,6 +9,7 @@ import { RESOURCE_DIR } from '../../core/paths.mjs'
 import { sanitize, validate } from '../../core/sanitizer.mjs'
 import {
   MEMBER_NUMBERS,
+  memberIdFor,
   memberNumber,
   sameMemberName,
 } from '../../../public/js/shared/party-format.mjs'
@@ -69,6 +70,24 @@ export function sanitizeParty(body) {
     }
     return clean
   })
+  // A member without an id (made before ids, or by hand) gets one from its
+  // name, so it keeps the same one every time it is read.
+  const ids = new Set()
+  for (const member of party.members) {
+    if (!member.id) continue
+    if (ids.has(member.id)) {
+      throw new PartyError(`Two party members have the id "${member.id}"`)
+    }
+    ids.add(member.id)
+  }
+  for (const member of party.members) {
+    if (member.id) continue
+    const base = memberIdFor(member.name)
+    let id = base
+    for (let n = 2; ids.has(id); n += 1) id = `${base}-${n}`
+    member.id = id
+    ids.add(id)
+  }
   party.members.forEach((member, i) => {
     const twin = party.members.findIndex(
       (other, j) => j < i && sameMemberName(other.name, member.name),

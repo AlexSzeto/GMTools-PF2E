@@ -39,9 +39,26 @@ export const ILLUSTRATION_FOLDER = 'card-illustrations'
 export const CARD_FOLDER = 'cards'
 
 /**
- * @param {{ campaign: { getFolder: () => string }, log?: Function }} deps
+ * @param {{ campaign: { getFolder: () => string }, log?: Function,
+ *   onRenamed?: (oldName: string, newName: string) => void,
+ *   onRemoved?: (name: string) => void }} deps
  */
-export function createCardLibraryService({ campaign, log = () => {} }) {
+export function createCardLibraryService({
+  campaign,
+  log = () => {},
+  onRenamed = () => {},
+  onRemoved = () => {},
+}) {
+  // What else follows a card (the party) hears about renames and deletes; a
+  // failure there is logged and never fails the card's own save.
+  const tell = (hook, ...args) => {
+    try {
+      hook(...args)
+    } catch (error) {
+      log('warn', `After a homebrew change: ${error.message}`)
+    }
+  }
+
   const queue = createFileQueue()
 
   const folder = () => path.join(campaign.getFolder(), CARD_FOLDER)
@@ -134,6 +151,10 @@ export function createCardLibraryService({ campaign, log = () => {} }) {
         fs.rmSync(current.file, { force: true }),
       )
     }
+    // A change of case is a rename too: the party shows the card's name.
+    if (current && current.card.name !== card.name) {
+      tell(onRenamed, current.card.name, card.name)
+    }
     return card
   }
 
@@ -144,6 +165,7 @@ export function createCardLibraryService({ campaign, log = () => {} }) {
     if (!found)
       throw new CampaignPathError(`No homebrew named "${wanted}"`, 404)
     await queue.run(found.file, () => fs.rmSync(found.file, { force: true }))
+    tell(onRemoved, found.card.name)
   }
 
   function illustrationFolder() {

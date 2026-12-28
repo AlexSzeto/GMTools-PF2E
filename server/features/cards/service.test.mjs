@@ -153,4 +153,41 @@ describe('card library service', () => {
     )
     expect(() => service.illustrationFile('../data.json')).toThrow()
   })
+  test('tells what follows a card about a rename or a delete, and survives its failure', async () => {
+    const heard = []
+    const campaign = createCampaignService({
+      campaignsRoot: root,
+      getCampaignId: () => 'shadow-of-ashes',
+    })
+    const warnings = []
+    const hooked = createCardLibraryService({
+      campaign,
+      log: (level, message) => warnings.push([level, message]),
+      onRenamed: (from, to) => heard.push(['renamed', from, to]),
+      onRemoved: (name) => {
+        heard.push(['removed', name])
+        throw new Error('the party is busy')
+      },
+    })
+    await hooked.save({ name: 'Dagon', level: 3 }, { originalName: 'dagon' })
+    expect(heard).toEqual([])
+    await hooked.save(
+      { name: 'Dagon the Elder', level: 3 },
+      { originalName: 'Dagon' },
+    )
+    await hooked.save(
+      { name: 'abyssal hound', level: 1 },
+      { originalName: 'abyssal Hound' },
+    )
+    await hooked.remove('Dagon the Elder')
+    expect(heard).toEqual([
+      ['renamed', 'Dagon', 'Dagon the Elder'],
+      ['renamed', 'abyssal Hound', 'abyssal hound'],
+      ['removed', 'Dagon the Elder'],
+    ])
+    expect(warnings).toEqual([
+      ['warn', 'After a homebrew change: the party is busy'],
+    ])
+    expect(fs.existsSync(file('dagon-the-elder.json'))).toBe(false)
+  })
 })
