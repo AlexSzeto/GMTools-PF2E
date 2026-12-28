@@ -37,7 +37,7 @@ import {
   summaryOf,
 } from './rules-api.mjs'
 import {
-  RULES_AND_HOMEBREWS,
+  SEARCH_TITLE,
   RulesAndHomebrewsPanel,
 } from './rules-homebrews-panel.mjs'
 import {
@@ -119,7 +119,7 @@ export function openRulesEntryInGrid(state, href) {
 
 /** Opens the Rules and Homebrews panel floating, or focuses it. */
 export function openRulesSearch(state) {
-  return state.openFloating(RULES_SEARCH_TARGET, { title: RULES_AND_HOMEBREWS })
+  return state.openFloating(RULES_SEARCH_TARGET, { title: SEARCH_TITLE })
 }
 
 /** Floats What links here for an entry. */
@@ -200,7 +200,7 @@ export function rulesFor({
   registerColumnView(
     RULES_SEARCH_TARGET.kind,
     () => html`<${RulesAndHomebrewsPanel} state=${state} links=${links} />`,
-    { title: RULES_AND_HOMEBREWS },
+    { title: SEARCH_TITLE },
   )
   registerColumnView(
     BACKLINKS_KIND,
@@ -221,7 +221,7 @@ export function rulesFor({
 
   state.registerMenuEntry({
     id: 'rules',
-    label: RULES_AND_HOMEBREWS,
+    label: SEARCH_TITLE,
     icon: 'search',
     onClick: () => openRulesSearch(state),
   })

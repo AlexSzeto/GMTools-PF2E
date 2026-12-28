@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { documentsFor } from '../documents/index.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
@@ -108,12 +114,16 @@ describe('send to the player display', () => {
 describe('Player display column', () => {
   test('the top menu opens it as a floating panel', async () => {
     const { state, view } = await open()
-    fireEvent.click(view.getByRole('button', { name: /Player display$/ }))
+    // Visuals, in the top menu's Game group.
+    fireEvent.click(view.getByRole('button', { name: /Game$/ }))
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', { name: /Visuals$/ }),
+    )
     await waitFor(() => {
       const panel = state.floating.value.find(
         (c) => c.target.kind === 'player-display',
       )
-      expect(panel.title).toBe('Player Display')
+      expect(panel.title).toBe('Visuals')
     })
     expect(document.querySelector('[data-floating-column]')).not.toBe(null)
     await view.findByRole('button', { name: /Open$/ })

@@ -43,7 +43,7 @@ External images and links to other hosts stay plain links.
 
 ## Images column
 
-**Images** in the top menu opens the library as a floating panel over the columns (target `{ kind: 'images', path: 'images' }`, column view `images`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout:
+**Media › Images** in the top menu opens the library as a floating panel over the columns (target `{ kind: 'images', path: 'images' }`, column view `images`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout:
 
 The Images panel is the template for panels that list one kind of resource: one filter line, the results under it, and Upload and Generate in the panel menu. It doubles as the picker for that resource (`onPick`), as in Insert image.
 

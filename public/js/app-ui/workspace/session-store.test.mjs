@@ -284,6 +284,22 @@ describe('session store with split rows', () => {
     ])
   })
 
+  test('a removed panel (DCs) in a saved layout is skipped without a word', async () => {
+    saved = {
+      columns: [
+        { target: { kind: 'document', path: 'world.md' }, role: 'document' },
+        { target: { kind: 'dcs', path: 'dcs' }, role: 'resource' },
+      ],
+      floating: [{ target: { kind: 'dcs', path: 'dcs' } }],
+      panels: [],
+    }
+    const { state, session } = setup()
+    await session.restore()
+    expect(state.columns.value.map((c) => c.id)).toEqual(['document:world.md'])
+    expect(state.floating.value).toEqual([])
+    expect(state.latestNotification()).toBe(null)
+  })
+
   test('floating panels are saved and reopen floating', async () => {
     vi.useFakeTimers()
     const { state, registry, session } = setup()

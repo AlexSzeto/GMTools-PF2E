@@ -1,8 +1,11 @@
-// Top menu: campaign name and description, then the registered menu buttons.
+// Top menu: campaign name and description, then the registered menu entries
+// as `TOP_MENU` arranges them: buttons, and groups that open a menu.
 import { html } from 'htm/preact'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { showContextMenu } from './context-menu.mjs'
+import { arrangeMenu } from './menu-layout.mjs'
 import { useStore } from './store.mjs'
 import { workspace } from './workspace-state.mjs'
 import { useTooltipHandlers } from '../../custom-ui/overlays/tooltip.mjs'
@@ -49,6 +52,21 @@ const Entries = styled('nav')`
   gap: ${() => currentTheme.value.spacing.small.gap};
 `
 
+/** Opens a group's entries in the context menu, under its button. */
+function openGroup(event, items) {
+  const rect = event.currentTarget.getBoundingClientRect()
+  showContextMenu({
+    x: rect.left,
+    y: rect.bottom + parseFloat(currentTheme.value.spacing.small.gap),
+    items: items.map((entry) => ({
+      id: entry.id,
+      label: entry.label,
+      icon: entry.icon,
+      run: entry.onClick,
+    })),
+  })
+}
+
 /**
  * @param {{ state?: object }} props - Workspace state (defaults to the app's)
  */
@@ -63,17 +81,26 @@ export function TopMenu({ state = workspace }) {
       >
       <${Description}>${campaign?.description ?? ''}<//>
       <${Entries}>
-        ${entries.map(
-          (entry) => html`
-            <${Button}
-              key=${entry.id}
-              size="small"
-              icon=${entry.icon}
-              color="transparent"
-              onClick=${entry.onClick}
-              >${entry.label}<//
-            >
-          `,
+        ${arrangeMenu(entries).map(({ entry, group, items }) =>
+          entry
+            ? html`<${Button}
+                key=${entry.id}
+                size="small"
+                icon=${entry.icon}
+                color="transparent"
+                onClick=${entry.onClick}
+                >${entry.label}<//
+              >`
+            : html`<${Button}
+                key=${group.id}
+                size="small"
+                icon=${group.icon}
+                color="transparent"
+                aria-haspopup="menu"
+                data-menu-group=${group.id}
+                onClick=${(event) => openGroup(event, items)}
+                >${group.label}<//
+              >`,
         )}
       <//>
     <//>

@@ -622,4 +622,15 @@ export function registerCardGrid({
       />`,
     { title: CARD_GRID_TITLE, width: CARD_GRID_WIDTH },
   )
+  // Opens the Card Grid docked where a new panel goes, or focuses it.
+  state.registerMenuEntry({
+    id: 'card-grid',
+    label: CARD_GRID_TITLE,
+    icon: 'grid',
+    onClick: () =>
+      state.openColumn(CARD_GRID_TARGET, {
+        placement: 'beside',
+        title: CARD_GRID_TITLE,
+      }),
+  })
 }

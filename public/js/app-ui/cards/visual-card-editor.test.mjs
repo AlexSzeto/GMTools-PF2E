@@ -131,9 +131,9 @@ function choose(id, option) {
 describe('visual card editor', () => {
   test('New homebrew opens it; empty values are blank slots with hints', async () => {
     const app = createWorkspace({ extensions: [cardsFor] })
-    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
-    app.state.openFloating({ kind: 'cards', path: 'cards' }, { title: 'Cards' })
-    fireEvent.click(await view.findByText('New homebrew'))
+    render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    // New homebrew is a top menu entry (in Data).
+    app.state.menuEntries.value.find((e) => e.id === 'new-homebrew').onClick()
     const el = await editor('')
     const blanks = [...el.querySelectorAll('[data-blank-slot]')].map(
       (slot) => slot.textContent,

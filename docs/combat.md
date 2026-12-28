@@ -98,7 +98,7 @@ The context menu and the number prompt join the stack as unmanaged layers. They 
 
 ## The Initiative panel
 
-**Initiative** in the top menu floats the Initiative panel, the GM's view of the fight (`public/js/app-ui/combat/initiative-panel.mjs`). It follows the server's combat stream, so a second window or a second device stays in step. It is laid out for the panel's default width.
+**Game › Initiative** in the top menu floats the Initiative panel, the GM's view of the fight (`public/js/app-ui/combat/initiative-panel.mjs`). It follows the server's combat stream, so a second window or a second device stays in step. It is laid out for the panel's default width.
 
 - **Top:** before the encounter, **Start encounter** (off while nobody is in it); during it, **Next turn**. Everything else is in the menu button: **Add a creature…**, **Start encounter** and **End encounter…**.
 - **Nobody yet:** a line saying how party members, creatures and cards join, and no table.

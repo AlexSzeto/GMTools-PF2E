@@ -815,7 +815,7 @@ function toggleKind(panel, name) {
   )
 }
 
-describe('Rules and Homebrews panel', () => {
+describe('Search panel', () => {
   const DAGON = {
     name: 'Dagon',
     class: 'Cleric',
@@ -827,7 +827,7 @@ describe('Rules and Homebrews panel', () => {
   async function openPanel() {
     const app = renderApp()
     const entry = app.state.menuEntries.value.find((e) => e.id === 'rules')
-    expect(entry.label).toBe('Rules and Homebrews')
+    expect(entry.label).toBe('Search')
     entry.onClick()
     const panel = await waitFor(() => {
       const el = document.querySelector('[data-rules-search]')
@@ -842,7 +842,7 @@ describe('Rules and Homebrews panel', () => {
     const { state, panel } = await openPanel()
     expect(
       state.floating.value.find((p) => p.id === 'rules-search:rules').title,
-    ).toBe('Rules and Homebrews')
+    ).toBe('Search')
     await waitFor(() =>
       expect(panel.querySelectorAll('[data-homebrew-result]')).toHaveLength(2),
     )
@@ -961,7 +961,7 @@ describe('Rules and Homebrews panel', () => {
     )
   })
 
-  test('a homebrew result floats it; New homebrew opens the editor', async () => {
+  test('a homebrew result floats it; New homebrew is in the menu, not the panel', async () => {
     homebrews = [DAGON]
     const { state, panel } = await openPanel()
     const dagon = await waitFor(() => {
@@ -971,7 +971,8 @@ describe('Rules and Homebrews panel', () => {
     })
     fireEvent.click(dagon)
     expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon')
-    fireEvent.click(panel.querySelector('[data-new-homebrew]'))
+    expect(panel.querySelector('[data-new-homebrew]')).toBeNull()
+    state.menuEntries.value.find((e) => e.id === 'new-homebrew').onClick()
     expect(
       state.columns.value.find((c) => c.target.kind === 'card-visual-editor')
         .title,
