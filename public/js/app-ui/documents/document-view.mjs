@@ -39,6 +39,8 @@ import {
   readImageDrag,
 } from '../images/image-drag.mjs'
 import { taskView } from './task-items.mjs'
+import { linkCardMarkdown } from './link-card.mjs'
+import { droppedCardTarget, isAnyCardDrag } from '../workspace/card-grid.mjs'
 import { openHistory } from './history-panel.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { dropAreaBorder } from '../workspace/drop-area.mjs'
@@ -269,13 +271,18 @@ export function FormattedDocument({
     }
     return 'end'
   }
-  const isMediaDrag = (event) => isImageDrag(event) || isAudioDrag(event)
+  // A homebrew or rules entry (a Rules and Homebrews result, or a Card Grid
+  // card) drops the same way, as its link on its own line: a link card.
+  const isMediaDrag = (event) =>
+    isImageDrag(event) || isAudioDrag(event) || isAnyCardDrag(event)
   const dragOver = (event) => {
     if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
     const at = dropTarget(event)
     if (at !== dropAt) setDropAt(at)
-    event.dataTransfer.dropEffect = 'copy'
+    // A Card Grid card allows only a move (it stays in the grid all the same).
+    event.dataTransfer.dropEffect =
+      event.dataTransfer.effectAllowed === 'move' ? 'move' : 'copy'
   }
   const dragLeave = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null)
@@ -283,14 +290,25 @@ export function FormattedDocument({
   const drop = (event) => {
     if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
-    const audio = isAudioDrag(event)
-    const item = audio ? readAudioDrag(event) : readImageDrag(event)
     const at = dropTarget(event)
     setDropAt(null)
-    if (audio) endAudioDrag()
-    else endImageDrag()
-    if (!item) return
-    const markdown = audio ? audioMarkdown(item) : imageMarkdown(item)
+    let markdown = null
+    if (isAnyCardDrag(event)) {
+      const target = droppedCardTarget(event)
+      const title =
+        target?.title ??
+        state?.gridCards?.value.find(
+          (card) => card.id === `${target?.kind}:${target?.path}`,
+        )?.title
+      markdown = target ? linkCardMarkdown(target, title) : null
+    } else {
+      const audio = isAudioDrag(event)
+      const item = audio ? readAudioDrag(event) : readImageDrag(event)
+      if (audio) endAudioDrag()
+      else endImageDrag()
+      if (item) markdown = audio ? audioMarkdown(item) : imageMarkdown(item)
+    }
+    if (!markdown) return
     const snippet = at === 'end' ? null : snippets[at]
     onChange(
       snippet

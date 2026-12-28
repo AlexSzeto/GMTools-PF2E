@@ -19,6 +19,10 @@ import {
 } from '../workspace/workspace-shell.mjs'
 import { createWorkspaceState } from '../workspace/workspace-state.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
+import {
+  CARD_DRAG_TYPE,
+  CARD_TARGET_DRAG_TYPE,
+} from '../workspace/card-grid.mjs'
 
 /** Picks an item from a document column's actions menu. */
 async function chooseAction(view, name) {
@@ -596,5 +600,98 @@ describe('dropping an image or a track into a document', () => {
     drag(target, 'drop', dataTransfer)
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(puts).toHaveLength(0)
+  })
+})
+
+describe('dropping a homebrew or a rules entry into a document', () => {
+  function transfer(entries, effectAllowed = 'copyMove') {
+    const data = new Map(Object.entries(entries))
+    return {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      setData: (type, value) => data.set(type, value),
+      effectAllowed,
+      dropEffect: 'none',
+    }
+  }
+  const result = (target, title) =>
+    transfer({
+      [CARD_TARGET_DRAG_TYPE]: JSON.stringify({ ...target, title }),
+    })
+  function drag(element, type, dataTransfer) {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    act(() => {
+      element.dispatchEvent(event)
+    })
+    return event
+  }
+
+  test('a homebrew result dropped on a paragraph goes in just above it, as its link', async () => {
+    const { view } = await open()
+    const target = view.getByText('Lives in Uruzad.')
+    const data = result({ kind: 'card', path: 'Dagon' }, 'Dagon')
+    drag(target, 'dragover', data)
+    await waitFor(() =>
+      expect(
+        target.closest('[data-snippet]').hasAttribute('data-drop-before'),
+      ).toBe(true),
+    )
+    expect(data.dropEffect).toBe('copy')
+    drag(target, 'drop', data)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      [
+        '# Iga',
+        '',
+        'A dwarf priest.',
+        '',
+        '[Dagon](<card:Dagon>)',
+        '',
+        'Lives in Uruzad.',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  test('a rules result dropped under the last paragraph goes at the end', async () => {
+    const { view } = await open()
+    const slot = view.container.querySelector('[data-add-snippet]')
+    const data = result({ kind: 'rules', path: 'spell/fireball' }, 'Fireball')
+    drag(slot, 'dragover', data)
+    await waitFor(() => expect(slot.hasAttribute('data-drop-over')).toBe(true))
+    drag(slot, 'drop', data)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(`${DOC}\n[Fireball](rules:spell/fireball)\n`)
+  })
+
+  test('a Card Grid card goes in as its link, adjustment and all', async () => {
+    const { view } = await open()
+    const slot = view.container.querySelector('[data-add-snippet]')
+    const data = transfer(
+      { [CARD_DRAG_TYPE]: 'card:Dagon?adjustment=elite' },
+      'move',
+    )
+    drag(slot, 'dragover', data)
+    expect(data.dropEffect).toBe('move')
+    drag(slot, 'drop', data)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      `${DOC}\n[Elite Dagon](<card:Dagon?adjustment=elite>)\n`,
+    )
+  })
+
+  test('nothing is taken while a paragraph is being edited', async () => {
+    const { view } = await open()
+    fireEvent.dblClick(view.getByText('A dwarf priest.'))
+    const slot = view.container.querySelector('[data-document-body]')
+    const over = drag(
+      slot,
+      'dragover',
+      result({ kind: 'card', path: 'Dagon' }, 'Dagon'),
+    )
+    expect(over.defaultPrevented).toBe(false)
   })
 })

@@ -41,7 +41,7 @@ In a document's view mode, a link to a homebrew or a rules entry that stands on 
 
 ### Phase 3 — Drop a homebrew or a result into a document
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/documents/document-view.mjs` `FormattedDocument`: besides images and audio, the body takes card drags (`isAnyCardDrag`): a Rules and Homebrews result or a Card Grid card. As with images, the drop outline marks the paragraph it goes above, or the end; the drop inserts the link as its own paragraph there (`insertSnippetBefore` / `appendSnippet`) and saves.
   - The link: a homebrew `homebrewLinkMarkdown(name)` (an Elite or Weak card keeps its `?adjustment=`), a rules entry `[Name](rules:<id>)` with the dragged title, or, from a grid card with no title, the entry's summary name, else its id.
   - Tests: dropping a homebrew result above a paragraph inserts `[Dagon](<card:Dagon>)` there and saves; dropping a rules result at the end appends `[Fireball](rules:spell/fireball)`; the inserted paragraph renders as a condensed card; nothing is taken while the document is being edited.

@@ -21,7 +21,7 @@ import {
   creatureNumbers,
 } from '../cards/condensed-card.mjs'
 import { EntryText, entryType } from '../rules/entry-block.mjs'
-import { fetchRulesEntry, RULES_KIND } from '../rules/rules-api.mjs'
+import { fetchRulesEntry, summaryOf } from '../rules/rules-api.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { useStore } from '../workspace/store.mjs'
 
@@ -38,6 +38,32 @@ function loadEntry(id) {
     entries.set(id, loading)
   }
   return entries.get(id)
+}
+
+/**
+ * The markdown link a dropped card or result becomes, or null for a target
+ * that is neither a homebrew nor a rules entry: `[Dagon](<card:Dagon>)`,
+ * `[Elite Dagon](<card:Dagon?adjustment=elite>)`,
+ * `[Fireball](rules:spell/fireball)`.
+ *
+ * @param {{ kind: string, path: string }} target
+ * @param {string} [title] - The name the drag carried
+ */
+export function linkCardMarkdown(target, title) {
+  const label = (text) => String(text).replace(/[[\]]/g, '\\$&')
+  if (target?.kind === 'card') {
+    const { name, adjustment } = parseCardPath(target.path)
+    if (!name) return null
+    const path = target.path.replace(/[<>]/g, '')
+    return `[${label(title || cardTitle(name, adjustment))}](<card:${path}>)`
+  }
+  if (target?.kind === 'rules') {
+    const href = parseRulesHref(target.path)
+    if (!href) return null
+    const name = title || summaryOf(href.id)?.name || href.id
+    return `[${label(name)}](rules:${target.path})`
+  }
+  return null
 }
 
 /** Forgets loaded rules entries (tests). */
