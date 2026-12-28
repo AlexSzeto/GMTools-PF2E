@@ -1,5 +1,6 @@
-// Footer: the current session (opening the Sessions modal), word count,
-// open column count and the latest notification.
+// Footer: the current session (opening the Sessions modal) and the open
+// layout (opening the Layouts modal), word count, open column count and
+// the latest notification.
 import { html } from 'htm/preact'
 import { styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
@@ -57,6 +58,7 @@ export function Footer({ state = workspace, registry = panels, children }) {
   const columns = useStore(state.columns)
   const notifications = useStore(state.notifications)
   const session = useStore(state.campaignSession)
+  const layout = useStore(state.campaignLayout)
   const latest = notifications[notifications.length - 1]
   const color = latest && LEVEL_COLOR[latest.level]?.()
   return html`
@@ -72,6 +74,19 @@ export function Footer({ state = workspace, registry = panels, children }) {
           data-session-button
           onClick=${() => registry.openPanel('sessions')}
           >${session.name}<//
+        >`
+      }
+      ${
+        layout &&
+        html`<${Button}
+          size="tiny"
+          color="transparent"
+          icon="layers"
+          tooltip="Layouts"
+          aria-haspopup="dialog"
+          data-layout-button
+          onClick=${() => registry.openPanel('layouts')}
+          >${layout.name}<//
         >`
       }
       <span>${plural(words, 'word')}</span>

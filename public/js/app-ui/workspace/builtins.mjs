@@ -18,6 +18,7 @@ import { BackupSettings } from './backup-settings.mjs'
 import { DocumentDetailsModal } from '../documents/document-details.mjs'
 import { CampaignsPanel } from './campaigns-panel.mjs'
 import { SessionsPanel } from './sessions-panel.mjs'
+import { LayoutsPanel } from './layouts-panel.mjs'
 
 const Facts = styled('dl')`
   display: grid;
@@ -171,6 +172,17 @@ export function builtinsFor({
     width: '560px',
     icon: 'calendar',
     component: SessionsPanel,
+  })
+  // Opened by the layout's name in the footer. A modal, because it changes
+  // the layout around it.
+  registry.registerPanel({
+    id: 'layouts',
+    title: 'Layouts',
+    kind: 'modal',
+    width: '600px',
+    icon: 'layers',
+    component: (props) =>
+      html`<${LayoutsPanel} state=${state} registry=${registry} ...${props} />`,
   })
   registry.registerPanel({
     id: 'settings',

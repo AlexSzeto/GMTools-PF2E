@@ -18,6 +18,14 @@ async function getJson(url) {
   return res.json()
 }
 
+/**
+ * The layouts the current session can see and the open one:
+ * `{ layouts: [{ id, name, global }], current }`.
+ */
+export function fetchLayouts() {
+  return getJson('/api/campaign/layouts')
+}
+
 /** `{ id, name, description }` of the loaded campaign. */
 export function fetchCampaign() {
   return getJson('/api/campaign')
@@ -85,15 +93,18 @@ export async function loadCampaign(state) {
     state.documents.value = docs
     // Favorites and the session's name are a convenience: the campaign
     // still loads without them.
-    const [favorites, session] = await Promise.all([
+    const [favorites, session, layouts] = await Promise.all([
       fetchFavorites().catch(() => []),
       fetchSession().catch(() => null),
+      fetchLayouts().catch(() => null),
     ])
     state.favorites.value = favorites
     state.campaignSession.value = session && {
       id: session.id,
       name: session.name,
     }
+    state.campaignLayout.value =
+      layouts?.layouts.find((l) => l.id === layouts.current) ?? null
     return true
   } catch (error) {
     state.notify(`Could not load the campaign: ${error.message}`, {

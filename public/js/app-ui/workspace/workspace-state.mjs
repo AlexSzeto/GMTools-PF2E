@@ -196,6 +196,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   const campaign = createStore(null)
   // The current campaign session, `{ id, name }`.
   const campaignSession = createStore(null)
+  // The session's open layout, `{ id, name, global }`.
+  const campaignLayout = createStore(null)
   const documents = createStore([])
   const favorites = createStore([])
   const columns = createStore([])
@@ -1103,6 +1105,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   return {
     campaign,
     campaignSession,
+    campaignLayout,
     documents,
     favorites,
     columns,

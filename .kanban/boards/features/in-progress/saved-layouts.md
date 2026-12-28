@@ -37,7 +37,7 @@ A layout is the state of all open panels: which are open, where (columns, rows, 
 
 ### Phase 2 — Layouts modal
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/layouts-panel.mjs` (new): a `layouts` modal panel holding a `DynamicList` of the visible layouts; each row is a pattern B form (Name, a "This session only" `ToggleSwitch`; Save, Revert, Delete with confirmation); the current one's title ends in "(current)"; header action "Load this layout" flushes the open layout, switches, clears the workspace and restores the loaded one without a page reload; Add layout adds an unsaved row whose Save creates a layout holding the open panels
   - Above the list: "Close every panel" (the old campaign-name action) and a "This session only" toggle for the current layout
   - `public/js/app-ui/workspace/footer.mjs`: a footer button with the current layout's name (icon `layout`, falling back to an ICON_MAP key that exists) opens the Layouts modal

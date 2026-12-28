@@ -80,6 +80,19 @@ A campaign is played as sessions, in play order, kept in its `data.json` under `
 
 The first session of a campaign is named "Session 1", made on first use from the favorites gm-data held before sessions. Routes: [server.md](server.md).
 
+## Layouts
+
+A layout is everything open in the workspace and where: the columns (order, widths, split rows and row heights), the floating panels and where each was left, the Card Grid's cards and the pinned panels, plus the last width of every panel ever opened (what `snapshotLayout` saves). Layouts are kept by name in the campaign's `data.json` under `layouts` (`{ id, name, session, layout }`): a **global** layout (`session` null) is offered in every session, the others only in the session they belong to. Each session remembers the layout it has open (`layout` on its entry in `sessions`), and the workspace saves into it as it changes (see Session restore). The first use turns the layout gm-data kept before into a global layout named "Default".
+
+The footer shows the open layout's name after the session's (`data-layout-button`, `state.campaignLayout`); a click opens the **Layouts** modal (`layouts-panel.mjs`, registry panel `layouts`). It is a modal because it changes the layout around it:
+
+- At the top, **"<name>: this session only"** switches the open layout between global and this session's own, and **Close every panel** (the action the campaign name used to have) closes every column, floating panel and pinned panel.
+- The list holds the layouts this session can see, the open one marked "(current)" and session-only ones "· this session". Each row is a pattern B form: Name and a "This session only" switch; Save, Revert, Delete (with a confirmation; the session's last layout cannot go, and deleting the open one loads the next).
+- **Load this layout** (→ on a row's header) saves the open layout, then swaps the workspace for the chosen one in place, without loading the page again (`loadLayout`: the session store stops, the workspace is emptied, the chosen layout restored, and saving starts again).
+- **Save what is open as a new layout** (+) adds a blank row; its **Create** saves what is open now under that name and opens it.
+
+Routes: [server.md](server.md). Switching campaign or session loads that session's open layout.
+
 ## Column views
 
 `column-views.mjs` maps a target kind to the component that renders its column body (`registerColumnView(kind, Component, { title, width })`). The component receives `{ column, state, registry, links }`. `width` is the width in px a column of that kind opens at, docked or floating, instead of the 560 px default (`defaultColumnWidth(kind)` in `workspace-state.mjs`); a reference card or a rules entry opens at 350 px (`CARD_COLUMN_WIDTH` in `rules/entry-block.mjs`). A width the caller passes, or the width the target had last time, still wins. A view that is not a document (the Images column, for example) passes a fixed `title`; `columnTitle(target, state)` gives that title, or the document's title for other kinds, and the session store uses it when it reopens saved columns. The built-in `document` view shows the raw markdown and reports its word count; `useDocumentText(column, state)` is the shared loader.
