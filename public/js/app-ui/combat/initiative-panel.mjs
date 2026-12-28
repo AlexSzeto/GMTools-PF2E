@@ -58,7 +58,10 @@ import {
 import { UsesButtons, UsesPanel } from './uses-panel.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
-import { dropAreaBorder } from '../workspace/drop-area.mjs'
+import {
+  DROP_AREA_BORDER_WIDTH,
+  dropAreaBorder,
+} from '../workspace/drop-area.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { showNumberPrompt } from '../workspace/number-prompt.mjs'
 import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
@@ -74,6 +77,9 @@ import { useTooltipHandlers } from '../../custom-ui/overlays/tooltip.mjs'
 
 /** The drag data type for a row being moved. */
 export const ROW_DRAG_TYPE = 'application/x-dm-tools-combat-row'
+
+/** The drop target id of the empty row after the last. */
+const END = Symbol('end')
 
 /** What a press starts or uses, rather than a drag or a turn jump. */
 const ROW_CONTROLS = 'input, button, a, label'
@@ -129,15 +135,40 @@ function panelClass(theme) {
       grid-template-columns: subgrid;
       align-items: center;
       padding: 2px ${theme.spacing.tiny.gap};
-      /* As wide as a drop line, so showing one moves nothing. */
-      border-top: ${dropAreaBorder(theme, false)};
-      border-bottom: ${dropAreaBorder(theme, false)};
+      /* As wide as the drop outline, so showing one moves nothing. */
+      border: ${dropAreaBorder(theme, false)};
+      border-radius: ${theme.border.radius.small};
     }
-    & .row[data-drop='before'] {
-      border-top: ${dropAreaBorder(theme, true)};
+    & .row[data-drop='over'] {
+      border: ${dropAreaBorder(theme, true)};
     }
-    & .row[data-drop='after'] {
-      border-bottom: ${dropAreaBorder(theme, true)};
+    /* The empty row after the last: a row dropped here moves to the end, and
+       a click adds a creature. The homebrew editor's blank-slot look. */
+    & .row-end {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      grid-column: 1 / -1;
+      margin-top: ${theme.spacing.tiny.gap};
+      padding: ${theme.spacing.small.padding};
+      font: inherit;
+      text-align: left;
+      color: ${quiet};
+      background: none;
+      border: ${DROP_AREA_BORDER_WIDTH} dashed ${theme.colors.border.secondary};
+      border-radius: ${theme.border.radius.small};
+      opacity: 0.55;
+      cursor: pointer;
+    }
+    & .row-end:hover,
+    & .row-end:focus-visible {
+      opacity: 1;
+      background: ${theme.colors.background.hover};
+      outline: none;
+    }
+    & .row-end[data-drop='over'] {
+      opacity: 1;
+      border: ${dropAreaBorder(theme, true)};
     }
     /* The header's smaller text is set on its cells, not the row, so
        nothing about the row's sizing differs from the entries'. */
@@ -882,11 +913,49 @@ export function InitiativePanel({ links = linkActions }) {
     return items
   }
 
-  /** Where a dragged row would land on the row under the pointer. */
-  const dropSide = (event) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
-  }
+  /**
+   * Moves the dragged row into the slot of the row with `id` (or to the
+   * end, with no `id`): moving down it goes after that row, moving up before
+   * it, as cards do in the Card Grid.
+   */
+  const dropRow = (dragged, id) =>
+    apply((state) => {
+      const from = state.entries.findIndex((x) => x.id === dragged)
+      if (from === -1) return state
+      if (!id) return moveEntryTo(state, dragged, state.entries.length)
+      const at = state.entries.findIndex((x) => x.id === id)
+      if (at === -1 || at === from) return state
+      return moveEntryTo(state, dragged, at > from ? at + 1 : at)
+    })
+
+  /** The empty row after the last: a drop moves a row last; a click adds. */
+  const endRow = html`<button
+    type="button"
+    class="row-end"
+    data-row-end
+    data-drop=${drop?.id === END ? 'over' : undefined}
+    onClick=${() => setAdding(true)}
+    onDragOver=${(e) => {
+      if (!isRowDrag(e)) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'move'
+      if (drop?.id !== END) setDrop({ id: END })
+    }}
+    onDragLeave=${(e) => {
+      if (!e.currentTarget.contains(e.relatedTarget))
+        setDrop((d) => (d?.id === END ? null : d))
+    }}
+    onDrop=${(e) => {
+      if (!isRowDrag(e)) return
+      e.preventDefault()
+      const id = e.dataTransfer.getData(ROW_DRAG_TYPE)
+      setDrop(null)
+      setDragging(null)
+      dropRow(id, null)
+    }}
+  >
+    Add a creature…
+  </button>`
 
   const isRowDrag = (event) =>
     [...(event.dataTransfer?.types ?? [])].includes(ROW_DRAG_TYPE)
@@ -942,7 +1011,7 @@ export function InitiativePanel({ links = linkActions }) {
       data-down=${down || undefined}
       data-active-encounter=${active || undefined}
       data-dragging=${dragging === entry.id || undefined}
-      data-drop=${drop?.id === entry.id ? drop.side : undefined}
+      data-drop=${drop?.id === entry.id ? 'over' : undefined}
       aria-current=${current ? 'true' : undefined}
       onPointerDown=${(e) => {
         e.currentTarget.draggable = !e.target.closest?.(ROW_CONTROLS)
@@ -960,9 +1029,9 @@ export function InitiativePanel({ links = linkActions }) {
         if (!isRowDrag(e)) return
         e.preventDefault()
         e.dataTransfer.dropEffect = 'move'
-        const side = dropSide(e)
-        if (drop?.id !== entry.id || drop.side !== side)
-          setDrop({ id: entry.id, side })
+        // A row over itself shows nothing: dropping it there changes nothing.
+        const over = dragging === entry.id ? null : entry.id
+        if (drop?.id !== over) setDrop(over ? { id: over } : null)
       }}
       onDragLeave=${(e) => {
         if (!e.currentTarget.contains(e.relatedTarget))
@@ -972,14 +1041,9 @@ export function InitiativePanel({ links = linkActions }) {
         if (!isRowDrag(e)) return
         e.preventDefault()
         const id = e.dataTransfer.getData(ROW_DRAG_TYPE)
-        const side = dropSide(e)
         setDrop(null)
         setDragging(null)
-        apply((state) => {
-          const at = state.entries.findIndex((x) => x.id === entry.id)
-          if (at === -1) return state
-          return moveEntryTo(state, id, side === 'before' ? at : at + 1)
-        })
+        dropRow(id, entry.id)
       }}
       onClick=${(e) => {
         if (!active || e.target.closest?.(ROW_CONTROLS)) return
@@ -1158,10 +1222,11 @@ export function InitiativePanel({ links = linkActions }) {
     ${
       entries.length === 0
         ? html`<${Caption} data-empty
-            >Nobody is here yet. Party members join from the Party panel. Add a
-            creature from the menu, or a creature or homebrew with Join
-            encounter in its menu.<//
-          >`
+              >Nobody is here yet. Party members join from the Party panel. Add
+              a creature from the menu, or a creature or homebrew with Join
+              encounter in its menu.<//
+            >
+            ${endRow}`
         : html`<div
             class="table"
             role="table"
@@ -1182,7 +1247,7 @@ export function InitiativePanel({ links = linkActions }) {
               <span role="columnheader" aria-label="Menu"></span>
               <span role="columnheader" aria-label="Remove"></span>
             </div>
-            ${entries.map(row)}
+            ${entries.map(row)} ${endRow}
           </div>`
     }
     <${ConditionPicker}

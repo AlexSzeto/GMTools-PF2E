@@ -490,7 +490,14 @@ describe('Initiative panel: before the encounter', () => {
     await waitFor(() => expect(puts.at(-1)?.active).toBe(true))
   })
 
-  test('rows reorder by dragging, with the drop line on the row under it', async () => {
+  test('rows reorder by dragging onto an outlined row, which they take the place of', async () => {
+    combat = {
+      ...combat,
+      entries: [
+        ...combat.entries,
+        entry({ id: 'bandit', name: 'Bandit', initiative: 5 }),
+      ],
+    }
     const { panel } = await openInitiative()
     const grom = row(panel, 'Grom')
     const hound = row(panel, 'Abyssal Hound')
@@ -499,13 +506,28 @@ describe('Initiative panel: before the encounter', () => {
     expect(grom.draggable).toBe(true)
     fireEvent.dragStart(grom, { dataTransfer: data })
     await waitFor(() => expect(grom.hasAttribute('data-dragging')).toBe(true))
-    // The lower half of the row under the pointer: the line goes below it.
+    // Over itself nothing lights up; over the Hound, the Hound is outlined.
+    fireEvent.dragOver(grom, { dataTransfer: data })
+    expect(grom.dataset.drop).toBeUndefined()
     fireEvent.dragOver(hound, { dataTransfer: data })
-    await waitFor(() => expect(hound.dataset.drop).toBe('after'))
+    await waitFor(() => expect(hound.dataset.drop).toBe('over'))
     fireEvent.drop(hound, { dataTransfer: data })
-    await waitFor(() => expect(names(panel)).toEqual(['Abyssal Hound', 'Grom']))
+    await waitFor(() =>
+      expect(names(panel)).toEqual(['Abyssal Hound', 'Grom', 'Bandit']),
+    )
     expect(panel.querySelector('[data-drop]')).toBe(null)
-    expect(puts.at(-1).entries.map((e) => e.id)).toEqual(['hound', 'grom'])
+    expect(puts.at(-1).entries.map((e) => e.id)).toEqual([
+      'hound',
+      'grom',
+      'bandit',
+    ])
+    // Moving up, a row goes before the one it is dropped on.
+    const up = dragData('bandit')
+    fireEvent.dragStart(row(panel, 'Bandit'), { dataTransfer: up })
+    fireEvent.drop(row(panel, 'Abyssal Hound'), { dataTransfer: up })
+    await waitFor(() =>
+      expect(names(panel)).toEqual(['Bandit', 'Abyssal Hound', 'Grom']),
+    )
     // A press on a control does not start a drag.
     fireEvent.pointerDown(grom.querySelector('[data-initiative-label]'))
     expect(grom.draggable).toBe(false)
@@ -513,6 +535,30 @@ describe('Initiative panel: before the encounter', () => {
     const other = { types: ['Files'], getData: () => '' }
     fireEvent.dragOver(grom, { dataTransfer: other })
     expect(grom.dataset.drop).toBeUndefined()
+  })
+
+  test('the empty row at the end takes a dropped row, and a click adds a creature', async () => {
+    const { panel } = await openInitiative()
+    const end = panel.querySelector('[data-row-end]')
+    expect(end.textContent.trim()).toBe('Add a creature…')
+    const data = dragData('grom')
+    fireEvent.dragStart(row(panel, 'Grom'), { dataTransfer: data })
+    fireEvent.dragOver(end, { dataTransfer: data })
+    await waitFor(() => expect(end.dataset.drop).toBe('over'))
+    fireEvent.drop(end, { dataTransfer: data })
+    await waitFor(() => expect(names(panel)).toEqual(['Abyssal Hound', 'Grom']))
+    expect(end.dataset.drop).toBeUndefined()
+    // Other drags are not taken.
+    fireEvent.dragOver(end, {
+      dataTransfer: { types: ['Files'], getData: () => '' },
+    })
+    expect(end.dataset.drop).toBeUndefined()
+    fireEvent.click(end)
+    await waitFor(() =>
+      expect(
+        within(document.body).getByRole('dialog', { name: /Add/ }),
+      ).toBeTruthy(),
+    )
   })
 })
 
