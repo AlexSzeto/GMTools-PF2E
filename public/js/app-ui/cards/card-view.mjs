@@ -4,11 +4,10 @@
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
-import { PanelActions } from '../workspace/panel-actions.mjs'
+import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
@@ -112,18 +111,14 @@ export function CardView({ column, links = linkActions, state = workspace }) {
     ${
       actions.length > 0 &&
       html`<${PanelActions} label="Homebrew actions">
-        ${actions.map(
-          (action) =>
-            html`<${Button}
-              key=${action.id}
-              type="button"
-              size="small"
-              color="secondary"
-              icon=${action.icon}
-              onClick=${action.run}
-              >${action.label}<//
-            >`,
-        )}
+        <${PanelMenuButton}
+          label="Homebrew actions"
+          items=${() =>
+            links
+              .getLinkActions(cardTarget(name, adjustment))
+              .filter((action) => !SHOWN_HERE.has(action.id))}
+          data-actions-menu
+        />
       <//>`
     }
     <${ErrorPanel} error=${error} />

@@ -83,6 +83,16 @@ describe('rules library', () => {
     expect(ids).toContain('rule/gm-screen/conditions')
   })
 
+  it('counts the entries that link to one in its summary', () => {
+    expect(library.summary('condition/dazzled').backlinks).toBe(
+      library.backlinks('condition/dazzled').length,
+    )
+    const unlinked = library
+      .search({ kind: 'spell' })
+      .results.find((item) => library.backlinks(item.id).length === 0)
+    if (unlinked) expect(library.summary(unlinked.id).backlinks).toBe(0)
+  })
+
   it('resolves an old id through the aliases', () => {
     fs.writeFileSync(
       path.join(root, '_import', 'aliases.json'),

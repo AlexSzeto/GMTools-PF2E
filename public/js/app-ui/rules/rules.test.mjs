@@ -21,7 +21,7 @@ import {
 } from '../workspace/workspace-shell.mjs'
 import { EntryText, keywordHref, traitHref } from './entry-block.mjs'
 import { RulesLinkHelperPanel, entryTitle, rulesFor } from './index.mjs'
-import { clearSummaries, rulesTarget } from './rules-api.mjs'
+import { clearSummaries, rulesTarget, summaryCache } from './rules-api.mjs'
 import {
   homebrewDetail,
   homebrewLinkMarkdown,
@@ -119,7 +119,9 @@ beforeEach(() => {
       if (path === '/api/rules/summaries') {
         const summaries = {}
         for (const id of u.searchParams.get('ids').split(','))
-          summaries[id] = ENTRIES[id] ? summary(ENTRIES[id]) : null
+          summaries[id] = ENTRIES[id]
+            ? { ...summary(ENTRIES[id]), backlinks: id === FIREBALL.id ? 1 : 0 }
+            : null
         return Response.json({ summaries })
       }
       if (path === '/api/rules/search') {
@@ -392,11 +394,17 @@ describe('rules column', () => {
     const { state } = renderApp()
     state.openColumn(rulesTarget('spell/fireball'), { title: 'Fireball' })
     const view = await waitFor(() => {
-      const el = document.querySelector('[data-rules-view="spell/fireball"]')
-      expect(within(el).getByText('What links here')).toBeTruthy()
+      const el = document.querySelector('[data-rules-view^="spell/fireball"]')
+      expect(el?.querySelector('[data-actions-menu]')).toBeTruthy()
+      expect(summaryCache.value.get('spell/fireball')).toBeTruthy()
       return el
     })
-    fireEvent.click(within(view).getByText('What links here'))
+    fireEvent.click(view.querySelector('[data-actions-menu]'))
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /What links here$/,
+      }),
+    )
     const list = await waitFor(() => {
       const el = document.querySelector(
         '[data-rules-backlinks="spell/fireball"]',
@@ -405,6 +413,28 @@ describe('rules column', () => {
       return el
     })
     expect(list.textContent).toContain('1 entry links')
+  })
+
+  test('What links here is left out when nothing links to the entry', async () => {
+    const { state } = renderApp()
+    state.openColumn(rulesTarget('creature/goblin-warrior'), {
+      title: 'Goblin Warrior',
+    })
+    const view = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-rules-view="creature/goblin-warrior"]',
+      )
+      expect(el.querySelector('[data-stat-block]')).toBeTruthy()
+      expect(summaryCache.value.get('creature/goblin-warrior')).toBeTruthy()
+      return el
+    })
+    expect(within(view).queryByText('Make a homebrew')).toBeNull()
+    fireEvent.click(view.querySelector('[data-actions-menu]'))
+    const labels = (await within(document.body).findAllByRole('menuitem')).map(
+      (item) => item.textContent,
+    )
+    expect(labels.some((l) => l.endsWith('Make a homebrew'))).toBe(true)
+    expect(labels.some((l) => l.endsWith('What links here'))).toBe(false)
   })
 
   test('Make a homebrew fills the new-card editor from a creature', async () => {
@@ -419,7 +449,12 @@ describe('rules column', () => {
       expect(el.querySelector('[data-stat-block]')).toBeTruthy()
       return el
     })
-    fireEvent.click(within(view).getByText('Make a homebrew'))
+    fireEvent.click(view.querySelector('[data-actions-menu]'))
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /Make a homebrew$/,
+      }),
+    )
     const editor = await waitFor(() => {
       const el = document.querySelector('[data-visual-card-editor=""]')
       expect(el.querySelector('.heading').textContent).toContain(

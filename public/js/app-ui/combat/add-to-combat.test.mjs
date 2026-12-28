@@ -129,7 +129,14 @@ describe('Join encounter', () => {
       expect(el).toBeTruthy()
       return el
     })
-    fireEvent.click(await within(view).findByText('Join encounter'))
+    fireEvent.click(
+      await waitFor(() => view.querySelector('[data-actions-menu]')),
+    )
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /Join encounter$/,
+      }),
+    )
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].entries[0]).toMatchObject({
       name: 'Abyssal Hound',
@@ -157,7 +164,14 @@ describe('Join encounter', () => {
       expect(el?.textContent).toContain('Elite Abyssal Hound')
       return el
     })
-    fireEvent.click(await within(view).findByText('Join encounter'))
+    fireEvent.click(
+      await waitFor(() => view.querySelector('[data-actions-menu]')),
+    )
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /Join encounter$/,
+      }),
+    )
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].entries[0]).toMatchObject({
       name: 'Elite Abyssal Hound',

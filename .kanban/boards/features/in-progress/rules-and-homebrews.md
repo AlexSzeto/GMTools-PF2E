@@ -107,7 +107,7 @@ Alex's request, 2026-12-28 (the panel's name and the full-height results came in
     - Combat: Join encounter on `creature/goblin-warrior?adjustment=weak` adds "Weak Goblin Warrior" with the adjusted HP and `rules: 'creature/goblin-warrior'`. Its row menu's Show the stat block floats `creature/goblin-warrior?adjustment=weak`.
     - `parseRulesHref` reads `adjustment`.
   - Docs: `docs/combat.md` and `docs/rules.md`.
-- [ ] Actions in a menu; What links here only when something links
+- [x] Actions in a menu; What links here only when something links
   - `public/js/app-ui/cards/card-view.mjs` and `public/js/app-ui/rules/rules-view.mjs`: the row of action buttons (`PanelActions` with a `Button` per link action) becomes one `PanelMenuButton` (`workspace/panel-actions.mjs`, the menu icon at the top right, as documents have), labelled "Homebrew actions" or "Rules actions". It lists the same actions (Edit homebrew, Join encounter, Make a homebrew, What links here), read when it opens. With no actions there is no button.
   - `server/features/rules/library.mjs`, `summary(id)` (served by `/api/rules/summaries`): adds `backlinks`, the number of entries that link to it.
   - `public/js/app-ui/rules/index.mjs`, the `links-here` action: its `when` hides it once the entry's summary is known with `backlinks: 0` (`summaryOf(id)` in `rules-api.mjs`). While the count is unknown it shows. `RulesView` asks for its entry's summary when it loads, so the panel's menu knows the count.

@@ -29,6 +29,7 @@ import {
   fetchRulesEntry,
   rulesTarget,
   summaryCache,
+  summaryOf,
 } from './rules-api.mjs'
 import {
   RULES_AND_HOMEBREWS,
@@ -188,6 +189,11 @@ export function rulesFor({
     id: 'links-here',
     label: 'What links here',
     icon: 'link',
+    // Hidden once the entry's summary says nothing links to it.
+    when: (target) => {
+      const id = parseRulesHref(target.path)?.id
+      return !id || summaryOf(id)?.backlinks !== 0
+    },
     run: (target) => openBacklinks(state, target.path),
   })
 

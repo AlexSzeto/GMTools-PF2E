@@ -4,7 +4,6 @@
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import {
@@ -23,9 +22,16 @@ import { workspace } from '../workspace/workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { PanelActions } from '../workspace/panel-actions.mjs'
+import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { useStore } from '../workspace/store.mjs'
 import { EntryBlock } from './entry-block.mjs'
-import { fetchBacklinks, fetchRulesEntry, rulesTarget } from './rules-api.mjs'
+import {
+  fetchBacklinks,
+  fetchRulesEntry,
+  rulesTarget,
+  summaryCache,
+  summaryOf,
+} from './rules-api.mjs'
 import { resultDetail } from './rules-search.mjs'
 
 /** The column kind of What links here. Its path is an entry id. */
@@ -145,6 +151,9 @@ export function RulesView({
         )
       })
     : undefined
+  // Its summary says how many entries link here, for What links here.
+  useStore(summaryCache)
+  if (parsed) summaryOf(parsed.id)
   const actions = links
     .getLinkActions(target)
     .filter((action) => !SHOWN_HERE.has(action.id))
@@ -153,18 +162,14 @@ export function RulesView({
     ${
       actions.length > 0 &&
       html`<${PanelActions} label="Rules actions">
-        ${actions.map(
-          (action) =>
-            html`<${Button}
-              key=${action.id}
-              type="button"
-              size="small"
-              color="secondary"
-              icon=${action.icon}
-              onClick=${() => action.run(target)}
-              >${action.label}<//
-            >`,
-        )}
+        <${PanelMenuButton}
+          label="Rules actions"
+          items=${() =>
+            links
+              .getLinkActions(target)
+              .filter((action) => !SHOWN_HERE.has(action.id))}
+          data-actions-menu
+        />
       <//>`
     }
     <${ErrorPanel} error=${error} />

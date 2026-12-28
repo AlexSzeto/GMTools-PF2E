@@ -314,10 +314,14 @@ describe('monster adjustments', () => {
       { title: 'Elite Abyssal Hound' },
     )
     await block('Abyssal Hound')
-    const edit = [...document.querySelectorAll('[data-card-view] button')].find(
-      (b) => b.textContent.trim().endsWith('Edit homebrew'),
+    fireEvent.click(
+      document.querySelector('[data-card-view] [data-actions-menu]'),
     )
-    fireEvent.click(edit)
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /Edit homebrew$/,
+      }),
+    )
     await waitFor(() =>
       expect(state.columns.value.map((c) => c.id)).toContain(
         'card-visual-editor:Abyssal Hound',

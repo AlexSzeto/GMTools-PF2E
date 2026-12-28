@@ -519,9 +519,12 @@ export function createRulesLibrary({
     }
   }
 
+  /** An entry's summary, with how many entries link to it (`backlinks`). */
   function summary(id) {
     const current = resolveId(id)
-    return current ? stripSummary(state.summaries.get(current)) : null
+    const found = current ? stripSummary(state.summaries.get(current)) : null
+    if (!found) return null
+    return { ...found, backlinks: state.backlinks.get(current)?.size ?? 0 }
   }
 
   function stripSummary(item) {
