@@ -128,6 +128,14 @@ describe('rules library', () => {
     expect(
       library.search({ kind: 'homebrew' }).results.map((item) => item.id),
     ).toEqual(['spell/sun-lance'])
+    // Kinds can be several, as a list or comma-separated.
+    const both = library
+      .search({ q: 'lance', kind: ['creature', 'homebrew'] })
+      .results.map((item) => item.id)
+    expect(both).toContain('spell/sun-lance')
+    expect(
+      library.search({ q: 'lance', kind: 'creature,condition' }).results,
+    ).toEqual([])
 
     fs.rmSync(path.join(root, 'spell', 'sun-lance.json'))
     library.notice('spell/sun-lance.json')

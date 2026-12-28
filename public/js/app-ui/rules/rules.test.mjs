@@ -130,7 +130,7 @@ beforeEach(() => {
           .filter(
             (entry) =>
               entry.name.toLowerCase().includes(words) &&
-              (!query.kind || entry.kind === query.kind),
+              (!query.kind || query.kind.split(',').includes(entry.kind)),
           )
           .map(summary)
         return Response.json({ total: results.length, results })
@@ -488,6 +488,24 @@ describe('library creatures, Elite and Weak', () => {
   })
 })
 
+/** Ticks or unticks `name` in the search's Kind multi-select. */
+function toggleKind(panel, name) {
+  if (!document.querySelector('[data-multiselect-popover]')) {
+    fireEvent.click(
+      panel.querySelector('[data-kinds] [data-multiselect-trigger]'),
+    )
+  }
+  const popover = document.querySelector('[data-multiselect-popover]')
+  fireEvent.click(
+    [...popover.querySelectorAll('[role="option"]')].find(
+      (option) =>
+        option
+          .querySelector('.multi-select-option-label')
+          .textContent.trim() === name,
+    ),
+  )
+}
+
 describe('Rules and Homebrews panel', () => {
   const DAGON = {
     name: 'Dagon',
@@ -528,7 +546,7 @@ describe('Rules and Homebrews panel', () => {
     expect(state.menuEntries.value.some((e) => e.id === 'cards')).toBe(false)
   })
 
-  test('homebrews come first, then rules; the Homebrew kind hides rules', async () => {
+  test('homebrews come first, then rules; Kind picks any mix of kinds', async () => {
     homebrews = [DAGON, BEETLE]
     const { panel } = await openPanel()
     fireEvent.input(panel.querySelector('#rules-search-query'), {
@@ -545,9 +563,8 @@ describe('Rules and Homebrews panel', () => {
     expect(rows[0].getAttribute('data-homebrew-result')).toBe('Fire Beetle')
     expect(rows[1].getAttribute('data-rules-result')).toBe('spell/fireball')
     expect(panel.querySelector('[data-homebrew-result="Dagon"]')).toBeNull()
-    fireEvent.click(document.getElementById('rules-search-kind'))
-    const popover = document.querySelector('[data-select-popover]')
-    fireEvent.click(within(popover).getByRole('option', { name: 'Homebrew' }))
+    // Kind is a multi-select: Homebrew alone hides the rules results.
+    toggleKind(panel, 'Homebrew')
     await waitFor(() => expect(searches.at(-1).kind).toBe('homebrew'))
     await waitFor(() =>
       expect(
@@ -556,6 +573,26 @@ describe('Rules and Homebrews panel', () => {
     )
     expect(
       panel.querySelector('[data-homebrew-result="Fire Beetle"]'),
+    ).toBeTruthy()
+    // Spell too: both, sent together.
+    toggleKind(panel, 'Spell')
+    await waitFor(() => expect(searches.at(-1).kind).toBe('homebrew,spell'))
+    await waitFor(() =>
+      expect(
+        panel.querySelector('[data-rules-result="spell/fireball"]'),
+      ).toBeTruthy(),
+    )
+    expect(
+      panel.querySelector('[data-homebrew-result="Fire Beetle"]'),
+    ).toBeTruthy()
+    // Spell without Homebrew hides the homebrews.
+    toggleKind(panel, 'Homebrew')
+    await waitFor(() => expect(searches.at(-1).kind).toBe('spell'))
+    await waitFor(() =>
+      expect(panel.querySelector('[data-homebrew-result]')).toBeNull(),
+    )
+    expect(
+      panel.querySelector('[data-rules-result="spell/fireball"]'),
     ).toBeTruthy()
   })
 

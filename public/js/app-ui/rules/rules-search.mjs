@@ -6,7 +6,7 @@ import { html } from 'htm/preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
-import { Select } from '../../custom-ui/io/select.mjs'
+import { MultiSelect } from '../../custom-ui/io/multi-select.mjs'
 import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
@@ -37,8 +37,8 @@ export const RESULT_LIMIT = 50
 /** The kind that lists homebrews: the campaign's, and the library's own. */
 export const HOMEBREW_KIND = 'homebrew'
 
+/** The Kind choices; none picked means everything. */
 const KIND_OPTIONS = [
-  { label: 'Everything', value: '' },
   { label: 'Homebrew', value: HOMEBREW_KIND },
   ...ENTRY_KINDS.map((kind) => ({ label: KIND_LABELS[kind], value: kind })),
 ]
@@ -120,7 +120,7 @@ export function RulesSearch({
 }) {
   const theme = currentTheme.value
   const [query, setQuery] = useState('')
-  const [kind, setKind] = useState('')
+  const [kinds, setKinds] = useState([])
   const [remaster, setRemaster] = useState(true)
   const [found, setFound] = useState(null)
   const [error, setError] = useState(null)
@@ -152,7 +152,7 @@ export function RulesSearch({
     }
     let live = true
     const timer = setTimeout(() => {
-      search({ q: words, kind, remaster, limit: RESULT_LIMIT })
+      search({ q: words, kind: kinds.join(','), remaster, limit: RESULT_LIMIT })
         .then((answer) => {
           if (!live) return
           setError(null)
@@ -168,15 +168,15 @@ export function RulesSearch({
       live = false
       clearTimeout(timer)
     }
-  }, [query, kind, remaster])
+  }, [query, kinds.join(','), remaster])
 
   const words = query.trim()
   // With no words, every homebrew; rules results always need words.
   const shownHomebrews = useMemo(() => {
     if (!withHomebrews || !homebrews) return []
-    if (kind && kind !== HOMEBREW_KIND) return []
+    if (kinds.length > 0 && !kinds.includes(HOMEBREW_KIND)) return []
     return filterCards(homebrews, words)
-  }, [withHomebrews, homebrews, kind, words])
+  }, [withHomebrews, homebrews, kinds.join(','), words])
   const results = words ? (found?.results ?? []) : []
   const total = shownHomebrews.length + results.length
 
@@ -217,14 +217,16 @@ export function RulesSearch({
       onInput=${(e) => setQuery(e.target.value)}
     />
     <${HorizontalLayout} gap="medium" style=${{ alignItems: 'flex-end' }}>
-      <${Select}
-        label="Kind"
-        id=${`${idPrefix}-kind`}
-        size="small"
-        options=${KIND_OPTIONS}
-        value=${kind}
-        onChange=${(e) => setKind(e.target.value)}
-      />
+      <div data-kinds=${idPrefix}>
+        <${MultiSelect}
+          label="Kind"
+          size="small"
+          placeholder="Everything"
+          options=${KIND_OPTIONS}
+          value=${kinds}
+          onChange=${setKinds}
+        />
+      </div>
       <${ToggleSwitch}
         id=${`${idPrefix}-remaster`}
         size="small"

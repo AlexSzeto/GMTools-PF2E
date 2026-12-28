@@ -80,11 +80,11 @@ Alex's request, 2026-12-28 (the panel's name and the full-height results came in
     - The library search test checks `kind: 'homebrew'`.
     - `cards.test.mjs` "Cards panel" tests move to the combined panel, or are removed where `rules.test.mjs` covers them.
   - Docs: `docs/rules.md` and `docs/cards.md` describe the one panel.
-- [ ] Kind is a multi-select
+- [x] Kind is a multi-select
   - `public/js/app-ui/rules/rules-search.mjs`: the Kind `Select` becomes custom-ui's `MultiSelect` (`io/multi-select.mjs`), with value `string[]` and placeholder "Everything". Its options are Homebrew, then the rules kinds; no option selected means everything.
   - The campaign's homebrews are listed when no kind is picked, or when Homebrew is.
   - Rules are searched when words are typed and some rules kind is picked, or Homebrew is, or nothing is. The request sends `kind=spell,creature` (comma-separated, `homebrew` included when picked). When only Homebrew is picked, the request is `kind=homebrew`.
-  - `server/features/rules/library.mjs`, `search`: `kind` may be a list (array, or a comma-separated string). An entry is kept when its kind is in the list, or when `homebrew` is in the list and it is a library homebrew. `server/features/rules/router.mjs` splits `kind` on commas.
+  - `server/features/rules/library.mjs`, `search`: `kind` may be a list (array, or a comma-separated string). An entry is kept when its kind is in the list, or when `homebrew` is in the list and it is a library homebrew. (`server/features/rules/router.mjs` passes the string through and `search` splits it.)
   - Tests:
     - `rules.test.mjs`: picking Spell and Homebrew sends `kind=spell,homebrew` and keeps homebrews. Picking Creature alone hides homebrews.
     - `library.test.mjs`: `kind: ['spell', 'homebrew']` keeps both.
