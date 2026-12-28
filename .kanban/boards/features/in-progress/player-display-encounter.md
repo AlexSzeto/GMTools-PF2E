@@ -39,6 +39,11 @@ During an encounter the players' screen darkens, puts away the portraits and sho
   - Under the frame, one row per slot (`[data-slot-legend]`) holds the slot name, the image's label (`[data-slot-label]`) and its clear button (aria-label `Clear the <slot>`).
   - During an encounter (`watchTurnOrder`, prop `watchOrder`): the overlay and the players' `TurnOrder` draw in the frame, scaled to it (`--screen-h: 100cqh` on a `container-type: size` frame), under the left and right slots; the left and right images show at 50% opacity, as hidden.
   - Tests in `player-display-panel.test.mjs`: slots and labels as before; the overlay and turn order appear only during an encounter and come before the left and right slots in the frame; portraits get `data-hidden` during it; an empty slot is marked `data-empty`.
+- [x] Portraits sized like the players' screen, labels above the images
+  - `public/js/app-ui/player-display/player-display-panel.mjs`: each portrait image is sized from the frame exactly as the players' screen sizes it from the screen (at most 75% of a half's width and of the frame's height, `object-fit: contain`, via `--screen-w` / `--screen-h`), so it keeps the same proportions and crop.
+  - Each image's label and clear button sit directly above it (`[data-slot-header]`, positioned above the portrait so the image keeps its size; above the frame for the background), the label cut with an ellipsis. The row under the frame goes.
+  - Hidden portraits show at 25% opacity (was 50%).
+  - Tests in `player-display-panel.test.mjs`: labels are read from each slot's header; the header comes before its slot; the hidden portrait's opacity rule is 0.25.
 - Update `docs/player-display.md` (The players' screen, Player display column).
 
 ## Implementation Details

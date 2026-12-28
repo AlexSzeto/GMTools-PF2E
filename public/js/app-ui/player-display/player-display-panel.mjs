@@ -1,10 +1,11 @@
 // The GM's Player display column: a 16:9 miniature of the players' screen,
 // laid out like it (the background filling the frame, a portrait centered in
-// each half), each slot's label and clear button under it, the cover switch
+// each half and sized as the players' screen sizes it), each image's label and
+// clear button above it, the cover switch
 // and a way to open the screen. Each slot takes an image dragged onto it,
 // and its right-click menu offers Select image. During an encounter the
 // miniature shows the overlay and the players' turn order, under the
-// portraits, which show at half opacity because the players' screen hides
+// portraits, which show at a quarter opacity because the players' screen hides
 // them.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
@@ -12,7 +13,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption, HorizontalEdgesLayout } from '../../custom-ui/themed-base.mjs'
+import { Caption } from '../../custom-ui/themed-base.mjs'
 import { watchTurnOrder } from '../combat/combat-api.mjs'
 import { TurnOrder } from '../combat/turn-order.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
@@ -40,6 +41,9 @@ import { ENCOUNTER_OVERLAY } from './player-screen.mjs'
 
 /** The window name the player screen opens in, so a second press reuses it. */
 export const PLAYER_WINDOW = 'gmtools-player'
+
+/** Opacity of a portrait the players' screen hides during an encounter. */
+export const HIDDEN_OPACITY = 0.25
 
 function panelClass(theme) {
   const idle = dropAreaBorder(theme, false)
@@ -112,37 +116,52 @@ function panelClass(theme) {
       min-width: 0;
       min-height: 0;
     }
-    & .slot.portrait {
+    & .portrait-frame {
+      position: relative;
       pointer-events: auto;
-      max-width: 75%;
-      max-height: 75%;
     }
     & .slot.portrait[data-empty] {
-      width: 50%;
-      height: 75%;
+      width: calc(var(--screen-w) * 0.25);
+      height: calc(var(--screen-h) * 0.75);
     }
+    /* The players' screen's portrait size: 75% of a half of the screen. */
     & .slot.portrait img {
       display: block;
-      max-width: 100%;
-      max-height: 100%;
+      max-width: calc(var(--screen-w) * 0.375);
+      max-height: calc(var(--screen-h) * 0.75);
       object-fit: contain;
     }
     & .slot.portrait[data-hidden] {
-      opacity: 0.5;
+      opacity: ${HIDDEN_OPACITY};
     }
-    & .legend {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: ${theme.spacing.small.gap};
-    }
-    & .legend > div {
+    & .slot-header {
+      display: flex;
+      align-items: center;
+      gap: ${theme.spacing.tiny.gap};
       min-width: 0;
     }
-    & .legend p {
+    & .portrait-frame > .slot-header {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 100%;
+      padding-left: ${theme.spacing.tiny.padding};
+      background: rgba(0, 0, 0, 0.6);
+      border-radius: ${theme.border.radius.small} ${theme.border.radius.small} 0
+        0;
+      color: #ddd;
+    }
+    & .slot-header p {
+      flex: 1;
+      min-width: 0;
       margin: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font-size: ${theme.typography.fontSize.small};
+    }
+    & .slot-header p.unset {
+      color: ${theme.colors.text.muted};
     }
   `
 }
@@ -252,8 +271,36 @@ export function PlayerDisplayPanel({
   }, [missing, shown.join('|')])
   const labelOf = (path) => labels[path] || path.split('/').pop()
 
-  // One slot of the miniature: the image, or the slot's name in a dashed
-  // outline when it has none.
+  // A slot's label and clear button: the image's label, or the slot's name
+  // when it has none.
+  const slotHeader = (slot) => {
+    const path = display?.[slot] ?? ''
+    const name = SLOT_LABELS[slot].toLowerCase()
+    return html`<div class="slot-header" data-slot-header=${slot}>
+      <p data-slot-label class=${path ? undefined : 'unset'}>
+        ${path ? labelOf(path) : SLOT_LABELS[slot]}
+      </p>
+      <${Button}
+        size="tiny"
+        icon="x"
+        color="transparent"
+        tooltip=${`Clear the ${name}`}
+        aria-label=${`Clear the ${name}`}
+        disabled=${!path}
+        onClick=${() => change({ [slot]: '' })}
+      />
+    </div>`
+  }
+
+  // A portrait slot with its header just above it, kept out of the layout so
+  // the image is placed and sized as on the players' screen.
+  const portraitView = (slot) =>
+    html`<div class="portrait-frame">
+      ${slotHeader(slot)} ${slotView(slot)}
+    </div>`
+
+  // One slot of the miniature: the image, or a dashed outline when it has
+  // none (its header names it).
   const slotView = (slot) => {
     const path = display?.[slot] ?? ''
     const portrait = slot !== 'background'
@@ -270,7 +317,7 @@ export function PlayerDisplayPanel({
       ${
         path
           ? html`<img src=${campaignImageSrc(path)} alt="" draggable="false" />`
-          : SLOT_LABELS[slot]
+          : ''
       }
     </div>`
   }
@@ -294,6 +341,7 @@ export function PlayerDisplayPanel({
       >
     <//>
     <${ErrorPanel} error=${error} />
+    ${slotHeader('background')}
     <div class="screen" data-screen-preview>
       ${slotView('background')}
       ${
@@ -302,30 +350,9 @@ export function PlayerDisplayPanel({
           <${TurnOrder} order=${order} />`
       }
       <div class="halves">
-        <div class="half">${slotView('left')}</div>
-        <div class="half">${slotView('right')}</div>
+        <div class="half">${portraitView('left')}</div>
+        <div class="half">${portraitView('right')}</div>
       </div>
-    </div>
-    <div class="legend">
-      ${DISPLAY_SLOTS.map((slot) => {
-        const path = display?.[slot] ?? ''
-        const name = SLOT_LABELS[slot].toLowerCase()
-        return html`<div key=${slot} data-slot-legend=${slot}>
-          <${HorizontalEdgesLayout}>
-            <${Caption} style=${{ margin: 0 }}>${SLOT_LABELS[slot]}<//>
-            <${Button}
-              size="tiny"
-              icon="x"
-              color="transparent"
-              tooltip=${`Clear the ${name}`}
-              aria-label=${`Clear the ${name}`}
-              disabled=${!path}
-              onClick=${() => change({ [slot]: '' })}
-            />
-          <//>
-          <p data-slot-label>${path ? labelOf(path) : ' '}</p>
-        </div>`
-      })}
     </div>
     <${ToggleSwitch}
       id="player-display-cover"

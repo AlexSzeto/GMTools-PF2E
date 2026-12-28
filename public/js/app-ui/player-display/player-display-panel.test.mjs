@@ -74,8 +74,8 @@ function fakeOrder() {
 
 function slotLabels(view) {
   return Object.fromEntries(
-    [...view.container.querySelectorAll('[data-slot-legend]')].map((el) => [
-      el.dataset.slotLegend,
+    [...view.container.querySelectorAll('[data-slot-header]')].map((el) => [
+      el.dataset.slotHeader,
       el.querySelector('[data-slot-label]').textContent.trim(),
     ]),
   )
@@ -104,7 +104,7 @@ describe('Player display panel', () => {
       expect(slotLabels(view)).toEqual({
         background: 'Old Mill',
         left: 'Iga',
-        right: '',
+        right: 'Right',
       }),
     )
     expect(view.container.textContent).not.toContain('location-old-mill.jpg')
@@ -214,11 +214,26 @@ describe('Player display panel', () => {
     const screen = view.container.querySelector('[data-screen-preview]')
     const slot = (name) => screen.querySelector(`[data-display-slot="${name}"]`)
     // The portraits sit in the screen's halves, the background behind them.
-    expect(slot('left').parentElement.classList.contains('half')).toBe(true)
-    expect(slot('right').parentElement.classList.contains('half')).toBe(true)
+    expect(slot('left').closest('.half')).toBeTruthy()
+    expect(slot('right').closest('.half')).toBeTruthy()
     expect(slot('background').parentElement).toBe(screen)
     expect(slot('right').hasAttribute('data-empty')).toBe(true)
-    expect(slot('right').textContent).toBe('Right')
+    // Each image's label and clear button come just before it.
+    const header = (name) =>
+      view.container.querySelector(`[data-slot-header="${name}"]`)
+    expect(header('background').nextElementSibling).toBe(screen)
+    for (const name of ['left', 'right']) {
+      expect(header(name).nextElementSibling).toBe(slot(name))
+    }
+    expect(
+      header('left').querySelector('[aria-label="Clear the left"]'),
+    ).toBeTruthy()
+    // The players' screen's portrait size, from the frame's size.
+    const styles = [...document.querySelectorAll('style')]
+      .map((el) => el.textContent)
+      .join('')
+    expect(styles).toContain('max-width:calc(var(--screen-w) * 0.375)')
+    expect(styles).toContain('max-height:calc(var(--screen-h) * 0.75)')
     expect(slot('left').hasAttribute('data-empty')).toBe(false)
     expect(slot('background').hasAttribute('data-empty')).toBe(false)
   })
@@ -251,6 +266,10 @@ describe('Player display panel', () => {
     expect(follows(overlay, turnOrder)).toBe(true)
     expect(follows(turnOrder, left)).toBe(true)
     expect(left.hasAttribute('data-hidden')).toBe(true)
+    const styles = [...document.querySelectorAll('style')]
+      .map((el) => el.textContent)
+      .join('')
+    expect(styles).toMatch(/\.slot\.portrait\[data-hidden\]\{opacity:0\.25;?\}/)
     expect(
       screen
         .querySelector('[data-display-slot="right"]')
