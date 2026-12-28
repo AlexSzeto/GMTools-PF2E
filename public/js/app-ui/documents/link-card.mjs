@@ -1,7 +1,7 @@
 // A link card: in a document's view mode, a homebrew or rules link that
 // stands alone in its paragraph shows as a condensed card. A creature (every
 // homebrew, and a library creature) has the condensed stat block's numbers;
-// every card shows the first four lines of its description. Link previews
+// every card shows the first six lines of its description. Link previews
 // (`cards/link-preview.mjs`) draw the same card.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
@@ -138,7 +138,7 @@ function linkCardClass(theme) {
 
 /**
  * A loaded entry as a condensed card: its heading, a creature's numbers, and
- * the first four lines of its description.
+ * the first six lines of its description.
  *
  * @param {{ shown: object, links?: object }} props - `shown` from
  *   `loadLinkShown`; other props go on the card

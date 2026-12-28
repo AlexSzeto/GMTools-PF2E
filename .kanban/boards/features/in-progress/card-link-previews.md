@@ -18,7 +18,7 @@ order: 'z9j'
 
 ## Goal
 
-Hovering a link to a homebrew or a rules entry shows that entry's condensed card in a hover panel 200px wide: creatures as the condensed stat block, anything else as its name, type and level and up to four lines of its description. A link that a document already draws as a condensed card keeps its own tooltip. Every condensed card (a document's link cards, the Party panel's members and the preview) has one format: 200px wide, the heading, the stats line when it has one, then up to four lines of its description.
+Hovering a link to a homebrew or a rules entry shows that entry's condensed card in a hover panel 200px wide: creatures as the condensed stat block, anything else as its name, type and level and up to six lines of its description. A link that a document already draws as a condensed card keeps its own tooltip. Every condensed card (a document's link cards, the Party panel's members and the preview) has one format: 200px wide, the heading, the stats line when it has one, then up to six lines of its description.
 
 ## Tasks
 
@@ -37,6 +37,10 @@ Hovering a link to a homebrew or a rules entry shows that entry's condensed card
   - Party: `server/features/party/service.mjs` `resolveMember` fills in `description` (the card's `body`, `''` when none); `public/js/shared/party-format.mjs` `RESOLVED_FIELDS` and `server/resource/schemas/party.schema.json` gain `description` (string), so it is never stored. `public/js/app-ui/party/party-panel.mjs` `PartyMember` passes it as `excerpt`. Members are 200px wide.
   - Tests: `condensed-card.test.mjs` (an excerpt renders in `data-condensed-excerpt` with the 4-line clamp; the card is 200px wide; no excerpt, no block); the document link card tests' two-line assertions become four, and a homebrew link card shows its stats line and its description; `server/features/party/service.test.mjs` (`resolveMember` gives the card's body as `description`, and a saved party stores none); the Party panel shows a member's description.
   - `docs/documents.md` or `docs/cards.md` (where link cards are described) and `docs/party.md` (members): the one format.
+- [x] Six lines of description on every condensed card
+  - `public/js/app-ui/cards/condensed-card.mjs`: `CONDENSED_EXCERPT_LINES` 4 → 6 (Alex, 2026-12-28). Comments in `condensed-card.mjs` and `public/js/app-ui/documents/link-card.mjs` say six lines.
+  - Tests: the clamp assertions in `public/js/app-ui/cards/condensed-card.test.mjs` and `public/js/app-ui/documents/link-card.test.mjs` read `line-clamp:6`.
+  - `docs/documents.md`, `docs/party.md`, `docs/rules.md`: six lines.
 
 ### Phase 3 — Rules and homebrew links show their card
 

@@ -1,5 +1,5 @@
 // The condensed card: a stat block cut down to its heading (name, then type
-// and level), one line of the numbers the table needs, and the first four
+// and level), one line of the numbers the table needs, and the first six
 // lines of its description, 200px wide. The Party panel's members, documents'
 // card links and link previews all draw it, in this one format.
 import { html } from 'htm/preact'
@@ -13,7 +13,7 @@ import { EntryText, statBlockClass } from '../rules/entry-block.mjs'
 export const CONDENSED_CARD_WIDTH = 200
 
 /** How many lines of its description a condensed card shows. */
-export const CONDENSED_EXCERPT_LINES = 4
+export const CONDENSED_EXCERPT_LINES = 6
 
 const numberOr = (value) => (Number.isFinite(value) ? value : null)
 
@@ -87,7 +87,7 @@ export function condensedCardClass(theme) {
       font-weight: ${theme.typography.fontWeight.normal};
       color: ${quiet};
     }
-    /* The description, cut to four lines with an ellipsis. */
+    /* The description, cut to six lines with an ellipsis. */
     & .excerpt {
       display: -webkit-box;
       -webkit-box-orient: vertical;
@@ -112,7 +112,7 @@ export function condensedCardClass(theme) {
  *   excerpt?: string, rolls?: object, vars?: object, links?: object,
  *   class?: string, children?: any }} props - `name` and `type` are the
  *   heading's two ends (text or elements), `stats` the stats line (none when
- *   empty), `excerpt` the description (markdown, cut to four lines; `rolls`,
+ *   empty), `excerpt` the description (markdown, cut to six lines; `rolls`,
  *   `vars` and `links` are for its text), and `children` follow; other props
  *   go on the `article`
  */

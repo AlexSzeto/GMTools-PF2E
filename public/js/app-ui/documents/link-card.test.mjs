@@ -158,7 +158,7 @@ describe('link cards in documents', () => {
     ).toBeTruthy()
   })
 
-  test('a spell shows its type and its description cut to four lines, without its stat lines', async () => {
+  test('a spell shows its type and its description cut to six lines, without its stat lines', async () => {
     await open()
     const fireball = await card('rules:spell/fireball?rank=4')
     expect(fireball.querySelector('.heading').textContent).toBe(
@@ -173,7 +173,7 @@ describe('link cards in documents', () => {
       .map((el) => el.textContent)
       .join('')
     expect(styles).toMatch(
-      /\.excerpt\{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;\}/,
+      /\.excerpt\{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;line-clamp:6;overflow:hidden;\}/,
     )
   })
 

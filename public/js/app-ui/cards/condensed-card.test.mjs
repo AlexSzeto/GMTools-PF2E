@@ -82,7 +82,7 @@ describe('condensed card', () => {
     expect(container.querySelector('[data-condensed-stats]')).toBeNull()
   })
 
-  test('every card is 200px wide and shows its description under the stats line, cut to four lines', () => {
+  test('every card is 200px wide and shows its description under the stats line, cut to six lines', () => {
     const { container } = render(
       html`<${CondensedCard}
         name="Grom"
@@ -106,7 +106,7 @@ describe('condensed card', () => {
     const styles = [...document.querySelectorAll('style')]
       .map((el) => el.textContent)
       .join('')
-    expect(styles).toMatch(/-webkit-line-clamp:4;line-clamp:4;/)
+    expect(styles).toMatch(/-webkit-line-clamp:6;line-clamp:6;/)
   })
 
   test('a long name wraps with the type and level on its first line', () => {
