@@ -300,6 +300,27 @@ describe('rules links in documents', () => {
 })
 
 describe('rules column', () => {
+  test("the Card Grid's empty slot opens Rules and Homebrews, or brings it into view", async () => {
+    const { state } = renderApp()
+    state.openColumn({ kind: 'document', path: 'a.md' })
+    state.openInGrid(rulesTarget('creature/goblin-warrior'))
+    const end = await waitFor(() => {
+      const el = document.querySelector('[data-card-grid] [data-grid-end]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.click(end)
+    expect(state.floating.value.map((p) => p.id)).toEqual([
+      'rules-search:rules',
+    ])
+    state.dockFloating('rules-search:rules')
+    const before = state.columns.value.map((c) => c.id)
+    fireEvent.click(document.querySelector('[data-grid-end]'))
+    expect(state.columns.value.map((c) => c.id)).toEqual(before)
+    expect(state.floating.value).toEqual([])
+    expect(state.focusRequest.value.id).toBe('rules-search:rules')
+  })
+
   test('a rules link puts the entry in the Card Grid, and its rank changes in its slot', async () => {
     const { state, links } = renderApp()
     state.openInGrid({ kind: 'card', path: 'Dagon' }, { title: 'Dagon' })

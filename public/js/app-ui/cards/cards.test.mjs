@@ -161,7 +161,7 @@ describe('card links in documents', () => {
     const widths = Object.fromEntries(
       state.columns.value.map((c) => [c.id, c.width]),
     )
-    expect(widths['card-grid:cards']).toBe(744)
+    expect(widths['card-grid:cards']).toBe(760)
     fireEvent.click(inGrid.querySelector('[data-actions-menu]'))
     fireEvent.click(
       await within(document.body).findByRole('menuitem', { name: /Float$/ }),

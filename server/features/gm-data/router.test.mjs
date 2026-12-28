@@ -143,6 +143,32 @@ describe('gm-data router', () => {
     }
   })
 
+  test('a layout with Card Grid cards round-trips; bad grid entries are rejected', async () => {
+    const layout = {
+      columns: [{ target: { kind: 'card-grid', path: 'cards' } }],
+      floating: [],
+      grid: [
+        { target: { kind: 'card', path: 'Dagon' } },
+        { target: { kind: 'rules', path: 'spell/fireball?rank=3' } },
+      ],
+      panels: [],
+    }
+    const put = await request(app).put('/api/gm-data/layout').send(layout)
+    expect(put.status).toBe(200)
+    const res = await request(app).get('/api/gm-data/layout')
+    expect(res.body).toEqual(layout)
+    for (const grid of [
+      [{ target: { kind: 'card' } }],
+      [{ target: { kind: 'card', path: 'Dagon' }, slot: 1 }],
+      'Dagon',
+    ]) {
+      const bad = await request(app)
+        .put('/api/gm-data/layout')
+        .send({ ...layout, grid })
+      expect(bad.status).toBe(400)
+    }
+  })
+
   test('bad row fields are rejected', async () => {
     const column = { target: { kind: 'document', path: 'a.md' } }
     for (const extra of [{ row: 'top' }, { split: 'yes' }, { rowHeight: 2 }]) {
