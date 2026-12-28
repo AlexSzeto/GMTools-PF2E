@@ -34,6 +34,13 @@ afterEach(() => {
 
 function setup() {
   const app = createWorkspace()
+  // A floating panel to pin (the built-in ones are modals now).
+  app.registry.registerPanel({
+    id: 'notes',
+    title: 'Notes',
+    kind: 'floating',
+    component: () => null,
+  })
   app.state.documents.value = DOCS
   const session = createSessionStore({ ...app, delay: 1000 })
   return { ...app, session }
@@ -50,7 +57,7 @@ describe('session store', () => {
       { kind: 'document', path: 'npcs/iga.md' },
       { placement: 'beside', width: 300 },
     )
-    const pinned = registry.openPanel('shortcuts')
+    const pinned = registry.openPanel('notes')
     registry.togglePin(pinned.instanceId)
     registry.openPanel(
       'document-details',
@@ -77,7 +84,7 @@ describe('session store', () => {
       floating: [],
       grid: [],
       panels: [
-        { id: 'shortcuts', key: '', pinned: true, minimized: false, props: {} },
+        { id: 'notes', key: '', pinned: true, minimized: false, props: {} },
       ],
       widths: { 'document:world.md': 560, 'document:npcs/iga.md': 300 },
     })
@@ -102,7 +109,7 @@ describe('session store', () => {
       grid: [],
       panels: [
         {
-          id: 'shortcuts',
+          id: 'notes',
           key: 'world.md',
           pinned: true,
           minimized: true,
@@ -124,7 +131,7 @@ describe('session store', () => {
     expect(state.focusRequest.value).toBe(null)
     expect(registry.open.value).toHaveLength(1)
     expect(registry.open.value[0]).toMatchObject({
-      id: 'shortcuts',
+      id: 'notes',
       pinned: true,
       minimized: true,
     })

@@ -50,10 +50,10 @@ A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 
 The top menu's order and names are one list, `TOP_MENU` in `public/js/app-ui/workspace/menu-layout.mjs`, so renaming a group or an item is one edit. Features still register their entries (`registerMenuEntry`, or `menu: true` on a panel); `arrangeMenu` places them by id, left to right:
 
-- **Shortcuts** and **Settings**: buttons that open their panels.
-- **Media**: Images, Audio.
-- **Data**: Search, Rulebook, Card grid (opens the Card Grid docked, or focuses it), New document…, New homebrew….
-- **Game**: Visuals (the player display), Mixer, Initiative, Party.
+- **Shortcuts** and **Settings**: buttons that open their modals.
+- **Assets**: Images, Audio.
+- **Reference**: Search, Rulebook, Card grid (opens the Card Grid docked, or focuses it), New document…, New homebrew….
+- **Table**: Visuals (the player display), Mixer, Initiative, Party.
 
 A group is a button (`data-menu-group`) that opens its entries in the context menu under it; a group with none registered is left out. An entry `TOP_MENU` does not place is a button of its own after the groups. The DCs panel was removed with this menu (the Rulebook's GM Screen entry has the DC tables); a saved layout that still has it open skips it (`RETIRED_KINDS` in `session-store.mjs`).
 
@@ -77,7 +77,7 @@ panels.registerPanel({
 panels.openPanel('document-details', { path }, { key: path })
 ```
 
-- New registry panels are **modals** (Alex's rule from the Release 3 review); the floating kind stays for the panels built before it (Shortcuts). New document became a modal on 2026-12-28. Column views float over the columns in their own way (see Floating panels).
+- New registry panels are **modals** (Alex's rule from the Release 3 review); no registry panel floats or is full-sized any more: New document, Shortcuts and Settings became modals on 2026-12-28 (Shortcuts at 480px, Settings `size: 'large'`). The floating and full-sized kinds are still supported. Column views float over the columns in their own way (see Floating panels).
 - **Floating** panels render through custom-ui `FloatingPanel` (`floating-panel-host.mjs`). A mousedown outside every floating panel closes the unpinned ones; elements marked `data-keep-panels` (the context menu, the footer tray) do not count as outside. The pin action keeps a panel open and adds minimize; minimized panels stay mounted and show as chips in the footer tray (`panel-tray.mjs`).
 - **Full-sized** panels cover the columns area (`full-panel-host.mjs`), one at a time; Escape or the close button returns to the columns.
 - **Modal** panels open as a custom-ui `Modal` dialog over the whole page (`modal-panel-host.mjs`), titled with the `title` open prop or the definition's title, at the definition's `width` (or its `size`: small, medium, large or full). The content sits in a `data-modal-panel` element named after the panel id. An outside mousedown does not close them; Escape, the overlay or the close button does. The writing helpers' panels, Link names and the image preview are modals.
@@ -156,13 +156,13 @@ Favorites belong to a campaign session, kept in the campaign's `data.json` under
 
 `builtins.mjs` registers, for a workspace (`builtinsFor({ state, registry, links })`):
 
-| Name                                     | Kind              | What it does                                                                                                                                                                                                   |
-| ---------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open                                     | document action   | Opens the document in a new resource column                                                                                                                                                                    |
-| Edit details                             | document action   | Modal (`documents/document-details.mjs`): **Name** renames the document, **Document type** sets its type (both also in the whole-document edit form), **Delete** removes it (see [documents.md](documents.md)) |
-| Add to favorites / Remove from favorites | document action   | Toggles the document in Favorites                                                                                                                                                                              |
-| Shortcuts                                | floating, in menu | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`)                                                                                                                                       |
-| Settings                                 | full, in menu     | Campaign: the campaign id, its folder and the campaigns root. Image generation: the AnyTale host and Reconnect                                                                                                 |
+| Name                                     | Kind            | What it does                                                                                                                                                                                                   |
+| ---------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open                                     | document action | Opens the document in a new resource column                                                                                                                                                                    |
+| Edit details                             | document action | Modal (`documents/document-details.mjs`): **Name** renames the document, **Document type** sets its type (both also in the whole-document edit form), **Delete** removes it (see [documents.md](documents.md)) |
+| Add to favorites / Remove from favorites | document action | Toggles the document in Favorites                                                                                                                                                                              |
+| Shortcuts                                | modal, in menu  | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`)                                                                                                                                       |
+| Settings                                 | modal, in menu  | Campaign: the campaign id, its folder and the campaigns root. Image generation: the AnyTale host and Reconnect                                                                                                 |
 
 `createWorkspace()` in `workspace-shell.mjs` builds a separate state, registry and link model with the built-ins, for tests.
 

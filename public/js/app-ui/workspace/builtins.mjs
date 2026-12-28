@@ -70,7 +70,7 @@ function FactList({ rows }) {
   `
 }
 
-/** Floating: every listed keyboard shortcut. */
+/** A modal: every listed keyboard shortcut. */
 export function ShortcutsPanel() {
   const list = useStore(shortcuts)
   if (list.length === 0) return html`<${Caption}>No shortcuts yet.<//>`
@@ -79,7 +79,7 @@ export function ShortcutsPanel() {
   />`
 }
 
-/** Full-sized: where the campaign lives and how to change it. */
+/** A modal: where the campaign lives and how to change it, and the other settings. */
 export function SettingsPanel() {
   const { data, error } = useJson('/api/campaign/location')
   const session = useJson('/api/campaign/session')
@@ -146,7 +146,8 @@ export function builtinsFor({
   registry.registerPanel({
     id: 'shortcuts',
     title: 'Shortcuts',
-    kind: 'floating',
+    kind: 'modal',
+    width: '480px',
     icon: 'help-circle',
     menu: true,
     component: ShortcutsPanel,
@@ -154,7 +155,8 @@ export function builtinsFor({
   registry.registerPanel({
     id: 'settings',
     title: 'Settings',
-    kind: 'full',
+    kind: 'modal',
+    size: 'large',
     icon: 'cog',
     menu: true,
     component: SettingsPanel,
@@ -198,7 +200,7 @@ export function builtinsFor({
   registerShortcut({
     id: 'escape',
     keys: 'Escape',
-    description: 'Close the context menu, or else the full-sized panel',
+    description: 'Close the context menu, or else the open dialog',
   })
   registerShortcut({
     id: 'right-click',

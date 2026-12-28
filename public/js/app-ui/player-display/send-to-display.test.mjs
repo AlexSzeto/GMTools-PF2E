@@ -114,8 +114,8 @@ describe('send to the player display', () => {
 describe('Player display column', () => {
   test('the top menu opens it as a floating panel', async () => {
     const { state, view } = await open()
-    // Visuals, in the top menu's Game group.
-    fireEvent.click(view.getByRole('button', { name: /Game$/ }))
+    // Visuals, in the top menu's Table group.
+    fireEvent.click(view.getByRole('button', { name: /Table$/ }))
     fireEvent.click(
       await within(document.body).findByRole('menuitem', { name: /Visuals$/ }),
     )

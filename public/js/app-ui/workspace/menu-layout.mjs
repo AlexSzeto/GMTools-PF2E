@@ -8,14 +8,14 @@ export const TOP_MENU = Object.freeze([
   { entry: 'panel:shortcuts' },
   { entry: 'panel:settings' },
   {
-    id: 'media',
-    label: 'Media',
+    id: 'assets',
+    label: 'Assets',
     icon: 'image',
     items: [{ entry: 'images' }, { entry: 'sound', label: 'Audio' }],
   },
   {
-    id: 'data',
-    label: 'Data',
+    id: 'reference',
+    label: 'Reference',
     icon: 'book',
     items: [
       { entry: 'rules', label: 'Search' },
@@ -26,8 +26,8 @@ export const TOP_MENU = Object.freeze([
     ],
   },
   {
-    id: 'game',
-    label: 'Game',
+    id: 'table',
+    label: 'Table',
     icon: 'dice-5',
     items: [
       { entry: 'player-display', label: 'Visuals' },

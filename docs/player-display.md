@@ -24,7 +24,7 @@ An image can also be dragged onto a slot in the Player display column: an Images
 
 ## Player display column
 
-**Game › Visuals** in the top menu opens the **Visuals** panel (it was called Player display) as a floating panel over the columns (target `{ kind: 'player-display', path: 'player-display' }`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout. Its title is **Player Display**. It holds:
+**Table › Visuals** in the top menu opens the **Visuals** panel (it was called Player display) as a floating panel over the columns (target `{ kind: 'player-display', path: 'player-display' }`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout. Its title is **Player Display**. It holds:
 
 - **Open** (opens `/player` in its own window) and **Clear all**, in the action row at the top right (`PanelActions`).
 - A 16:9 miniature of the players' screen (`[data-screen-preview]`) at the panel's full width, laid out like it (and like the old editor's image frame): the background fills the frame (contained, or covering it when cover is on), and the left and right slots sit centered in each half. Each portrait is sized from the frame exactly as the players' screen sizes it from the screen (at most 75% of a half's width and of the height, contained, through `--screen-w` and `--screen-h`), so it keeps the same proportions. An empty slot shows a visible dashed outline; a portrait with an image keeps a transparent outline of the same width, and a shown background has no border at all (its drop outline is drawn 2px inside it), so it fills the frame edge to edge.
