@@ -68,7 +68,7 @@ Adding a reference card lists its consumables as stacks:
 
 In the Initiative panel a combatant's second line shows **Items (n)** and **Spells (n)**, n being the stacks with any left. Each opens a popup panel under it (`PopupPanel`, `public/js/app-ui/workspace/popup-panel.mjs`): items on one line, spells on a line per rank led by its label (`1st fear ×2, bless`), as on the card. A stack used up is struck through, and stays so it can be added back.
 
-A use works like a condition. A click opens its rules entry (a spell at its rank). A right-click opens its menu: **Add one**, **Subtract one** and **Set the number…**. The popup stays open throughout. Its button closes it again, as do Escape and a click outside it.
+A use works like a condition. A click opens its rules entry (a spell at its rank). An item use without an id links to the item entry of its name, matched as in [rules.md](rules.md#item-links) (`healing potion` matches no entry, `Healing Potion (Minor)` does); the use is not rewritten, and a name that matches nothing keeps its menu on a click. A right-click opens its menu: **Add one**, **Subtract one** and **Set the number…**. The popup stays open throughout. Its button closes it again, as do Escape and a click outside it.
 
 ### Popup layers
 

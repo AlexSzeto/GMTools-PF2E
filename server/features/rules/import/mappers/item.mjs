@@ -77,8 +77,8 @@ function weaponStats(system, stats) {
       `${damage.dice}${damage.die}${damage.damageType ? ` ${damage.damageType}` : ''}`,
     )
   }
-  put(stats, 'Category', system.category)
-  put(stats, 'Group', system.group)
+  put(stats, 'Category', system.category && words(system.category))
+  put(stats, 'Group', system.group && words(system.group))
   if (Number(system.range) > 0) put(stats, 'Range', `${system.range} feet`)
   const reload = system.reload?.value
   if (reload !== null && reload !== undefined && reload !== '') {
@@ -87,8 +87,8 @@ function weaponStats(system, stats) {
 }
 
 function armorStats(system, stats) {
-  put(stats, 'Category', system.category)
-  put(stats, 'Group', system.group)
+  put(stats, 'Category', system.category && words(system.category))
+  put(stats, 'Group', system.group && words(system.group))
   if (Number.isFinite(system.acBonus))
     put(stats, 'AC Bonus', signedText(system.acBonus))
   if (Number.isFinite(system.dexCap))

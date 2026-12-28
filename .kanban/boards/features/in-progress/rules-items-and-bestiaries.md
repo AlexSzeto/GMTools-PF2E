@@ -49,10 +49,11 @@ The rules library holds every Foundry equipment entry and the creatures of every
 
 ### Phase 3 — On the review server
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Copy `/mnt/ai/gmtools-rules` to `/mnt/ai/gmtools-rules-full` and import into it (`npm run rules:import -- --to /mnt/ai/gmtools-rules-full`), so 3290 and 3294, which share `/mnt/ai/gmtools-rules`, are untouched. Point 3293's `server/config.json` `rules.rulesRoot` at it (backed up to `/mnt/ai/scratch/` first) and restart `gmtools-player-management`.
   - Measure on Jarvis: cold start (index rebuild) and warm start (cache) time, resident memory, cache file size, library size on disk.
-  - Update `docs/rules.md` (What, entry kinds, item fields, item links) and `docs/combat.md` (item uses link by name).
+  - Update `docs/rules.md` (What, entry kinds, item fields, item links) and `docs/combat.md` (item uses link by name); `docs/cards.md` (a card's items link by name) and `docs/backups.md` (library size with everything imported).
+  - `server/features/rules/import/mappers/item.mjs`: weapon and armor Category and Group read as words (`heavy barding`, not `heavy-barding`).
 
 ## Implementation Details
 
