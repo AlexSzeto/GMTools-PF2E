@@ -52,6 +52,9 @@ During an encounter the players' screen darkens, puts away the portraits and sho
   - Test in `player-display-panel.test.mjs`: the stylesheet places the portrait header at `calc(100% + 8px)`.
 - [x] No background behind the portrait labels
   - `public/js/app-ui/player-display/player-display-panel.mjs`: the left and right headers (`.portrait-frame > .slot-header`) lose their dark strip (background, padding, rounded corners and light text colour), like the background's header.
+- [x] No border around a shown background
+  - `public/js/app-ui/player-display/player-display-panel.mjs`: a background slot with an image has no border (it was a transparent 2px dashed one, which showed the frame's black as an edge); while an image is dragged over it, the drop outline is an `outline` inset by 2px (`outline-offset: -2px`), so nothing moves. An empty background keeps its dashed outline.
+  - Test in `player-display-panel.test.mjs`: the stylesheet gives a shown background `border: none` and the inset outline.
 - Update `docs/player-display.md` (The players' screen, Player display column).
 
 ## Implementation Details

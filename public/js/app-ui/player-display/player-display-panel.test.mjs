@@ -283,6 +283,11 @@ describe('Player display panel', () => {
       .join('')
     expect(styles).toContain('max-width:calc(var(--screen-w) * 0.375)')
     expect(styles).toContain('max-height:calc(var(--screen-h) * 0.75)')
+    // A shown background has no border; its drop outline is drawn inside.
+    expect(styles).toMatch(
+      /\.slot\.background:not\(\[data-empty\]\)\{border:none;?\}/,
+    )
+    expect(styles).toContain('outline-offset:-2px')
     // The portrait's label sits 8px above it.
     expect(styles).toContain('bottom:calc(100% + 8px)')
     expect(slot('left').hasAttribute('data-empty')).toBe(false)

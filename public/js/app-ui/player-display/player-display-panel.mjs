@@ -85,6 +85,15 @@ function panelClass(theme) {
     & .slot[data-dropping] {
       border: ${dropAreaBorder(theme, true)};
     }
+    /* A shown background fills the frame edge to edge: no border, and the
+       drop outline is drawn inside it, so nothing moves. */
+    & .slot.background:not([data-empty]) {
+      border: none;
+    }
+    & .slot.background[data-dropping]:not([data-empty]) {
+      outline: ${dropAreaBorder(theme, true)};
+      outline-offset: -${DROP_AREA_BORDER_WIDTH};
+    }
     & .slot.background[data-empty] {
       align-items: flex-end;
       padding-bottom: ${theme.spacing.small.padding};
