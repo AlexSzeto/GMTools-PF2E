@@ -18,7 +18,8 @@ export const USE_KINDS = { item: 'Items', spell: 'Spells' }
 
 /**
  * Buttons and uses drawn like a condition: dotted-underlined text. `inline`
- * lays buttons out like the conditions line; otherwise they flow as text.
+ * lays buttons out like the conditions line, each in the box of the row's
+ * name label; otherwise they flow as text.
  */
 function linkClass(theme, { inline = false } = {}) {
   return css`
@@ -51,6 +52,16 @@ function linkClass(theme, { inline = false } = {}) {
     & [data-spent] button {
       color: ${theme.colors.text.secondary};
       text-decoration-line: line-through;
+    }
+    ${
+      /* On the row's second line a button has the name label's box, so its
+         text starts where the name's text does. */
+      inline
+        ? `& button {
+      padding: 1px 4px;
+      border: 2px solid transparent;
+    }`
+        : ''
     }
   `
 }
