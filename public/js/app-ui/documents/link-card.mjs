@@ -1,7 +1,8 @@
 // A link card: in a document's view mode, a homebrew or rules link that
 // stands alone in its paragraph shows as a condensed card. A creature (every
-// homebrew, and a library creature) is the condensed stat block; anything
-// else is its heading and the first two lines of its description.
+// homebrew, and a library creature) has the condensed stat block's numbers;
+// every card shows the first four lines of its description. Link previews
+// (`cards/link-preview.mjs`) draw the same card.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -20,7 +21,7 @@ import {
   condensedStats,
   creatureNumbers,
 } from '../cards/condensed-card.mjs'
-import { EntryText, entryType } from '../rules/entry-block.mjs'
+import { entryType } from '../rules/entry-block.mjs'
 import { fetchRulesEntry, summaryOf } from '../rules/rules-api.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { useStore } from '../workspace/store.mjs'
@@ -73,9 +74,11 @@ export function clearLinkCardEntries() {
 
 /**
  * What a link card shows for a target, loaded: `{ creature, name, type,
- * stats }` or `{ name, type, body, rolls, vars }`.
+ * stats, body, rolls, vars }` (no `stats` but a creature's).
+ *
+ * @param {{ kind: string, path: string }} target - A `card` or `rules` target
  */
-async function loadShown(target) {
+export async function loadLinkShown(target) {
   if (target.kind === 'card') {
     const { name, adjustment } = parseCardPath(target.path)
     const card = await fetchCard(name)
@@ -85,6 +88,9 @@ async function loadShown(target) {
       name: cardTitle(card.name, adjustment),
       type: creatureType(shown),
       stats: condensedStats(creatureNumbers(shown)),
+      body: card.body ?? '',
+      rolls: {},
+      vars: { level: shown.level },
     }
   }
   const href = parseRulesHref(target.path)
@@ -97,6 +103,9 @@ async function loadShown(target) {
       name: cardTitle(entry.name, href.adjustment),
       type: creatureType(shown),
       stats: condensedStats(creatureNumbers(shown)),
+      body: entry.body ?? '',
+      rolls: entry.rolls ?? {},
+      vars: { level: shown.level },
     }
   }
   return {
@@ -124,22 +133,28 @@ function linkCardClass(theme) {
     & .loading {
       color: ${theme.colors.text.secondary};
     }
-    /* The description, cut to two lines with an ellipsis. */
-    & .excerpt {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      overflow: hidden;
-    }
-    & .excerpt p {
-      margin: 0;
-    }
-    /* A click anywhere on the card opens it, links in the text included. */
-    & .excerpt * {
-      pointer-events: none;
-    }
   `
+}
+
+/**
+ * A loaded entry as a condensed card: its heading, a creature's numbers, and
+ * the first four lines of its description.
+ *
+ * @param {{ shown: object, links?: object }} props - `shown` from
+ *   `loadLinkShown`; other props go on the card
+ */
+export function CondensedLinkCard({ shown, links, ...rest }) {
+  return html`<${CondensedCard}
+    name=${shown.name}
+    type=${shown.type}
+    stats=${shown.stats ?? []}
+    excerpt=${shown.body}
+    rolls=${shown.rolls}
+    vars=${shown.vars}
+    links=${links}
+    data-link-creature=${shown.creature ? '' : undefined}
+    ...${rest}
+  />`
 }
 
 /**
@@ -158,7 +173,7 @@ export function LinkCard({ target, token, links, fallback }) {
   useEffect(() => {
     let live = true
     setFailed(false)
-    loadShown(target)
+    loadLinkShown(target)
       .then((next) => live && setShown(next))
       .catch(() => live && setFailed(true))
     return () => {
@@ -200,29 +215,10 @@ export function LinkCard({ target, token, links, fallback }) {
       ...${props}
     />`
   }
-  if (shown.creature) {
-    return html`<${CondensedCard}
-      key=${token.key}
-      name=${shown.name}
-      type=${shown.type}
-      stats=${shown.stats}
-      data-link-creature
-      ...${props}
-    />`
-  }
-  return html`<${CondensedCard}
+  return html`<${CondensedLinkCard}
     key=${token.key}
-    name=${shown.name}
-    type=${shown.type}
+    shown=${shown}
+    links=${links}
     ...${props}
-  >
-    <div class="excerpt" data-link-excerpt>
-      <${EntryText}
-        text=${shown.body}
-        rolls=${shown.rolls}
-        vars=${shown.vars}
-        links=${links}
-      />
-    </div>
-  <//>`
+  />`
 }

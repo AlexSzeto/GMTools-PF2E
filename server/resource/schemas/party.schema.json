@@ -38,6 +38,10 @@
           "fort": { "type": ["integer", "null"], "default": null },
           "ref": { "type": ["integer", "null"], "default": null },
           "will": { "type": ["integer", "null"], "default": null },
+          "description": {
+            "type": "string",
+            "description": "Filled in from the member's homebrew (its body) when the party is read; never stored."
+          },
           "card": { "type": "string", "maxLength": 200, "default": "" }
         }
       }

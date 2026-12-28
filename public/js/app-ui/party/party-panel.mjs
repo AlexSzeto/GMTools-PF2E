@@ -206,11 +206,13 @@ function NameLink({ member, onShow }) {
 }
 
 /**
- * One member: the stat block's heading (name, then class and level) and one
- * line of numbers.
+ * One member, as a condensed card: the stat block's heading (name, then class
+ * and level), one line of numbers and the first lines of its homebrew's
+ * description.
  */
 function PartyMember({
   member,
+  links,
   dragging,
   dropOver,
   onShow,
@@ -241,6 +243,9 @@ function PartyMember({
         }}
       />`}
     stats=${condensedStats(member)}
+    excerpt=${member.description ?? ''}
+    vars=${{ level: member.level }}
+    links=${links}
     data-member=${member.name}
     data-kind=${kindOf(member)}
     data-dragging=${dragging ? '' : undefined}
@@ -582,6 +587,7 @@ export function PartyPanel({ links = linkActions, tools }) {
             html`<${PartyMember}
               key=${member.id}
               member=${member}
+              links=${links}
               dragging=${dragged?.id === member.id}
               dropOver=${drop?.list === kind && drop?.id === member.id}
               onShow=${showCard}

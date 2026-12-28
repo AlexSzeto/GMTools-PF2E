@@ -38,6 +38,7 @@ const DAGON = {
   ac: 17,
   perception: 8,
   saves: { fort: 9, ref: 5, will: 10 },
+  body: 'A drowned priest who still preaches to the tide.',
 }
 
 const FIREBALL = {
@@ -123,6 +124,11 @@ describe('link cards in documents', () => {
     expect(
       dagon.querySelector('[data-condensed-stats]').textContent.trim(),
     ).toBe('HP 28; AC 17; Perception +8; Fort +9; Ref +5; Will +10')
+    // One format: the description follows the numbers, on a 200px card.
+    expect(
+      dagon.querySelector('[data-condensed-excerpt]').textContent.trim(),
+    ).toBe('A drowned priest who still preaches to the tide.')
+    expect(getComputedStyle(dagon).width).toBe('200px')
   })
 
   test('a link inside a sentence stays a link', async () => {
@@ -137,13 +143,13 @@ describe('link cards in documents', () => {
     ).toBeTruthy()
   })
 
-  test('a spell shows its type and its description cut to two lines, without its stat lines', async () => {
+  test('a spell shows its type and its description cut to four lines, without its stat lines', async () => {
     await open()
     const fireball = await card('rules:spell/fireball?rank=4')
     expect(fireball.querySelector('.heading').textContent).toBe(
       'FireballSpell 4',
     )
-    const excerpt = fireball.querySelector('[data-link-excerpt]')
+    const excerpt = fireball.querySelector('[data-condensed-excerpt]')
     expect(excerpt.textContent).toContain('A roaring blast of fire')
     expect(fireball.textContent).not.toContain('500 feet')
     expect(fireball.querySelector('[data-condensed-stats]')).toBeNull()
@@ -152,7 +158,7 @@ describe('link cards in documents', () => {
       .map((el) => el.textContent)
       .join('')
     expect(styles).toMatch(
-      /\.excerpt\{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;\}/,
+      /\.excerpt\{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;\}/,
     )
   })
 

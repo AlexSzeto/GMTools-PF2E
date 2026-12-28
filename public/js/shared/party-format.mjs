@@ -27,6 +27,7 @@ export const RESOLVED_FIELDS = [
   'fort',
   'ref',
   'will',
+  'description',
   'cardMissing',
 ]
 

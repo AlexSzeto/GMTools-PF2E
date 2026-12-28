@@ -1,12 +1,19 @@
 // The condensed card: a stat block cut down to its heading (name, then type
-// and level) and one line of the numbers the table needs. The Party panel's
-// members and documents' card links both draw it.
+// and level), one line of the numbers the table needs, and the first four
+// lines of its description, 200px wide. The Party panel's members, documents'
+// card links and link previews all draw it, in this one format.
 import { html } from 'htm/preact'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { MEMBER_NUMBERS } from '../../shared/party-format.mjs'
 import { signed } from '../../shared/rules-format.mjs'
-import { statBlockClass } from '../rules/entry-block.mjs'
+import { EntryText, statBlockClass } from '../rules/entry-block.mjs'
+
+/** Every condensed card's width, in px. */
+export const CONDENSED_CARD_WIDTH = 200
+
+/** How many lines of its description a condensed card shows. */
+export const CONDENSED_EXCERPT_LINES = 4
 
 const numberOr = (value) => (Number.isFinite(value) ? value : null)
 
@@ -50,14 +57,16 @@ export function condensedCardClass(theme) {
   const quiet = theme.colors.text.secondary
   return css`
     box-sizing: border-box;
+    width: ${CONDENSED_CARD_WIDTH}px;
     padding: ${theme.spacing.small.padding} ${theme.spacing.medium.padding};
     background: ${theme.colors.background.card};
     border: ${theme.border.width} ${theme.border.style}
       ${theme.colors.border.secondary};
     border-radius: ${theme.border.radius.medium};
     /* A full card's heading rule; here the one line under it says enough. */
+    /* A long name wraps; the type and level stay on its first line. */
     & .heading {
-      align-items: center;
+      align-items: flex-start;
       border-bottom: none;
       padding-bottom: 0;
     }
@@ -78,21 +87,43 @@ export function condensedCardClass(theme) {
       font-weight: ${theme.typography.fontWeight.normal};
       color: ${quiet};
     }
+    /* The description, cut to four lines with an ellipsis. */
+    & .excerpt {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: ${CONDENSED_EXCERPT_LINES};
+      line-clamp: ${CONDENSED_EXCERPT_LINES};
+      overflow: hidden;
+    }
+    & .excerpt p {
+      margin: 0;
+    }
+    /* A click anywhere on the card is the card's, links in the text included. */
+    & .excerpt * {
+      pointer-events: none;
+    }
   `
 }
 
 /**
  * A condensed card.
  *
- * @param {{ name: any, type: any, stats?: [string, string][], class?: string,
- *   children?: any }} props - `name` and `type` are the heading's two ends
- *   (text or elements), `stats` the stats line (none when empty), and
- *   `children` follow it; other props go on the `article`
+ * @param {{ name: any, type: any, stats?: [string, string][],
+ *   excerpt?: string, rolls?: object, vars?: object, links?: object,
+ *   class?: string, children?: any }} props - `name` and `type` are the
+ *   heading's two ends (text or elements), `stats` the stats line (none when
+ *   empty), `excerpt` the description (markdown, cut to four lines; `rolls`,
+ *   `vars` and `links` are for its text), and `children` follow; other props
+ *   go on the `article`
  */
 export function CondensedCard({
   name,
   type,
   stats = [],
+  excerpt = '',
+  rolls,
+  vars,
+  links,
   class: extra = '',
   children,
   ...rest
@@ -116,6 +147,17 @@ export function CondensedCard({
               >${' '}${value}`,
         )}
       </p>`
+    }
+    ${
+      String(excerpt ?? '').trim() &&
+      html`<div class="excerpt" data-condensed-excerpt>
+        <${EntryText}
+          text=${excerpt}
+          rolls=${rolls ?? {}}
+          vars=${vars ?? {}}
+          links=${links}
+        />
+      </div>`
     }
     ${children}
   </article>`

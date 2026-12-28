@@ -81,4 +81,49 @@ describe('condensed card', () => {
     )
     expect(container.querySelector('[data-condensed-stats]')).toBeNull()
   })
+
+  test('every card is 200px wide and shows its description under the stats line, cut to four lines', () => {
+    const { container } = render(
+      html`<${CondensedCard}
+        name="Grom"
+        type="Cleric 3"
+        stats=${[['HP', '40']]}
+        excerpt=${'A cleric of **Gorum**.'}
+      />`,
+    )
+    const card = container.querySelector('[data-condensed-card]')
+    expect(getComputedStyle(card).width).toBe('200px')
+    const excerpt = card.querySelector('[data-condensed-excerpt]')
+    expect(excerpt.textContent.trim()).toBe('A cleric of Gorum.')
+    expect(excerpt.querySelector('strong').textContent).toBe('Gorum')
+    // The stats line comes first.
+    expect(
+      card
+        .querySelector('[data-condensed-stats]')
+        .compareDocumentPosition(excerpt) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // happy-dom computes no line clamp: the rule is checked in the styles.
+    const styles = [...document.querySelectorAll('style')]
+      .map((el) => el.textContent)
+      .join('')
+    expect(styles).toMatch(/-webkit-line-clamp:4;line-clamp:4;/)
+  })
+
+  test('a long name wraps with the type and level on its first line', () => {
+    const { container } = render(
+      html`<${CondensedCard}
+        name="Ancient Sovereign of the Drowned Choir"
+        type="Creature 3"
+      />`,
+    )
+    const heading = container.querySelector('[data-condensed-card] .heading')
+    expect(getComputedStyle(heading).alignItems).toBe('flex-start')
+  })
+
+  test('no description, no excerpt block', () => {
+    const { container } = render(
+      html`<${CondensedCard} name="Rex" type="Creature 1" excerpt="  " />`,
+    )
+    expect(container.querySelector('[data-condensed-excerpt]')).toBeNull()
+  })
 })

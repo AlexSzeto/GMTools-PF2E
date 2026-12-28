@@ -149,6 +149,7 @@ describe('party members tied to homebrews', () => {
       ac: 18,
       perception: 9,
       saves: { fort: 8, ref: 5, will: 11 },
+      body: 'A cleric of Gorum with a temper.',
     })
     await cards.save({ name: 'Wolf', level: 1, hp: 24, ac: 15, perception: 7 })
     app = express()
@@ -158,7 +159,7 @@ describe('party members tied to homebrews', () => {
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
-  test('reads class, level and numbers from the homebrew, and stores only the tie', async () => {
+  test('reads class, level, numbers and description from the homebrew, and stores only the tie', async () => {
     const res = await put([
       { id: 'a1', name: 'Grom', kind: 'pc', card: 'grom', maxHp: 99 },
       { id: 'a2', name: 'Rex', kind: 'npc', card: 'Wolf' },
@@ -178,6 +179,7 @@ describe('party members tied to homebrews', () => {
         fort: 8,
         ref: 5,
         will: 11,
+        description: 'A cleric of Gorum with a temper.',
       },
       expect.objectContaining({
         id: 'a2',
@@ -188,6 +190,7 @@ describe('party members tied to homebrews', () => {
         level: 1,
         maxHp: 24,
         fort: null,
+        description: '',
       }),
     ])
     expect(stored()).toEqual([

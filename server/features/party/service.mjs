@@ -22,7 +22,8 @@ export function emptyParty() {
 const numberOr = (value) => (Number.isFinite(value) ? value : null)
 
 /**
- * A member as the panel shows it: with its card's class, level and numbers.
+ * A member as the panel shows it: with its card's class, level, numbers and
+ * description (its `body`).
  * A member with no card (made before members were tied to cards) keeps its
  * own numbers. Names are stored: a PC's follows its card's through
  * `cardRenamed`.
@@ -46,6 +47,7 @@ export function resolveMember(member, cards) {
     fort: numberOr(card.saves?.fort),
     ref: numberOr(card.saves?.ref),
     will: numberOr(card.saves?.will),
+    description: typeof card.body === 'string' ? card.body : '',
   }
 }
 
