@@ -75,6 +75,9 @@ In the initiative tracker, a combatant's items and spells no longer sit on its r
   - Docs: `docs/combat.md`, the "Uses from a card" section and the entry's `uses` field.
 - [x] Items and Spells line up with the name above
   - `public/js/app-ui/combat/uses-panel.mjs`, `UsesButtons`: each button gets the box of the row's name label (`.label` in `initiative-panel.mjs`: a 2px transparent border and 1px 4px padding), so its text starts where the name's text does when it leads the second line.
+- [x] Conditions line up with the name above
+  - `public/js/app-ui/combat/conditions.mjs`, `lineClass`: each condition button gets the same box as the Items and Spells buttons (a 2px transparent border and 1px 4px padding), so a leading condition's text starts where the name's text does.
+  - Test in `public/js/app-ui/combat/initiative.test.mjs`: the condition button and the Items button have the same left padding (4px) and border width (2px) as the row's name label.
 
 ## Implementation Details
 

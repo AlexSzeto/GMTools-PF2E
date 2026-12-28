@@ -74,9 +74,11 @@ function lineClass(theme) {
     flex-wrap: wrap;
     align-items: center;
     gap: 0 ${theme.spacing.small.gap};
+    /* A condition button has the name label's box, so a leading
+       condition's text starts where the name's text does. */
     & button {
-      padding: 0;
-      border: none;
+      padding: 1px 4px;
+      border: 2px solid transparent;
       background: none;
       font: inherit;
       color: ${theme.colors.text.primary};

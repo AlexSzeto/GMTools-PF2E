@@ -653,6 +653,23 @@ describe('Initiative panel: during the encounter', () => {
     )
   })
 
+  test("the second line's conditions and uses have the name's box, so their text lines up", async () => {
+    const { panel } = await openInitiative()
+    const hound = row(panel, 'Abyssal Hound')
+    const box = (el) => {
+      const style = getComputedStyle(el)
+      return [style.paddingLeft, style.borderLeftWidth]
+    }
+    const name = box(hound.querySelector('.label'))
+    expect(name).toEqual(['4px', '2px'])
+    expect(
+      box(
+        hound.querySelector('[data-condition="condition/frightened"] button'),
+      ),
+    ).toEqual(name)
+    expect(box(hound.querySelector('[data-uses-button="item"]'))).toEqual(name)
+  })
+
   test('a use counts down from its menu while the popup stays open', async () => {
     const { panel } = await openInitiative()
     fireEvent.click(
