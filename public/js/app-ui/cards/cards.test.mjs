@@ -124,7 +124,7 @@ describe('card links in documents', () => {
     return app
   }
 
-  test('a card link puts the card in the Card Grid', async () => {
+  test('a card link floats the card', async () => {
     const { state, view } = await openDoc()
     const link = view.getByText('priest')
     expect(link.closest('[data-scheme-link]').dataset.schemeLink).toBe(
@@ -132,13 +132,15 @@ describe('card links in documents', () => {
     )
     fireEvent.click(link)
     await waitFor(() =>
-      expect(state.gridCards.value.map((c) => c.id)).toContain('card:Dagon'),
+      expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon'),
     )
-    expect(state.floating.value.map((p) => p.id)).not.toContain('card:Dagon')
-    expect(state.columns.value.map((c) => c.id)).toContain('card-grid:cards')
+    expect(state.gridCards.value).toEqual([])
+    expect(state.columns.value.map((c) => c.id)).not.toContain(
+      'card-grid:cards',
+    )
     const block = await waitFor(() => {
       const el = document.querySelector(
-        '[data-card-grid] [data-card-view="Dagon"] [data-stat-block]',
+        '[data-floating-column="card:Dagon"] [data-card-view="Dagon"] [data-stat-block]',
       )
       expect(el).toBeTruthy()
       return el
@@ -147,8 +149,8 @@ describe('card links in documents', () => {
   })
 
   test('a card is 350 × 490 in the grid and floating; its right-click menu floats it, its x closes it', async () => {
-    const { state, view } = await openDoc()
-    fireEvent.click(view.getByText('priest'))
+    const { state } = await openDoc()
+    state.openInGrid({ kind: 'card', path: 'Dagon' }, { title: 'Dagon' })
     const inGrid = await waitFor(() => {
       const el = document.querySelector('[data-grid-card="card:Dagon"]')
       expect(el.querySelector('[data-grid-close]')).toBeTruthy()
@@ -326,7 +328,7 @@ describe('monster adjustments', () => {
       path: 'Abyssal Hound?adjustment=elite',
     })
     links.viewTarget(target)
-    expect(state.gridCards.value).toContainEqual(
+    expect(state.floating.value).toContainEqual(
       expect.objectContaining({ title: 'Elite Abyssal Hound' }),
     )
   })
@@ -388,6 +390,6 @@ describe('the retired Cards panel', () => {
       expect(panel.querySelectorAll('[data-homebrew-result]')).toHaveLength(1),
     )
     fireEvent.click(panel.querySelector('[data-homebrew-result="Dagon"]'))
-    expect(state.gridCards.value.map((c) => c.id)).toContain('card:Dagon')
+    expect(state.floating.value.map((c) => c.id)).toContain('card:Dagon')
   })
 })

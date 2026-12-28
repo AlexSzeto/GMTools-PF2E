@@ -81,11 +81,36 @@ export function entryTitle(href) {
 
 /**
  * Opens a rules entry: a Rule-kind entry in the Rulebook (starting a new
- * trail), any other in the Card Grid's last slot, or focuses it where it is.
+ * trail), any other floating, or focuses it where it already is (floating,
+ * in the Card Grid or docked).
  */
 export function openRulesEntry(state, href) {
   if (isRulebookHref(href)) return openRulebook(state, href)
-  return state.openInGrid(rulesTarget(href), { title: entryTitle(href) })
+  const shown = openHref(state, href)
+  return state.openFloating(rulesTarget(shown), { title: entryTitle(shown) })
+}
+
+/**
+ * The href an entry is already open under. A spell opened without a rank
+ * points itself at its own (`spell/fireball?rank=3`), so a later link
+ * without a query finds that panel rather than opening a second one. A link
+ * that names a rank or an adjustment is taken as it is.
+ */
+export function openHref(state, href) {
+  if (href.includes('?')) return href
+  const prefix = `rules:${href}?`
+  const open = [
+    ...state.columns.value,
+    ...state.floating.value,
+    ...(state.gridCards?.value ?? []),
+  ].find((panel) => panel.id.startsWith(prefix))
+  return open ? open.id.slice('rules:'.length) : href
+}
+
+/** Puts a rules entry in the Card Grid's last slot, or focuses it there. */
+export function openRulesEntryInGrid(state, href) {
+  const shown = openHref(state, href)
+  return state.openInGrid(rulesTarget(shown), { title: entryTitle(shown) })
 }
 
 /** Opens the Rules and Homebrews panel floating, or focuses it. */
@@ -219,7 +244,7 @@ export function rulesFor({
     label: 'Open in the Card Grid',
     icon: 'dock-bottom-1',
     when: (target) => !isRulebookHref(target.path),
-    run: (target) => openRulesEntry(state, target.path),
+    run: (target) => openRulesEntryInGrid(state, target.path),
   })
 
   links.registerLinkAction(RULES_KIND, {

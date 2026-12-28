@@ -129,13 +129,9 @@ describe('Join encounter', () => {
       expect(el).toBeTruthy()
       return el
     })
-    // In the Card Grid its actions are in its right-click menu.
-    fireEvent.contextMenu(
-      await waitFor(() => {
-        const block = view.querySelector('[data-stat-block]')
-        expect(block).toBeTruthy()
-        return block
-      }),
+    // A card floats; its actions are under its menu button.
+    fireEvent.click(
+      await within(view).findByRole('button', { name: 'Homebrew actions' }),
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
@@ -169,13 +165,9 @@ describe('Join encounter', () => {
       expect(el?.textContent).toContain('Elite Abyssal Hound')
       return el
     })
-    // In the Card Grid its actions are in its right-click menu.
-    fireEvent.contextMenu(
-      await waitFor(() => {
-        const block = view.querySelector('[data-stat-block]')
-        expect(block).toBeTruthy()
-        return block
-      }),
+    // A card floats; its actions are under its menu button.
+    fireEvent.click(
+      await within(view).findByRole('button', { name: 'Homebrew actions' }),
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
@@ -254,7 +246,7 @@ describe('Join encounter', () => {
       }),
     )
     await waitFor(() =>
-      expect(app.state.gridCards.value.map((p) => p.id)).toContain(
+      expect(app.state.floating.value.map((p) => p.id)).toContain(
         'rules:creature/goblin-warrior?adjustment=elite',
       ),
     )

@@ -242,12 +242,12 @@ describe('link cards in documents', () => {
     })
   })
 
-  test('a click shows the card in the Card Grid', async () => {
+  test('a click floats the card', async () => {
     const { state } = await open()
     fireEvent.click(await card('card:Dagon'))
     fireEvent.click(await card('rules:spell/fireball?rank=4'))
     await waitFor(() =>
-      expect(state.gridCards.value.map((c) => c.id)).toEqual([
+      expect(state.floating.value.map((c) => c.id)).toEqual([
         'card:Dagon',
         'rules:spell/fireball?rank=4',
       ]),

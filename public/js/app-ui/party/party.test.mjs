@@ -190,11 +190,11 @@ describe('Party panel', () => {
     )
   })
 
-  test('a click on the name shows the homebrew in the Card Grid', async () => {
+  test('a click on the name floats the homebrew', async () => {
     const { state, panel } = await openParty()
     fireEvent.click(member(panel, 'Rex').querySelector('[data-member-name]'))
     await waitFor(() =>
-      expect(state.gridCards.value.map((p) => p.id)).toContain('card:Wolf'),
+      expect(state.floating.value.map((p) => p.id)).toContain('card:Wolf'),
     )
   })
 

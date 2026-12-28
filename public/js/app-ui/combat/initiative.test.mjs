@@ -1153,7 +1153,7 @@ describe('Initiative panel: during the encounter', () => {
     expect(puts.at(-1)).toMatchObject({ turn: 0 })
   })
 
-  test("a click on a name shows the row's card in the Card Grid, or does nothing", async () => {
+  test("a click on a name floats the row's card, or does nothing", async () => {
     // Grom's card is his party member's, which his row follows.
     party.members[0].card = 'Grom'
     combat = {
@@ -1172,11 +1172,12 @@ describe('Initiative panel: during the encounter', () => {
     )
     fireEvent.click(name('Abyssal Hound'))
     fireEvent.click(name('Grom'))
+    const cards = () =>
+      state.floating.value
+        .map((c) => c.id)
+        .filter((id) => id.startsWith('card:'))
     await waitFor(() =>
-      expect(state.gridCards.value.map((c) => c.id)).toEqual([
-        'card:Abyssal Hound',
-        'card:Grom',
-      ]),
+      expect(cards()).toEqual(['card:Abyssal Hound', 'card:Grom']),
     )
     // A name that shows something is a dotted-underline button.
     const look = getComputedStyle(name('Abyssal Hound'))
@@ -1190,15 +1191,15 @@ describe('Initiative panel: during the encounter', () => {
     expect(name('Bandit').getAttribute('aria-label')).toBe('Bandit')
     fireEvent.click(name('Bandit'))
     expect(row(panel, 'Bandit').querySelector('[data-name-field]')).toBe(null)
-    expect(state.gridCards.value).toHaveLength(2)
+    expect(cards()).toHaveLength(2)
     expect(puts).toEqual([])
   })
 
-  test('the row menu shows the card in the Card Grid', async () => {
+  test('the row menu floats the card', async () => {
     const { panel, state } = await openInitiative()
     await pick(rowMenu(panel, 'Abyssal Hound'), 'Show the homebrew')
     await waitFor(() =>
-      expect(state.gridCards.value.map((p) => p.id)).toContain(
+      expect(state.floating.value.map((p) => p.id)).toContain(
         'card:Abyssal Hound',
       ),
     )
@@ -1216,7 +1217,7 @@ describe('Initiative panel: during the encounter', () => {
     const { panel, state } = await openInitiative()
     await pick(rowMenu(panel, 'Elite Abyssal Hound'), 'Show the homebrew')
     await waitFor(() =>
-      expect(state.gridCards.value).toContainEqual(
+      expect(state.floating.value).toContainEqual(
         expect.objectContaining({
           id: 'card:Abyssal Hound?adjustment=elite',
           title: 'Elite Abyssal Hound',

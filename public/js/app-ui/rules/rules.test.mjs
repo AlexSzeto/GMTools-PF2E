@@ -25,7 +25,12 @@ import {
   keywordHref,
   traitHref,
 } from './entry-block.mjs'
-import { RulesLinkHelperPanel, entryTitle, rulesFor } from './index.mjs'
+import {
+  RulesLinkHelperPanel,
+  entryTitle,
+  openRulesEntryInGrid,
+  rulesFor,
+} from './index.mjs'
 import { clearItemLinks } from './item-links.mjs'
 import { clearSummaries, rulesTarget, summaryCache } from './rules-api.mjs'
 import {
@@ -443,10 +448,10 @@ describe('rules column', () => {
     expect(state.focusRequest.value.id).toBe('rules-search:rules')
   })
 
-  test('a rules link puts the entry in the Card Grid, and its rank changes in its slot', async () => {
-    const { state, links } = renderApp()
+  test('an entry in the Card Grid changes its rank in its slot', async () => {
+    const { state } = renderApp()
     state.openInGrid({ kind: 'card', path: 'Dagon' }, { title: 'Dagon' })
-    links.viewTarget(rulesTarget('spell/fireball'))
+    state.openInGrid(rulesTarget('spell/fireball'), { title: 'Fireball' })
     const ids = () => state.gridCards.value.map((c) => c.id)
     await waitFor(() =>
       expect(ids()).toEqual(['card:Dagon', 'rules:spell/fireball?rank=3']),
@@ -471,6 +476,32 @@ describe('rules column', () => {
       expect(ids()).toEqual(['card:Dagon', 'rules:spell/fireball?rank=5']),
     )
     expect(state.floating.value).toEqual([])
+  })
+
+  test('a link without a rank finds the spell already open at its rank', async () => {
+    const { state, links } = renderApp()
+    links.viewTarget(rulesTarget('spell/fireball'))
+    const ids = () =>
+      [...state.floating.value, ...state.gridCards.value]
+        .map((p) => p.id)
+        .filter((id) => id.startsWith('rules:'))
+    await waitFor(() => expect(ids()).toEqual(['rules:spell/fireball?rank=3']))
+    links.viewTarget(rulesTarget('spell/fireball'))
+    expect(ids()).toEqual(['rules:spell/fireball?rank=3'])
+    // A link that names a rank opens that rank.
+    links.viewTarget(rulesTarget('spell/fireball?rank=5'))
+    expect(ids()).toEqual([
+      'rules:spell/fireball?rank=3',
+      'rules:spell/fireball?rank=5',
+    ])
+    // Open in the Card Grid moves the open one there.
+    openRulesEntryInGrid(state, 'spell/fireball')
+    expect(state.gridCards.value.map((c) => c.id)).toEqual([
+      'rules:spell/fireball?rank=3',
+    ])
+    expect(state.floating.value.map((p) => p.id)).not.toContain(
+      'rules:spell/fireball?rank=3',
+    )
   })
 
   test("a spell's rank is picked in its heading, and the panel follows", async () => {
@@ -930,7 +961,7 @@ describe('Rules and Homebrews panel', () => {
     )
   })
 
-  test('a homebrew result shows it in the Card Grid; New homebrew opens the editor', async () => {
+  test('a homebrew result floats it; New homebrew opens the editor', async () => {
     homebrews = [DAGON]
     const { state, panel } = await openPanel()
     const dagon = await waitFor(() => {
@@ -939,7 +970,7 @@ describe('Rules and Homebrews panel', () => {
       return el
     })
     fireEvent.click(dagon)
-    expect(state.gridCards.value.map((p) => p.id)).toContain('card:Dagon')
+    expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon')
     fireEvent.click(panel.querySelector('[data-new-homebrew]'))
     expect(
       state.columns.value.find((c) => c.target.kind === 'card-visual-editor')

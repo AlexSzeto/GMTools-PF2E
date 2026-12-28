@@ -27,10 +27,19 @@ export function openDcPanel(state) {
 }
 
 /**
- * Puts a card in the Card Grid's last slot, or focuses it where it is.
- * `path` is the card's target path: its name, with any `?adjustment=`.
+ * Opens a card floating, or focuses it where it already is (floating, in
+ * the Card Grid or docked). `path` is the card's target path: its name,
+ * with any `?adjustment=`.
  */
 export function openCard(state, path) {
+  const { name, adjustment } = parseCardPath(path)
+  return state.openFloating(cardTarget(name, adjustment), {
+    title: cardTitle(name, adjustment),
+  })
+}
+
+/** Puts a card in the Card Grid's last slot, or focuses it there. */
+export function openCardInGrid(state, path) {
   const { name, adjustment } = parseCardPath(path)
   return state.openInGrid(cardTarget(name, adjustment), {
     title: cardTitle(name, adjustment),
@@ -106,7 +115,7 @@ export function cardsFor({
     id: 'open-column',
     label: 'Open in the Card Grid',
     icon: 'dock-bottom-1',
-    run: (target) => openCard(state, target.path),
+    run: (target) => openCardInGrid(state, target.path),
   })
 
   links.registerLinkAction('card', {

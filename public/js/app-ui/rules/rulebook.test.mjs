@@ -176,7 +176,7 @@ describe('the Rulebook', () => {
     expect(rulebookTrail.value).toEqual(['rule/flanking'])
   })
 
-  test('a spell link inside the Rulebook goes to the Card Grid', async () => {
+  test('a spell link inside the Rulebook floats the spell', async () => {
     const { state, links } = renderApp()
     const doc = renderDocument(links, '[Flanking](rules:rule/flanking)')
     fireEvent.click(
@@ -186,9 +186,11 @@ describe('the Rulebook', () => {
       await found('[data-rulebook] [data-rules-link="spell/fireball"]'),
     )
     await waitFor(() =>
-      expect(state.gridCards.value.map((c) => c.target.path)).toEqual([
-        'spell/fireball',
-      ]),
+      expect(
+        state.floating.value
+          .filter((p) => p.target.kind === 'rules')
+          .map((p) => p.target.path),
+      ).toEqual(['spell/fireball']),
     )
     expect(book().dataset.rulebook).toBe('rule/flanking')
     expect(rulebookTrail.value).toEqual(['rule/flanking'])

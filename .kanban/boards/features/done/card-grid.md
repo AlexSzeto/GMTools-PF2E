@@ -73,7 +73,7 @@ Cards (homebrews and rules entries) have a home: the **Card Grid** panel, a grid
 
 - **Card**: a panel whose kind is a grid kind: `card` (homebrews) and `rules` (rules entries). Both already use the 350 × 490 card size (`CARD_COLUMN_WIDTH`, `CARD_PANEL_HEIGHT` in `rules/entry-block.mjs`).
 - **Grid panel**: the `card-grid` column view, target `card-grid:cards`, titled **Card Grid**. It is an ordinary column (it can float, split, move, close); only the cards inside it are special. There is one.
-- Decisions (Alex, 2026-12-28): a link click puts a card in the grid; homebrews and rules entries both count as cards; closing the grid closes its cards.
+- Decisions (Alex, 2026-12-28): a link click puts a card in the grid (reversed later the same day: cards float by default, see `cards-float-by-default.md`); homebrews and rules entries both count as cards; closing the grid closes its cards.
 - A card can still float (its menu's Float); a floating card's Dock puts it back in the grid's last slot.
 - Grid cards keep the cards' own actions menus; Float and Close are added to the end of them, since a grid card has no header.
 - **Open in a column** on cards and rules entries is renamed **Open in the Card Grid**, since that is where it now puts them.
