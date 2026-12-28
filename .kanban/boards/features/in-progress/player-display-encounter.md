@@ -47,6 +47,9 @@ During an encounter the players' screen darkens, puts away the portraits and sho
 - [x] Cover by double-click or right-click, no switch
   - `public/js/app-ui/player-display/player-display-panel.mjs`: double-clicking the background slot in the miniature toggles cover (`change({ cover: !cover })`); its right-click menu adds **Cover the screen** (icon `expand-right`) or, while it covers, **Fit the screen** (icon `collapse-right`), after Select image. The **Background covers the screen** `ToggleSwitch` goes.
   - Tests in `player-display-panel.test.mjs`: a double-click on the background slot PUTs `{ cover: true }`, then `{ cover: false }`; the background's right-click menu lists Select image and the cover action named for the current state, and running it PUTs the toggle; the portraits' menus list only Select image; no `#player-display-cover` switch.
+- [x] An 8px gap between each portrait and its label
+  - `public/js/app-ui/player-display/player-display-panel.mjs`: the left and right headers (`.portrait-frame > .slot-header`) sit `theme.spacing.medium.gap` (8px) above their image (`bottom: calc(100% + 8px)`) instead of touching it.
+  - Test in `player-display-panel.test.mjs`: the stylesheet places the portrait header at `calc(100% + 8px)`.
 - Update `docs/player-display.md` (The players' screen, Player display column).
 
 ## Implementation Details

@@ -144,11 +144,10 @@ function panelClass(theme) {
       position: absolute;
       left: 0;
       right: 0;
-      bottom: 100%;
+      bottom: calc(100% + ${theme.spacing.medium.gap});
       padding-left: ${theme.spacing.tiny.padding};
       background: rgba(0, 0, 0, 0.6);
-      border-radius: ${theme.border.radius.small} ${theme.border.radius.small} 0
-        0;
+      border-radius: ${theme.border.radius.small};
       color: #ddd;
     }
     & .slot-header p {
