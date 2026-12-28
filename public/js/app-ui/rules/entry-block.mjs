@@ -159,10 +159,16 @@ export function RollText({ roll, vars, label }) {
  * Markdown renderers for entry text: document renderers, with `roll:` links
  * drawn as rolls and `rules:` links as links to entries.
  */
-export function entryRenderers({ rolls = {}, vars = {}, links = linkActions }) {
+export function entryRenderers({
+  rolls = {},
+  vars = {},
+  links = linkActions,
+  condensed = false,
+}) {
   const base = documentRenderers({ links })
   return {
     ...base,
+    table: (token) => entryTable(token, condensed),
     // Action symbols in rules text (◆◆, ⟲) are drawn with the action font.
     text: (token) => {
       if (token.children?.length) return defaultRenderers.text(token)
@@ -202,11 +208,96 @@ export function entryRenderers({ rolls = {}, vars = {}, links = linkActions }) {
   }
 }
 
+/** The "..." that stands for cut columns and rows in a condensed table. */
+const MORE = '...'
+
+/** Whether a table has no header: the importer writes it as blank cells. */
+export function isHeaderless(header) {
+  return (
+    Array.isArray(header) &&
+    header.every((cell) => !String(cell?.text ?? '').trim())
+  )
+}
+
+const moreCell = () => ({ text: MORE, tokens: [] })
+
+/**
+ * A table cut for a condensed card: the first two columns, then a "..."
+ * column when there are more (never a fourth); the first two rows, then a
+ * row of "..." when there are more.
+ *
+ * @param {{ header: object[], rows: object[][], align?: any[] }} table
+ * @returns {{ header: object[], rows: object[][], align: any[] }}
+ */
+export function condenseTable({ header = [], rows = [], align = [] }) {
+  const width = Math.max(
+    header.length,
+    ...rows.map((row) => (Array.isArray(row) ? row.length : 0)),
+  )
+  const cutRow = (row, blank) => {
+    const kept = (row ?? []).slice(0, 2)
+    if (width > 2) kept.push(blank ? { text: '', tokens: [] } : moreCell())
+    return kept
+  }
+  const headerless = isHeaderless(header)
+  const body = rows.slice(0, 2).map((row) => cutRow(row, false))
+  if (rows.length > 2) {
+    body.push(Array.from({ length: Math.min(width, 3) }, moreCell))
+  }
+  return {
+    header: cutRow(header, headerless),
+    rows: body,
+    align: (align ?? []).slice(0, Math.min(width, 3)),
+  }
+}
+
+function entryTableClass(theme) {
+  return css`
+    &[data-headerless] thead {
+      display: none;
+    }
+    & .cell {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+    }
+    &[data-condensed-table] td,
+    &[data-condensed-table] th {
+      padding: ${theme.spacing.tiny.padding} ${theme.spacing.small.padding};
+    }
+  `
+}
+
+/**
+ * A table in entry text: custom-ui's table, with no header row when it has
+ * none, and cut to two columns and rows of two-line cells when condensed.
+ */
+function entryTable(token, condensed) {
+  const headerless = isHeaderless(token.header)
+  const table = condensed ? { ...token, ...condenseTable(token) } : token
+  if (condensed && typeof token.renderChildren === 'function') {
+    table.renderChildren = (tokens) =>
+      tokens?.length
+        ? [html`<span class="cell">${token.renderChildren(tokens)}</span>`]
+        : []
+  }
+  return html`<div
+    key=${token.key}
+    class=${`entry-table ${entryTableClass(currentTheme.value)}`}
+    data-headerless=${headerless ? '' : undefined}
+    data-condensed-table=${condensed ? '' : undefined}
+  >
+    ${defaultRenderers.table({ ...table, key: undefined })}
+  </div>`
+}
+
 /** Entry markdown text with its rolls and links. */
-export function EntryText({ text, rolls, vars, links, fontSize }) {
+export function EntryText({ text, rolls, vars, links, fontSize, condensed }) {
   const renderers = useMemo(
-    () => entryRenderers({ rolls, vars, links }),
-    [rolls, vars, links],
+    () => entryRenderers({ rolls, vars, links, condensed }),
+    [rolls, vars, links, condensed],
   )
   if (!String(text ?? '').trim()) return null
   return html`<div class="text">

@@ -171,6 +171,7 @@ export function CondensedCard({
       String(excerpt ?? '').trim() &&
       html`<div class="excerpt" data-condensed-excerpt>
         <${EntryText}
+          condensed
           text=${excerpt}
           rolls=${rolls ?? {}}
           vars=${vars ?? {}}

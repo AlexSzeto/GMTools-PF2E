@@ -19,7 +19,12 @@ import {
   WorkspaceShell,
   createWorkspace,
 } from '../workspace/workspace-shell.mjs'
-import { EntryText, keywordHref, traitHref } from './entry-block.mjs'
+import {
+  EntryText,
+  condenseTable,
+  keywordHref,
+  traitHref,
+} from './entry-block.mjs'
 import { RulesLinkHelperPanel, entryTitle, rulesFor } from './index.mjs'
 import { clearItemLinks } from './item-links.mjs'
 import { clearSummaries, rulesTarget, summaryCache } from './rules-api.mjs'
@@ -302,6 +307,81 @@ describe('action icons', () => {
     ])
     expect(view.container.textContent).toContain('Stride twice.')
     expect(view.container.textContent).not.toContain('◆')
+  })
+})
+
+describe('tables in entry text', () => {
+  const cell = (text) => ({ text, tokens: [] })
+  const grid = (columns, rows, label = 'h') => ({
+    header: Array.from({ length: columns }, (_, c) => cell(`${label}${c}`)),
+    rows: Array.from({ length: rows }, (_, r) =>
+      Array.from({ length: columns }, (_, c) => cell(`r${r}c${c}`)),
+    ),
+    align: Array.from({ length: columns }, () => null),
+  })
+  const texts = (row) => row.map((c) => c.text)
+
+  test('a condensed table keeps two columns and rows, then "..."', () => {
+    const cut = condenseTable(grid(5, 5))
+    expect(texts(cut.header)).toEqual(['h0', 'h1', '...'])
+    expect(cut.rows.map(texts)).toEqual([
+      ['r0c0', 'r0c1', '...'],
+      ['r1c0', 'r1c1', '...'],
+      ['...', '...', '...'],
+    ])
+    expect(cut.align).toHaveLength(3)
+    const small = condenseTable(grid(2, 2))
+    expect(texts(small.header)).toEqual(['h0', 'h1'])
+    expect(small.rows.map(texts)).toEqual([
+      ['r0c0', 'r0c1'],
+      ['r1c0', 'r1c1'],
+    ])
+    // Three columns: the third is "..." too, never shown in full.
+    expect(texts(condenseTable(grid(3, 1)).header)).toEqual(['h0', 'h1', '...'])
+  })
+
+  test('a table with no header shows no header row', () => {
+    const view = render(
+      html`<${EntryText}
+        text=${'| | |\n| --- | --- |\n| a | b |\n| c | d |'}
+      />`,
+    )
+    const table = view.container.querySelector('.entry-table')
+    expect(table.hasAttribute('data-headerless')).toBe(true)
+    expect(getComputedStyle(table.querySelector('thead')).display).toBe('none')
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(2)
+    const headed = render(
+      html`<${EntryText} text=${'| A | B |\n| --- | --- |\n| a | b |'} />`,
+    )
+    const shown = headed.container.querySelector('.entry-table')
+    expect(shown.hasAttribute('data-headerless')).toBe(false)
+    expect(getComputedStyle(shown.querySelector('thead')).display).not.toBe(
+      'none',
+    )
+  })
+
+  test('a condensed table is cut, each cell clamped', () => {
+    const view = render(
+      html`<${EntryText}
+        condensed
+        text=${'| A | B | C | D |\n| --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 |\n| 5 | 6 | 7 | 8 |\n| 9 | 10 | 11 | 12 |\n| 13 | 14 | 15 | 16 |'}
+      />`,
+    )
+    const table = view.container.querySelector('[data-condensed-table]')
+    expect(
+      [...table.querySelectorAll('thead th')].map((th) =>
+        th.textContent.trim(),
+      ),
+    ).toEqual(['A', 'B', '...'])
+    const rows = [...table.querySelectorAll('tbody tr')].map((tr) =>
+      [...tr.children].map((td) => td.textContent.trim()),
+    )
+    expect(rows).toEqual([
+      ['1', '2', '...'],
+      ['5', '6', '...'],
+      ['...', '...', '...'],
+    ])
+    expect(table.querySelector('tbody td .cell').textContent).toBe('1')
   })
 })
 
