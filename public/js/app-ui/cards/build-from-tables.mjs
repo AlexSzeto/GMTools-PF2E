@@ -82,7 +82,10 @@ function buildClass(theme) {
 export function BuildFromTables({ draft, onConfirm, onClose }) {
   const theme = currentTheme.value
   const [build, setBuild] = useState(() => buildFromVisual(draft))
-  const [roadMap, setRoadMap] = useState('')
+  // The road map the card was last built with, when it is still one we know.
+  const [roadMap, setRoadMap] = useState(() =>
+    ROAD_MAPS.some((map) => map.name === draft.roadMap) ? draft.roadMap : '',
+  )
   const setTier = (key, value) =>
     setBuild({ ...build, tiers: { ...build.tiers, [key]: tierFrom(value) } })
   const setRow = (list, index, fields) =>
@@ -115,7 +118,7 @@ export function BuildFromTables({ draft, onConfirm, onClose }) {
         size="small"
         icon="dice-5"
         data-confirm-build
-        onClick=${() => onConfirm(build)}
+        onClick=${() => onConfirm({ ...build, roadMap })}
         >Confirm and roll<//
       >
     <//>`}

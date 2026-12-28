@@ -30,6 +30,7 @@ const OPTIONAL_TEXT = [
   'illustration',
   'fullFrameImage',
   'basedOn',
+  'roadMap',
 ]
 
 /** The id a card with this name is stored under, or null for no usable name. */

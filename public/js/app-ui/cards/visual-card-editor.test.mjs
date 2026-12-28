@@ -512,6 +512,36 @@ describe('Build from tables', () => {
     expect(document.querySelector('[data-build-from-tables]')).toBeNull()
   })
 
+  test('the road map is saved and shown when Build opens again', async () => {
+    open()
+    const el = await editor('')
+    await typeInto(el.querySelector('[data-blank-slot="set name"]'), 'Ogre')
+    fireEvent.click(el.querySelector('[data-build-tables]'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-build-from-tables]')).toBeTruthy(),
+    )
+    choose('visual-build-road-map', 'Brute')
+    fireEvent.click(document.querySelector('[data-confirm-build]'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-build-from-tables]')).toBeNull(),
+    )
+    fireEvent.click(within(el).getByText('Save'))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].roadMap).toBe('Brute')
+  })
+
+  test('a homebrew saved with a road map opens Build on it', async () => {
+    cards.push({ name: 'Archer', level: 2, roadMap: 'Sniper' })
+    open('Archer')
+    const el = await editor('Archer')
+    fireEvent.click(el.querySelector('[data-build-tables]'))
+    await waitFor(() =>
+      expect(
+        document.getElementById('visual-build-road-map').textContent,
+      ).toContain('Sniper'),
+    )
+  })
+
   test('Cancel changes nothing', async () => {
     open()
     const el = await editor('')

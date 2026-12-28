@@ -197,6 +197,19 @@ describe('build from tables', () => {
     expect(brute.strikes).toHaveLength(1)
   })
 
+  test('the road map is kept through the draft and set by a build', () => {
+    const draft = visualFromCard({ name: 'Ogre', level: 3, roadMap: 'Brute' })
+    expect(draft.roadMap).toBe('Brute')
+    expect(cardFromVisual(draft).roadMap).toBe('Brute')
+    const build = buildFromVisual(draft)
+    const sniper = applyBuild(draft, { ...build, roadMap: 'Sniper' }, fixed(0))
+    expect(cardFromVisual(sniper).roadMap).toBe('Sniper')
+    const none = applyBuild(draft, { ...build, roadMap: '' }, fixed(0))
+    expect(cardFromVisual(none)).not.toHaveProperty('roadMap')
+    // A build without a road map leaves the draft's as it is.
+    expect(applyBuild(draft, build, fixed(0)).roadMap).toBe('Brute')
+  })
+
   test('confirming writes the tiers and rolls the numbers', () => {
     let draft = visualFromCard(ghoul)
     // Perception Moderate (7) with a +2 adjustment.

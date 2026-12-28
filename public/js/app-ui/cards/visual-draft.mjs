@@ -38,6 +38,8 @@ const TEXTS = [
   'speedNote',
   'body',
   'illustration',
+  // The road map Build from tables last used (a `ROAD_MAPS` name).
+  'roadMap',
 ]
 
 /** Lists of plain strings. */
@@ -499,11 +501,13 @@ function onTier(number, statId, level, tier, random) {
  * rolled again (see `onTier`); skills and strikes matched to the draft's by
  * id (kept entries keep their other fields, new ones are added, ones the
  * build removed are removed). The spell tier sets every spellcasting
- * group's DC and attack.
+ * group's DC and attack. The build's road map ('' for None) is kept on the
+ * draft, so the card saves it.
  */
 export function applyBuild(draft, build, random) {
   const level = numberOr(draft.level) ?? 0
   const next = { ...draft }
+  if (build.roadMap !== undefined) next.roadMap = build.roadMap ?? ''
   for (const [key, statId] of Object.entries(NUMBER_STATS)) {
     next[key] = onTier(draft[key], statId, level, build.tiers[key], random)
   }
