@@ -7,7 +7,11 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { H1, H2, H3 } from '../../custom-ui/themed-base.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { schemeRenderer, schemeTarget } from '../workspace/link-schemes.mjs'
+import {
+  schemeCard,
+  schemeRenderer,
+  schemeTarget,
+} from '../workspace/link-schemes.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
 import { endImageDrag, startImageDrag } from '../images/image-drag.mjs'
 import { targetId } from '../workspace/workspace-state.mjs'
@@ -182,6 +186,14 @@ function missingClass(theme) {
   `
 }
 
+/** The one link a paragraph holds and nothing else (spaces aside), or null. */
+export function loneLink(tokens) {
+  const parts = (tokens ?? []).filter(
+    (part) => !(part.type === 'text' && !String(part.text ?? '').trim()),
+  )
+  return parts.length === 1 && parts[0].type === 'link' ? parts[0] : null
+}
+
 /**
  * Renderer overrides: document-scale headings, inline campaign images,
  * links to other documents and fenced blocks whose lines wrap.
@@ -204,6 +216,9 @@ function missingClass(theme) {
  * @param {(path: string) => { label: string }|undefined} [options.findDocument]
  *   - Looks a document up by path; without it document links are left as is
  * @param {object} [options.links] - Link model for document links
+ * @param {boolean} [options.linkCards] - A link alone in its paragraph whose
+ *   scheme has a card (`card:`, `rules:`) is drawn as that card: documents'
+ *   view mode
  * @returns {object} A `renderers` prop for custom-ui `Markdown`
  */
 export function documentRenderers({
@@ -211,9 +226,25 @@ export function documentRenderers({
   fromPath = '',
   findDocument,
   links,
+  linkCards = false,
 } = {}) {
   const model = links ?? linkActions
   return {
+    ...(linkCards && {
+      paragraph: (token) => {
+        const link = loneLink(token.tokens)
+        const card = link && schemeCard(link.href)
+        const target = card && schemeTarget(link.href)
+        const fallback = defaultRenderers.paragraph(token)
+        if (!target) return fallback
+        return card({
+          token: { ...link, key: token.key },
+          target,
+          links: model,
+          fallback,
+        })
+      },
+    }),
     link: (token) => {
       const imagePath = imageLinkPath(token.href)
       if (imagePath) {

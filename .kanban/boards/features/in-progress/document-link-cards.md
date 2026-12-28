@@ -31,7 +31,7 @@ In a document's view mode, a link to a homebrew or a rules entry that stands on 
 
 ### Phase 2 — A link on its own line is a condensed card
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/link-schemes.mjs` `registerLinkScheme(scheme, toTarget, { render, card })`: `card({ token, target, links })` draws a link that is alone in its paragraph; new `schemeCard(href)` returns it or null.
   - `public/js/app-ui/documents/document-renderers.mjs` `documentRenderers`: a `paragraph` arm. A paragraph whose only content (spaces aside) is one link with a scheme that has a `card` renderer draws that card instead of the paragraph; any other paragraph is drawn as before.
   - New `public/js/app-ui/cards/link-card.mjs` `LinkCard({ target, token, links, fallback })`: loads a homebrew (`fetchCard`, again when `cardChanges` changes) or a rules entry (`fetchRulesEntry`). A creature (every homebrew, and a library creature) is a `CondensedCard`: name, `creatureType`, stats. Any other entry is a `CondensedCard` with name and `entryType` and its `body` (what a stat block shows under its rule: no traits, no stat lines) as `EntryText`, cut to two lines with an ellipsis. While loading it shows a quiet one-line card with the link's text; when the target cannot be loaded it draws `fallback` (the inline link, so a missing rules entry is still struck through).
@@ -41,7 +41,7 @@ In a document's view mode, a link to a homebrew or a rules entry that stands on 
 
 ### Phase 3 — Drop a homebrew or a result into a document
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - `public/js/app-ui/documents/document-view.mjs` `FormattedDocument`: besides images and audio, the body takes card drags (`isAnyCardDrag`): a Rules and Homebrews result or a Card Grid card. As with images, the drop outline marks the paragraph it goes above, or the end; the drop inserts the link as its own paragraph there (`insertSnippetBefore` / `appendSnippet`) and saves.
   - The link: a homebrew `homebrewLinkMarkdown(name)` (an Elite or Weak card keeps its `?adjustment=`), a rules entry `[Name](rules:<id>)` with the dragged title, or, from a grid card with no title, the entry's summary name, else its id.
   - Tests: dropping a homebrew result above a paragraph inserts `[Dagon](<card:Dagon>)` there and saves; dropping a rules result at the end appends `[Fireball](rules:spell/fireball)`; the inserted paragraph renders as a condensed card; nothing is taken while the document is being edited.

@@ -19,6 +19,7 @@ import {
   openVisualCardEditor,
 } from './visual-card-editor.mjs'
 import { DcPanel, DCS_TARGET } from './dc-panel.mjs'
+import { LinkCard } from '../documents/link-card.mjs'
 
 /** Opens the DCs panel floating over the columns, or focuses it. */
 export function openDcPanel(state) {
@@ -89,7 +90,11 @@ export function cardsFor({
     onClick: () => openDcPanel(state),
   })
 
-  registerLinkScheme('card', (name) => cardTarget(name))
+  // A homebrew link alone in a document paragraph shows as its condensed
+  // card.
+  registerLinkScheme('card', (name) => cardTarget(name), {
+    card: (props) => html`<${LinkCard} key=${props.token.key} ...${props} />`,
+  })
 
   links.registerViewer('card', (target) => openCard(state, target.path))
 

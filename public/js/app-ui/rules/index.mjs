@@ -14,6 +14,7 @@ import {
 import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { registerLinkScheme } from '../workspace/link-schemes.mjs'
+import { LinkCard } from '../documents/link-card.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { setGridKind, workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -171,6 +172,8 @@ export function rulesFor({
         html`<${RulesLink} key=${token.key} href=${target.path} links=${model}
           >${token.children ?? token.text}<//
         >`,
+      // Alone in a document paragraph, the entry shows as a condensed card.
+      card: (props) => html`<${LinkCard} key=${props.token.key} ...${props} />`,
     },
   )
 

@@ -171,6 +171,7 @@ export function FormattedDocument({
   const renderers = useMemo(
     () =>
       documentRenderers({
+        linkCards: true,
         fromPath: path,
         findDocument: state
           ? (target) => documents.find((doc) => doc.path === target)
