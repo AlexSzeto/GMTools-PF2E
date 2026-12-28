@@ -12,6 +12,7 @@ import { cardsFor } from '../cards/index.mjs'
 import { rulesFor } from '../rules/index.mjs'
 import { combatFor } from '../combat/index.mjs'
 import { clearLinkCardEntries } from './link-card.mjs'
+import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
 import {
   WorkspaceShell,
   createWorkspace,
@@ -21,6 +22,8 @@ const DOC = [
   '# Notes',
   '',
   'The [priest](card:Dagon) waits.',
+  '',
+  'Cast [fireball](rules:spell/fireball?rank=4) at them.',
   '',
   '[Dagon](<card:Dagon>)',
   '',
@@ -74,6 +77,15 @@ beforeEach(() => {
           : Response.json({ error: 'No homebrew' }, { status: 404 })
       if (u.pathname === '/api/rules/entries/spell/fireball')
         return Response.json({ entry: FIREBALL })
+      if (u.pathname === '/api/rules/summaries') {
+        const summaries = {}
+        for (const id of u.searchParams.get('ids').split(','))
+          summaries[id] =
+            id === FIREBALL.id
+              ? { id, kind: 'spell', name: 'Fireball', rank: 3 }
+              : null
+        return Response.json({ summaries })
+      }
       return Response.json({ error: 'Not here' }, { status: 404 })
     }),
   )
@@ -91,7 +103,10 @@ async function open() {
   const app = createWorkspace({
     extensions: [documentsFor, cardsFor, rulesFor, combatFor],
   })
-  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+  // Tooltips (and link previews) show inside a provider, as on the page.
+  const view = render(
+    html`<${TooltipProvider}><${WorkspaceShell} ...${app} load=${false} /><//>`,
+  )
   app.state.openColumn(
     { kind: 'document', path: 'notes.md' },
     { title: 'Notes' },
@@ -198,5 +213,94 @@ describe('link cards in documents', () => {
     expect(await menuLabels(await card('rules:spell/fireball?rank=4'))).toEqual(
       ['What links here'],
     )
+  })
+})
+
+describe('link previews', () => {
+  const sentence = (words) =>
+    [...document.querySelectorAll('[data-snippet]')].find((el) =>
+      el.textContent.includes(words),
+    )
+  const preview = () =>
+    document.querySelector('#custom-ui-tooltip-box [data-link-preview]')
+
+  test('hovering a rules link in a sentence shows its condensed card, 200px wide', async () => {
+    await open()
+    const link = await waitFor(() => {
+      const el = sentence('at them')?.querySelector(
+        '[data-rules-link="spell/fireball?rank=4"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.mouseEnter(link, { clientX: 40, clientY: 40 })
+    const card = await waitFor(
+      () => {
+        expect(preview()).toBeTruthy()
+        return preview()
+      },
+      { timeout: 2000 },
+    )
+    expect(card.querySelector('.heading').textContent).toBe('FireballSpell 4')
+    expect(
+      card.querySelector('[data-condensed-excerpt]').textContent,
+    ).toContain('A roaring blast of fire')
+    expect(getComputedStyle(card).width).toBe('200px')
+    expect(
+      getComputedStyle(document.getElementById('custom-ui-tooltip-box')).width,
+    ).toBe('200px')
+    fireEvent.mouseLeave(link)
+    await waitFor(() => expect(preview()).toBeNull())
+  })
+
+  test('hovering a homebrew link in a sentence shows its condensed stat block', async () => {
+    await open()
+    const link = await waitFor(() => {
+      const el = sentence('waits')?.querySelector(
+        '[data-scheme-link="card:Dagon"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.mouseEnter(link, { clientX: 40, clientY: 40 })
+    const card = await waitFor(
+      () => {
+        expect(preview()).toBeTruthy()
+        return preview()
+      },
+      { timeout: 2000 },
+    )
+    expect(
+      card.querySelector('[data-condensed-stats]').textContent.trim(),
+    ).toBe('HP 28; AC 17; Perception +8; Fort +9; Ref +5; Will +10')
+  })
+
+  test('a missing entry keeps its text tooltip, and a link card has no preview', async () => {
+    await open()
+    const gone = await waitFor(() => {
+      const el = document.querySelector('[data-missing-rules="spell/gone"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.mouseEnter(gone, { clientX: 40, clientY: 40 })
+    await waitFor(
+      () =>
+        expect(
+          document.getElementById('custom-ui-tooltip-box')?.textContent,
+        ).toContain('no spell/gone'),
+      { timeout: 2000 },
+    )
+    expect(preview()).toBeNull()
+    fireEvent.mouseLeave(gone)
+    const dagon = await card('card:Dagon')
+    fireEvent.mouseEnter(dagon, { clientX: 40, clientY: 40 })
+    await waitFor(
+      () =>
+        expect(
+          document.getElementById('custom-ui-tooltip-box')?.textContent,
+        ).toContain('Show Dagon'),
+      { timeout: 2000 },
+    )
+    expect(preview()).toBeNull()
   })
 })

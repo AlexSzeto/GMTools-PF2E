@@ -12,6 +12,7 @@ import {
   schemeTarget,
 } from '../workspace/link-schemes.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
+import { useLinkPreview } from '../cards/link-preview.mjs'
 import { ImageActionsImg } from '../images/image-actions.mjs'
 import { targetId } from '../workspace/workspace-state.mjs'
 import { resolveDocumentLink } from './document-links.mjs'
@@ -194,6 +195,23 @@ export function loneLink(tokens) {
 }
 
 /**
+ * A link a registered scheme names (`card:Dagon`). A homebrew's link previews
+ * its condensed card on hover; a link alone in its paragraph is drawn as the
+ * card instead (the `paragraph` arm) and never comes here.
+ */
+function SchemeLink({ target, name, links, children }) {
+  const preview = useLinkPreview(target.kind === 'card' ? target : null, links)
+  return html`<${WorkspaceLink}
+    target=${target}
+    title=${name}
+    links=${links}
+    data-scheme-link=${`${target.kind}:${target.path}`}
+    ...${preview}
+    >${children}<//
+  >`
+}
+
+/**
  * Renderer overrides: document-scale headings, inline campaign images,
  * links to other documents and fenced blocks whose lines wrap.
  *
@@ -263,12 +281,11 @@ export function documentRenderers({
         const render = schemeRenderer(token.href)
         if (render) return render({ token, target: schemed, links: model })
         const content = token.children ?? token.text
-        return html`<${WorkspaceLink}
+        return html`<${SchemeLink}
           key=${token.key}
           target=${schemed}
-          title=${token.text || schemed.path}
+          name=${token.text || schemed.path}
           links=${model}
-          data-scheme-link=${`${schemed.kind}:${schemed.path}`}
           >${content}<//
         >`
       }

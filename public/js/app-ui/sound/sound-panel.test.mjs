@@ -245,7 +245,11 @@ describe('Sound column', () => {
     expect(duel.firstElementChild.classList.contains('pick')).toBe(true)
     // The name is left-aligned (read from goober's sheet: happy-dom does not
     // compute this panel's grid rules).
-    const sheet = document.getElementById('_goober')?.textContent ?? ''
+    // Every goober style element: a rule made when a module loads can sit in
+    // one of its own.
+    const sheet = [...document.querySelectorAll('style#_goober')]
+      .map((el) => el.textContent)
+      .join('')
     const panel = view.container.querySelector('[data-sound-panel]')
     const scope = [...panel.classList].find((c) =>
       sheet.includes(`.${c} .grid .pick{`),

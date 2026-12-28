@@ -30,6 +30,7 @@ import { documentRenderers } from '../documents/document-renderers.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { itemLinkFor, useItemLinks } from './item-links.mjs'
+import { useLinkPreview } from '../cards/link-preview.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
 import {
   hrefId,
@@ -105,7 +106,8 @@ function missingClass(theme) {
 
 /**
  * A link to a rules entry. While the library is imported, a link to an entry
- * it does not have is struck through.
+ * it does not have is struck through. Hovering an entry's link previews its
+ * condensed card (`cards/link-preview.mjs`).
  *
  * @param {{ href: string, title?: string, links?: object, children?: any }} props
  */
@@ -115,7 +117,9 @@ export function RulesLink({ href, title, links = linkActions, children }) {
   const missingLibrary = useStore(libraryMissing)
   const id = hrefId(href)
   const summary = id ? summaryOf(id) : null
-  if (!id || (summary === null && !missingLibrary)) {
+  const missing = !id || (summary === null && !missingLibrary)
+  const preview = useLinkPreview(missing ? null : rulesTarget(href), links)
+  if (missing) {
     return html`<span
       class=${missingClass(currentTheme.value)}
       ...${tooltipHandlers(tip, `The rules library has no ${id ?? href}`)}
@@ -129,6 +133,7 @@ export function RulesLink({ href, title, links = linkActions, children }) {
     title=${title ?? summary?.name ?? id}
     links=${links}
     data-rules-link=${href}
+    ...${preview}
     >${children}<//
   >`
 }

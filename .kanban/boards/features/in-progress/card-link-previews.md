@@ -40,11 +40,11 @@ Hovering a link to a homebrew or a rules entry shows that entry's condensed card
 
 ### Phase 3 — Rules and homebrew links show their card
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/cards/link-preview.mjs`: `useLinkPreview(target, links)` returning `{ onMouseEnter, onMouseLeave }`. On mouse enter it starts `loadLinkShown(target)` and, once loaded and while the pointer is still on the link, shows `CondensedLinkCard` through the tooltip with `{ width: CONDENSED_CARD_WIDTH, bare: true }`, anchored where the pointer entered; mouse leave hides it. A target that cannot be loaded shows nothing.
   - `public/js/app-ui/rules/entry-block.mjs` `RulesLink`: an existing entry's link spreads `useLinkPreview(rulesTarget(href), links)`. This covers every rules link: in entry text, traits, items, spells and inline document links. A struck-through link to a missing entry keeps its text tooltip.
   - `public/js/app-ui/documents/document-renderers.mjs` `link` arm: an inline `card:` link (the `WorkspaceLink` with `data-scheme-link`) spreads `useLinkPreview` through a small `CardSchemeLink` component, since the renderer is not a component. A link alone in its paragraph is still a `LinkCard` with its own tooltip and no preview.
-  - Tests in a new `public/js/app-ui/cards/link-preview.test.mjs`: hovering a spell's rules link shows a 200px tooltip with `Spell 3` and the body in the 4-line excerpt; hovering an inline homebrew link shows its condensed stat block (HP, AC); leaving hides it; a missing entry shows its "no entry" text, not a card; a link card alone in a document paragraph shows its own tooltip, not a preview.
+  - Tests in `public/js/app-ui/documents/link-card.test.mjs` (`link previews`, which shares its document setup, now inside a `TooltipProvider`): hovering a spell's rules link shows a 200px tooltip with `Spell 3` and the body in the 4-line excerpt; hovering an inline homebrew link shows its condensed stat block (HP, AC); leaving hides it; a missing entry shows its "no entry" text, not a card; a link card alone in a document paragraph shows its own tooltip, not a preview.
   - `docs/rules.md` (In the workspace) and `docs/documents.md` or `docs/cards.md`: the hover preview.
 
 ## Implementation Details
