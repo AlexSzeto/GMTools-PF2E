@@ -562,13 +562,13 @@ function FloatingColumn({ panel, index, state, registry, links }) {
     // pointer; the grid outlines that slot while it is over it.
     const card = isGridKind(panel.target.kind)
     let hit = null
+    let to = from
     const move = (e) => {
-      setPosition(
-        clampPosition({
-          left: from.left + e.clientX - startX,
-          top: from.top + e.clientY - startY,
-        }),
-      )
+      to = clampPosition({
+        left: from.left + e.clientX - startX,
+        top: from.top + e.clientY - startY,
+      })
+      setPosition(to)
       if (card) {
         hit = gridDropAt(e.clientX, e.clientY, ref.current)
         gridPointerOver.value = hit
@@ -577,6 +577,8 @@ function FloatingColumn({ panel, index, state, registry, links }) {
     const stop = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', stop)
+      // The layout keeps where it was left.
+      if (to !== from) state.moveFloating?.(panel.id, to)
       if (!card) return
       gridPointerOver.value = null
       if (hit) dockIntoGrid(state, panel.target, panel.title, hit)

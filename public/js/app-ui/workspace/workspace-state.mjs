@@ -797,18 +797,35 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    * Replaces the floating panels with saved ones (restoring a session).
    * A target already open in a column, or repeated, is skipped.
    *
-   * @param {{ target: { kind: string, path: string }, title?: string }[]} entries
+   * @param {{ target: { kind: string, path: string }, title?: string, position?: { left: number, top: number } }[]} entries
    */
   function restoreFloating(entries) {
     const seen = new Set(columns.value.map((column) => column.id))
     const list = []
-    for (const { target, title } of entries) {
+    for (const { target, title, position } of entries) {
       const id = targetId(target)
       if (seen.has(id)) continue
       seen.add(id)
-      list.push({ id, target, title: title ?? target.path })
+      list.push({
+        id,
+        target,
+        title: title ?? target.path,
+        ...(position && { position }),
+      })
     }
     floating.value = list
+  }
+
+  /**
+   * Records where the floating panel with `id` was left (`{ left, top }` in
+   * px), so the layout keeps it.
+   */
+  function moveFloating(id, position) {
+    floating.value = floating.value.map((panel) =>
+      panel.id === id
+        ? { ...panel, position: { left: position.left, top: position.top } }
+        : panel,
+    )
   }
 
   /**
@@ -1116,6 +1133,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     replaceFloating,
     raiseFloating,
     restoreFloating,
+    moveFloating,
     openInGrid,
     floatGridCard,
     closeGridCard,

@@ -1,4 +1,5 @@
-// Saves the open columns, floating panels and pinned panels to GM data and restores them on startup.
+// Saves the open columns, floating panels and pinned panels into the open
+// layout (the campaign's, see the Layouts modal) and restores them on startup.
 import { columnTitle } from './column-views.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
@@ -6,12 +7,16 @@ import { isGridKind, workspace } from './workspace-state.mjs'
 
 export const SAVE_DELAY_MS = 1000
 
+/** The open layout of the current session. */
+export const LAYOUT_URL = '/api/campaign/layout'
+
 /** Column kinds that were removed; a saved layout's panels of them are skipped. */
 export const RETIRED_KINDS = new Set(['dcs'])
 /**
  * The layout to save: every panel in order (a bottom row's panel marked
  * `row: 'bottom'`, a split column's top marked `split` with its `rowHeight`),
- * the panels floating over the columns, the pinned registry panels and the
+ * the panels floating over the columns (with where each was left), the
+ * pinned registry panels and the
  * last width of every panel ever opened.
  *
  * @param {object} state - Workspace state
@@ -29,6 +34,9 @@ export function snapshotLayout(state, registry) {
     })),
     floating: state.floating.value.map((panel) => ({
       target: { kind: panel.target.kind, path: panel.target.path },
+      ...(panel.position && {
+        position: { left: panel.position.left, top: panel.position.top },
+      }),
     })),
     grid: (state.gridCards?.value ?? []).map((card) => ({
       target: { kind: card.target.kind, path: card.target.path },
@@ -65,7 +73,7 @@ export function createSessionStore({
     const body = JSON.stringify(layout)
     if (body === lastSaved) return
     try {
-      const res = await fetch('/api/gm-data/layout', {
+      const res = await fetch(LAYOUT_URL, {
         method: 'PUT',
         keepalive: true,
         headers: { 'Content-Type': 'application/json' },
@@ -127,7 +135,7 @@ export function createSessionStore({
     const retired = (target) => RETIRED_KINDS.has(target?.kind)
     let layout
     try {
-      const res = await fetch('/api/gm-data/layout')
+      const res = await fetch(LAYOUT_URL)
       if (!res.ok) throw new Error(res.statusText)
       layout = await res.json()
     } catch (error) {
@@ -177,13 +185,17 @@ export function createSessionStore({
     }
     state.restoreColumns(entries)
     const floating = []
-    for (const { target } of layout.floating ?? []) {
+    for (const { target, position } of layout.floating ?? []) {
       if (retired(target)) continue
       if (target.kind === 'document' && !known.has(target.path)) {
         missing.push(target.path)
         continue
       }
-      floating.push({ target, title: columnTitle(target, state) })
+      floating.push({
+        target,
+        title: columnTitle(target, state),
+        ...(position && { position }),
+      })
     }
     state.restoreFloating(floating)
     state.restoreGrid?.(

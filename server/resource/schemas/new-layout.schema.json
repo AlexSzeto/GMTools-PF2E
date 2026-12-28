@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "New layout",
+  "description": "The body of POST /api/campaign/layouts: a name, whether the layout is offered in every session (global, the default) or only the current one, and its contents (the open layout when left out; checked against the gm-data layout schema).",
+  "type": "object",
+  "required": ["name"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "global": { "type": "boolean" },
+    "layout": { "type": "object" }
+  },
+  "additionalProperties": false
+}

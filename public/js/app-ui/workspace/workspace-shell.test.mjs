@@ -686,6 +686,11 @@ describe('split rows', () => {
     window.dispatchEvent(new Event('pointerup'))
     await waitFor(() => expect(parseFloat(floating.style.left)).toBe(left + 60))
     expect(parseFloat(floating.style.top)).toBe(top + 40)
+    // The state keeps where it was left, so the layout saves it.
+    expect(app.state.floating.value[0].position).toEqual({
+      left: left + 60,
+      top: top + 40,
+    })
     fireEvent.click(floating.querySelector('button[aria-label="Close"]'))
     await waitFor(() =>
       expect(document.querySelector('[data-floating-column]')).toBeNull(),

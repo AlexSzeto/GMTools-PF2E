@@ -26,7 +26,7 @@ A layout is the state of all open panels: which are open, where (columns, rows, 
 
 ### Phase 1 — Layouts stored in the campaign
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `server/features/layouts/service.mjs` (new) `createLayoutService({ campaign, gmData, sessions })`: layouts live in the campaign's `data.json` `layouts: [{ id, name, session, layout }]` (`session` null for a global layout, else a session id); each session records its current layout as `layout` (a layout id); `current()` / `saveCurrent(layout)` read and write the current layout's contents; `list()` gives the layouts visible in the current session (global ones and this session's) with `current`; `create({ name, global, layout })` adds one and makes it current; `update(id, { name, global })`; `remove(id)` (refused for the last visible one; current moves to another visible layout); `switchTo(id)`
   - First use: when the campaign has no layouts, the layout in gm-data becomes a global layout named "Default", current for the session
   - Deleting a session (`session-list`) deletes the layouts tied to it

@@ -39,6 +39,8 @@ import { createPartyService } from './features/party/service.mjs'
 import { createPartyRouter } from './features/party/router.mjs'
 import { createSessionService } from './features/sessions/service.mjs'
 import { createSessionsRouter } from './features/sessions/router.mjs'
+import { createLayoutService } from './features/layouts/service.mjs'
+import { createLayoutsRouter } from './features/layouts/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
 import { createFallbackLlm } from './features/llm/fallback.mjs'
 import { createNameService } from './features/names/service.mjs'
@@ -104,9 +106,17 @@ const campaignList = createCampaignList({
   campaign: campaignService,
 })
 
+// A deleted session takes its own layouts with it.
 const sessionService = createSessionService({
   campaign: campaignService,
   gmData: gmDataService,
+  onRemoved: (id) => layoutService.sessionRemoved(id),
+})
+
+const layoutService = createLayoutService({
+  campaign: campaignService,
+  gmData: gmDataService,
+  sessions: sessionService,
 })
 
 const playerDisplayService = createPlayerDisplayService({
@@ -207,6 +217,7 @@ app.use(
   createSoundRouter({ service: soundLibraryService, appearance: config.audio }),
 )
 app.use(createSessionsRouter({ service: sessionService }))
+app.use(createLayoutsRouter({ service: layoutService }))
 app.use(createCardRouter({ service: cardLibraryService }))
 app.use(
   createRulesRouter({
