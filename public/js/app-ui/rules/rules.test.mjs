@@ -574,16 +574,39 @@ describe('rules column', () => {
     expect(widths['rules-search:rules']).toBe(560)
   })
 
+  test("a right-click on a link in a grid card shows the link's menu, not the card's", async () => {
+    const { state } = renderApp()
+    state.openInGrid(rulesTarget(GOBLIN.id), { title: GOBLIN.name })
+    const link = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-grid-card] [data-rules-link="spell/fireball"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(
+      document.querySelector('[data-grid-card] [data-actions-menu]'),
+    ).toBeNull()
+    fireEvent.contextMenu(link)
+    const labels = (await within(document.body).findAllByRole('menuitem')).map(
+      (item) => item.textContent.trim(),
+    )
+    expect(labels.some((l) => l.endsWith('Open in the Card Grid'))).toBe(true)
+    expect(labels.some((l) => l.endsWith('Float'))).toBe(false)
+    expect(labels.some((l) => l.endsWith('Close panel'))).toBe(false)
+  })
+
   test('What links here lists the entries that link to it', async () => {
     const { state } = renderApp()
     state.openColumn(rulesTarget('spell/fireball'), { title: 'Fireball' })
     const view = await waitFor(() => {
       const el = document.querySelector('[data-rules-view^="spell/fireball"]')
-      expect(el?.querySelector('[data-actions-menu]')).toBeTruthy()
+      expect(el?.querySelector('[data-stat-block]')).toBeTruthy()
       expect(summaryCache.value.get('spell/fireball')).toBeTruthy()
       return el
     })
-    fireEvent.click(view.querySelector('[data-actions-menu]'))
+    // In the grid its actions are in its right-click menu.
+    fireEvent.contextMenu(view.querySelector('[data-stat-block]'))
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
         name: /What links here$/,
@@ -613,7 +636,8 @@ describe('rules column', () => {
       return el
     })
     expect(within(view).queryByText('Make a homebrew')).toBeNull()
-    fireEvent.click(view.querySelector('[data-actions-menu]'))
+    // In the grid its actions are in its right-click menu.
+    fireEvent.contextMenu(view.querySelector('[data-stat-block]'))
     const labels = (await within(document.body).findAllByRole('menuitem')).map(
       (item) => item.textContent,
     )
@@ -633,7 +657,8 @@ describe('rules column', () => {
       expect(el.querySelector('[data-stat-block]')).toBeTruthy()
       return el
     })
-    fireEvent.click(view.querySelector('[data-actions-menu]'))
+    // In the grid its actions are in its right-click menu.
+    fireEvent.contextMenu(view.querySelector('[data-stat-block]'))
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
         name: /Make a homebrew$/,

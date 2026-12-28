@@ -1,7 +1,8 @@
 // The Cards panel: a grid of cards (homebrews and rules entries), left to
 // right, then top to bottom, as many to a row as the panel is wide. A card in
-// the grid is its column view in a fixed card-sized box with no header; its
-// own actions menu carries Float and Close (`gridCardActions`).
+// the grid is its column view in a fixed card-sized box with no header: a
+// close button (`GridCloseButton`) at its top right, and its actions, Float
+// and Close panel in its right-click menu.
 import { html } from 'htm/preact'
 import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import {
@@ -9,6 +10,7 @@ import {
   tooltipHandlers,
 } from '../../custom-ui/overlays/tooltip.mjs'
 import { css } from '../../custom-ui/goober-setup.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import {
   defaultFloatingHeight,
@@ -263,28 +265,42 @@ function cardClass(theme, flashing, dropping, dragging) {
 }
 
 /**
- * The Float and Close items a card's actions menu ends with while the card
- * sits in the grid, where it has no header. Elsewhere, none.
+ * The close button at the top right of a card in the grid, where it has no
+ * header: a column header's Close, an `x` with no background.
  *
- * @param {{ id: string, grid?: boolean }} column
- * @param {object} state - Workspace state
- * @returns {object[]} Context menu items
+ * @param {{ column: { id: string }, state: object }} props
  */
-export function gridCardActions(column, state) {
-  if (!column?.grid) return []
+export function GridCloseButton({ column, state }) {
+  return html`<${Button}
+    type="button"
+    size="small"
+    icon="x"
+    color="transparent"
+    tooltip="Close"
+    aria-label="Close"
+    data-grid-close
+    onClick=${() => state.closeGridCard(column.id)}
+  />`
+}
+
+/** Link actions a grid card leaves out of its menu: it is in the grid. */
+const IN_GRID = new Set(['open-column'])
+
+/**
+ * A grid card's right-click menu items: its link actions, then Float
+ * (`panelMenu` adds Close panel).
+ */
+function gridCardMenuItems(card, state, links) {
   return [
+    ...links
+      .getLinkActions(card.target)
+      .filter((action) => !IN_GRID.has(action.id)),
     {
       id: 'grid-float',
       label: 'Float',
       icon: 'window-mini',
       dividerBefore: true,
-      run: () => state.floatGridCard(column.id),
-    },
-    {
-      id: 'grid-close',
-      label: 'Close',
-      icon: 'x',
-      run: () => state.closeGridCard(column.id),
+      run: () => state.floatGridCard(card.id),
     },
   ]
 }
@@ -507,7 +523,11 @@ function GridCard({ card, state, registry, links }) {
     data-grid-card=${card.id}
     data-flash=${flashing}
     onContextMenu=${(event) =>
-      panelMenu(event, () => state.closeGridCard(card.id))}
+      panelMenu(
+        event,
+        () => state.closeGridCard(card.id),
+        gridCardMenuItems(card, state, links),
+      )}
   >
     <div class="grid-card-body">
       <${View}

@@ -146,14 +146,16 @@ describe('card links in documents', () => {
     expect(block.textContent).toContain('HP 28')
   })
 
-  test('a card is 350 × 490 in the grid and floating; its menu floats and closes it', async () => {
+  test('a card is 350 × 490 in the grid and floating; its right-click menu floats it, its x closes it', async () => {
     const { state, view } = await openDoc()
     fireEvent.click(view.getByText('priest'))
     const inGrid = await waitFor(() => {
       const el = document.querySelector('[data-grid-card="card:Dagon"]')
-      expect(el.querySelector('[data-actions-menu]')).toBeTruthy()
+      expect(el.querySelector('[data-grid-close]')).toBeTruthy()
       return el
     })
+    // No menu button in the grid: its actions are in the right-click menu.
+    expect(inGrid.querySelector('[data-actions-menu]')).toBeNull()
     // A playing card's 5:7, with no header.
     expect(inGrid.style.width).toBe('350px')
     expect(inGrid.style.height).toBe('490px')
@@ -162,7 +164,22 @@ describe('card links in documents', () => {
       state.columns.value.map((c) => [c.id, c.width]),
     )
     expect(widths['card-grid:cards']).toBe(760)
-    fireEvent.click(inGrid.querySelector('[data-actions-menu]'))
+    fireEvent.contextMenu(
+      await waitFor(() => {
+        const block = inGrid.querySelector('[data-stat-block]')
+        expect(block).toBeTruthy()
+        return block
+      }),
+    )
+    const items = within(document.body)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent.trim())
+    expect(items.some((text) => text.endsWith('Edit homebrew'))).toBe(true)
+    expect(items.some((text) => text.endsWith('Open in the Card Grid'))).toBe(
+      false,
+    )
+    expect(items.at(-2).endsWith('Float')).toBe(true)
+    expect(items.at(-1).endsWith('Close panel')).toBe(true)
     fireEvent.click(
       await within(document.body).findByRole('menuitem', { name: /Float$/ }),
     )
@@ -179,13 +196,10 @@ describe('card links in documents', () => {
     expect(state.gridCards.value.map((c) => c.id)).toEqual(['card:Dagon'])
     const again = await waitFor(() => {
       const el = document.querySelector('[data-grid-card="card:Dagon"]')
-      expect(el.querySelector('[data-actions-menu]')).toBeTruthy()
+      expect(el.querySelector('[data-grid-close]')).toBeTruthy()
       return el
     })
-    fireEvent.click(again.querySelector('[data-actions-menu]'))
-    fireEvent.click(
-      await within(document.body).findByRole('menuitem', { name: /Close$/ }),
-    )
+    fireEvent.click(again.querySelector('[data-grid-close]'))
     expect(state.gridCards.value.map((c) => c.id)).toEqual([])
     expect(state.floating.value).toEqual([])
   })

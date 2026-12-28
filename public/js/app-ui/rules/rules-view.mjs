@@ -23,7 +23,7 @@ import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
-import { gridCardActions } from '../workspace/card-grid.mjs'
+import { GridCloseButton } from '../workspace/card-grid.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { EntryBlock } from './entry-block.mjs'
 import {
@@ -164,16 +164,18 @@ export function RulesView({
     ${
       (actions.length > 0 || column.grid) &&
       html`<${PanelActions} label="Rules actions">
-        <${PanelMenuButton}
-          label="Rules actions"
-          items=${() => [
-            ...links
-              .getLinkActions(target)
-              .filter((action) => !SHOWN_HERE.has(action.id)),
-            ...gridCardActions(column, state),
-          ]}
-          data-actions-menu
-        />
+        ${
+          column.grid
+            ? html`<${GridCloseButton} column=${column} state=${state} />`
+            : html`<${PanelMenuButton}
+                label="Rules actions"
+                items=${() =>
+                  links
+                    .getLinkActions(target)
+                    .filter((action) => !SHOWN_HERE.has(action.id))}
+                data-actions-menu
+              />`
+        }
       <//>`
     }
     <${ErrorPanel} error=${error} />

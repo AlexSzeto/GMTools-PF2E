@@ -129,8 +129,13 @@ describe('Join encounter', () => {
       expect(el).toBeTruthy()
       return el
     })
-    fireEvent.click(
-      await waitFor(() => view.querySelector('[data-actions-menu]')),
+    // In the Card Grid its actions are in its right-click menu.
+    fireEvent.contextMenu(
+      await waitFor(() => {
+        const block = view.querySelector('[data-stat-block]')
+        expect(block).toBeTruthy()
+        return block
+      }),
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
@@ -164,8 +169,13 @@ describe('Join encounter', () => {
       expect(el?.textContent).toContain('Elite Abyssal Hound')
       return el
     })
-    fireEvent.click(
-      await waitFor(() => view.querySelector('[data-actions-menu]')),
+    // In the Card Grid its actions are in its right-click menu.
+    fireEvent.contextMenu(
+      await waitFor(() => {
+        const block = view.querySelector('[data-stat-block]')
+        expect(block).toBeTruthy()
+        return block
+      }),
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {

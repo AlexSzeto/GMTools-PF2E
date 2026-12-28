@@ -8,7 +8,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
-import { gridCardActions } from '../workspace/card-grid.mjs'
+import { GridCloseButton } from '../workspace/card-grid.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
@@ -113,16 +113,18 @@ export function CardView({ column, links = linkActions, state = workspace }) {
     ${
       (actions.length > 0 || column.grid) &&
       html`<${PanelActions} label="Homebrew actions">
-        <${PanelMenuButton}
-          label="Homebrew actions"
-          items=${() => [
-            ...links
-              .getLinkActions(cardTarget(name, adjustment))
-              .filter((action) => !SHOWN_HERE.has(action.id)),
-            ...gridCardActions(column, state),
-          ]}
-          data-actions-menu
-        />
+        ${
+          column.grid
+            ? html`<${GridCloseButton} column=${column} state=${state} />`
+            : html`<${PanelMenuButton}
+                label="Homebrew actions"
+                items=${() =>
+                  links
+                    .getLinkActions(cardTarget(name, adjustment))
+                    .filter((action) => !SHOWN_HERE.has(action.id))}
+                data-actions-menu
+              />`
+        }
       <//>`
     }
     <${ErrorPanel} error=${error} />
