@@ -54,6 +54,120 @@ function sample() {
   }
 }
 
+/**
+ * A hand-built export shaped like Hodor's: a level 4 human bard with the
+ * Skilled Human heritage, which Pathbuilder also lists in feats and specials.
+ * Field shapes follow the Foundry Pathbuilder importer (no real export could
+ * be fetched).
+ */
+function hodor() {
+  return {
+    success: true,
+    build: {
+      name: 'Hodor',
+      class: 'Bard',
+      dualClass: null,
+      level: 4,
+      ancestry: 'Human',
+      heritage: 'Skilled Human',
+      background: 'Acolyte',
+      deity: 'Shelyn',
+      size: 2,
+      keyability: 'cha',
+      languages: ['Common', 'Elven'],
+      rituals: ['Commune'],
+      resistances: [],
+      specials: ['Low-Light Vision', 'Skilled Human', 'Muses', 'Enigma'],
+      lores: [['Religion', 2]],
+      attributes: {
+        ancestryhp: 8,
+        classhp: 8,
+        bonushp: 0,
+        bonushpPerLevel: 0,
+        speed: 25,
+        speedBonus: 0,
+      },
+      abilities: { str: 10, dex: 14, con: 12, int: 10, wis: 12, cha: 18 },
+      proficiencies: {
+        perception: 4,
+        fortitude: 2,
+        reflex: 2,
+        will: 4,
+        occultism: 2,
+        performance: 2,
+        athletics: 2,
+      },
+      feats: [
+        ['Skilled Human', null, 'Heritage', 1],
+        ['Natural Ambition', null, 'Ancestry Feat', 1],
+        ['Assurance', 'Athletics', 'Skill Feat', 2],
+        ['Lingering Composition', null, 'Class Feat', 1],
+      ],
+      equipment: [
+        ['Arrows', 20],
+        ['Healing Potion (Minor)', 2, 'Invested'],
+        ['Backpack', 1],
+      ],
+      armor: [{ name: 'Leather Armor', qty: 1, worn: true }],
+      weapons: [
+        {
+          name: 'Shortbow',
+          qty: 1,
+          die: 'd6',
+          str: '',
+          attack: 9,
+          damageBonus: 0,
+          damageType: 'P',
+          extraDamage: [],
+        },
+        {
+          name: 'Rapier',
+          qty: 1,
+          die: 'd6',
+          str: '',
+          attack: 9,
+          damageBonus: 0,
+          damageType: 'P',
+          extraDamage: ['1d6 fire'],
+        },
+      ],
+      money: { pp: 0, gp: 12, sp: 5, cp: 0 },
+      spellCasters: [
+        {
+          name: 'Bard',
+          magicTradition: 'occult',
+          spellcastingType: 'spontaneous',
+          ability: 'cha',
+          proficiency: 2,
+          focusPoints: 0,
+          innate: false,
+          perDay: [5, 3, 2],
+          spells: [
+            { spellLevel: 0, list: ['Daze'] },
+            { spellLevel: 1, list: ['Fear'] },
+            { spellLevel: 2, list: ['Laughing Fit'] },
+          ],
+        },
+      ],
+      focusPoints: 1,
+      focus: {
+        occult: {
+          cha: {
+            abilityBonus: 4,
+            proficiency: 2,
+            itemBonus: 0,
+            focusCantrips: ['Courageous Anthem'],
+            focusSpells: ['Counter Performance'],
+          },
+        },
+      },
+      acTotal: { acTotal: 18 },
+      pets: [],
+      familiars: [],
+    },
+  }
+}
+
 describe('pathbuilderToCard', () => {
   test('makes a card with level added to proficient ranks', () => {
     const card = pathbuilderToCard(JSON.stringify(sample()))
@@ -62,7 +176,7 @@ describe('pathbuilderToCard', () => {
       class: 'Fighter',
       level: 3,
       size: 'med',
-      traits: ['human', 'versatile human'],
+      traits: ['human'],
       perception: 8,
       senses: ['darkvision'],
       languages: ['Common'],
@@ -125,6 +239,99 @@ describe('pathbuilderToCard', () => {
         ],
       },
     ])
+  })
+
+  test('a Skilled Human bard: ancestry trait, focus spells, equipment', () => {
+    const card = pathbuilderToCard(hodor())
+    expect(card.traits).toEqual(['human'])
+    expect(card.class).toBe('Bard')
+    expect(card.size).toBe('med')
+    expect(card.senses).toEqual(['low-light vision'])
+    expect(card.feats).toEqual([
+      'Natural Ambition',
+      'Assurance (Athletics)',
+      'Lingering Composition',
+    ])
+    expect(card.items).toEqual([
+      { name: 'Leather Armor' },
+      { name: 'Shortbow' },
+      { name: 'Rapier' },
+      { name: 'Arrows', count: 20 },
+      { name: 'Healing Potion (Minor)', count: 2 },
+      { name: 'Backpack' },
+    ])
+    expect(card.strikes).toEqual([
+      {
+        name: 'Shortbow',
+        range: 'ranged',
+        actions: '1',
+        bonus: 9,
+        damage: '1d6 piercing',
+      },
+      {
+        name: 'Rapier',
+        range: 'melee',
+        actions: '1',
+        bonus: 9,
+        damage: '1d6 piercing plus 1d6 fire',
+      },
+    ])
+    expect(card.spellcasting.slice(1)).toEqual([
+      {
+        name: 'Occult Focus Spells',
+        tradition: 'occult',
+        type: 'focus',
+        focusPoints: 1,
+        dc: 20,
+        attack: 10,
+        ranks: [
+          { rank: 2, spells: [{ name: 'Counter Performance' }] },
+          { rank: 0, spells: [{ name: 'Courageous Anthem' }] },
+        ],
+      },
+      {
+        name: 'Rituals',
+        type: 'ritual',
+        ranks: [{ rank: 0, spells: [{ name: 'Commune' }] }],
+      },
+    ])
+    expect(card.spellcasting[0]).toMatchObject({
+      name: 'Bard',
+      type: 'spontaneous',
+      dc: 20,
+    })
+    expect(card.hp).toBe(44)
+  })
+
+  test('a versatile heritage is a trait, greater darkvision wins', () => {
+    const build = hodor().build
+    build.heritage = 'Nephilim'
+    build.specials = ['Darkvision', 'Greater Darkvision']
+    build.dualClass = 'Fighter'
+    delete build.size
+    build.sizeName = 'Small'
+    build.resistances = ['Fire 2', 'odd']
+    const card = pathbuilderToCard(build)
+    expect(card.traits).toEqual(['human', 'nephilim'])
+    expect(card.senses).toEqual(['greater darkvision'])
+    expect(card.class).toBe('Bard / Fighter')
+    expect(card.size).toBe('sm')
+    expect(card.resistances).toEqual([{ type: 'fire', value: 2 }])
+  })
+
+  test('innate casters are innate', () => {
+    const build = hodor().build
+    build.spellCasters[0].innate = true
+    expect(pathbuilderToCard(build).spellcasting[0].type).toBe('innate')
+  })
+
+  test('the Skilled Human bard passes the entry schema', async () => {
+    const { validateEntry } =
+      await import('../../../server/features/rules/entry-schema.mjs')
+    const card = pathbuilderToCard(hodor())
+    expect(
+      validateEntry({ id: 'card/hodor', kind: 'creature', ...card }),
+    ).toEqual([])
   })
 
   test('the card passes the entry schema', async () => {

@@ -1,7 +1,8 @@
 // Pathbuilder 2e JSON export → reference card (a creature entry with the
 // character's class), after the old DM tools' conversion (rule-to-card.js).
 // Proficiency ranks get the character's level added, as the rules have it
-// (the old conversion left the level out).
+// (the old conversion left the level out). docs/pathbuilder.md maps every
+// field of the export to the card.
 import { SIZES } from './rules-format.mjs'
 
 const PROFICIENCY_ATTRIBUTES = {
@@ -73,18 +74,162 @@ function readBuild(json) {
   return build
 }
 
-/** Pathbuilder's size name (`Medium`) → size code (`med`). */
-function sizeCode(name) {
+/** Pathbuilder's numeric sizes, smallest first. */
+const SIZE_NUMBERS = ['tiny', 'sm', 'med', 'lg', 'huge', 'grg']
+
+/** Pathbuilder's size name (`Medium`), else its size number → size code. */
+function sizeCode(name, size) {
   const wanted = String(name ?? '').toLowerCase()
   return (
     Object.entries(SIZES).find(
       ([, word]) => word.toLowerCase() === wanted,
-    )?.[0] ?? 'med'
+    )?.[0] ??
+    SIZE_NUMBERS[size] ??
+    'med'
   )
 }
 
+/** A name as a trait: lowercase, spaces as dashes (`Human` → `human`). */
+const asTrait = (name) => String(name).trim().toLowerCase().replace(/\s+/g, '-')
+
+/**
+ * Heritages that are traits of their own (versatile heritages). Any other
+ * heritage, such as Skilled Human, only names the ancestry's variant.
+ */
+const VERSATILE_HERITAGES = new Set([
+  'aasimar',
+  'aiuvarin',
+  'aphorite',
+  'ardande',
+  'beastkin',
+  'changeling',
+  'dhampir',
+  'dromaar',
+  'duskwalker',
+  'ganzi',
+  'hungerseed',
+  'ifrit',
+  'nephilim',
+  'oread',
+  'reflection',
+  'sylph',
+  'suli',
+  'talos',
+  'tiefling',
+  'undine',
+])
+
+/** Senses from Pathbuilder's specials, in stat block order. */
+function sensesOf(specials) {
+  const has = (pattern) => specials.some((special) => pattern.test(special))
+  const senses = []
+  if (has(/^low-light vision$/i)) senses.push('low-light vision')
+  if (has(/^greater darkvision$/i)) senses.push('greater darkvision')
+  else if (has(/^darkvision$/i)) senses.push('darkvision')
+  return senses
+}
+
+/** Weapon names that are ranged, as the export gives no range. */
+const RANGED_WEAPON =
+  /\b(bow|longbow|shortbow|crossbow|sling|blowgun|darts?|shuriken|javelins?|bola|arquebus|musket|pistol|blunderbuss|pepperbox|dueling pistol|harmona gun|jezail|flintlock|hand cannon|slide pistol)\b/i
+
+/** `[name, qty, …]` (equipment) or `{ name, qty }` (armor, weapons). */
+function itemOf(entry) {
+  const [name, qty] = Array.isArray(entry) ? entry : [entry?.name, entry?.qty]
+  return typeof name === 'string' && name.trim()
+    ? { name: name.trim(), count: number(qty) }
+    : null
+}
+
+/** Items once by name, with a count when there is more than one. */
+function itemsOf(build) {
+  const byName = new Map()
+  for (const entry of [
+    ...(build.armor ?? []),
+    ...(build.weapons ?? []),
+    ...(build.equipment ?? []),
+  ]) {
+    const item = itemOf(entry)
+    if (!item) continue
+    const key = item.name.toLowerCase()
+    const seen = byName.get(key)
+    if (seen) seen.count = Math.max(seen.count, item.count)
+    else byName.set(key, item)
+  }
+  return [...byName.values()].map(({ name, count }) =>
+    count > 1 ? { name, count } : { name },
+  )
+}
+
+/** `Assurance (Athletics)` from `['Assurance', 'Athletics', 'Skill Feat', 2]`. */
+function featsOf(build) {
+  const heritage = String(build.heritage ?? '').toLowerCase()
+  return (build.feats ?? [])
+    .filter(
+      (feat) =>
+        feat?.[0] &&
+        !/^heritage$/i.test(String(feat[2] ?? '')) &&
+        String(feat[0]).toLowerCase() !== heritage,
+    )
+    .map((feat) => (feat[1] ? `${feat[0]} (${feat[1]})` : feat[0]))
+}
+
+/** `fire 5` → `{ type: 'fire', value: 5 }`; anything else is skipped. */
+function resistancesOf(build) {
+  return (build.resistances ?? [])
+    .map((entry) => /^\s*(.+?)\s+(\d+)\s*$/.exec(String(entry ?? '')))
+    .filter(Boolean)
+    .map(([, type, value]) => ({ type: type.toLowerCase(), value: +value }))
+}
+
+const capitalized = (word) =>
+  `${String(word)[0]?.toUpperCase() ?? ''}${String(word).slice(1)}`
+
 /** Pathbuilder's spellcasting types → entry spellcasting types. */
 const CASTING_TYPES = { prepared: 'prepared', spontaneous: 'spontaneous' }
+
+/**
+ * Focus spell groups from `build.focus`: tradition → attribute →
+ * { proficiency, abilityBonus, itemBonus, focusCantrips, focusSpells }.
+ * Focus spells are cast at half the level rounded up; cantrips are rank 0.
+ */
+function focusGroups(build, level, mods, rankBonus) {
+  const groups = []
+  for (const [tradition, byAttribute] of Object.entries(build.focus ?? {})) {
+    for (const [attribute, focus] of Object.entries(byAttribute ?? {})) {
+      const names = (list) =>
+        (Array.isArray(list) ? list : [])
+          .filter((name) => typeof name === 'string' && name.trim())
+          .map((name) => ({ name }))
+      const spells = names(focus?.focusSpells)
+      const cantrips = names(focus?.focusCantrips)
+      if (!spells.length && !cantrips.length) continue
+      const dc =
+        10 +
+        rankBonus(focus.proficiency) +
+        (focus.abilityBonus !== undefined
+          ? number(focus.abilityBonus)
+          : (mods[attribute] ?? 0)) +
+        number(focus.itemBonus)
+      const group = {
+        name: `${capitalized(tradition)} Focus Spells`,
+        tradition,
+        type: 'focus',
+      }
+      if (number(build.focusPoints) > 0) {
+        group.focusPoints = number(build.focusPoints)
+      }
+      group.dc = dc
+      group.attack = dc - 10
+      group.ranks = [
+        { rank: Math.ceil(level / 2), spells },
+        { rank: 0, spells: cantrips },
+      ].filter((rank) => rank.spells.length)
+      groups.push(group)
+    }
+  }
+  return groups
+}
 
 /**
  * A reference card for a Pathbuilder 2e character.
@@ -120,12 +265,6 @@ export function pathbuilderToCard(json) {
   }
 
   const weapons = Array.isArray(build.weapons) ? build.weapons : []
-  const items = [
-    ...(build.armor ?? []).map((armor) => armor?.name),
-    ...weapons.map((weapon) => weapon?.name),
-  ]
-    .filter(Boolean)
-    .map((name) => ({ name }))
 
   const attributes = build.attributes ?? {}
   const hp =
@@ -143,15 +282,23 @@ export function pathbuilderToCard(json) {
       const bonus = number(weapon.damageBonus)
       return {
         name: weapon.name,
-        range: number(weapon.range) > 0 ? 'ranged' : 'melee',
+        range:
+          number(weapon.range) > 0 || RANGED_WEAPON.test(weapon.name ?? '')
+            ? 'ranged'
+            : 'melee',
         actions: '1',
         bonus: number(weapon.attack),
         damage: [
-          `${damageDice(weapon)}${bonus ? signed(bonus) : ''}`,
-          DAMAGE_TYPES[weapon.damageType] ?? weapon.damageType ?? '',
-        ]
-          .filter(Boolean)
-          .join(' '),
+          [
+            `${damageDice(weapon)}${bonus ? signed(bonus) : ''}`,
+            DAMAGE_TYPES[weapon.damageType] ?? weapon.damageType ?? '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+          ...(weapon.extraDamage ?? []).filter(
+            (extra) => typeof extra === 'string' && extra.trim(),
+          ),
+        ].join(' plus '),
       }
     })
 
@@ -162,7 +309,9 @@ export function pathbuilderToCard(json) {
         10 + rankBonus(caster.proficiency) + (mods[caster.ability] ?? 0)
       const group = { name: caster.name }
       if (caster.magicTradition) group.tradition = caster.magicTradition
-      const type = CASTING_TYPES[caster.spellcastingType]
+      const type = caster.innate
+        ? 'innate'
+        : CASTING_TYPES[caster.spellcastingType]
       if (type) group.type = type
       if (number(caster.focusPoints) > 0) {
         group.focusPoints = number(caster.focusPoints)
@@ -179,22 +328,39 @@ export function pathbuilderToCard(json) {
       return group
     })
 
+  spellcasting.push(...focusGroups(build, level, mods, rankBonus))
+  const rituals = (build.rituals ?? []).filter(
+    (name) => typeof name === 'string' && name.trim(),
+  )
+  if (rituals.length) {
+    spellcasting.push({
+      name: 'Rituals',
+      type: 'ritual',
+      ranks: [{ rank: 0, spells: rituals.map((name) => ({ name })) }],
+    })
+  }
+
   const card = {
     name: build.name,
     level,
-    size: sizeCode(build.sizeName),
-    traits: [build.ancestry, build.heritage]
+    size: sizeCode(build.sizeName, build.size),
+    traits: [
+      build.ancestry,
+      VERSATILE_HERITAGES.has(String(build.heritage ?? '').toLowerCase())
+        ? build.heritage
+        : null,
+    ]
       .filter(Boolean)
-      .map((trait) => String(trait).toLowerCase()),
-    class: build.class ?? 'Character',
+      .map(asTrait),
+    class: build.dualClass
+      ? `${build.class ?? 'Character'} / ${build.dualClass}`
+      : (build.class ?? 'Character'),
     perception: total('perception'),
-    senses: specials.some((special) => /darkvision/i.test(special))
-      ? ['darkvision']
-      : [],
+    senses: sensesOf(specials),
     languages,
     skills,
     attributes: mods,
-    items,
+    items: itemsOf(build),
     ac: number(build.acTotal?.acTotal),
     saves: {
       fort: total('fortitude'),
@@ -202,10 +368,11 @@ export function pathbuilderToCard(json) {
       will: total('will'),
     },
     hp,
+    resistances: resistancesOf(build),
     speeds: { land: speed },
     strikes,
     spellcasting,
-    feats: (build.feats ?? []).map((feat) => feat?.[0]).filter(Boolean),
+    feats: featsOf(build),
   }
   for (const [key, value] of Object.entries(card)) {
     if (Array.isArray(value) && value.length === 0) delete card[key]
@@ -232,7 +399,7 @@ export function pathbuilderToMember(json) {
   const card = pathbuilderToCard(build)
   return {
     name: card.name,
-    class: build.class ?? '',
+    class: build.class ? card.class : '',
     maxHp: card.hp,
     ac: card.ac,
     perception: card.perception,
