@@ -20,7 +20,8 @@ const menus = new Map()
 /**
  * Sets the component that renders columns of `kind`. It receives
  * `{ column, state, registry, links }`. `title` names a column of that kind
- * when the layout is restored; without it the column is named like a document.
+ * when the layout is restored: a string, or a function of its target (a card
+ * named from its path); without it the column is named like a document.
  * `status`, when given, is a component drawn in the column's header before
  * the Close button, with the same props (a document's save status).
  * `menu(column, { state, registry })`, when given, returns extra items for the
@@ -30,7 +31,7 @@ const menus = new Map()
  *
  * @param {string} kind
  * @param {Function} component
- * @param {{ title?: string, status?: Function, menu?: Function, width?: number }} [options]
+ * @param {{ title?: string|Function, status?: Function, menu?: Function, width?: number }} [options]
  */
 export function registerColumnView(
   kind,
@@ -62,7 +63,9 @@ export function getColumnStatus(kind) {
 
 /** The title of a column showing `target`. */
 export function columnTitle(target, state = workspace) {
-  return titles.get(target.kind) ?? state.documentTitle(target.path)
+  const title = titles.get(target.kind)
+  if (typeof title === 'function') return title(target)
+  return title ?? state.documentTitle(target.path)
 }
 
 /** The component registered for `kind`, or a fallback that says so. */

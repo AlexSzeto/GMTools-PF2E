@@ -674,6 +674,40 @@ describe('floating panels', () => {
     expect(state.focusRequest.value.id).toBe('images:images')
   })
 
+  test('replacing a floating panel keeps its place and its key', () => {
+    const state = createWorkspaceState()
+    const hound = { kind: 'card', path: 'Hound' }
+    const elite = { kind: 'card', path: 'Hound?adjustment=elite' }
+    state.openFloating(hound, { title: 'Hound' })
+    state.openFloating(images, { title: 'Images' })
+    state.replaceFloating('card:Hound', elite, { title: 'Elite Hound' })
+    expect(state.floating.value).toEqual([
+      {
+        id: 'card:Hound?adjustment=elite',
+        key: 'card:Hound',
+        target: elite,
+        title: 'Elite Hound',
+      },
+      { id: 'images:images', target: images, title: 'Images' },
+    ])
+    // A second replace keeps the first key.
+    state.replaceFloating('card:Hound?adjustment=elite', hound, {
+      title: 'Hound',
+    })
+    expect(state.floating.value[0]).toMatchObject({
+      id: 'card:Hound',
+      key: 'card:Hound',
+    })
+    // A target open elsewhere is focused instead; nothing is replaced.
+    state.replaceFloating('card:Hound', images)
+    expect(state.floating.value.map((p) => p.id)).toEqual([
+      'card:Hound',
+      'images:images',
+    ])
+    expect(state.focusRequest.value.id).toBe('images:images')
+    expect(state.replaceFloating('nope', images)).toBeNull()
+  })
+
   test('opening a target that is already floating focuses it, never docks a copy', () => {
     const state = createWorkspaceState()
     state.openFloating(images)

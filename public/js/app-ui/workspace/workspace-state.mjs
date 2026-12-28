@@ -575,6 +575,41 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     return openColumn(panel.target, { title: panel.title, placement: 'beside' })
   }
 
+  /**
+   * Points the floating panel with `id` at another target in place: it keeps
+   * its place in the list and its `key`, so it stays where it was on screen.
+   * A target already open elsewhere is focused instead.
+   *
+   * @returns {object|null} The panel, or null when `id` is not floating
+   */
+  function replaceFloating(id, target, { title } = {}) {
+    const index = floating.value.findIndex((panel) => panel.id === id)
+    if (index < 0) return null
+    const newId = targetId(target)
+    if (newId !== id) {
+      const open =
+        columns.value.find((column) => column.id === newId) ??
+        floating.value.find((panel) => panel.id === newId)
+      if (open) {
+        raiseFloating(newId)
+        focusColumn(newId)
+        return open
+      }
+    }
+    const old = floating.value[index]
+    const panel = {
+      ...old,
+      id: newId,
+      key: old.key ?? old.id,
+      target,
+      title: title ?? target.path,
+    }
+    const list = floating.value.slice()
+    list[index] = panel
+    floating.value = list
+    return panel
+  }
+
   /** Closes the floating panel with `id`. */
   function closeFloating(id) {
     unfloat(id)
@@ -900,6 +935,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     floatColumn,
     dockFloating,
     closeFloating,
+    replaceFloating,
     raiseFloating,
     restoreFloating,
     focusColumn,

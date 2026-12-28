@@ -3,6 +3,10 @@
 import { creatureType } from '../../shared/rules-format.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { createStore } from '../workspace/store.mjs'
+import {
+  adjustmentLabel,
+  isAdjustment,
+} from '../../shared/monster-adjustment.mjs'
 
 async function errorFrom(res, fallback) {
   try {
@@ -22,9 +26,39 @@ export function announceCardChange() {
   cardChanges.value = cardChanges.value + 1
 }
 
-/** The workspace target of a card. */
-export function cardTarget(name) {
-  return { kind: 'card', path: name }
+/**
+ * The workspace target of a card, with an Elite or Weak adjustment carried in
+ * its path (`Gannandorf?adjustment=elite`), as rules links carry `?rank=`.
+ */
+export function cardTarget(name, adjustment = '') {
+  return {
+    kind: 'card',
+    path: isAdjustment(adjustment) ? `${name}?adjustment=${adjustment}` : name,
+  }
+}
+
+/**
+ * A card target's path read back: the card's name and its adjustment (''
+ * when there is none, or it is not one we know).
+ *
+ * @param {string} path
+ * @returns {{ name: string, adjustment: string }}
+ */
+export function parseCardPath(path) {
+  const text = String(path ?? '')
+  const at = text.lastIndexOf('?adjustment=')
+  if (at === -1) return { name: text, adjustment: '' }
+  const adjustment = text.slice(at + '?adjustment='.length)
+  return {
+    name: text.slice(0, at),
+    adjustment: isAdjustment(adjustment) ? adjustment : '',
+  }
+}
+
+/** A card panel's title: "Elite Gannandorf", or just the name. */
+export function cardTitle(name, adjustment = '') {
+  const label = adjustmentLabel(adjustment)
+  return label ? `${label} ${name}` : name
 }
 
 /** Every card in the campaign, sorted by name. */

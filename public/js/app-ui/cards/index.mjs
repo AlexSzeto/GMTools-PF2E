@@ -6,7 +6,7 @@ import { linkActions } from '../workspace/link-actions.mjs'
 import { registerLinkScheme } from '../workspace/link-schemes.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { targetId, workspace } from '../workspace/workspace-state.mjs'
-import { cardTarget } from './card-api.mjs'
+import { cardTarget, cardTitle, parseCardPath } from './card-api.mjs'
 import { CardEditor, CARD_EDITOR_KIND, openCardEditor } from './card-editor.mjs'
 import { CARD_COLUMN_WIDTH } from '../rules/entry-block.mjs'
 import { CardView } from './card-view.mjs'
@@ -32,9 +32,15 @@ export function openDcPanel(state) {
   return state.openFloating(DCS_TARGET, { title: 'DCs' })
 }
 
-/** Floats a card over the columns, or focuses it where it is. */
-export function floatCard(state, name) {
-  return state.openFloating(cardTarget(name), { title: name })
+/**
+ * Floats a card over the columns, or focuses it where it is. `path` is the
+ * card's target path: its name, with any `?adjustment=`.
+ */
+export function floatCard(state, path) {
+  const { name, adjustment } = parseCardPath(path)
+  return state.openFloating(cardTarget(name, adjustment), {
+    title: cardTitle(name, adjustment),
+  })
 }
 
 /**
@@ -64,8 +70,15 @@ export function cardsFor({
 } = {}) {
   registerColumnView(
     'card',
-    ({ column }) => html`<${CardView} column=${column} links=${links} />`,
-    { width: CARD_COLUMN_WIDTH },
+    ({ column }) =>
+      html`<${CardView} column=${column} links=${links} state=${state} />`,
+    {
+      width: CARD_COLUMN_WIDTH,
+      title: (target) => {
+        const { name, adjustment } = parseCardPath(target.path)
+        return cardTitle(name, adjustment)
+      },
+    },
   )
   registerColumnView(
     CARD_VISUAL_EDITOR_KIND,
@@ -124,9 +137,10 @@ export function cardsFor({
       if (state.floating?.value?.some((panel) => panel.id === id)) {
         return state.dockFloating(id)
       }
+      const { name, adjustment } = parseCardPath(target.path)
       return state.openColumn(target, {
         placement: 'beside',
-        title: target.path,
+        title: cardTitle(name, adjustment),
       })
     },
   })
@@ -135,14 +149,16 @@ export function cardsFor({
     id: 'edit',
     label: 'Edit card',
     icon: 'edit',
-    run: (target) => openCardEditor(state, target.path),
+    // An Elite or Weak view edits the card itself.
+    run: (target) => openCardEditor(state, parseCardPath(target.path).name),
   })
 
   links.registerLinkAction('card', {
     id: 'edit-visual',
     label: 'Edit card (visual)',
     icon: 'edit',
-    run: (target) => openVisualCardEditor(state, target.path),
+    run: (target) =>
+      openVisualCardEditor(state, parseCardPath(target.path).name),
   })
 
   return { state, registry, links }

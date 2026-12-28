@@ -33,14 +33,15 @@ A creature card (one with no class, so not a PC or NPC) can be made **Elite** or
 
 ### Phase 2 — Choosing it in the card view
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/cards/card-api.mjs`: `cardTarget(name, adjustment = '')` gives path `name` or `name?adjustment=elite`; new `parseCardPath(path)` → `{ name, adjustment }` (unknown adjustments read as `''`); new `cardTitle(name, adjustment)` ("Elite Gannandorf").
   - `public/js/app-ui/rules/entry-block.mjs`, `CreatureBlock`: new optional prop `renderName(name)`, used for the heading's name when given (default: the plain name).
   - `public/js/app-ui/cards/stat-block.mjs`, `StatBlock`: passes `renderName` through.
   - `public/js/app-ui/cards/card-view.mjs`, `CardView`: reads `{ name, adjustment }` from the column's path, fetches the card by name and shows `adjustCard(card, adjustment)`. When `canAdjust(card)`, the name is a clickable span (`role="button"`, `data-adjust-name`, dotted underline, tooltip "Click to make it elite or weak") that opens custom-ui's `PillSelectPanel` anchored to it with **Normal**, **Elite** and **Weak**; a pick retargets the panel to `cardTarget(name, adjustment)` with the title `cardTitle(...)`, in place.
   - `public/js/app-ui/workspace/workspace-state.mjs`: new `replaceFloating(id, target, { title })`, which swaps a floating panel's target in place and keeps its `key`, so it keeps its position; `public/js/app-ui/workspace/columns.mjs`, `FloatingColumns`, keys each panel by `panel.key ?? panel.id`. A docked card uses the existing `replaceColumn`.
   - `public/js/app-ui/cards/index.mjs`: the column view gets `state`; the **Edit card** and **Edit card (visual)** actions edit the base card (`parseCardPath(target.path).name`); the `card:` link scheme keeps the `?adjustment=` part, so a document can link `card:Gannandorf?adjustment=elite`.
-  - Tests: `cards.test.mjs` (or the card view's test file): clicking a creature's name and picking Elite shows "Elite Gannandorf", level 4 and AC 21, and the panel's target path is `Gannandorf?adjustment=elite`; picking Normal goes back; a PC card's name is not clickable; Edit card on an adjusted view opens the base card. `workspace-state` test: `replaceFloating` keeps the panel's place in the list and its key.
+  - `public/js/app-ui/workspace/column-views.mjs`: a column view's `title` may be a function of its target, so a restored card panel is titled "Elite Gannandorf" rather than its raw path; the card view registers one. `floatCard` and **Open in a column** title the panel the same way.
+  - Tests: `cards.test.mjs`: clicking a creature's name and picking Elite shows "Elite Gannandorf", level 4 and AC 21, and the panel's target path is `Gannandorf?adjustment=elite`; picking Normal goes back; a PC card's name is not clickable; Edit card on an adjusted view opens the base card. `workspace-state` test: `replaceFloating` keeps the panel's place in the list and its key.
 
 ### Phase 3 — Combat
 

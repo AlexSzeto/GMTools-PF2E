@@ -29,7 +29,7 @@ let requests
 
 function seed() {
   return [
-    { name: 'Abyssal Hound', level: 1, traits: ['fiend'], hp: 18 },
+    { name: 'Abyssal Hound', level: 1, traits: ['fiend'], hp: 18, ac: 16 },
     {
       name: 'Dagon',
       class: 'Cleric',
@@ -195,6 +195,115 @@ describe('card links in documents', () => {
     state.openFloating({ kind: 'card', path: 'Nobody' }, { title: 'Nobody' })
     await waitFor(() =>
       expect(document.body.textContent).toContain('No card named "Nobody"'),
+    )
+  })
+})
+
+describe('monster adjustments', () => {
+  const pick = async (label) => {
+    const option = await waitFor(() => {
+      const found = [
+        ...document.querySelectorAll('[data-pill-select-option]'),
+      ].find((o) => o.textContent.trim() === label)
+      expect(found).toBeTruthy()
+      return found
+    })
+    fireEvent.click(option)
+  }
+  const block = (name) =>
+    waitFor(() => {
+      const el = document.querySelector(
+        `[data-card-view="${name}"] [data-stat-block]`,
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+
+  test('clicking a creature name makes it elite, in place, and back', async () => {
+    const { state } = open()
+    state.openFloating(
+      { kind: 'card', path: 'Abyssal Hound' },
+      { title: 'Abyssal Hound' },
+    )
+    const plain = await block('Abyssal Hound')
+    fireEvent.click(plain.querySelector('[data-adjust-name]'))
+    await pick('Elite')
+    await waitFor(() =>
+      expect(state.floating.value.map((p) => p.id)).toEqual([
+        'card:Abyssal Hound?adjustment=elite',
+      ]),
+    )
+    const [panel] = state.floating.value
+    expect(panel.title).toBe('Elite Abyssal Hound')
+    // It kept its key, so it stays where it was on screen.
+    expect(panel.key).toBe('card:Abyssal Hound')
+    await waitFor(async () => {
+      const text = (await block('Abyssal Hound')).textContent
+      expect(text).toContain('Elite Abyssal Hound')
+      expect(text).toContain('Creature 2')
+      expect(text).toContain('AC 18')
+      expect(text).toContain('HP 28')
+    })
+    fireEvent.click(
+      (await block('Abyssal Hound')).querySelector('[data-adjust-name]'),
+    )
+    await pick('Normal')
+    await waitFor(() =>
+      expect(state.floating.value.map((p) => p.id)).toEqual([
+        'card:Abyssal Hound',
+      ]),
+    )
+    expect(state.floating.value[0].title).toBe('Abyssal Hound')
+  })
+
+  test('a docked card is retargeted in its column', async () => {
+    const { state } = open()
+    state.openColumn(
+      { kind: 'card', path: 'Abyssal Hound?adjustment=weak' },
+      { title: 'Weak Abyssal Hound' },
+    )
+    const weak = await block('Abyssal Hound')
+    expect(weak.textContent).toContain('Weak Abyssal Hound')
+    expect(weak.textContent).toContain('HP 8')
+    fireEvent.click(weak.querySelector('[data-adjust-name]'))
+    await pick('Elite')
+    await waitFor(() =>
+      expect(state.columns.value.map((c) => c.id)).toContain(
+        'card:Abyssal Hound?adjustment=elite',
+      ),
+    )
+    expect(state.columns.value.map((c) => c.id)).not.toContain(
+      'card:Abyssal Hound?adjustment=weak',
+    )
+  })
+
+  test('a PC or NPC card (with a class) cannot be adjusted', async () => {
+    const { state } = open()
+    state.openFloating(
+      { kind: 'card', path: 'Dagon?adjustment=elite' },
+      { title: 'Dagon' },
+    )
+    const dagon = await block('Dagon')
+    expect(dagon.querySelector('[data-adjust-name]')).toBeNull()
+    expect(dagon.textContent).toContain('HP 28')
+    expect(dagon.textContent).not.toContain('Elite')
+  })
+
+  test('Edit card on an elite view edits the card itself', async () => {
+    const { state } = open()
+    state.openFloating(
+      { kind: 'card', path: 'Abyssal Hound?adjustment=elite' },
+      { title: 'Elite Abyssal Hound' },
+    )
+    await block('Abyssal Hound')
+    const edit = [...document.querySelectorAll('[data-card-view] button')].find(
+      (b) => b.textContent.trim().endsWith('Edit card'),
+    )
+    fireEvent.click(edit)
+    await waitFor(() =>
+      expect(state.columns.value.map((c) => c.id)).toContain(
+        'card-editor:Abyssal Hound',
+      ),
     )
   })
 })

@@ -7,12 +7,15 @@ import { linkActions } from '../workspace/link-actions.mjs'
 import { cardImageSrc } from './card-api.mjs'
 
 /**
- * @param {{ card: object, links?: object }} props
+ * @param {{ card: object, links?: object,
+ *   renderName?: (name: string) => any }} props - `renderName` draws the
+ *   heading's name (the card view makes it the Elite / Weak picker)
  */
-export function StatBlock({ card, links = linkActions }) {
+export function StatBlock({ card, links = linkActions, renderName }) {
   return html`<${CreatureBlock}
     entry=${card}
     links=${links}
     imageSrc=${cardImageSrc}
+    renderName=${renderName}
   />`
 }

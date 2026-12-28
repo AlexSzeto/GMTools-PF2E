@@ -641,12 +641,15 @@ export function FloatingColumns({
   if (floating.length === 0) return null
   // Drawn in a steady order, so raising a panel never moves it in the page
   // (a click on it still lands); its place in the list sets how high it is.
-  const steady = [...floating].sort((a, b) => (a.id < b.id ? -1 : 1))
+  // A panel's `key` outlives a retarget (`replaceFloating`), so it keeps its
+  // place on screen.
+  const keyOf = (panel) => panel.key ?? panel.id
+  const steady = [...floating].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1))
   return createPortal(
     html`${steady.map(
       (panel) =>
         html`<${FloatingColumn}
-          key=${panel.id}
+          key=${keyOf(panel)}
           panel=${panel}
           index=${floating.indexOf(panel)}
           state=${state}

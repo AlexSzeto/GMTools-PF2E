@@ -497,9 +497,16 @@ function strikeParts(strike, links) {
 /**
  * A creature: a library creature or a reference card.
  *
- * @param {{ entry: object, links?: object, imageSrc?: (path: string) => string|null }} props
+ * @param {{ entry: object, links?: object, imageSrc?: (path: string) => string|null,
+ *   renderName?: (name: string) => any }} props - `renderName` draws the
+ *   heading's name (default: the name as text)
  */
-export function CreatureBlock({ entry, links = linkActions, imageSrc }) {
+export function CreatureBlock({
+  entry,
+  links = linkActions,
+  imageSrc,
+  renderName,
+}) {
   const theme = currentTheme.value
   const rolls = entry.rolls ?? {}
   const vars = { level: entry.level, actorLevel: entry.level }
@@ -540,7 +547,7 @@ export function CreatureBlock({ entry, links = linkActions, imageSrc }) {
   >
     ${frame && html`<div class="frame" data-full-frame style=${{ backgroundImage: `url("${frame}")` }}></div>`}
     <div class="heading">
-      <span>${entry.name}</span>
+      <span>${renderName ? renderName(entry.name) : entry.name}</span>
       <span>${creatureType(entry)}</span>
     </div>
     ${traits.length > 0 && html`<div class="traits" data-traits><${TraitLinks} traits=${traits} links=${links} /></div>`}
