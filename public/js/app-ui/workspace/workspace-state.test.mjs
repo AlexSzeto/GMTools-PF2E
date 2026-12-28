@@ -7,6 +7,7 @@ import {
   setDefaultColumnWidth,
   countWords,
   createWorkspaceState,
+  setGridKind,
   targetId,
 } from './workspace-state.mjs'
 
@@ -825,5 +826,95 @@ describe('floating panels', () => {
     ])
     state.setColumnTitle('images:images', 'Pictures')
     expect(state.floating.value[0].title).toBe('Pictures')
+  })
+})
+
+describe('Card Grid', () => {
+  setGridKind('card')
+  const card = (name) => ({ kind: 'card', path: name })
+  const ids = (state) => state.gridCards.value.map((c) => c.id)
+  const setup = () => {
+    const state = createWorkspaceState()
+    state.openColumn({ kind: 'document', path: 'a.md' })
+    return state
+  }
+
+  test('a card opens in the last slot, and the grid opens once', () => {
+    const state = setup()
+    state.openColumn(card('Dagon'), { title: 'Dagon' })
+    state.openInGrid(card('Iga'), { title: 'Iga' })
+    expect(ids(state)).toEqual(['card:Dagon', 'card:Iga'])
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:a.md',
+      'card-grid:cards',
+    ])
+    expect(state.columns.value[1].title).toBe('Card Grid')
+    expect(state.focusRequest.value.id).toBe('card:Iga')
+    // Opening it again only focuses it.
+    state.openInGrid(card('Dagon'))
+    expect(ids(state)).toEqual(['card:Dagon', 'card:Iga'])
+    expect(state.focusRequest.value.id).toBe('card:Dagon')
+    state.openFloating(card('Dagon'))
+    expect(state.floating.value).toEqual([])
+  })
+
+  test('a floating card docks into the grid; a grid card floats and closes', () => {
+    const state = setup()
+    state.openFloating(card('Dagon'), { title: 'Dagon' })
+    state.dockFloating('card:Dagon')
+    expect(state.floating.value).toEqual([])
+    expect(ids(state)).toEqual(['card:Dagon'])
+    state.floatGridCard('card:Dagon')
+    expect(ids(state)).toEqual([])
+    expect(state.floating.value.map((p) => [p.id, p.title])).toEqual([
+      ['card:Dagon', 'Dagon'],
+    ])
+    state.dockFloating('card:Dagon')
+    state.openInGrid(card('Iga'))
+    state.closeGridCard('card:Dagon')
+    expect(ids(state)).toEqual(['card:Iga'])
+  })
+
+  test('retargeting keeps the slot; one already open is focused instead', () => {
+    const state = setup()
+    for (const name of ['A', 'B', 'C']) state.openInGrid(card(name))
+    state.replaceGridCard('card:B', card('B?adjustment=elite'), {
+      title: 'Elite B',
+    })
+    expect(ids(state)).toEqual(['card:A', 'card:B?adjustment=elite', 'card:C'])
+    state.replaceGridCard('card:A', card('C'))
+    expect(ids(state)).toEqual(['card:A', 'card:B?adjustment=elite', 'card:C'])
+    expect(state.focusRequest.value.id).toBe('card:C')
+  })
+
+  test('cards move to a slot counted before the move', () => {
+    const state = setup()
+    for (const name of ['A', 'B', 'C', 'D']) state.openInGrid(card(name))
+    expect(state.moveGridCard('card:A', 3)).toBe(true)
+    expect(ids(state)).toEqual(['card:B', 'card:C', 'card:A', 'card:D'])
+    state.moveGridCard('card:D', 0)
+    expect(ids(state)).toEqual(['card:D', 'card:B', 'card:C', 'card:A'])
+    state.moveGridCard('card:B', 4)
+    expect(ids(state)).toEqual(['card:D', 'card:C', 'card:A', 'card:B'])
+    expect(state.moveGridCard('card:B', 4)).toBe(false)
+  })
+
+  test('closing the grid closes its cards; floating it keeps them', () => {
+    const state = setup()
+    state.openInGrid(card('A'))
+    state.openInGrid(card('B'))
+    state.floatColumn('card-grid:cards')
+    expect(ids(state)).toEqual(['card:A', 'card:B'])
+    state.openInGrid(card('C'))
+    // The grid floats, so it does not open again in the columns.
+    expect(state.columns.value.map((c) => c.id)).toEqual(['document:a.md'])
+    state.closeFloating('card-grid:cards')
+    expect(ids(state)).toEqual([])
+    state.openInGrid(card('D'))
+    state.closeColumn('card-grid:cards')
+    expect(ids(state)).toEqual([])
+    state.openInGrid(card('E'))
+    state.clearWorkspace()
+    expect(ids(state)).toEqual([])
   })
 })

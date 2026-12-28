@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createSessionStore, snapshotLayout } from './session-store.mjs'
 import { createWorkspace } from './workspace-shell.mjs'
+import { setGridKind } from './workspace-state.mjs'
 
 const DOCS = [
   { path: 'world.md', label: 'The World' },
@@ -74,6 +75,7 @@ describe('session store', () => {
         },
       ],
       floating: [],
+      grid: [],
       panels: [
         { id: 'shortcuts', key: '', pinned: true, minimized: false, props: {} },
       ],
@@ -97,6 +99,7 @@ describe('session store', () => {
         },
       ],
       floating: [],
+      grid: [],
       panels: [
         {
           id: 'shortcuts',
@@ -315,5 +318,76 @@ describe('session store with split rows', () => {
     ])
     expect(next.state.latestNotification().message).toContain('gone.md')
     expect(snapshotLayout(next.state, next.registry).floating).toHaveLength(2)
+  })
+
+  test('the Card Grid is saved and reopens with its cards in order', async () => {
+    setGridKind('card')
+    vi.useFakeTimers()
+    const { state, registry, session } = setup()
+    session.start()
+    state.openColumn({ kind: 'document', path: 'world.md' })
+    state.openInGrid({ kind: 'card', path: 'Dagon' }, { title: 'Dagon' })
+    state.openInGrid({ kind: 'card', path: 'Iga' }, { title: 'Iga' })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(puts.at(-1).grid).toEqual([
+      { target: { kind: 'card', path: 'Dagon' } },
+      { target: { kind: 'card', path: 'Iga' } },
+    ])
+    expect(puts.at(-1).columns.map((c) => c.target.kind)).toEqual([
+      'document',
+      'card-grid',
+    ])
+    session.stop()
+    vi.useRealTimers()
+
+    saved = { ...puts.at(-1) }
+    const next = setup()
+    await next.session.restore()
+    expect(next.state.gridCards.value.map((c) => c.id)).toEqual([
+      'card:Dagon',
+      'card:Iga',
+    ])
+    expect(next.state.columns.value.map((c) => c.id)).toEqual([
+      'document:world.md',
+      'card-grid:cards',
+    ])
+  })
+
+  test('cards docked as columns in an older layout move into the Card Grid', async () => {
+    setGridKind('card')
+    saved = {
+      columns: [
+        {
+          target: { kind: 'document', path: 'world.md' },
+          role: 'document',
+          width: 560,
+        },
+        {
+          target: { kind: 'card', path: 'Dagon' },
+          role: 'resource',
+          width: 350,
+          split: true,
+          rowHeight: 0.5,
+        },
+        {
+          target: { kind: 'document', path: 'npcs/iga.md' },
+          role: 'resource',
+          width: 350,
+          row: 'bottom',
+        },
+      ],
+      floating: [],
+      panels: [],
+      widths: {},
+    }
+    const { state, session } = setup()
+    await session.restore()
+    expect(state.gridCards.value.map((c) => c.id)).toEqual(['card:Dagon'])
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:world.md',
+      'document:npcs/iga.md',
+      'card-grid:cards',
+    ])
+    expect(state.latestNotification()).toBeFalsy()
   })
 })

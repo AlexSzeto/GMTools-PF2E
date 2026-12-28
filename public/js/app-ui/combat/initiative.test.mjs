@@ -1053,11 +1053,11 @@ describe('Initiative panel: during the encounter', () => {
     expect(puts.at(-1)).toMatchObject({ turn: 0 })
   })
 
-  test('the row menu floats the card', async () => {
+  test('the row menu shows the card in the Card Grid', async () => {
     const { panel, state } = await openInitiative()
     await pick(rowMenu(panel, 'Abyssal Hound'), 'Show the homebrew')
     await waitFor(() =>
-      expect(state.floating.value.map((p) => p.id)).toContain(
+      expect(state.gridCards.value.map((p) => p.id)).toContain(
         'card:Abyssal Hound',
       ),
     )
@@ -1075,7 +1075,7 @@ describe('Initiative panel: during the encounter', () => {
     const { panel, state } = await openInitiative()
     await pick(rowMenu(panel, 'Elite Abyssal Hound'), 'Show the homebrew')
     await waitFor(() =>
-      expect(state.floating.value).toContainEqual(
+      expect(state.gridCards.value).toContainEqual(
         expect.objectContaining({
           id: 'card:Abyssal Hound?adjustment=elite',
           title: 'Elite Abyssal Hound',

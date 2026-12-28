@@ -158,11 +158,11 @@ describe('Party panel', () => {
     expect(puts[0].members).toEqual([])
   })
 
-  test('the card button floats the member card', async () => {
+  test('the card button shows the member card in the Card Grid', async () => {
     const { state, panel } = await openParty()
     fireEvent.click(within(panel).getByLabelText('Show the homebrew'))
     await waitFor(() =>
-      expect(state.floating.value.map((p) => p.id)).toContain('card:Grom'),
+      expect(state.gridCards.value.map((p) => p.id)).toContain('card:Grom'),
     )
   })
 })

@@ -244,7 +244,7 @@ describe('Join encounter', () => {
       }),
     )
     await waitFor(() =>
-      expect(app.state.floating.value.map((p) => p.id)).toContain(
+      expect(app.state.gridCards.value.map((p) => p.id)).toContain(
         'rules:creature/goblin-warrior?adjustment=elite',
       ),
     )

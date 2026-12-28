@@ -23,6 +23,7 @@ import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { gridCardActions } from '../workspace/card-grid.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { EntryBlock } from './entry-block.mjs'
 import {
@@ -76,6 +77,7 @@ export function rulesTitle(href) {
 /** Points a rules panel (a column or a floating panel) at `href`, in place. */
 export function showRules(state, column, href, title) {
   const target = rulesTarget(href)
+  if (state.replaceGridCard?.(column.id, target, { title })) return
   if (state.replaceColumn?.(column.id, target, { title })) return
   state.replaceFloating?.(column.id, target, { title })
 }
@@ -160,14 +162,16 @@ export function RulesView({
 
   return html`<div class=${viewClass(theme)} data-rules-view=${href}>
     ${
-      actions.length > 0 &&
+      (actions.length > 0 || column.grid) &&
       html`<${PanelActions} label="Rules actions">
         <${PanelMenuButton}
           label="Rules actions"
-          items=${() =>
-            links
+          items=${() => [
+            ...links
               .getLinkActions(target)
-              .filter((action) => !SHOWN_HERE.has(action.id))}
+              .filter((action) => !SHOWN_HERE.has(action.id)),
+            ...gridCardActions(column, state),
+          ]}
           data-actions-menu
         />
       <//>`

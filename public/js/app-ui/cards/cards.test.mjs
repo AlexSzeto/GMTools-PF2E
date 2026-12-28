@@ -124,7 +124,7 @@ describe('card links in documents', () => {
     return app
   }
 
-  test('a card link floats the card', async () => {
+  test('a card link puts the card in the Card Grid', async () => {
     const { state, view } = await openDoc()
     const link = view.getByText('priest')
     expect(link.closest('[data-scheme-link]').dataset.schemeLink).toBe(
@@ -132,11 +132,13 @@ describe('card links in documents', () => {
     )
     fireEvent.click(link)
     await waitFor(() =>
-      expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon'),
+      expect(state.gridCards.value.map((c) => c.id)).toContain('card:Dagon'),
     )
+    expect(state.floating.value.map((p) => p.id)).not.toContain('card:Dagon')
+    expect(state.columns.value.map((c) => c.id)).toContain('card-grid:cards')
     const block = await waitFor(() => {
       const el = document.querySelector(
-        '[data-card-view="Dagon"] [data-stat-block]',
+        '[data-card-grid] [data-card-view="Dagon"] [data-stat-block]',
       )
       expect(el).toBeTruthy()
       return el
@@ -144,24 +146,48 @@ describe('card links in documents', () => {
     expect(block.textContent).toContain('HP 28')
   })
 
-  test('a card opens 350 × 490 floating, 350px wide in a column', async () => {
+  test('a card is 350 × 490 in the grid and floating; its menu floats and closes it', async () => {
     const { state, view } = await openDoc()
     fireEvent.click(view.getByText('priest'))
+    const inGrid = await waitFor(() => {
+      const el = document.querySelector('[data-grid-card="card:Dagon"]')
+      expect(el.querySelector('[data-actions-menu]')).toBeTruthy()
+      return el
+    })
+    // A playing card's 5:7, with no header.
+    expect(inGrid.style.width).toBe('350px')
+    expect(inGrid.style.height).toBe('490px')
+    expect(inGrid.querySelector('header')).toBeNull()
+    const widths = Object.fromEntries(
+      state.columns.value.map((c) => [c.id, c.width]),
+    )
+    expect(widths['card-grid:cards']).toBe(744)
+    fireEvent.click(inGrid.querySelector('[data-actions-menu]'))
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', { name: /Float$/ }),
+    )
     const panel = await waitFor(() => {
       const el = document.querySelector('[data-floating-column="card:Dagon"]')
       expect(el).toBeTruthy()
       return el
     })
-    // A playing card's 5:7.
     expect(panel.style.width).toBe('350px')
     expect(panel.style.height).toBe('490px')
-    fireEvent.contextMenu(view.getByText('priest'))
-    contextMenu.value.items.find((i) => i.id === 'open-column').run()
-    const widths = Object.fromEntries(
-      state.columns.value.map((c) => [c.id, c.width]),
+    expect(state.gridCards.value.map((c) => c.id)).toEqual([])
+    // Its Dock puts it back in the grid.
+    fireEvent.click(panel.querySelector('[data-dock-button]'))
+    expect(state.gridCards.value.map((c) => c.id)).toEqual(['card:Dagon'])
+    const again = await waitFor(() => {
+      const el = document.querySelector('[data-grid-card="card:Dagon"]')
+      expect(el.querySelector('[data-actions-menu]')).toBeTruthy()
+      return el
+    })
+    fireEvent.click(again.querySelector('[data-actions-menu]'))
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', { name: /Close$/ }),
     )
-    expect(widths['card:Dagon']).toBe(350)
-    expect(widths['document:ambush.md']).toBe(560)
+    expect(state.gridCards.value.map((c) => c.id)).toEqual([])
+    expect(state.floating.value).toEqual([])
   })
 
   test('a name with spaces works in an angle-bracket link', async () => {
@@ -177,22 +203,19 @@ describe('card links in documents', () => {
     fireEvent.contextMenu(view.getByText('priest'))
     const items = contextMenu.value.items
     expect(items.map((item) => item.label)).toEqual(
-      expect.arrayContaining(['Open in a column', 'Edit homebrew']),
+      expect.arrayContaining(['Open in the Card Grid', 'Edit homebrew']),
     )
-    items.find((item) => item.label === 'Open in a column').run()
-    expect(state.columns.value.map((c) => c.id)).toContain('card:Dagon')
+    items.find((item) => item.label === 'Open in the Card Grid').run()
+    expect(state.gridCards.value.map((c) => c.id)).toContain('card:Dagon')
   })
 
-  test('Open in a column docks a floating card', async () => {
+  test('Open in the Card Grid docks a floating card there', async () => {
     const { state, view } = await openDoc()
-    fireEvent.click(view.getByText('priest'))
-    await waitFor(() =>
-      expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon'),
-    )
+    state.openFloating({ kind: 'card', path: 'Dagon' }, { title: 'Dagon' })
     fireEvent.contextMenu(view.getByText('priest'))
     contextMenu.value.items.find((i) => i.id === 'open-column').run()
     expect(state.floating.value.map((p) => p.id)).not.toContain('card:Dagon')
-    expect(state.columns.value.map((c) => c.id)).toContain('card:Dagon')
+    expect(state.gridCards.value.map((c) => c.id)).toEqual(['card:Dagon'])
   })
 
   test('a missing card shows an error', async () => {
@@ -261,8 +284,9 @@ describe('monster adjustments', () => {
     expect(state.floating.value[0].title).toBe('Abyssal Hound')
   })
 
-  test('a docked card is retargeted in its column', async () => {
+  test('a card in the grid is retargeted in its slot', async () => {
     const { state } = open()
+    state.openInGrid({ kind: 'card', path: 'Dagon' }, { title: 'Dagon' })
     state.openColumn(
       { kind: 'card', path: 'Abyssal Hound?adjustment=weak' },
       { title: 'Weak Abyssal Hound' },
@@ -273,12 +297,10 @@ describe('monster adjustments', () => {
     fireEvent.click(weak.querySelector('[data-adjust-name]'))
     await pick('Elite')
     await waitFor(() =>
-      expect(state.columns.value.map((c) => c.id)).toContain(
+      expect(state.gridCards.value.map((c) => c.id)).toEqual([
+        'card:Dagon',
         'card:Abyssal Hound?adjustment=elite',
-      ),
-    )
-    expect(state.columns.value.map((c) => c.id)).not.toContain(
-      'card:Abyssal Hound?adjustment=weak',
+      ]),
     )
   })
 
@@ -290,7 +312,7 @@ describe('monster adjustments', () => {
       path: 'Abyssal Hound?adjustment=elite',
     })
     links.viewTarget(target)
-    expect(state.floating.value).toContainEqual(
+    expect(state.gridCards.value).toContainEqual(
       expect.objectContaining({ title: 'Elite Abyssal Hound' }),
     )
   })
@@ -352,6 +374,6 @@ describe('the retired Cards panel', () => {
       expect(panel.querySelectorAll('[data-homebrew-result]')).toHaveLength(1),
     )
     fireEvent.click(panel.querySelector('[data-homebrew-result="Dagon"]'))
-    expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon')
+    expect(state.gridCards.value.map((c) => c.id)).toContain('card:Dagon')
   })
 })

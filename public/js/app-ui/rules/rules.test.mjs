@@ -300,6 +300,36 @@ describe('rules links in documents', () => {
 })
 
 describe('rules column', () => {
+  test('a rules link puts the entry in the Card Grid, and its rank changes in its slot', async () => {
+    const { state, links } = renderApp()
+    state.openInGrid({ kind: 'card', path: 'Dagon' }, { title: 'Dagon' })
+    links.viewTarget(rulesTarget('spell/fireball'))
+    const ids = () => state.gridCards.value.map((c) => c.id)
+    await waitFor(() =>
+      expect(ids()).toEqual(['card:Dagon', 'rules:spell/fireball?rank=3']),
+    )
+    const pick = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-card-grid] [data-rules-view="spell/fireball?rank=3"] [data-rank-pick="3"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.click(pick)
+    const five = await waitFor(() => {
+      const found = [
+        ...document.querySelectorAll('[data-pill-select-option]'),
+      ].find((o) => o.textContent.trim() === 'Rank 5')
+      expect(found).toBeTruthy()
+      return found
+    })
+    fireEvent.click(five)
+    await waitFor(() =>
+      expect(ids()).toEqual(['card:Dagon', 'rules:spell/fireball?rank=5']),
+    )
+    expect(state.floating.value).toEqual([])
+  })
+
   test("a spell's rank is picked in its heading, and the panel follows", async () => {
     const { state } = renderApp()
     state.openFloating(rulesTarget('spell/fireball'), { title: 'Fireball' })
@@ -369,7 +399,7 @@ describe('rules column', () => {
     ).toBe('Goblin Warrior')
   })
 
-  test('an entry opens 350px wide, floating or in a column; search stays 560px', async () => {
+  test('an entry is 350px wide, floating or in the Card Grid; search stays 560px', async () => {
     const { state } = renderApp()
     state.openFloating(rulesTarget('spell/fireball'), { title: 'Fireball' })
     const panel = await waitFor(() => {
@@ -383,10 +413,21 @@ describe('rules column', () => {
     state.closeFloating('rules:spell/fireball')
     state.openColumn({ kind: 'rules-search', path: 'rules' })
     state.openColumn(rulesTarget('spell/fireball'), { placement: 'beside' })
+    expect(state.gridCards.value.map((c) => c.id)).toEqual([
+      'rules:spell/fireball',
+    ])
+    const card = await waitFor(() => {
+      const el = document.querySelector(
+        '[data-grid-card="rules:spell/fireball"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(card.style.width).toBe('350px')
+    expect(card.style.height).toBe('490px')
     const widths = Object.fromEntries(
       state.columns.value.map((c) => [c.id, c.width]),
     )
-    expect(widths['rules:spell/fireball']).toBe(350)
     expect(widths['rules-search:rules']).toBe(560)
   })
 
@@ -631,7 +672,7 @@ describe('Rules and Homebrews panel', () => {
     ).toBeTruthy()
   })
 
-  test('a homebrew result floats it; New homebrew opens the editor', async () => {
+  test('a homebrew result shows it in the Card Grid; New homebrew opens the editor', async () => {
     homebrews = [DAGON]
     const { state, panel } = await openPanel()
     const dagon = await waitFor(() => {
@@ -640,7 +681,7 @@ describe('Rules and Homebrews panel', () => {
       return el
     })
     fireEvent.click(dagon)
-    expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon')
+    expect(state.gridCards.value.map((p) => p.id)).toContain('card:Dagon')
     fireEvent.click(panel.querySelector('[data-new-homebrew]'))
     expect(
       state.columns.value.find((c) => c.target.kind === 'card-visual-editor')

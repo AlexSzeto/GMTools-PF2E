@@ -19,6 +19,26 @@ export function defaultColumnWidth(kind) {
 }
 export const MAX_NOTIFICATIONS = 50
 
+/** The Card Grid panel: the grid that cards open into. */
+export const CARD_GRID_TARGET = { kind: 'card-grid', path: 'cards' }
+export const CARD_GRID_TITLE = 'Card Grid'
+
+const GRID_ID = `${CARD_GRID_TARGET.kind}:${CARD_GRID_TARGET.path}`
+
+/** Kinds whose panels are cards, which open in the Cards panel's grid. */
+const gridKinds = new Set()
+
+/** Makes panels of `kind` cards: they open and dock into the card grid. */
+export function setGridKind(kind, on = true) {
+  if (on) gridKinds.add(kind)
+  else gridKinds.delete(kind)
+}
+
+/** Whether panels of `kind` are cards that live in the card grid. */
+export function isGridKind(kind) {
+  return gridKinds.has(kind)
+}
+
 /**
  * The id a column gets for a target: `<kind>:<path>`.
  *
@@ -180,6 +200,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   // Panels floating over the columns, `{ id, target, title }[]`; the last is
   // drawn on top.
   const floating = createStore([])
+  // The cards in the Cards panel's grid, `{ id, target, title }[]` in order.
+  const gridCards = createStore([])
   // The last width each target's column had, by column id, so a target
   // reopens at the size it was last used. Saved with the layout.
   const columnWidths = createStore({})
@@ -254,6 +276,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     target,
     { title, placement = 'document', width, focus = true, after } = {},
   ) {
+    if (isGridKind(target.kind)) return openInGrid(target, { title, focus })
     const id = targetId(target)
     const existing = columns.value.find((column) => column.id === id)
     if (existing) {
@@ -363,6 +386,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
       return old
     }
     unfloat(newId)
+    if (id === GRID_ID) gridCards.value = []
     const groups = detach(columnGroups(columns.value), newId).groups
     const index = groupIndexOf(groups, id)
     const group = groups[index]
@@ -514,12 +538,14 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     if (!closing) return
     commit(detach(columnGroups(columns.value), id).groups)
     if (closing.role === 'document') wordCount.value = 0
+    if (id === GRID_ID) gridCards.value = []
   }
 
   /** Closes every column and floating panel. */
   function clearWorkspace() {
     columns.value = []
     floating.value = []
+    gridCards.value = []
     wordCount.value = 0
   }
 
@@ -536,7 +562,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     const id = targetId(target)
     const existing =
       columns.value.find((column) => column.id === id) ??
-      floating.value.find((panel) => panel.id === id)
+      floating.value.find((panel) => panel.id === id) ??
+      gridCards.value.find((card) => card.id === id)
     if (existing) {
       raiseFloating(id)
       focusColumn(id)
@@ -556,7 +583,10 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   function floatColumn(id) {
     const panel = columns.value.find((column) => column.id === id)
     if (!panel) return false
+    // The Cards panel keeps its cards while it moves.
+    const cards = gridCards.value
     closeColumn(id)
+    gridCards.value = cards
     const { target, title } = panel
     floating.value = [...floating.value, { id, target, title }]
     return true
@@ -573,6 +603,129 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     const panel = unfloat(id)
     if (!panel) return null
     return openColumn(panel.target, { title: panel.title, placement: 'beside' })
+  }
+
+  /** Whether the Cards panel is open, docked or floating. */
+  function gridOpen() {
+    return (
+      columns.value.some((column) => column.id === GRID_ID) ||
+      floating.value.some((panel) => panel.id === GRID_ID)
+    )
+  }
+
+  /** Opens the Cards panel docked, where a newly opened panel goes, if it is not open. */
+  function ensureGrid(focus) {
+    if (gridOpen()) return
+    openColumn(CARD_GRID_TARGET, {
+      placement: 'beside',
+      title: CARD_GRID_TITLE,
+      focus,
+    })
+  }
+
+  /**
+   * Puts a card in the Cards panel's grid, in the last slot, and focuses it.
+   * A card already in the grid is only focused. A card floating or docked
+   * as a column leaves that place. The Cards panel opens if it is closed.
+   *
+   * @param {{ kind: string, path: string }} target
+   * @param {{ title?: string, focus?: boolean }} [options]
+   * @returns {object} The card's grid entry
+   */
+  function openInGrid(target, { title, focus = true } = {}) {
+    const id = targetId(target)
+    const existing = gridCards.value.find((card) => card.id === id)
+    if (!existing) {
+      const was =
+        unfloat(id) ?? columns.value.find((column) => column.id === id)
+      if (columns.value.some((column) => column.id === id)) closeColumn(id)
+      gridCards.value = [
+        ...gridCards.value,
+        { id, target, title: title ?? was?.title ?? target.path },
+      ]
+    }
+    ensureGrid(false)
+    if (focus) focusColumn(id)
+    return gridCards.value.find((card) => card.id === id)
+  }
+
+  /** Takes the card with `id` out of the grid and floats it. */
+  function floatGridCard(id) {
+    const card = gridCards.value.find((c) => c.id === id)
+    if (!card) return false
+    gridCards.value = gridCards.value.filter((c) => c.id !== id)
+    floating.value = [...floating.value, { ...card }]
+    return true
+  }
+
+  /** Closes the card with `id` in the grid. */
+  function closeGridCard(id) {
+    gridCards.value = gridCards.value.filter((c) => c.id !== id)
+  }
+
+  /**
+   * Points the grid card with `id` at another target, keeping its slot. A
+   * target already open elsewhere is focused instead.
+   *
+   * @returns {object|null} The card, or null when `id` is not in the grid
+   */
+  function replaceGridCard(id, target, { title } = {}) {
+    const index = gridCards.value.findIndex((card) => card.id === id)
+    if (index < 0) return null
+    const newId = targetId(target)
+    if (newId !== id) {
+      const open =
+        columns.value.find((column) => column.id === newId) ??
+        floating.value.find((panel) => panel.id === newId) ??
+        gridCards.value.find((card) => card.id === newId)
+      if (open) {
+        raiseFloating(newId)
+        focusColumn(newId)
+        return open
+      }
+    }
+    const card = { id: newId, target, title: title ?? target.path }
+    const list = gridCards.value.slice()
+    list[index] = card
+    gridCards.value = list
+    return card
+  }
+
+  /**
+   * Moves the grid card with `id` to slot `index`, counted before the move
+   * (the slot count is the end).
+   *
+   * @returns {boolean} Whether it moved
+   */
+  function moveGridCard(id, index) {
+    const list = gridCards.value.slice()
+    const from = list.findIndex((card) => card.id === id)
+    if (from < 0) return false
+    const at = Math.min(Math.max(index, 0), list.length)
+    const to = at > from ? at - 1 : at
+    if (to === from) return false
+    const [card] = list.splice(from, 1)
+    list.splice(to, 0, card)
+    gridCards.value = list
+    return true
+  }
+
+  /** Replaces the grid's cards with saved ones (`{ target, title }[]`). */
+  function restoreGrid(entries) {
+    const seen = new Set()
+    const list = []
+    for (const { target, title } of entries) {
+      const id = targetId(target)
+      if (seen.has(id)) continue
+      seen.add(id)
+      list.push({
+        id,
+        target: { kind: target.kind, path: target.path },
+        title: title ?? target.path,
+      })
+    }
+    gridCards.value = list
+    if (list.length) ensureGrid(false)
   }
 
   /**
@@ -613,6 +766,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   /** Closes the floating panel with `id`. */
   function closeFloating(id) {
     unfloat(id)
+    if (id === GRID_ID) gridCards.value = []
   }
 
   /** Draws the floating panel with `id` above the others. */
@@ -913,6 +1067,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     favorites,
     columns,
     floating,
+    gridCards,
     columnWidths,
     notifications,
     wordCount,
@@ -938,6 +1093,12 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     replaceFloating,
     raiseFloating,
     restoreFloating,
+    openInGrid,
+    floatGridCard,
+    closeGridCard,
+    replaceGridCard,
+    moveGridCard,
+    restoreGrid,
     focusColumn,
     setColumnWidth,
     setColumnTitle,

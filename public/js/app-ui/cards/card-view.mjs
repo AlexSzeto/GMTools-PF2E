@@ -8,6 +8,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { gridCardActions } from '../workspace/card-grid.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
@@ -56,6 +57,7 @@ export const adjustableName = (adjustment, onSelect) => (text) =>
 function showAdjusted(state, column, name, adjustment) {
   const target = cardTarget(name, adjustment)
   const title = cardTitle(name, adjustment)
+  if (state.replaceGridCard?.(column.id, target, { title })) return
   if (state.replaceColumn?.(column.id, target, { title })) return
   state.replaceFloating?.(column.id, target, { title })
 }
@@ -109,14 +111,16 @@ export function CardView({ column, links = linkActions, state = workspace }) {
 
   return html`<div class=${viewClass(theme)} data-card-view=${name}>
     ${
-      actions.length > 0 &&
+      (actions.length > 0 || column.grid) &&
       html`<${PanelActions} label="Homebrew actions">
         <${PanelMenuButton}
           label="Homebrew actions"
-          items=${() =>
-            links
+          items=${() => [
+            ...links
               .getLinkActions(cardTarget(name, adjustment))
-              .filter((action) => !SHOWN_HERE.has(action.id))}
+              .filter((action) => !SHOWN_HERE.has(action.id)),
+            ...gridCardActions(column, state),
+          ]}
           data-actions-menu
         />
       <//>`

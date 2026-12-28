@@ -15,7 +15,11 @@ import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { registerLinkScheme } from '../workspace/link-schemes.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
-import { targetId, workspace } from '../workspace/workspace-state.mjs'
+import { setGridKind, workspace } from '../workspace/workspace-state.mjs'
+import {
+  registerCardGrid,
+  setCardGridEmptyAction,
+} from '../workspace/card-grid.mjs'
 import { useEffect, useState } from 'preact/hooks'
 import { ErrorPanel } from '../error-panel.mjs'
 import { parseRulesHref } from '../../shared/rules-format.mjs'
@@ -63,9 +67,9 @@ export function entryTitle(href) {
   return titleFor(known.name, parsed)
 }
 
-/** Floats a rules entry over the columns, or focuses it where it is. */
-export function floatRules(state, href) {
-  return state.openFloating(rulesTarget(href), { title: entryTitle(href) })
+/** Puts a rules entry in the Card Grid's last slot, or focuses it where it is. */
+export function openRulesEntry(state, href) {
+  return state.openInGrid(rulesTarget(href), { title: entryTitle(href) })
 }
 
 /** Opens the Rules and Homebrews panel floating, or focuses it. */
@@ -124,6 +128,9 @@ export function rulesFor({
   registry = panels,
   links = linkActions,
 } = {}) {
+  setGridKind(RULES_KIND)
+  registerCardGrid({ state, registry, links })
+  setCardGridEmptyAction(openRulesSearch)
   registerColumnView(
     RULES_KIND,
     ({ column }) =>
@@ -144,7 +151,7 @@ export function rulesFor({
     ({ column }) =>
       html`<${BacklinksView}
         column=${column}
-        open=${(summary) => floatRules(state, summary.id)}
+        open=${(summary) => openRulesEntry(state, summary.id)}
       />`,
     { title: 'What links here' },
   )
@@ -167,22 +174,15 @@ export function rulesFor({
     },
   )
 
-  links.registerViewer(RULES_KIND, (target) => floatRules(state, target.path))
+  links.registerViewer(RULES_KIND, (target) =>
+    openRulesEntry(state, target.path),
+  )
 
   links.registerLinkAction(RULES_KIND, {
     id: 'open-column',
-    label: 'Open in a column',
+    label: 'Open in the Card Grid',
     icon: 'dock-bottom-1',
-    run: (target) => {
-      const id = targetId(target)
-      if (state.floating?.value?.some((panel) => panel.id === id)) {
-        return state.dockFloating(id)
-      }
-      return state.openColumn(target, {
-        placement: 'beside',
-        title: entryTitle(target.path),
-      })
-    },
+    run: (target) => openRulesEntry(state, target.path),
   })
 
   links.registerLinkAction(RULES_KIND, {
