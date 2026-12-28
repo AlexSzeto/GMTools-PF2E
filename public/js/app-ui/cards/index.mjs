@@ -1,5 +1,6 @@
-// Reference cards: the card column, `card:` links and their actions, the
-// Cards panel with its menu entry, and the card editor.
+// Reference cards (homebrews): the card column, `card:` links and their
+// actions, and the card editor. The homebrews are searched in the Rules and
+// Homebrews panel (rules/rules-homebrews-panel.mjs).
 import { html } from 'htm/preact'
 import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
@@ -9,7 +10,7 @@ import { targetId, workspace } from '../workspace/workspace-state.mjs'
 import { cardTarget, cardTitle, parseCardPath } from './card-api.mjs'
 import { CARD_COLUMN_WIDTH, CARD_PANEL_HEIGHT } from '../rules/entry-block.mjs'
 import { CardView } from './card-view.mjs'
-import { CardsPanel } from './cards-panel.mjs'
+import { RulesAndHomebrewsPanel } from '../rules/rules-homebrews-panel.mjs'
 import {
   CARD_EDITOR_KIND,
   CARD_VISUAL_EDITOR_KIND,
@@ -17,14 +18,6 @@ import {
   openVisualCardEditor,
 } from './visual-card-editor.mjs'
 import { DcPanel, DCS_TARGET } from './dc-panel.mjs'
-
-/** The Cards panel's target: there is one library, so one panel. */
-export const CARDS_TARGET = Object.freeze({ kind: 'cards', path: 'cards' })
-
-/** Opens the Cards panel floating over the columns, or focuses it. */
-export function openCardsPanel(state) {
-  return state.openFloating(CARDS_TARGET, { title: 'Homebrews' })
-}
 
 /** Opens the DCs panel floating over the columns, or focuses it. */
 export function openDcPanel(state) {
@@ -43,7 +36,7 @@ export function floatCard(state, path) {
 }
 
 /**
- * Registers the card views, `card:` links and their actions, and the Cards
+ * Registers the card views, `card:` links and their actions, and the DCs
  * menu entry for a workspace.
  *
  * @param {{ state?: object, registry?: object, links?: object }} [deps]
@@ -76,22 +69,13 @@ export function cardsFor({
       { title: 'Homebrew editor' },
     )
   }
+  // The retired Cards panel's kind: a saved layout that still has it open
+  // shows the Rules and Homebrews panel.
   registerColumnView(
     'cards',
-    () =>
-      html`<${CardsPanel}
-        links=${links}
-        onNew=${() => openVisualCardEditor(state)}
-      />`,
-    { title: 'Homebrews' },
+    () => html`<${RulesAndHomebrewsPanel} state=${state} links=${links} />`,
+    { title: 'Rules and Homebrews' },
   )
-
-  state.registerMenuEntry({
-    id: 'cards',
-    label: 'Homebrews',
-    icon: 'file-detail',
-    onClick: () => openCardsPanel(state),
-  })
 
   registerColumnView('dcs', () => html`<${DcPanel} />`, { title: 'DCs' })
 

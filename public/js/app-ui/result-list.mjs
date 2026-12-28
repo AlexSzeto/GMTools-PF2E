@@ -53,18 +53,25 @@ function itemClass(theme) {
 
 /**
  * The list. Its height stops at `rows` results, measured from the first
- * one, and the rest scroll inside it.
+ * one, and the rest scroll inside it. With `fill`, it instead takes all the
+ * height its flex column parent has left, and scrolls inside that.
  *
- * @param {{ label: string, rows?: number, children: any }} props -
- *   `label` names the list for screen readers; the children are
+ * @param {{ label: string, rows?: number, fill?: boolean, children: any }}
+ *   props - `label` names the list for screen readers; the children are
  *   `ResultItem`s
  */
-export function ResultList({ label, rows = RESULT_ROWS, children }) {
+export function ResultList({
+  label,
+  rows = RESULT_ROWS,
+  fill = false,
+  children,
+}) {
   const ref = useRef(null)
   const [maxHeight, setMaxHeight] = useState(null)
   const theme = currentTheme.value
 
   useLayoutEffect(() => {
+    if (fill) return
     const first = ref.current?.firstElementChild
     const height = first?.getBoundingClientRect().height ?? 0
     if (!height) return
@@ -77,10 +84,15 @@ export function ResultList({ label, rows = RESULT_ROWS, children }) {
     class=${listClass(theme)}
     aria-label=${label}
     data-result-list
-    style=${{
-      // Until a row is measured: about two lines of text per row.
-      maxHeight: maxHeight ? `${maxHeight}px` : `${rows * 3.4}em`,
-    }}
+    data-fill=${fill ? '' : undefined}
+    style=${
+      fill
+        ? { flex: '1 1 0', minHeight: '0' }
+        : {
+            // Until a row is measured: about two lines of text per row.
+            maxHeight: maxHeight ? `${maxHeight}px` : `${rows * 3.4}em`,
+          }
+    }
   >
     ${children}
   </ul>`

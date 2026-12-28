@@ -22,7 +22,12 @@ import {
 import { EntryText, keywordHref, traitHref } from './entry-block.mjs'
 import { RulesLinkHelperPanel, rulesFor } from './index.mjs'
 import { clearSummaries, rulesTarget } from './rules-api.mjs'
-import { rulesLinkMarkdown, resultDetail } from './rules-search.mjs'
+import {
+  homebrewDetail,
+  homebrewLinkMarkdown,
+  rulesLinkMarkdown,
+  resultDetail,
+} from './rules-search.mjs'
 import { RulesSettings, kindCounts } from './rules-settings.mjs'
 import { rulesTitle } from './rules-view.mjs'
 
@@ -90,10 +95,12 @@ function summary(entry) {
 
 let searches
 let cardPuts
+let homebrews
 
 beforeEach(() => {
   searches = []
   cardPuts = []
+  homebrews = []
   vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0))
   vi.stubGlobal(
     'fetch',
@@ -147,7 +154,7 @@ beforeEach(() => {
         cardPuts.push(body)
         return Response.json({ ...body, id: 'card/goblin-warrior' })
       }
-      if (path === '/api/campaign/cards') return Response.json([])
+      if (path === '/api/campaign/cards') return Response.json(homebrews)
       return new Response('{}', { status: 404 })
     }),
   )
@@ -178,6 +185,21 @@ describe('rules helpers', () => {
     )
     expect(resultDetail({ kind: 'spell', rank: 0, name: 'Shield' })).toBe(
       'Spell cantrip',
+    )
+    // A library entry not from Foundry starts with Homebrew.
+    expect(
+      resultDetail({
+        kind: 'spell',
+        rank: 2,
+        homebrew: true,
+        traits: ['fire'],
+      }),
+    ).toBe('Homebrew · spell 2 · fire')
+    expect(
+      homebrewDetail({ name: 'Ghast', level: 3, traits: ['undead'] }),
+    ).toBe('Homebrew · creature 3 · undead')
+    expect(homebrewLinkMarkdown('Abyssal Hound')).toBe(
+      '[Abyssal Hound](<card:Abyssal Hound>)',
     )
     expect(kindCounts({ creature: 1, spell: 1520 })).toBe(
       '1,520 Spell, 1 Creature',
@@ -369,7 +391,94 @@ describe('rules column', () => {
   })
 })
 
-describe('Rules panel', () => {
+describe('Rules and Homebrews panel', () => {
+  const DAGON = {
+    name: 'Dagon',
+    class: 'Cleric',
+    level: 2,
+    traits: ['dwarf'],
+  }
+  const BEETLE = { name: 'Fire Beetle', level: 1, traits: ['animal'] }
+
+  async function openPanel() {
+    const app = renderApp()
+    const entry = app.state.menuEntries.value.find((e) => e.id === 'rules')
+    expect(entry.label).toBe('Rules and Homebrews')
+    entry.onClick()
+    const panel = await waitFor(() => {
+      const el = document.querySelector('[data-rules-search]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    return { ...app, panel }
+  }
+
+  test('with no words it lists every homebrew, in a list that fills the panel', async () => {
+    homebrews = [DAGON, BEETLE]
+    const { state, panel } = await openPanel()
+    expect(
+      state.floating.value.find((p) => p.id === 'rules-search:rules').title,
+    ).toBe('Rules and Homebrews')
+    await waitFor(() =>
+      expect(panel.querySelectorAll('[data-homebrew-result]')).toHaveLength(2),
+    )
+    expect(
+      panel.querySelector('[data-homebrew-result="Dagon"] small').textContent,
+    ).toBe('Homebrew · cleric 2 · dwarf')
+    expect(
+      panel.querySelector('[data-result-list]').hasAttribute('data-fill'),
+    ).toBe(true)
+    expect(state.menuEntries.value.some((e) => e.id === 'cards')).toBe(false)
+  })
+
+  test('homebrews come first, then rules; the Homebrew kind hides rules', async () => {
+    homebrews = [DAGON, BEETLE]
+    const { panel } = await openPanel()
+    fireEvent.input(panel.querySelector('#rules-search-query'), {
+      target: { value: 'fire' },
+    })
+    await waitFor(() =>
+      expect(
+        panel.querySelector('[data-rules-result="spell/fireball"]'),
+      ).toBeTruthy(),
+    )
+    const rows = [
+      ...panel.querySelectorAll('[data-homebrew-result], [data-rules-result]'),
+    ]
+    expect(rows[0].getAttribute('data-homebrew-result')).toBe('Fire Beetle')
+    expect(rows[1].getAttribute('data-rules-result')).toBe('spell/fireball')
+    expect(panel.querySelector('[data-homebrew-result="Dagon"]')).toBeNull()
+    fireEvent.click(document.getElementById('rules-search-kind'))
+    const popover = document.querySelector('[data-select-popover]')
+    fireEvent.click(within(popover).getByRole('option', { name: 'Homebrew' }))
+    await waitFor(() => expect(searches.at(-1).kind).toBe('homebrew'))
+    await waitFor(() =>
+      expect(
+        panel.querySelector('[data-rules-result="spell/fireball"]'),
+      ).toBeNull(),
+    )
+    expect(
+      panel.querySelector('[data-homebrew-result="Fire Beetle"]'),
+    ).toBeTruthy()
+  })
+
+  test('a homebrew result floats it; New homebrew opens the editor', async () => {
+    homebrews = [DAGON]
+    const { state, panel } = await openPanel()
+    const dagon = await waitFor(() => {
+      const el = panel.querySelector('[data-homebrew-result="Dagon"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.click(dagon)
+    expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon')
+    fireEvent.click(panel.querySelector('[data-new-homebrew]'))
+    expect(
+      state.columns.value.find((c) => c.target.kind === 'card-visual-editor')
+        .title,
+    ).toBe('New homebrew')
+  })
+
   test('searches with filters and floats the entry chosen', async () => {
     const { state } = renderApp()
     state.menuEntries.value.find((entry) => entry.id === 'rules').onClick()
@@ -427,6 +536,43 @@ describe('Link to rules helper', () => {
     fireEvent.click(result)
     expect(text).toBe('Cast [Fireball](rules:spell/fireball)')
     expect(close).toHaveBeenCalled()
+    expect(
+      view.container
+        .querySelector('[data-result-list]')
+        .hasAttribute('data-fill'),
+    ).toBe(false)
+    remove()
+    textarea.remove()
+  })
+
+  test('puts a homebrew link at the editor cursor', async () => {
+    homebrews = [{ name: 'Abyssal Hound', level: 1 }]
+    const id = newEditorId()
+    const textarea = document.createElement('textarea')
+    textarea.value = ''
+    document.body.append(textarea)
+    let text = textarea.value
+    const remove = registerEditorTarget(id, {
+      textarea: () => textarea,
+      input: (value) => {
+        text = value
+      },
+    })
+    const view = render(
+      html`<${RulesLinkHelperPanel} target=${id} close=${vi.fn()} />`,
+    )
+    fireEvent.input(view.container.querySelector('#rules-link-helper-query'), {
+      target: { value: 'hound' },
+    })
+    const result = await waitFor(() => {
+      const el = view.container.querySelector(
+        '[data-homebrew-result="Abyssal Hound"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.click(result)
+    expect(text).toBe('[Abyssal Hound](<card:Abyssal Hound>)')
     remove()
     textarea.remove()
   })

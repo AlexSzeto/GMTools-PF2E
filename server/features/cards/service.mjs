@@ -85,7 +85,8 @@ export function createCardLibraryService({ campaign, log = () => {} }) {
   function get(name) {
     const wanted = requireName(name)
     const found = find(wanted)
-    if (!found) throw new CampaignPathError(`No homebrew named "${wanted}"`, 404)
+    if (!found)
+      throw new CampaignPathError(`No homebrew named "${wanted}"`, 404)
     return found.card
   }
 
@@ -140,7 +141,8 @@ export function createCardLibraryService({ campaign, log = () => {} }) {
   async function remove(name) {
     const wanted = requireName(name)
     const found = find(wanted)
-    if (!found) throw new CampaignPathError(`No homebrew named "${wanted}"`, 404)
+    if (!found)
+      throw new CampaignPathError(`No homebrew named "${wanted}"`, 404)
     await queue.run(found.file, () => fs.rmSync(found.file, { force: true }))
   }
 

@@ -1,27 +1,45 @@
-// Searching the rules library: a search box with a kind filter and a
-// remaster-only switch over a list of results. The Rules panel opens the
-// entry chosen; the Link to rules helper puts a link to it in the editor.
+// Searching the rules library and the campaign's homebrews: a search box
+// with a kind filter and a remaster-only switch over one list of results,
+// homebrews first. The Rules and Homebrews panel opens the result chosen;
+// the Link to rules helper puts a link to it in the editor.
 import { html } from 'htm/preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
 import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
-import { ENTRY_KINDS, KIND_LABELS } from '../../shared/rules-format.mjs'
+import {
+  ENTRY_KINDS,
+  KIND_LABELS,
+  creatureType,
+} from '../../shared/rules-format.mjs'
+import {
+  cardChanges,
+  cardTarget,
+  fetchCards,
+  filterCards,
+} from '../cards/card-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
+import { showContextMenu } from '../workspace/context-menu.mjs'
+import { linkActions } from '../workspace/link-actions.mjs'
+import { useStore } from '../workspace/store.mjs'
 import { ActionGlyph } from './entry-block.mjs'
-import { searchRules } from './rules-api.mjs'
+import { rulesTarget, searchRules } from './rules-api.mjs'
 
 export const SEARCH_DELAY_MS = 200
 
 /** How many results a search lists. */
 export const RESULT_LIMIT = 50
 
+/** The kind that lists homebrews: the campaign's, and the library's own. */
+export const HOMEBREW_KIND = 'homebrew'
+
 const KIND_OPTIONS = [
   { label: 'Everything', value: '' },
+  { label: 'Homebrew', value: HOMEBREW_KIND },
   ...ENTRY_KINDS.map((kind) => ({ label: KIND_LABELS[kind], value: kind })),
 ]
 
@@ -31,40 +49,74 @@ export function rulesLinkMarkdown(summary) {
   return `[${label}](rules:${summary.id})`
 }
 
-/** The second line of a result: kind, rank or level, and traits. */
+/** The markdown link to a homebrew: `[Dagon](<card:Dagon>)`. */
+export function homebrewLinkMarkdown(name) {
+  const label = name.replace(/[[\]]/g, '\\$&')
+  return `[${label}](<card:${name.replace(/[<>]/g, '')}>)`
+}
+
+/**
+ * The second line of a result: kind, rank or level, and traits. A library
+ * entry not from Foundry starts with "Homebrew", in lowercase after it.
+ */
 export function resultDetail(summary) {
-  const parts = [KIND_LABELS[summary.kind] ?? summary.kind]
+  let kind = KIND_LABELS[summary.kind] ?? summary.kind
   if (Number.isFinite(summary.rank)) {
-    parts[0] =
-      summary.rank === 0 ? `${parts[0]} cantrip` : `${parts[0]} ${summary.rank}`
+    kind = summary.rank === 0 ? `${kind} cantrip` : `${kind} ${summary.rank}`
   } else if (Number.isFinite(summary.level)) {
-    parts[0] = `${parts[0]} ${summary.level}`
+    kind = `${kind} ${summary.level}`
   }
+  const parts = summary.homebrew ? ['Homebrew', kind.toLowerCase()] : [kind]
   if (summary.remaster === false) parts.push('legacy')
-  if (summary.homebrew) parts.push('homebrew')
   if (summary.traits?.length) parts.push(summary.traits.join(', '))
   return parts.join(' · ')
 }
 
-function searchClass(theme) {
+/** A homebrew's second line: "Homebrew · creature 3 · undead". */
+export function homebrewDetail(card) {
+  return [
+    'Homebrew',
+    creatureType(card).toLowerCase(),
+    (card.traits ?? []).join(', '),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function searchClass(theme, fill) {
   return css`
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
     width: 100%;
+    ${fill ? 'height: 100%; min-height: 0;' : ''}
+    /* Only the results list grows or shrinks; the rest keep their height. */
+    & > :not([data-fill]) {
+      flex: 0 0 auto;
+    }
   `
 }
 
 /**
- * @param {{ onChoose: (summary: object) => void, idPrefix?: string,
- *   label?: string, delay?: number, search?: typeof searchRules }} props
+ * @param {{ onChoose: (summary: object) => void,
+ *   onChooseHomebrew?: (card: object) => void, idPrefix?: string,
+ *   label?: string, delay?: number, search?: typeof searchRules,
+ *   loadHomebrews?: typeof fetchCards, links?: object, fill?: boolean,
+ *   actions?: any }} props - with `onChooseHomebrew`, the campaign's
+ *   homebrews are searched too and listed first; `fill` makes the results
+ *   take all the height the panel has left; `actions` go above the search
  */
 export function RulesSearch({
   onChoose,
+  onChooseHomebrew,
   idPrefix = 'rules-search',
   label = 'Search the rules',
   delay = SEARCH_DELAY_MS,
   search = searchRules,
+  loadHomebrews = fetchCards,
+  links = linkActions,
+  fill = false,
+  actions = null,
 }) {
   const theme = currentTheme.value
   const [query, setQuery] = useState('')
@@ -72,6 +124,25 @@ export function RulesSearch({
   const [remaster, setRemaster] = useState(true)
   const [found, setFound] = useState(null)
   const [error, setError] = useState(null)
+  const [homebrews, setHomebrews] = useState(null)
+  const [homebrewError, setHomebrewError] = useState(null)
+  const changes = useStore(cardChanges)
+  const withHomebrews = Boolean(onChooseHomebrew)
+
+  useEffect(() => {
+    if (!withHomebrews) return
+    let live = true
+    loadHomebrews()
+      .then((list) => {
+        if (!live) return
+        setHomebrews(list)
+        setHomebrewError(null)
+      })
+      .catch((err) => live && setHomebrewError(err.message))
+    return () => {
+      live = false
+    }
+  }, [withHomebrews, changes])
 
   useEffect(() => {
     const words = query.trim()
@@ -99,8 +170,41 @@ export function RulesSearch({
     }
   }, [query, kind, remaster])
 
-  const results = found?.results ?? []
-  return html`<div class=${searchClass(theme)} data-rules-search>
+  const words = query.trim()
+  // With no words, every homebrew; rules results always need words.
+  const shownHomebrews = useMemo(() => {
+    if (!withHomebrews || !homebrews) return []
+    if (kind && kind !== HOMEBREW_KIND) return []
+    return filterCards(homebrews, words)
+  }, [withHomebrews, homebrews, kind, words])
+  const results = words ? (found?.results ?? []) : []
+  const total = shownHomebrews.length + results.length
+
+  const menu = (event, target) => {
+    event.preventDefault()
+    event.stopPropagation()
+    showContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      items: links.getLinkActions(target),
+    })
+  }
+
+  const nothing = (() => {
+    if (total > 0) return null
+    if (words && found) {
+      return withHomebrews
+        ? `Nothing in the rules or the homebrews matches "${words}".`
+        : `Nothing in the rules matches "${words}".`
+    }
+    if (!words && withHomebrews && homebrews?.length === 0) {
+      return 'This campaign has no homebrews yet.'
+    }
+    return null
+  })()
+
+  return html`<div class=${searchClass(theme, fill)} data-rules-search>
+    ${actions}
     <${Input}
       label=${label}
       id=${`${idPrefix}-query`}
@@ -129,15 +233,27 @@ export function RulesSearch({
         onChange=${(e) => setRemaster(e.target.checked)}
       />
     <//>
-    <${ErrorPanel} error=${error} />
+    <${ErrorPanel} error=${error ?? homebrewError} />
+    ${nothing && html`<${Caption}>${nothing}<//>`}
     ${
-      found &&
-      results.length === 0 &&
-      html`<${Caption}>Nothing in the rules matches "${query.trim()}".<//>`
-    }
-    ${
-      results.length > 0 &&
-      html`<${ResultList} label="Rules found" rows=${8}>
+      total > 0 &&
+      html`<${ResultList}
+        label=${withHomebrews ? 'Rules and homebrews found' : 'Rules found'}
+        rows=${8}
+        fill=${fill}
+      >
+        ${shownHomebrews.map(
+          (card) =>
+            html`<${ResultItem}
+              key=${`homebrew:${card.name}`}
+              tooltip=${`${card.name}\nRight-click for more`}
+              detail=${homebrewDetail(card)}
+              data-homebrew-result=${card.name}
+              onClick=${() => onChooseHomebrew(card)}
+              onContextMenu=${(event) => menu(event, cardTarget(card.name))}
+              >${card.name}<//
+            >`,
+        )}
         ${results.map(
           (summary) =>
             html`<${ResultItem}
@@ -146,6 +262,7 @@ export function RulesSearch({
               detail=${resultDetail(summary)}
               data-rules-result=${summary.id}
               onClick=${() => onChoose(summary)}
+              onContextMenu=${(event) => menu(event, rulesTarget(summary.id))}
             >
               ${summary.name}${summary.actions ? ' ' : ''}${
                 summary.actions &&
@@ -156,10 +273,12 @@ export function RulesSearch({
       <//>`
     }
     ${
+      words &&
       found &&
       found.total > results.length &&
       html`<${Caption}>
-        Showing ${results.length} of ${found.total}. Add words to narrow it.
+        Showing ${results.length} of ${found.total} rules entries. Add words to
+        narrow it.
       <//>`
     }
   </div>`

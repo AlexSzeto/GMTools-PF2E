@@ -547,7 +547,7 @@ export function createRulesLibrary({
    *
    * @param {object} query
    * @param {string} [query.q]
-   * @param {string} [query.kind]
+   * @param {string} [query.kind] - an entry kind, or `homebrew`
    * @param {number} [query.level] - Spell rank or creature level
    * @param {string} [query.trait]
    * @param {boolean} [query.remaster] - false hides nothing; true hides legacy
@@ -556,7 +556,8 @@ export function createRulesLibrary({
   function search({ q = '', kind, level, trait, remaster, limit = 50 } = {}) {
     const keep = (item) =>
       item &&
-      (!kind || item.kind === kind) &&
+      // `homebrew` lists the entries not from Foundry, of any kind.
+      (!kind || item.kind === kind || (kind === 'homebrew' && item.homebrew)) &&
       (level === undefined ||
         level === null ||
         (item.rank ?? item.level) === level) &&

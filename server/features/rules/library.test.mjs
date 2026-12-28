@@ -124,6 +124,10 @@ describe('rules library', () => {
     expect(
       library.backlinks('spell/fireball').map((item) => item.id),
     ).toContain('spell/sun-lance')
+    // The homebrew kind lists entries not from Foundry, of any kind.
+    expect(
+      library.search({ kind: 'homebrew' }).results.map((item) => item.id),
+    ).toEqual(['spell/sun-lance'])
 
     fs.rmSync(path.join(root, 'spell', 'sun-lance.json'))
     library.notice('spell/sun-lance.json')

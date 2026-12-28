@@ -1091,8 +1091,8 @@ export function InitiativePanel({ links = linkActions }) {
       entries.length === 0
         ? html`<${Caption} data-empty
             >Nobody is here yet. Party members join from the Party panel. Add a
-            creature from the menu, or a creature or homebrew with Join encounter
-            in its menu.<//
+            creature from the menu, or a creature or homebrew with Join
+            encounter in its menu.<//
           >`
         : html`<div
             class="table"

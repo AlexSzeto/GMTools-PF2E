@@ -53,7 +53,7 @@ Alex's request, 2026-12-28 (the panel's name and the full-height results came in
 
 ### Phase 2 — One Rules and Homebrews panel
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/rules/rules-search.mjs`, `RulesSearch`:
     - New optional prop `onChooseHomebrew(card)`. With it, the search also lists the campaign's homebrews: `fetchCards()`, reloaded on `cardChanges`, filtered with `filterCards(cards, query)`. Without it, the search lists rules only, as today.
     - The Kind options are Everything, **Homebrew**, then the rules kinds. Homebrew lists homebrews, plus library entries that are not from Foundry (`summary.homebrew`). A rules kind lists only rules.

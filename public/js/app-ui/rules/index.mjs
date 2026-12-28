@@ -32,7 +32,16 @@ import {
   rulesTarget,
   summaryCache,
 } from './rules-api.mjs'
-import { RulesSearch, rulesLinkMarkdown } from './rules-search.mjs'
+import {
+  RULES_AND_HOMEBREWS,
+  RulesAndHomebrewsPanel,
+} from './rules-homebrews-panel.mjs'
+import {
+  RulesSearch,
+  homebrewLinkMarkdown,
+  rulesLinkMarkdown,
+} from './rules-search.mjs'
+import { cardTarget } from '../cards/card-api.mjs'
 import {
   BACKLINKS_KIND,
   BacklinksView,
@@ -62,9 +71,9 @@ export function floatRules(state, href) {
   return state.openFloating(rulesTarget(href), { title: entryTitle(href) })
 }
 
-/** Opens the Rules search panel floating, or focuses it. */
+/** Opens the Rules and Homebrews panel floating, or focuses it. */
 export function openRulesSearch(state) {
-  return state.openFloating(RULES_SEARCH_TARGET, { title: 'Rules' })
+  return state.openFloating(RULES_SEARCH_TARGET, { title: RULES_AND_HOMEBREWS })
 }
 
 /** Floats What links here for an entry. */
@@ -88,9 +97,9 @@ export function RulesLinkHelperPanel({ target, close, search }) {
     }
   }, [target])
 
-  const choose = (summary) => {
+  const insert = (markdown) => {
     releaseEditor(target, 'rules-link-helper')
-    if (!insertIntoEditor(target, rulesLinkMarkdown(summary))) {
+    if (!insertIntoEditor(target, markdown)) {
       setError('The editor this helper came from is closed.')
       return
     }
@@ -100,9 +109,10 @@ export function RulesLinkHelperPanel({ target, close, search }) {
   return html`<${ErrorPanel} error=${error} />
     <${RulesSearch}
       idPrefix="rules-link-helper"
-      label="Find a rules entry"
+      label="Find a rules entry or homebrew"
       search=${search}
-      onChoose=${choose}
+      onChoose=${(summary) => insert(rulesLinkMarkdown(summary))}
+      onChooseHomebrew=${(card) => insert(homebrewLinkMarkdown(card.name))}
     />`
 }
 
@@ -124,11 +134,8 @@ export function rulesFor({
   )
   registerColumnView(
     RULES_SEARCH_TARGET.kind,
-    () =>
-      html`<${RulesSearch}
-        onChoose=${(summary) => floatRules(state, summary.id)}
-      />`,
-    { title: 'Rules' },
+    () => html`<${RulesAndHomebrewsPanel} state=${state} links=${links} />`,
+    { title: RULES_AND_HOMEBREWS },
   )
   registerColumnView(
     BACKLINKS_KIND,
@@ -142,7 +149,7 @@ export function rulesFor({
 
   state.registerMenuEntry({
     id: 'rules',
-    label: 'Rules',
+    label: RULES_AND_HOMEBREWS,
     icon: 'search',
     onClick: () => openRulesSearch(state),
   })
@@ -198,7 +205,7 @@ export function rulesFor({
 
   registry.registerPanel({
     id: 'rules-link-helper',
-    title: 'Link to rules',
+    title: 'Link to rules or a homebrew',
     kind: 'modal',
     icon: 'link',
     width: '520px',
@@ -207,7 +214,7 @@ export function rulesFor({
 
   registerHelper({
     id: 'link-rules',
-    label: 'Link to rules…',
+    label: 'Link to rules or a homebrew…',
     icon: 'link',
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('rules-link-helper', { target: editor }),

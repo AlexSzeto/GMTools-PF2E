@@ -64,7 +64,10 @@ beforeEach(() => {
         const card = find(name)
         return card
           ? Response.json(card)
-          : Response.json({ error: `No homebrew named "${name}"` }, { status: 404 })
+          : Response.json(
+              { error: `No homebrew named "${name}"` },
+              { status: 404 },
+            )
       }
       if (u.pathname === '/api/campaign/cards' && method === 'PUT') {
         const body = JSON.parse(init.body)
@@ -323,41 +326,28 @@ describe('monster adjustments', () => {
   })
 })
 
-describe('Cards panel', () => {
-  test('the Cards menu entry floats the panel, which lists and filters', async () => {
+describe('the retired Cards panel', () => {
+  test('a saved Cards panel opens Rules and Homebrews, which lists and filters', async () => {
     const { state } = open()
-    state.menuEntries.value.find((entry) => entry.id === 'cards').onClick()
-    expect(state.floating.value.map((p) => p.id)).toContain('cards:cards')
+    expect(state.menuEntries.value.some((entry) => entry.id === 'cards')).toBe(
+      false,
+    )
+    state.openFloating({ kind: 'cards', path: 'cards' }, { title: 'Cards' })
     const panel = await waitFor(() => {
-      const el = document.querySelector('[data-cards-panel]')
-      expect(el.querySelectorAll('[data-card]')).toHaveLength(2)
+      const el = document.querySelector('[data-rules-search]')
+      expect(el.querySelectorAll('[data-homebrew-result]')).toHaveLength(2)
       return el
     })
-    expect(within(panel).getByText('Creature 1 · fiend')).toBeTruthy()
-    fireEvent.input(panel.querySelector('#cards-panel-filter'), {
+    expect(
+      within(panel).getByText('Homebrew · creature 1 · fiend'),
+    ).toBeTruthy()
+    fireEvent.input(panel.querySelector('#rules-search-query'), {
       target: { value: 'cleric' },
     })
     await waitFor(() =>
-      expect(panel.querySelectorAll('[data-card]')).toHaveLength(1),
+      expect(panel.querySelectorAll('[data-homebrew-result]')).toHaveLength(1),
     )
-    fireEvent.click(panel.querySelector('[data-card="Dagon"]'))
+    fireEvent.click(panel.querySelector('[data-homebrew-result="Dagon"]'))
     expect(state.floating.value.map((p) => p.id)).toContain('card:Dagon')
-  })
-
-  test('New homebrew opens the editor beside', async () => {
-    const { state } = open()
-    state.openFloating({ kind: 'cards', path: 'cards' }, { title: 'Cards' })
-    const button = await waitFor(() => {
-      const el = [
-        ...document.querySelectorAll('[data-cards-panel] button'),
-      ].find((b) => b.textContent.includes('New homebrew'))
-      expect(el).toBeTruthy()
-      return el
-    })
-    fireEvent.click(button)
-    const editor = state.columns.value.find(
-      (c) => c.target.kind === 'card-visual-editor',
-    )
-    expect(editor.title).toBe('New homebrew')
   })
 })
