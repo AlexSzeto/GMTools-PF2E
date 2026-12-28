@@ -274,6 +274,12 @@
                 "maxLength": 200,
                 "default": ""
               },
+              "member": {
+                "type": "string",
+                "maxLength": 80,
+                "default": "",
+                "description": "The id of the party member this row is for (docs/party.md); empty for a creature that is not in the party."
+              },
               "adjustment": {
                 "type": "string",
                 "enum": ["", "elite", "weak"],

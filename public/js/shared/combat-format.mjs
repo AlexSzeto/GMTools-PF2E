@@ -36,6 +36,7 @@ export function newEntry(fields = {}) {
     card: '',
     rules: '',
     adjustment: '',
+    member: '',
     uses: [],
     conditions: [],
     ...fields,
@@ -199,15 +200,21 @@ export function entryFromCard(combat, card, { rules = '' } = {}) {
   })
 }
 
-/** A combat entry for a party member. */
+/** A combat entry for a party member: a PC, or one of the party's NPCs. */
 export function entryFromMember(member) {
   return newEntry({
     name: member.name,
-    kind: 'pc',
+    kind: member.kind === 'npc' ? 'npc' : 'pc',
     hp: member.maxHp ?? null,
     maxHp: member.maxHp ?? null,
     card: member.card ?? '',
+    member: member.id ?? '',
   })
+}
+
+/** Whether an entry is a party member's row (a PC row is, even an old one). */
+export function isPartyEntry(entry) {
+  return Boolean(entry.member) || entry.kind === 'pc'
 }
 
 /** The entry whose turn it is, or null. */
@@ -266,13 +273,16 @@ export function turnTo(combat, id) {
   return turn === -1 || turn === combat.turn ? combat : { ...combat, turn }
 }
 
-/** Ends the encounter: NPCs leave, PCs stay with their initiative cleared. */
+/**
+ * Ends the encounter: creatures leave, the party (PCs and the party's NPCs)
+ * stays with its initiative cleared.
+ */
 export function endCombat(combat) {
   return {
     active: false,
     turn: 0,
     entries: combat.entries
-      .filter((entry) => entry.kind === 'pc')
+      .filter(isPartyEntry)
       .map((entry) => ({ ...entry, initiative: null })),
   }
 }
@@ -341,31 +351,58 @@ export function insertEntry(combat, entry) {
 }
 
 /**
- * Keeps the party's rows in step with the party: each member has a PC row
- * (a new one joins as `insertEntry` places it) and a PC row whose member has
- * left the party leaves. Rows match members by name, case ignored. Returns
- * `combat` itself when nothing changes.
+ * Keeps the party's rows in step with the party: each member (PC or NPC)
+ * has a row, matched by its id in `member`; an old PC row with no `member`
+ * is claimed by name, case ignored. A matched row takes the member's name,
+ * kind and card and keeps everything else (HP, initiative, conditions,
+ * uses). A new member joins as `insertEntry` places it (at the end when it
+ * has no initiative, mid-encounter too), and a party row whose member left
+ * leaves. Returns `combat` itself when nothing changes.
  */
 export function syncParty(combat, members) {
   const key = (name) =>
     String(name ?? '')
       .trim()
       .toLowerCase()
-  const names = new Set(
-    members.map((member) => key(member.name)).filter(Boolean),
-  )
+  const live = members.filter((member) => String(member.name ?? '').trim())
+  const claimed = new Map()
+  for (const member of live) {
+    const row =
+      combat.entries.find((entry) => member.id && entry.member === member.id) ??
+      combat.entries.find(
+        (entry) =>
+          entry.kind === 'pc' &&
+          !entry.member &&
+          ![...claimed.values()].includes(entry.id) &&
+          key(entry.name) === key(member.name),
+      )
+    if (row) claimed.set(member, row.id)
+  }
+  const kept = new Set(claimed.values())
   let next = combat
   for (const entry of combat.entries) {
-    if (entry.kind === 'pc' && !names.has(key(entry.name)))
+    if (isPartyEntry(entry) && !kept.has(entry.id))
       next = removeEntry(next, entry.id)
   }
-  for (const member of members) {
-    const name = String(member.name ?? '').trim()
-    if (!name) continue
-    const has = next.entries.some(
-      (entry) => entry.kind === 'pc' && key(entry.name) === key(name),
-    )
-    if (!has) next = insertEntry(next, entryFromMember({ ...member, name }))
+  for (const member of live) {
+    const name = String(member.name).trim()
+    const id = claimed.get(member)
+    if (id) {
+      const entry = next.entries.find((e) => e.id === id)
+      const patch = {
+        name,
+        kind: member.kind === 'npc' ? 'npc' : 'pc',
+        card: member.card ?? '',
+        member: member.id ?? '',
+      }
+      // A row saved before `member` existed has none: that is ''.
+      const same = Object.entries(patch).every(
+        ([k, v]) => (entry[k] ?? '') === v,
+      )
+      if (!same) next = updateEntry(next, id, patch)
+    } else {
+      next = insertEntry(next, entryFromMember({ ...member, name }))
+    }
   }
   return next
 }
@@ -493,8 +530,8 @@ export function lowerCondition(entry, key) {
 }
 
 /**
- * What the players see: PC names, each run of NPCs as one "NPCs" line, and
- * which line's turn it is. No HP, notes or uses.
+ * What the players see: the party's names (PCs and the party's NPCs), each
+ * run of other creatures as one "NPCs" line, and which line's turn it is. No HP, notes or uses.
  *
  * @returns {{ active: boolean, rows: { name: string, current: boolean, npc: boolean }[] }}
  */
@@ -504,14 +541,16 @@ export function turnOrder(combat) {
   combat.entries.forEach((entry, index) => {
     const current = index === combat.turn
     const last = rows[rows.length - 1]
-    if (entry.kind === 'npc' && last?.npc) {
+    // A creature's name stays hidden; the party's NPCs are named, as PCs are.
+    const hidden = entry.kind === 'npc' && !entry.member
+    if (hidden && last?.npc) {
       last.current = last.current || current
       return
     }
     rows.push({
-      name: entry.kind === 'npc' ? 'NPCs' : entry.name,
+      name: hidden ? 'NPCs' : entry.name,
       current,
-      npc: entry.kind === 'npc',
+      npc: hidden,
     })
   })
   return { active: true, rows }

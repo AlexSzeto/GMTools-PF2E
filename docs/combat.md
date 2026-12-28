@@ -47,7 +47,8 @@ Combat lives in GM data under `combat`, so a fight comes back after a reload or 
 - `entries`: the fight in turn order, up to 100.
   - `id`: made when the entry is added; it keeps the turn on the right entry when the list is sorted or changed.
   - `name`: unique in the fight. A second copy of a card is numbered: `Abyssal Hound 2`, and so is a rename to a name another row has.
-  - `kind`: `pc` for a party member, `npc` for everything else.
+  - `kind`: `pc` for a player character, `npc` for everything else, the party's NPCs included.
+  - `member`: the id of the party member the row is for (PCs and the party's NPCs), else `""`.
   - `initiative`: a number the GM types, or `null`. The app never rolls it.
   - `hp` and `maxHp`: whole numbers, or `null` when unknown.
   - `notes`: the GM's notes; blank when the entry joins.
@@ -79,7 +80,7 @@ The context menu and the number prompt join the stack as unmanaged layers. They 
 
 ## Adding to combat
 
-- **The party:** PC rows follow the party (see [party.md](party.md)). When the Initiative panel opens or the party changes, each member who has no row gets one (by name, case ignored), with HP from max HP, and a PC row whose name is no longer in the party goes. A party that cannot load leaves the rows as they are. PC rows have no trash button, because the party decides them.
+- **The party:** party rows follow the party, PCs and the party's NPCs alike (see [party.md](party.md)). When the Initiative panel opens or the party changes, each member gets a row, matched by its id in `member` (an old PC row with none is claimed by name, case ignored), with HP from max HP. A matched row takes the member's name, kind and homebrew and keeps its HP, initiative, conditions and uses, so a member renamed in the Party panel keeps its row. A new member joins at the end when it has no initiative, during an encounter too, and a party row whose member left the party goes (`syncParty` in `public/js/shared/combat-format.mjs`). A party that cannot load leaves the rows as they are. Party rows have no trash button and no Rename, because the Party panel decides them.
 - **A reference card:** **Join encounter** in a card's right-click menu or its card panel's actions menu adds it as an NPC: HP and max HP from its HP line, its uses, and the card's name so the row can show it. A second copy gets a number; a card with no HP line joins with HP blank. A card shown Elite or Weak joins that way: `Elite Abyssal Hound`, with the adjusted HP (see [cards.md](cards.md#monster-adjustments)). Before the encounter it joins at the end. Once the encounter has started, the Initiative panel asks for its initiative first (and its HP, filled from the card) and it joins in order. The panel opens if it is closed, and shows a card that could not join.
 - **A library creature:** **Join encounter** on a rules creature (its right-click menu or its panel's actions menu) adds it the same way, without making a homebrew first (`addRulesCreatureToCombat`): the entry is made from the creature (`cardFromEntry` in `public/js/shared/card-format.mjs`) and keeps its library id as `rules`. A creature shown Elite or Weak joins that way. The row menu's **Show the stat block** puts the creature in the Card Grid with the same adjustment.
 - **A creature:** **Add a creature…** in the panel's menu asks for a name, an initiative and HP, all but the name optional.
@@ -93,7 +94,7 @@ The context menu and the number prompt join the stack as unmanaged layers. They 
 - **Jumping:** once the encounter has started, a click on a row (not on one of its controls) makes it the current turn.
 - **Joining mid-encounter:** a new entry goes before the first entry with a lower or blank initiative, so a tie joins after the ones already there; without an initiative it goes to the end (`insertEntry`).
 - **Changing the list:** moving or removing entries keeps the turn on the entry it was on. Removing that entry passes the turn to the one after it.
-- **End encounter:** asks first. NPCs leave; PCs stay with their initiative cleared, ready for the next one.
+- **End encounter:** asks first. Creatures leave; the party (PCs and the party's NPCs) stays with its initiative cleared, ready for the next one.
 
 ## The Initiative panel
 
@@ -101,8 +102,8 @@ The context menu and the number prompt join the stack as unmanaged layers. They 
 
 - **Top:** before the encounter, **Start encounter** (off while nobody is in it); during it, **Next turn**. Everything else is in the menu button: **Add a creature…**, **Start encounter** and **End encounter…**.
 - **Nobody yet:** a line saying how party members, creatures and cards join, and no table.
-- **The table:** a header row, then two lines per entry, with no line between entries. The first line: the turn marker (only during the encounter, a chevron on the current turn), **Init** (only before the encounter), the name, current HP, a ⋯ button and, for an NPC, the trash. PC rows are marked PC. Max HP is not shown.
-- **Display and edit:** every value is a label, and a click on the label edits it, except the name. **Init**, the notes and (from the row menu's **Rename**) an NPC's name turn into a field in place, with the themed inputs' border and background; Enter or a click outside (anything that takes the focus away) keeps the change, Escape drops it. A value that does not fit (initiative that is not a number, a blank name) leaves the old one. A PC's name is a plain label, because the party decides it.
+- **The table:** a header row, then two lines per entry, with no line between entries. The first line: the turn marker (only during the encounter, a chevron on the current turn), **Init** (only before the encounter), the name, current HP, a ⋯ button and, for a creature not in the party, the trash. Party rows are marked PC or NPC. Max HP is not shown.
+- **Display and edit:** every value is a label, and a click on the label edits it, except the name. **Init**, the notes and (from the row menu's **Rename**) an NPC's name turn into a field in place, with the themed inputs' border and background; Enter or a click outside (anything that takes the focus away) keeps the change, Escape drops it. A value that does not fit (initiative that is not a number, a blank name) leaves the old one. A party row's name is a plain label (or the dotted-underline button that shows its homebrew), because the party decides it.
 - **Name:** a click on the name shows the row's homebrew (or a library creature's stat block) in the Card Grid, for NPCs and PCs alike (`nameAction`); its tooltip says so. Such a name is a dotted-underline button, like the conditions and Items/Spells (solid underline on hover, pointer cursor, class `show`), in the label's box so it still lines up. A row with neither shows its name as plain text, and a click does nothing.
 - **HP:** a click opens a small number pop-up (`public/js/app-ui/workspace/number-prompt.mjs`) titled **Apply Damage**, with the focus in its field. Enter or a click outside takes the number off HP, so `5` is 5 damage and `-5` heals 5, kept between 0 and max HP. When HP is blank, the pop-up is **Set HP** and the number sets HP and max HP. A number that is not whole stays in the pop-up, marked; a click outside with nothing usable typed, or Escape, closes it with no change. HP at 0 shows in red.
 - **Second line:** always there: conditions by name and number, the **Items** and **Spells** buttons that open the uses popups, and the notes, always shown: a label (Notes, greyed, when empty) that a click turns into a field. Condition and uses buttons have the name label's box (a 2px transparent border and 1px 4px padding), so whichever leads the line starts its text under the name's text.
@@ -118,6 +119,6 @@ The fields listen for `onfocusout` in lower case. The Preact the browser loads (
 
 ## What the players see
 
-The players' screen (`/player`) shows the turn order alone, in a panel at the top right: PC names, each run of NPCs as one "NPCs" row, and the current row bold and marked. It fades in when the encounter starts and out when it ends. The page follows only the turn-order stream, so HP, notes and uses never reach it. [player-display.md](player-display.md) describes the rest of the screen.
+The players' screen (`/player`) shows the turn order alone, in a panel at the top right: the party's names (PCs and the party's NPCs), each run of other creatures as one "NPCs" row, and the current row bold and marked. It fades in when the encounter starts and out when it ends. The page follows only the turn-order stream, so HP, notes and uses never reach it. [player-display.md](player-display.md) describes the rest of the screen.
 
 `public/js/shared/combat-format.mjs` holds these rules for the server and the client. [server.md](server.md) lists the routes.

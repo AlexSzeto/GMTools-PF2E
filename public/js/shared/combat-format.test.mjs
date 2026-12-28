@@ -21,6 +21,7 @@ import {
   startCombat,
   syncParty,
   turnOrder,
+  updateEntry,
   turnTo,
   uniqueEntryName,
   usesFromCard,
@@ -268,14 +269,14 @@ describe('the party', () => {
   const grom = newEntry({ name: 'Grom', kind: 'pc', initiative: 14 })
   const hound = newEntry({ name: 'Hound', initiative: 20 })
 
-  test('every member has a PC row, once', () => {
+  test("every member has a PC row, once, under the party's name", () => {
     const next = syncParty(combat([grom, hound]), [
       { name: 'grom', maxHp: 40 },
       { name: 'Typha', maxHp: 30 },
       { name: ' ' },
     ])
     expect(next.entries.map((e) => [e.name, e.kind, e.hp])).toEqual([
-      ['Grom', 'pc', null],
+      ['grom', 'pc', null],
       ['Hound', 'npc', null],
       ['Typha', 'pc', 30],
     ])
@@ -299,6 +300,78 @@ describe('the party', () => {
     const next = syncParty(state, [{ name: 'Grom' }, { name: 'Typha' }])
     expect(next.entries.map((e) => e.name)).toEqual(['Hound', 'Grom', 'Typha'])
     expect(next.turn).toBe(0)
+  })
+})
+
+describe('the party, PCs and NPCs by member id', () => {
+  const hound = newEntry({ name: 'Hound', initiative: 20 })
+  const members = [
+    { id: 'm1', name: 'Grom', kind: 'pc', card: 'Grom', maxHp: 40 },
+    { id: 'm2', name: 'Rex', kind: 'npc', card: 'Wolf', maxHp: 24 },
+  ]
+
+  test('both kinds join, tied to their member', () => {
+    const next = syncParty(combat([hound]), members)
+    expect(
+      next.entries.map((e) => [e.name, e.kind, e.card, e.member, e.hp]),
+    ).toEqual([
+      ['Hound', 'npc', '', '', null],
+      ['Grom', 'pc', 'Grom', 'm1', 40],
+      ['Rex', 'npc', 'Wolf', 'm2', 24],
+    ])
+    expect(syncParty(next, members)).toBe(next)
+  })
+
+  test('a renamed member keeps its row, HP and initiative', () => {
+    const joined = syncParty(combat([hound]), members)
+    const hurt = updateEntry(joined, joined.entries[2].id, {
+      hp: 10,
+      initiative: 12,
+    })
+    const next = syncParty(hurt, [
+      members[0],
+      { ...members[1], name: 'Fang', card: 'Dire Wolf' },
+    ])
+    expect(next.entries[2]).toMatchObject({
+      id: hurt.entries[2].id,
+      name: 'Fang',
+      card: 'Dire Wolf',
+      hp: 10,
+      initiative: 12,
+    })
+  })
+
+  test('an old PC row is claimed by name and keeps its id', () => {
+    const old = newEntry({ name: 'grom', kind: 'pc', hp: 5 })
+    const next = syncParty(combat([old]), [members[0]])
+    expect(next.entries).toHaveLength(1)
+    expect(next.entries[0]).toMatchObject({
+      id: old.id,
+      name: 'Grom',
+      member: 'm1',
+      hp: 5,
+    })
+  })
+
+  test('a party NPC who left goes; one joining mid-encounter goes last', () => {
+    const state = startCombat(syncParty(combat([hound]), [members[0]]))
+    const next = syncParty(state, members)
+    expect(next.entries.map((e) => e.name)).toEqual(['Hound', 'Grom', 'Rex'])
+    expect(syncParty(next, [members[0]]).entries.map((e) => e.name)).toEqual([
+      'Hound',
+      'Grom',
+    ])
+  })
+
+  test('the encounter ends with the whole party, and players see its NPCs by name', () => {
+    const state = startCombat(syncParty(combat([hound]), members))
+    expect(turnOrder(state).rows.map((r) => [r.name, r.npc])).toEqual([
+      ['NPCs', true],
+      // With no initiative yet, NPCs win the tie.
+      ['Rex', false],
+      ['Grom', false],
+    ])
+    expect(endCombat(state).entries.map((e) => e.name)).toEqual(['Rex', 'Grom'])
   })
 })
 

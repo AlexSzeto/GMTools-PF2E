@@ -1096,6 +1096,8 @@ describe('Initiative panel: during the encounter', () => {
   })
 
   test("a click on a name shows the row's card in the Card Grid, or does nothing", async () => {
+    // Grom's card is his party member's, which his row follows.
+    party.members[0].card = 'Grom'
     combat = {
       ...combat,
       entries: [
@@ -1274,6 +1276,42 @@ describe('Initiative panel: during the encounter', () => {
 })
 
 describe('Initiative panel: the party', () => {
+  test('a party NPC joins under its party name, tagged NPC, renamed and removed only in the Party panel', async () => {
+    party = {
+      level: 1,
+      members: [
+        { id: 'm1', name: 'Grom', kind: 'pc', maxHp: 40 },
+        { id: 'm2', name: 'Rex', kind: 'npc', card: 'Wolf', maxHp: 24 },
+      ],
+    }
+    const { panel } = await openInitiative('[data-entry="Rex"]')
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].entries.find((e) => e.name === 'Rex')).toMatchObject({
+      kind: 'npc',
+      member: 'm2',
+      card: 'Wolf',
+      hp: 24,
+    })
+    const rex = row(panel, 'Rex')
+    expect(rex.querySelector('.kind').textContent).toBe('NPC')
+    expect(rex.querySelector('[data-remove]')).toBe(null)
+    fireEvent.click(rex.querySelector('[data-row-menu]'))
+    const items = await within(document.body).findAllByRole('menuitem')
+    const labels = items.map((item) => item.textContent)
+    expect(labels.some((label) => /Add a condition…$/.test(label))).toBe(true)
+    expect(labels.some((label) => /Rename$|Remove Rex$/.test(label))).toBe(
+      false,
+    )
+    // Renamed in the party, the row keeps its place and takes the name.
+    const before = puts.at(-1).entries.find((e) => e.member === 'm2').id
+    partyStore.value = {
+      level: 1,
+      members: [party.members[0], { ...party.members[1], name: 'Fang' }],
+    }
+    await waitFor(() => expect(row(panel, 'Fang')).toBeTruthy())
+    expect(puts.at(-1).entries.find((e) => e.member === 'm2').id).toBe(before)
+  })
+
   test('a member who joins the party gets a row; one who leaves loses it', async () => {
     party = {
       level: 1,

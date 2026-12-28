@@ -286,9 +286,13 @@ describe('Join encounter', () => {
     const app = open()
     app.state.menuEntries.value.find((e) => e.id === 'initiative').onClick()
     const el = await panel()
-    await waitFor(() => expect(names(el)).toEqual(['grom', 'Typha']))
-    // Grom's row is kept as it was, HP included.
-    expect(puts.at(-1).entries[0]).toMatchObject({ id: 'g1', hp: 12 })
+    await waitFor(() => expect(names(el)).toEqual(['Grom', 'Typha']))
+    // Grom's row is kept, HP included, under the party's name.
+    expect(puts.at(-1).entries[0]).toMatchObject({
+      id: 'g1',
+      name: 'Grom',
+      hp: 12,
+    })
     expect(puts.at(-1).entries[1]).toMatchObject({
       kind: 'pc',
       hp: 30,

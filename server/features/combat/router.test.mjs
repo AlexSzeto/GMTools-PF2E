@@ -113,6 +113,7 @@ describe('combat', () => {
       card: '',
       rules: '',
       adjustment: '',
+      member: '',
       uses: [],
       conditions: [],
     })

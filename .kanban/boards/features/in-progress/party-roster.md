@@ -46,7 +46,7 @@ The Party panel becomes two lists, **PCs** and **NPCs**, of condensed homebrew c
 
 ### Phase 3 — Initiative follows the roster
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `server/resource/schemas/gm-data.schema.json` combat entry: add `member` (string, max 80, default `''`): the party member the row is for.
   - `public/js/shared/combat-format.mjs`: `entryFromMember(member)` sets `kind` from the member (`pc` or `npc`), `member: member.id`, `card`, HP from `maxHp`. `syncParty(combat, members)` matches rows to members by `member` id (an old PC row with no `member` is claimed by name), renames and re-points a matched row in place (keeping HP, initiative, conditions and uses), removes party rows whose member left, and adds new members with `insertEntry` (at the end when they have no initiative, mid-encounter too). `endCombat` keeps party rows. `turnOrder` names a party NPC to the players instead of folding it into "NPCs".
   - `public/js/app-ui/combat/initiative-panel.mjs`: a party row (`member` set) shows its name as PC rows do (no inline rename, the card on a click) with a `PC` or `NPC` tag, and has no Rename or Remove (those are the Party panel's). The panel's sync passes every member.

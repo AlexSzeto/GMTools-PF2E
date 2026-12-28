@@ -39,6 +39,7 @@ import {
   setConditionValue,
   setUseCount,
   startCombat,
+  isPartyEntry,
   syncParty,
   turnTo,
   uniqueEntryName,
@@ -642,7 +643,8 @@ export function InitiativePanel({ links = linkActions }) {
     }
   }
 
-  // PC rows follow the party: a new member joins, one who left goes.
+  // Party rows follow the party, PCs and NPCs: a new member joins (at the
+  // end during an encounter), one who left goes, a renamed one is renamed.
   useEffect(() => {
     if (combat && Array.isArray(party?.members))
       apply((state) => syncParty(state, party.members))
@@ -874,7 +876,9 @@ export function InitiativePanel({ links = linkActions }) {
       icon: 'plus',
       run: () => setPicking(entry.id),
     })
-    if (entry.kind === 'npc')
+    // A party row is renamed and removed in the Party panel.
+    const creature = !isPartyEntry(entry)
+    if (creature)
       items.push({
         id: 'rename',
         label: 'Rename',
@@ -882,7 +886,7 @@ export function InitiativePanel({ links = linkActions }) {
         run: () => edit(entry, 'name'),
       })
 
-    if (entry.kind === 'npc')
+    if (creature)
       items.push({
         id: 'remove',
         label: `Remove ${entry.name}`,
@@ -1103,7 +1107,7 @@ export function InitiativePanel({ links = linkActions }) {
       }
       <span class="name" role="cell" data-name>
         ${
-          entry.kind === 'pc'
+          isPartyEntry(entry)
             ? html`${
                   shown
                     ? html`<${EditLabel}
@@ -1114,7 +1118,9 @@ export function InitiativePanel({ links = linkActions }) {
                         onEdit=${shown.run}
                       />`
                     : html`<span class="label static">${entry.name}</span>`
-                }<span class="kind">PC</span>`
+                }<span class="kind"
+                  >${entry.kind === 'pc' ? 'PC' : 'NPC'}</span
+                >`
             : isEditing(entry, 'name')
               ? inlineEdit(entry, 'name', {
                   value: entry.name,
@@ -1158,7 +1164,7 @@ export function InitiativePanel({ links = linkActions }) {
       </span>
       <span role="cell">
         ${
-          entry.kind === 'npc' &&
+          !isPartyEntry(entry) &&
           html`<${Tool}
             label=${`Remove ${entry.name}`}
             icon="trash"
