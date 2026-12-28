@@ -115,7 +115,9 @@ describe('combat', () => {
       uses: [],
       conditions: [],
     })
-    expect(res.body.entries[1].uses).toEqual([{ label: 'heal', used: false }])
+    expect(res.body.entries[1].uses).toEqual([
+      { label: 'heal', count: 1, kind: 'item' },
+    ])
     const stored = JSON.parse(fs.readFileSync(filePath, 'utf8'))
     expect(stored.combat).toEqual(res.body)
     expect(stored.campaign).toBe('example-campaign')
@@ -178,6 +180,30 @@ describe('combat', () => {
     const odd = structuredClone(FIGHT)
     odd.entries[0] = { ...odd.entries[0], speed: 25 }
     expect((await request(app).put('/api/combat').send(odd)).status).toBe(400)
+  })
+
+  test('uses saved one per copy are stored as stacks; a negative count is refused', async () => {
+    const fight = structuredClone(FIGHT)
+    fight.entries[1].uses = [
+      { label: 'potion', used: false },
+      { label: 'potion', used: true },
+      { label: 'potion', used: false },
+      { label: 'fear', id: 'spell/fear?rank=1', used: true },
+    ]
+    const res = await request(app).put('/api/combat').send(fight)
+    expect(res.status).toBe(200)
+    expect(res.body.entries[1].uses).toEqual([
+      { label: 'potion', count: 2, kind: 'item' },
+      {
+        label: 'fear',
+        id: 'spell/fear?rank=1',
+        count: 0,
+        kind: 'spell',
+        rank: 1,
+      },
+    ])
+    fight.entries[1].uses = [{ label: 'potion', count: -1, kind: 'item' }]
+    expect((await request(app).put('/api/combat').send(fight)).status).toBe(400)
   })
 
   test('keeps an Elite or Weak adjustment and refuses any other', async () => {

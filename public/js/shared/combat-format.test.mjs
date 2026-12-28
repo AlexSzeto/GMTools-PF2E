@@ -24,6 +24,9 @@ import {
   turnTo,
   uniqueEntryName,
   usesFromCard,
+  stackUses,
+  changeUseCount,
+  setUseCount,
 } from './combat-format.mjs'
 
 const HOUND = {
@@ -60,22 +63,76 @@ const HOUND = {
 const combat = (entries, more = {}) => ({ ...emptyCombat(), entries, ...more })
 
 describe('uses from a card', () => {
-  test('items and spells, counted, without cantrips or constant spells', () => {
-    expect(usesFromCard(HOUND).map((use) => use.label)).toEqual([
-      'collar',
-      'healing potion',
-      'healing potion',
-      'heal',
-      'heal',
-      'invisibility',
-      'bless',
+  test('a stack per item and spell, counted, without cantrips or constant spells', () => {
+    expect(usesFromCard(HOUND)).toEqual([
+      { label: 'collar', count: 1, kind: 'item' },
+      { label: 'healing potion', count: 2, kind: 'item' },
+      {
+        label: 'heal',
+        id: 'spell/heal?rank=2',
+        count: 2,
+        kind: 'spell',
+        rank: 2,
+      },
+      { label: 'invisibility', count: 1, kind: 'spell', rank: 2 },
+      { label: 'bless', count: 1, kind: 'spell', rank: 1 },
     ])
-    expect(usesFromCard(HOUND)[3]).toEqual({
-      label: 'heal',
-      id: 'spell/heal?rank=2',
-      used: false,
-    })
     expect(usesFromCard({})).toEqual([])
+  })
+
+  test('the same spell listed twice at one rank is one stack', () => {
+    const card = {
+      spellcasting: [
+        { ranks: [{ rank: 1, spells: [{ name: 'bless' }] }] },
+        { ranks: [{ rank: 1, spells: [{ name: 'bless', count: 2 }] }] },
+        { ranks: [{ rank: 2, spells: [{ name: 'bless' }] }] },
+      ],
+    }
+    expect(usesFromCard(card).map((u) => [u.label, u.rank, u.count])).toEqual([
+      ['bless', 1, 3],
+      ['bless', 2, 1],
+    ])
+  })
+})
+
+describe('stacked uses', () => {
+  test('uses saved one per copy become stacks of the copies not used', () => {
+    const old = [
+      { label: 'healing potion', used: false },
+      { label: 'healing potion', used: true },
+      { label: 'healing potion', used: false },
+      { label: 'heal', id: 'spell/heal?rank=2', used: false },
+      { label: 'rope', used: true },
+    ]
+    const stacks = stackUses(old)
+    expect(stacks).toEqual([
+      { label: 'healing potion', count: 2, kind: 'item' },
+      {
+        label: 'heal',
+        id: 'spell/heal?rank=2',
+        count: 1,
+        kind: 'spell',
+        rank: 2,
+      },
+      { label: 'rope', count: 0, kind: 'item' },
+    ])
+    // A second run changes nothing.
+    expect(stackUses(stacks)).toBe(stacks)
+  })
+
+  test('counts change by one or are set, between 0 and 99', () => {
+    const entry = { uses: [{ label: 'potion', count: 1, kind: 'item' }] }
+    expect(changeUseCount(entry, 0, -1)[0].count).toBe(0)
+    expect(changeUseCount({ uses: [{ count: 0 }] }, 0, -1)[0].count).toBe(0)
+    expect(changeUseCount(entry, 0, 1)[0].count).toBe(2)
+    expect(setUseCount(entry, 0, 150)[0].count).toBe(99)
+    expect(setUseCount(entry, 0, 7)[0]).toEqual({
+      label: 'potion',
+      count: 7,
+      kind: 'item',
+    })
+    // The entry given is not changed.
+    expect(entry.uses[0].count).toBe(1)
   })
 })
 

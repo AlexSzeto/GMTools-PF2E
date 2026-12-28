@@ -118,10 +118,7 @@ describe('Add to combat', () => {
       maxHp: 18,
       notes: '',
       card: 'Abyssal Hound',
-      uses: [
-        { label: 'healing potion', used: false },
-        { label: 'healing potion', used: false },
-      ],
+      uses: [{ label: 'healing potion', count: 2, kind: 'item' }],
     })
     await waitFor(() =>
       expect(app.state.floating.value.map((p) => p.id)).toContain(

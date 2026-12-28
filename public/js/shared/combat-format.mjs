@@ -51,36 +51,113 @@ function unlimited(group, rank, spell) {
   )
 }
 
-/** One use per copy: `count` labels, at most 20. */
-function copies(label, count, id) {
-  const times = Math.min(Math.max(Number(count) || 1, 1), 20)
-  return Array.from({ length: times }, () => (id ? { label, id } : { label }))
+/** The most of one item or spell a stack counts. */
+export const MAX_USE_COUNT = 99
+
+/** A whole number between 0 and `MAX_USE_COUNT`. */
+function useCount(value, fallback = 1) {
+  const n = Number.isFinite(Number(value))
+    ? Math.trunc(Number(value))
+    : fallback
+  return Math.min(Math.max(n, 0), MAX_USE_COUNT)
+}
+
+/** Adds `use` to `uses`, or its count to the same stack already there. */
+function addStack(uses, use) {
+  const same = uses.find(
+    (other) =>
+      other.kind === use.kind &&
+      other.label === use.label &&
+      (other.id ?? '') === (use.id ?? '') &&
+      (other.rank ?? null) === (use.rank ?? null),
+  )
+  if (same) same.count = useCount(same.count + use.count)
+  else uses.push(use)
 }
 
 /**
- * The uses a card has to tick off in combat: its items and its spells with
- * a rank, each counted as many times as it has copies. Cantrips, constant and
+ * The uses a card has to count down in combat: a stack for each item and
+ * each spell with a rank, counting its copies. Cantrips, constant and
  * at-will spells, focus spells and rituals are not tracked. A spell or item
- * from the rules library keeps its id, so its use links to the entry.
+ * from the rules library keeps its id, so its use links to the entry; a
+ * spell's id carries the rank it is cast at.
  *
  * @param {object} card
- * @returns {{ label: string, used: boolean, id?: string }[]}
+ * @returns {{ label: string, count: number, kind: 'item'|'spell', id?: string, rank?: number }[]}
  */
 export function usesFromCard(card) {
   const uses = []
   for (const item of card?.items ?? []) {
-    if (item?.name) uses.push(...copies(item.name, item.count, item.id))
+    if (!item?.name) continue
+    addStack(uses, {
+      label: item.name,
+      ...(item.id ? { id: item.id } : {}),
+      count: useCount(item.count ?? 1, 1),
+      kind: 'item',
+    })
   }
   for (const group of card?.spellcasting ?? []) {
     for (const rank of group.ranks ?? []) {
       for (const spell of rank.spells ?? []) {
         if (!spell?.name || unlimited(group, rank, spell)) continue
-        const id = spell.id ? `${spell.id}?rank=${rank.rank}` : undefined
-        uses.push(...copies(spell.name, spell.count, id))
+        addStack(uses, {
+          label: spell.name,
+          ...(spell.id ? { id: `${spell.id}?rank=${rank.rank}` } : {}),
+          count: useCount(spell.count ?? 1, 1),
+          kind: 'spell',
+          rank: rank.rank,
+        })
       }
     }
   }
-  return uses.slice(0, 100).map((use) => ({ ...use, used: false }))
+  return uses.slice(0, 100)
+}
+
+/**
+ * Uses saved by an earlier build, one `{ label, used, id? }` per copy, as
+ * stacks: the copies not used are its count. A `spell/…?rank=N` use is a
+ * spell at rank N; anything else is an item. Uses that already have a count
+ * are kept as they are, so a second run changes nothing.
+ *
+ * @param {object[]} uses
+ * @returns {object[]}
+ */
+export function stackUses(uses) {
+  if (!Array.isArray(uses)) return uses
+  if (uses.every((use) => Number.isFinite(use?.count))) return uses
+  const stacks = []
+  for (const use of uses) {
+    if (!use || typeof use !== 'object' || !use.label) continue
+    if (Number.isFinite(use.count)) {
+      addStack(stacks, { ...use })
+      continue
+    }
+    const id = typeof use.id === 'string' && use.id ? use.id : null
+    const rank = id?.startsWith('spell/')
+      ? Number(/[?&]rank=(\d+)/.exec(id)?.[1] ?? NaN)
+      : NaN
+    addStack(stacks, {
+      label: use.label,
+      ...(id ? { id } : {}),
+      count: use.used ? 0 : 1,
+      kind: id?.startsWith('spell/') ? 'spell' : 'item',
+      ...(Number.isInteger(rank) ? { rank } : {}),
+    })
+  }
+  return stacks
+}
+
+/** An entry's uses with the stack at `index` set to `count` (0 to 99). */
+export function setUseCount(entry, index, count) {
+  return (entry.uses ?? []).map((use, i) =>
+    i === index ? { ...use, count: useCount(count, use.count) } : use,
+  )
+}
+
+/** An entry's uses with `delta` added to the stack at `index`. */
+export function changeUseCount(entry, index, delta) {
+  const use = entry.uses?.[index]
+  return use ? setUseCount(entry, index, use.count + delta) : entry.uses
 }
 
 /** `name`, or `name 2`, `name 3` … when the combat already has it. */
