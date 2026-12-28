@@ -41,27 +41,82 @@ export const CARD_DRAG_TYPE = 'application/x-gmtools-card'
 const NOT_A_HANDLE =
   'a, button, input, textarea, select, [contenteditable], [data-target], [role="button"]'
 
+/**
+ * Data type a dragged card target carries (a Rules and Homebrews result):
+ * JSON `{ kind, path, title }`.
+ */
+export const CARD_TARGET_DRAG_TYPE = 'application/x-gmtools-card-target'
+
 // The id of the card being dragged: a drag's data can only be read on drop,
 // so a card uses this to ignore itself while hovered.
 let draggedCard = null
+// The card target being dragged, standing in when a drop zone cannot read
+// the drag's data.
+let draggedTarget = null
+
+function hasType(event, type) {
+  const types = event.dataTransfer?.types
+  return Boolean(types && Array.from(types).includes(type))
+}
 
 function isCardDrag(event) {
-  const types = event.dataTransfer?.types
-  return Boolean(types && Array.from(types).includes(CARD_DRAG_TYPE))
+  return hasType(event, CARD_DRAG_TYPE)
 }
 
 /**
- * Drop-zone handlers for a dragged grid card: `over` while one hovers the
- * zone (never the zone's own card, `self`), `onCard(id)` on a drop.
+ * Starts dragging a card that is not open yet (a search result), to drop it
+ * in the Card Grid.
+ *
+ * @param {DragEvent} event
+ * @param {{ kind: string, path: string }} target
+ * @param {{ title?: string, text?: string }} [options] - `text` is the
+ *   plain-text form (the result's link markdown)
  */
-function useCardDrop(onCard, self) {
+export function startCardTargetDrag(event, target, { title, text } = {}) {
+  if (!event.dataTransfer) return
+  const payload = { kind: target.kind, path: target.path, title }
+  draggedTarget = payload
+  event.dataTransfer.setData(CARD_TARGET_DRAG_TYPE, JSON.stringify(payload))
+  if (text) event.dataTransfer.setData('text/plain', text)
+  event.dataTransfer.effectAllowed = 'copyMove'
+}
+
+/** Ends a card target drag, dropped or not. */
+export function endCardTargetDrag() {
+  draggedTarget = null
+}
+
+function readCardTargetDrag(event) {
+  const raw = event.dataTransfer?.getData(CARD_TARGET_DRAG_TYPE)
+  if (!raw) return draggedTarget
+  try {
+    const payload = JSON.parse(raw)
+    return typeof payload?.kind === 'string' &&
+      typeof payload?.path === 'string'
+      ? payload
+      : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Drop-zone handlers for a dragged grid card or card target: `over` while
+ * one hovers the zone (never the zone's own card, `self`); `onCard(id)` on a
+ * card's drop, `onTarget({ kind, path, title })` on a target's.
+ */
+function useCardDrop(onCard, self, onTarget) {
   const [over, setOver] = useState(false)
-  const accepts = (event) => isCardDrag(event) && draggedCard !== self
+  const isTargetDrag = (event) =>
+    Boolean(onTarget) && hasType(event, CARD_TARGET_DRAG_TYPE)
+  const accepts = (event) =>
+    (isCardDrag(event) && draggedCard !== self) || isTargetDrag(event)
   const props = {
     ondragover: (event) => {
       if (!accepts(event)) return
       event.preventDefault()
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+      if (event.dataTransfer)
+        event.dataTransfer.dropEffect = isCardDrag(event) ? 'move' : 'copy'
       if (!over) setOver(true)
     },
     ondragleave: (event) => {
@@ -70,6 +125,14 @@ function useCardDrop(onCard, self) {
     },
     ondrop: (event) => {
       setOver(false)
+      if (isTargetDrag(event) && !isCardDrag(event)) {
+        event.preventDefault()
+        event.stopPropagation()
+        const payload = readCardTargetDrag(event)
+        draggedTarget = null
+        if (payload) onTarget(payload)
+        return
+      }
       if (!isCardDrag(event)) return
       event.preventDefault()
       event.stopPropagation()
@@ -87,6 +150,7 @@ function gridClass(theme) {
     flex-wrap: wrap;
     align-content: flex-start;
     gap: ${theme.spacing.medium.gap};
+    min-height: 100%;
   `
 }
 
@@ -179,6 +243,7 @@ function EndSlot({ state, onEmpty, width, height }) {
   const drop = useCardDrop(
     (id) => state.moveGridCard(id, state.gridCards.value.length),
     undefined,
+    (payload) => openDropped(state, payload),
   )
   return html`<button
     type="button"
@@ -196,21 +261,39 @@ function EndSlot({ state, onEmpty, width, height }) {
   ></button>`
 }
 
+/**
+ * Opens a dropped card target in the grid: in the slot of the card it was
+ * dropped on (`onId`), else last. A target already in the grid moves there,
+ * as a dragged grid card would.
+ */
+function openDropped(state, { kind, path, title }, onId) {
+  const target = { kind, path }
+  const list = state.gridCards.value
+  const at = onId ? list.findIndex((c) => c.id === onId) : list.length
+  const from = list.findIndex((c) => c.id === `${kind}:${path}`)
+  const index = from >= 0 && at > from ? at + 1 : at
+  return state.openInGrid(target, { title, index: Math.max(index, 0) })
+}
+
 /** One card in the grid: its view in a card-sized box. */
 function GridCard({ card, state, registry, links }) {
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
   const [dragging, setDragging] = useState(false)
   const request = useStore(state.focusRequest)
-  const drop = useCardDrop((id) => {
-    const list = state.gridCards.value
-    const from = list.findIndex((c) => c.id === id)
-    const at = list.findIndex((c) => c.id === card.id)
-    if (from < 0 || at < 0) return
-    // Takes this card's slot: counted before the move, a card moving
-    // forward goes after it.
-    state.moveGridCard(id, at > from ? at + 1 : at)
-  }, card.id)
+  const drop = useCardDrop(
+    (id) => {
+      const list = state.gridCards.value
+      const from = list.findIndex((c) => c.id === id)
+      const at = list.findIndex((c) => c.id === card.id)
+      if (from < 0 || at < 0) return
+      // Takes this card's slot: counted before the move, a card moving
+      // forward goes after it.
+      state.moveGridCard(id, at > from ? at + 1 : at)
+    },
+    card.id,
+    (payload) => openDropped(state, payload, card.id),
+  )
 
   useEffect(() => {
     if (!request || request.id !== card.id) return
@@ -290,7 +373,17 @@ export function CardGrid({
   const cards = useStore(state.gridCards)
   const last = cards[cards.length - 1]
   const kind = last?.target.kind ?? 'card'
-  return html`<div class=${gridClass(currentTheme.value)} data-card-grid>
+  // The grid's open space takes a dropped result too, opening it last.
+  const drop = useCardDrop(
+    (id) => state.moveGridCard(id, state.gridCards.value.length),
+    undefined,
+    (payload) => openDropped(state, payload),
+  )
+  return html`<div
+    class=${gridClass(currentTheme.value)}
+    data-card-grid
+    ...${drop.props}
+  >
     ${cards.map(
       (card) =>
         html`<${GridCard}

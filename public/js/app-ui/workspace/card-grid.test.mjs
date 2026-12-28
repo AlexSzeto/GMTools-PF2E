@@ -5,8 +5,10 @@ import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
 import { registerColumnView } from './column-views.mjs'
 import {
   CARD_DRAG_TYPE,
+  CARD_TARGET_DRAG_TYPE,
   registerCardGrid,
   setCardGridEmptyAction,
+  startCardTargetDrag,
 } from './card-grid.mjs'
 import { setGridKind } from './workspace-state.mjs'
 
@@ -147,5 +149,55 @@ describe('Card Grid', () => {
     expect(end.style.height).toBe('490px')
     fireEvent.click(end)
     expect(onEmpty).toHaveBeenCalledWith(state)
+  })
+
+  // A result dragged from a search: started off the grid, dropped on it.
+  function dropTarget(name, on) {
+    const dataTransfer = fakeTransfer()
+    const source = document.createElement('div')
+    document.body.append(source)
+    source.addEventListener('dragstart', (event) =>
+      startCardTargetDrag(
+        event,
+        { kind: 'test-card', path: name },
+        { title: name, text: `[${name}](test:${name})` },
+      ),
+    )
+    fire(source, 'dragstart', dataTransfer)
+    fire(on, 'dragover', dataTransfer)
+    fire(on, 'drop', dataTransfer)
+    source.remove()
+    return dataTransfer
+  }
+
+  test('a dragged result opens in the slot of the card it is dropped on', async () => {
+    const { state } = open(['A', 'B', 'C'])
+    await waitFor(() => expect(card('C')).toBeTruthy())
+    const transfer = dropTarget('X', card('B'))
+    expect(JSON.parse(transfer.data.get(CARD_TARGET_DRAG_TYPE))).toEqual({
+      kind: 'test-card',
+      path: 'X',
+      title: 'X',
+    })
+    expect(transfer.data.get('text/plain')).toBe('[X](test:X)')
+    expect(order(state)).toEqual(['A', 'X', 'B', 'C'])
+    expect(state.gridCards.value[1].title).toBe('X')
+  })
+
+  test('a dragged result dropped on the end slot or open space opens last', async () => {
+    const { state } = open(['A'])
+    await waitFor(() => expect(card('A')).toBeTruthy())
+    dropTarget('X', document.querySelector('[data-grid-end]'))
+    dropTarget('Y', document.querySelector('[data-card-grid]'))
+    expect(order(state)).toEqual(['A', 'X', 'Y'])
+  })
+
+  test('a dragged result already in the grid moves instead', async () => {
+    const { state } = open(['A', 'B', 'C'])
+    await waitFor(() => expect(card('C')).toBeTruthy())
+    dropTarget('A', card('C'))
+    expect(order(state)).toEqual(['B', 'C', 'A'])
+    dropTarget('C', document.querySelector('[data-grid-end]'))
+    expect(order(state)).toEqual(['B', 'A', 'C'])
   })
 })

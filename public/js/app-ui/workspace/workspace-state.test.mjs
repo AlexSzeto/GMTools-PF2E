@@ -899,6 +899,17 @@ describe('Card Grid', () => {
     expect(state.moveGridCard('card:B', 4)).toBe(false)
   })
 
+  test('openInGrid with an index opens a card in that slot, or moves it there', () => {
+    const state = setup()
+    for (const name of ['A', 'B']) state.openInGrid(card(name))
+    state.openInGrid(card('X'), { index: 1, title: 'X' })
+    expect(ids(state)).toEqual(['card:A', 'card:X', 'card:B'])
+    state.openInGrid(card('A'), { index: 3 })
+    expect(ids(state)).toEqual(['card:X', 'card:B', 'card:A'])
+    state.openInGrid(card('Y'), { index: 99 })
+    expect(ids(state)).toEqual(['card:X', 'card:B', 'card:A', 'card:Y'])
+  })
+
   test('closing the grid closes its cards; floating it keeps them', () => {
     const state = setup()
     state.openInGrid(card('A'))

@@ -693,6 +693,62 @@ describe('Rules and Homebrews panel', () => {
     ).toBeTruthy()
   })
 
+  test('homebrew and rules results drag into the Card Grid', async () => {
+    homebrews = [DAGON]
+    const { state, panel } = await openPanel()
+    state.openInGrid(rulesTarget('creature/goblin-warrior'))
+    const end = await waitFor(() => {
+      const el = document.querySelector('[data-card-grid] [data-grid-end]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    // Plain events with a dataTransfer, as the browser sends them.
+    const fire = (el, type, dataTransfer) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+      el.dispatchEvent(event)
+    }
+    const dragToGrid = (result) => {
+      const data = new Map()
+      const dataTransfer = {
+        data,
+        get types() {
+          return [...data.keys()]
+        },
+        setData: (type, value) => data.set(type, value),
+        getData: (type) => data.get(type) ?? '',
+      }
+      expect(result.getAttribute('draggable')).toBe('true')
+      fire(result, 'dragstart', dataTransfer)
+      fire(end, 'dragover', dataTransfer)
+      fire(end, 'drop', dataTransfer)
+      fire(result, 'dragend', dataTransfer)
+      return data.get('text/plain')
+    }
+    const dagon = await waitFor(() => {
+      const el = panel.querySelector('[data-homebrew-result="Dagon"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(dragToGrid(dagon)).toBe('[Dagon](<card:Dagon>)')
+    fireEvent.input(panel.querySelector('#rules-search-query'), {
+      target: { value: 'fire' },
+    })
+    const fireball = await waitFor(() => {
+      const el = panel.querySelector('[data-rules-result="spell/fireball"]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(dragToGrid(fireball)).toContain('(rules:spell/fireball')
+    await waitFor(() =>
+      expect(state.gridCards.value.map((c) => c.id.split('?')[0])).toEqual([
+        'rules:creature/goblin-warrior',
+        'card:Dagon',
+        'rules:spell/fireball',
+      ]),
+    )
+  })
+
   test('a homebrew result shows it in the Card Grid; New homebrew opens the editor', async () => {
     homebrews = [DAGON]
     const { state, panel } = await openPanel()

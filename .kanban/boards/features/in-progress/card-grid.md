@@ -55,6 +55,20 @@ Cards (homebrews and rules entries) have a home: the **Card Grid** panel, a grid
   - Tests (`card-grid.test.mjs`, new): dragging card A onto card C moves A to C's slot; a drop on the end slot moves it last; a drag started on a link is cancelled; a click on the end slot opens Rules and Homebrews, and when it is already docked focuses it rather than opening another.
   - Docs: `docs/workspace.md` Card grid section.
 
+- [x] Rules and Homebrews results drag into the grid
+  - `public/js/app-ui/workspace/card-grid.mjs`: new `CARD_TARGET_DRAG_TYPE` (`application/x-gmtools-card-target`, JSON `{ kind, path, title }`), `startCardTargetDrag(event, target, { title, text })` and `endCardTargetDrag()`, like `sound/audio-drag.mjs`. `text` goes in as `text/plain` (the result's link markdown). Grid cards, the end slot and the grid's open space take these drops as well as grid-card drags: on a card the result opens in that card's slot (the cards from there on move one along); on the end slot or open space it opens last. A result already in the grid moves there instead.
+  - `public/js/app-ui/workspace/workspace-state.mjs`: `openInGrid(target, { title, index })`: `index` puts a new card at that slot, or moves one already in the grid there (`moveGridCard`).
+  - `public/js/app-ui/rules/rules-search.mjs`: every homebrew and rules result is draggable (`draggable="true"`, `ondragstart` → `startCardTargetDrag`, `ondragend` → `endCardTargetDrag`), with `homebrewLinkMarkdown(card.name)` or `rulesLinkMarkdown(summary)` as text.
+  - Tests: `card-grid.test.mjs`: a target drag dropped on a card opens it in that slot; on the end slot or open space, last; one already in the grid moves. `rules.test.mjs`: dragging a homebrew result and a rules result carries the target and its link text, and dropping them on the grid's end slot adds them. `workspace-state.test.mjs`: `openInGrid` with `index`.
+  - Docs: `docs/workspace.md` Card Grid section, `docs/rules.md` Rules and Homebrews panel.
+
+- [/] Floating cards drag in to dock; grid cards drag out to float
+  - `public/js/app-ui/workspace/columns.mjs`, `FloatingColumn`: while a floating card (a grid kind) is moved by its header, the grid card or end slot under the pointer shows the drop outline (`gridDropAt(x, y)` in `card-grid.mjs`, which finds `[data-grid-card]`, `[data-grid-end]` or `[data-card-grid]` under the pointer with `document.elementsFromPoint`, skipping the panel itself). Released there, the card docks into the grid: in that card's slot, or last on the end slot or open space (`openInGrid` with `index`). Released anywhere else it stays floating where it was put.
+  - `public/js/app-ui/workspace/card-grid.mjs`, `GridCard`: a card drag that ends with no drop (`dropEffect` `none`) outside the grid container (`[data-card-grid]`'s box) floats the card (`floatGridCard(id, { position })`), with its top left where the card's top left was under the pointer.
+  - `public/js/app-ui/workspace/workspace-state.mjs`: `floatGridCard(id, { position })` stores `position: { left, top }` on the floating entry; `FloatingColumn` starts there instead of the cascade when it is given.
+  - Tests: `card-grid.test.mjs`: a grid card's drag ending outside the grid with no drop floats it at the pointer; ending inside the grid, or dropped, does not. A floating card moved onto a grid card docks into that slot (with `document.elementsFromPoint` stubbed), onto open space docks last, elsewhere stays floating; a non-card floating panel never docks this way.
+  - Docs: `docs/workspace.md` Card Grid and Floating panels sections.
+
 ## Implementation Details
 
 - **Card**: a panel whose kind is a grid kind: `card` (homebrews) and `rules` (rules entries). Both already use the 350 × 490 card size (`CARD_COLUMN_WIDTH`, `CARD_PANEL_HEIGHT` in `rules/entry-block.mjs`).

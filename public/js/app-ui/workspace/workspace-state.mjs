@@ -629,20 +629,28 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    * as a column leaves that place. The Cards panel opens if it is closed.
    *
    * @param {{ kind: string, path: string }} target
-   * @param {{ title?: string, focus?: boolean }} [options]
+   * @param {{ title?: string, focus?: boolean, index?: number }} [options] -
+   *   `index` puts the card in that slot instead of the last (a card already
+   *   in the grid moves there; counted as for `moveGridCard`)
    * @returns {object} The card's grid entry
    */
-  function openInGrid(target, { title, focus = true } = {}) {
+  function openInGrid(target, { title, focus = true, index } = {}) {
     const id = targetId(target)
     const existing = gridCards.value.find((card) => card.id === id)
-    if (!existing) {
+    if (existing) {
+      if (index !== undefined) moveGridCard(id, index)
+    } else {
       const was =
         unfloat(id) ?? columns.value.find((column) => column.id === id)
       if (columns.value.some((column) => column.id === id)) closeColumn(id)
-      gridCards.value = [
-        ...gridCards.value,
-        { id, target, title: title ?? was?.title ?? target.path },
-      ]
+      const list = gridCards.value.slice()
+      const at = Math.min(Math.max(index ?? list.length, 0), list.length)
+      list.splice(at, 0, {
+        id,
+        target,
+        title: title ?? was?.title ?? target.path,
+      })
+      gridCards.value = list
     }
     ensureGrid(false)
     if (focus) focusColumn(id)

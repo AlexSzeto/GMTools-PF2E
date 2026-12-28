@@ -25,6 +25,10 @@ import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
+import {
+  endCardTargetDrag,
+  startCardTargetDrag,
+} from '../workspace/card-grid.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { ActionGlyph } from './entry-block.mjs'
 import { rulesTarget, searchRules } from './rules-api.mjs'
@@ -251,6 +255,13 @@ export function RulesSearch({
               tooltip=${`${card.name}\nRight-click for more`}
               detail=${homebrewDetail(card)}
               data-homebrew-result=${card.name}
+              draggable="true"
+              ondragstart=${(event) =>
+                startCardTargetDrag(event, cardTarget(card.name), {
+                  title: card.name,
+                  text: homebrewLinkMarkdown(card.name),
+                })}
+              ondragend=${endCardTargetDrag}
               onClick=${() => onChooseHomebrew(card)}
               onContextMenu=${(event) => menu(event, cardTarget(card.name))}
               >${card.name}<//
@@ -263,6 +274,13 @@ export function RulesSearch({
               tooltip=${summary.id}
               detail=${resultDetail(summary)}
               data-rules-result=${summary.id}
+              draggable="true"
+              ondragstart=${(event) =>
+                startCardTargetDrag(event, rulesTarget(summary.id), {
+                  title: summary.name,
+                  text: rulesLinkMarkdown(summary),
+                })}
+              ondragend=${endCardTargetDrag}
               onClick=${() => onChoose(summary)}
               onContextMenu=${(event) => menu(event, rulesTarget(summary.id))}
             >
