@@ -5,6 +5,7 @@ import {
   CondensedCard,
   condensedStats,
   creatureNumbers,
+  itemStats,
 } from './condensed-card.mjs'
 
 afterEach(cleanup)
@@ -125,5 +126,54 @@ describe('condensed card', () => {
       html`<${CondensedCard} name="Rex" type="Creature 1" excerpt="  " />`,
     )
     expect(container.querySelector('[data-condensed-excerpt]')).toBeNull()
+  })
+
+  test("an item's stats line: price, category, damage and AC bonus, as it has them", () => {
+    expect(
+      itemStats({
+        stats: {
+          Price: '1 gp',
+          Bulk: '1',
+          Hands: '1',
+          Damage: '1d8 slashing',
+          Category: 'martial',
+          Group: 'sword',
+        },
+      }),
+    ).toEqual([
+      ['Price', '1 gp'],
+      ['Category', 'martial'],
+      ['Damage', '1d8 slashing'],
+    ])
+    expect(
+      itemStats({
+        stats: {
+          Price: '2 gp',
+          Category: 'medium',
+          'AC Bonus': '+3',
+          'Dex Cap': '+2',
+        },
+      }),
+    ).toEqual([
+      ['Price', '2 gp'],
+      ['Category', 'medium'],
+      ['AC Bonus', '+3'],
+    ])
+    expect(
+      itemStats({
+        stats: { Price: '100 gp', 'AC Bonus': '+2', Hardness: '8' },
+      }),
+    ).toEqual([
+      ['Price', '100 gp'],
+      ['AC Bonus', '+2'],
+    ])
+    expect(
+      itemStats({ stats: { Price: '5 sp', Bulk: '—', Category: 'gem' } }),
+    ).toEqual([
+      ['Price', '5 sp'],
+      ['Category', 'gem'],
+    ])
+    expect(itemStats({ stats: { Price: '—', Bulk: 'L' } })).toEqual([])
+    expect(itemStats({})).toEqual([])
   })
 })

@@ -31,6 +31,8 @@ const DOC = [
   '',
   '[Gone](rules:spell/gone)',
   '',
+  '[Hide Armor](rules:item/hide-armor)',
+  '',
 ].join('\n')
 
 const DAGON = {
@@ -42,6 +44,22 @@ const DAGON = {
   perception: 8,
   saves: { fort: 9, ref: 5, will: 10 },
   body: 'A drowned priest who still preaches to the tide.',
+}
+
+const HIDE_ARMOR = {
+  id: 'item/hide-armor',
+  kind: 'item',
+  name: 'Hide Armor',
+  level: 0,
+  category: 'Armor',
+  stats: {
+    Price: '2 gp',
+    Bulk: '2',
+    Category: 'medium',
+    Group: 'leather',
+    'AC Bonus': '+3',
+  },
+  body: 'A mix of furs and sturdy hide.',
 }
 
 const FIREBALL = {
@@ -77,6 +95,8 @@ beforeEach(() => {
           : Response.json({ error: 'No homebrew' }, { status: 404 })
       if (u.pathname === '/api/rules/entries/spell/fireball')
         return Response.json({ entry: FIREBALL })
+      if (u.pathname === '/api/rules/entries/item/hide-armor')
+        return Response.json({ entry: HIDE_ARMOR })
       if (u.pathname === '/api/rules/summaries') {
         const summaries = {}
         for (const id of u.searchParams.get('ids').split(','))
@@ -175,6 +195,19 @@ describe('link cards in documents', () => {
     expect(styles).toMatch(
       /\.excerpt\{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;line-clamp:6;overflow:hidden;\}/,
     )
+  })
+
+  test('an item shows its price, category and AC bonus above its description', async () => {
+    await open()
+    const armor = await card('rules:item/hide-armor')
+    expect(armor.querySelector('.heading').textContent).toBe('Hide ArmorItem 0')
+    const stats = armor.querySelector('[data-condensed-stats]')
+    expect(stats.textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'Price 2 gp; Category medium; AC Bonus +3',
+    )
+    expect(
+      armor.querySelector('[data-condensed-excerpt]').textContent.trim(),
+    ).toBe('A mix of furs and sturdy hide.')
   })
 
   test('a link that cannot be loaded stays a link', async () => {

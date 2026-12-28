@@ -52,6 +52,25 @@ export function condensedStats(numbers) {
   ])
 }
 
+/** The item stats a condensed card shows, in order. */
+export const ITEM_CARD_STATS = ['Price', 'Category', 'Damage', 'AC Bonus']
+
+/**
+ * The stats line of a rules library item: its Price, Category, Damage and AC
+ * Bonus as its stat block shows them, leaving out those it lacks and a price
+ * of `—` (none).
+ *
+ * @param {{ stats?: Record<string, string> }} item
+ * @returns {[string, string][]}
+ */
+export function itemStats(item) {
+  const stats = item?.stats ?? {}
+  return ITEM_CARD_STATS.filter((label) => {
+    const value = String(stats[label] ?? '').trim()
+    return value && value !== '—'
+  }).map((label) => [label, String(stats[label]).trim()])
+}
+
 /** The card's box: a card's background and border round the stat block text. */
 export function condensedCardClass(theme) {
   const quiet = theme.colors.text.secondary

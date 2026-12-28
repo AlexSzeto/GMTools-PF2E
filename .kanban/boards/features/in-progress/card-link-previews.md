@@ -41,6 +41,11 @@ Hovering a link to a homebrew or a rules entry shows that entry's condensed card
   - `public/js/app-ui/cards/condensed-card.mjs`: `CONDENSED_EXCERPT_LINES` 4 → 6 (Alex, 2026-12-28). Comments in `condensed-card.mjs` and `public/js/app-ui/documents/link-card.mjs` say six lines.
   - Tests: the clamp assertions in `public/js/app-ui/cards/condensed-card.test.mjs` and `public/js/app-ui/documents/link-card.test.mjs` read `line-clamp:6`.
   - `docs/documents.md`, `docs/party.md`, `docs/rules.md`: six lines.
+- [x] Items show a stats line
+  - `public/js/app-ui/cards/condensed-card.mjs`: new `itemStats(entry)` → the `[label, value]` pairs of a rules item's `stats` labelled Price, Category, Damage and AC Bonus, in that order, leaving out any the item lacks and a Price of `—` (none). Values as the stat block shows them: `Price 15 gp; Category martial; Damage 1d8 slashing`, `Price 2 gp; Category medium; AC Bonus +3` (Alex, 2026-12-28).
+  - `public/js/app-ui/documents/link-card.mjs` `loadLinkShown`: an entry of kind `item` gets `stats: itemStats(entry)`, so a document link card and a link preview of an item draw the stats line, like a creature's numbers, above its description.
+  - Tests: `condensed-card.test.mjs` (`itemStats` for a weapon, an armor, a shield with AC Bonus but no Category, and a price-only gem; nothing for an item with none); `public/js/app-ui/documents/link-card.test.mjs` (an item link card shows `Price 2 gp; Category medium; AC Bonus +3` above its description).
+  - `docs/documents.md` (link cards): an item's stats line.
 
 ### Phase 3 — Rules and homebrew links show their card
 

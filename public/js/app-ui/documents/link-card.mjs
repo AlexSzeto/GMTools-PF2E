@@ -20,6 +20,7 @@ import {
   CondensedCard,
   condensedStats,
   creatureNumbers,
+  itemStats,
 } from '../cards/condensed-card.mjs'
 import { entryType } from '../rules/entry-block.mjs'
 import { fetchRulesEntry, summaryOf } from '../rules/rules-api.mjs'
@@ -74,7 +75,8 @@ export function clearLinkCardEntries() {
 
 /**
  * What a link card shows for a target, loaded: `{ creature, name, type,
- * stats, body, rolls, vars }` (no `stats` but a creature's).
+ * stats, body, rolls, vars }`: `stats` is a creature's numbers or an item's
+ * price, category, damage and AC bonus, and empty for anything else.
  *
  * @param {{ kind: string, path: string }} target - A `card` or `rules` target
  */
@@ -111,6 +113,7 @@ export async function loadLinkShown(target) {
   return {
     creature: false,
     name: entry.name,
+    stats: entry.kind === 'item' ? itemStats(entry) : [],
     type: entryType(entry, {
       rank: href.rank ?? undefined,
       value: href.value ?? undefined,
