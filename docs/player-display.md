@@ -31,7 +31,7 @@ An image can also be dragged onto a slot in the Player display column: an Images
 - During an encounter the miniature shows the overlay and the players' turn order, scaled to the frame (the frame is a size container and sets `--screen-h: 100cqh`), under the left and right slots, whose images show at 25% opacity because the players' screen hides them.
 - Above each image, its label from the library (the file name only for an image the library does not list; the slot's name when it is empty), cut with an ellipsis, and its clear button (`[data-slot-header]`): above the frame for the background, and just above each portrait, outside the layout so the portrait keeps its size.
 - Each slot is a drop area for images (see Sending images). Right-clicking a slot lists **Select image**, which opens the **Select Image** modal (`image-picker`, registered in `player-display/index.mjs`: the Images panel in pick mode, titled with the slot); picking an image shows it in that slot (`sendToDisplay`).
-- **Background covers the screen**, the cover switch, below the miniature.
+- **Cover:** double-clicking the background in the miniature switches between covering the screen and fitting inside it. The background's right-click menu offers the same, after Select image: **Cover the screen** (`expand-right`) or, while it covers, **Fit the screen** (`collapse-right`). There is no cover switch.
 
 Changes made in another window or tab show at once.
 

@@ -1,9 +1,10 @@
 // The GM's Player display column: a 16:9 miniature of the players' screen,
 // laid out like it (the background filling the frame, a portrait centered in
 // each half and sized as the players' screen sizes it), each image's label and
-// clear button above it, the cover switch
-// and a way to open the screen. Each slot takes an image dragged onto it,
-// and its right-click menu offers Select image. During an encounter the
+// clear button above it, and a way to open the screen. Each slot takes an
+// image dragged onto it, and its right-click menu offers Select image; the
+// background's also switches between covering and fitting the screen, as a
+// double-click on it does. During an encounter the
 // miniature shows the overlay and the players' turn order, under the
 // portraits, which show at a quarter opacity because the players' screen hides
 // them.
@@ -11,7 +12,6 @@ import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { watchTurnOrder } from '../combat/combat-api.mjs'
@@ -233,6 +233,10 @@ export function PlayerDisplayPanel({
       if (image) change({ [slot]: image.path })
     },
   })
+  // Whether the background covers the screen or fits inside it.
+  const toggleCover = () => {
+    if (display) change({ cover: !display.cover })
+  }
   const slotMenu = (event, slot) => {
     event.preventDefault()
     showContextMenu({
@@ -245,6 +249,23 @@ export function PlayerDisplayPanel({
           icon: 'image',
           run: () => onSelect(slot),
         },
+        ...(slot === 'background'
+          ? [
+              display?.cover
+                ? {
+                    id: 'fit-screen',
+                    label: 'Fit the screen',
+                    icon: 'collapse-right',
+                    run: toggleCover,
+                  }
+                : {
+                    id: 'cover-screen',
+                    label: 'Cover the screen',
+                    icon: 'expand-right',
+                    run: toggleCover,
+                  },
+            ]
+          : []),
       ],
     })
   }
@@ -312,6 +333,7 @@ export function PlayerDisplayPanel({
       data-hidden=${portrait && encounter ? '' : undefined}
       data-dropping=${dropping === slot ? '' : undefined}
       onContextMenu=${(event) => slotMenu(event, slot)}
+      onDblClick=${portrait ? undefined : toggleCover}
       ...${dropProps(slot)}
     >
       ${
@@ -354,18 +376,10 @@ export function PlayerDisplayPanel({
         <div class="half">${portraitView('right')}</div>
       </div>
     </div>
-    <${ToggleSwitch}
-      id="player-display-cover"
-      size="small"
-      label="Background covers the screen"
-      checked=${display?.cover ?? false}
-      disabled=${!display}
-      onChange=${(e) => change({ cover: e.target.checked })}
-    />
     <${Caption} style=${{ margin: 0 }}
       >Send images from a right-click on any image, drag one onto a region, or
-      right-click a region to select one. On another device, open /player on
-      this server.<//
+      right-click a region to select one. Double-click the background to cover
+      or fit the screen. On another device, open /player on this server.<//
     >
   </div>`
 }

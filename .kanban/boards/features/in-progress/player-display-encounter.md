@@ -44,6 +44,9 @@ During an encounter the players' screen darkens, puts away the portraits and sho
   - Each image's label and clear button sit directly above it (`[data-slot-header]`, positioned above the portrait so the image keeps its size; above the frame for the background), the label cut with an ellipsis. The row under the frame goes.
   - Hidden portraits show at 25% opacity (was 50%).
   - Tests in `player-display-panel.test.mjs`: labels are read from each slot's header; the header comes before its slot; the hidden portrait's opacity rule is 0.25.
+- [x] Cover by double-click or right-click, no switch
+  - `public/js/app-ui/player-display/player-display-panel.mjs`: double-clicking the background slot in the miniature toggles cover (`change({ cover: !cover })`); its right-click menu adds **Cover the screen** (icon `expand-right`) or, while it covers, **Fit the screen** (icon `collapse-right`), after Select image. The **Background covers the screen** `ToggleSwitch` goes.
+  - Tests in `player-display-panel.test.mjs`: a double-click on the background slot PUTs `{ cover: true }`, then `{ cover: false }`; the background's right-click menu lists Select image and the cover action named for the current state, and running it PUTs the toggle; the portraits' menus list only Select image; no `#player-display-cover` switch.
 - Update `docs/player-display.md` (The players' screen, Player display column).
 
 ## Implementation Details

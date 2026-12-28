@@ -113,7 +113,7 @@ describe('Player display panel', () => {
     expect(view.queryByText('What the players see')).toBeNull()
   })
 
-  test('the action buttons sit in the top row, the cover switch below the slots', async () => {
+  test('the action buttons sit in the top row, with no cover switch', async () => {
     const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
     const actions = view.getByRole('toolbar', {
       name: 'Player display actions',
@@ -123,11 +123,58 @@ describe('Player display panel', () => {
     expect(actions.textContent).toContain('Open')
     expect(actions.textContent).not.toContain('Open player display')
     expect(actions.textContent).toContain('Clear all')
-    const slots = panel.querySelector('[data-screen-preview]')
-    const cover = document.getElementById('player-display-cover')
-    expect(
-      slots.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    expect(document.getElementById('player-display-cover')).toBe(null)
+    expect(view.queryByText('Background covers the screen')).toBe(null)
+  })
+
+  test('a double-click on the background toggles cover', async () => {
+    const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
+    const background = view.container.querySelector(
+      '[data-display-slot="background"]',
+    )
+    await waitFor(() => expect(thumbs(view).background).not.toBe('empty'))
+    fireEvent.dblClick(background)
+    await waitFor(() => expect(puts).toEqual([{ cover: true }]))
+    await waitFor(() =>
+      expect(background.hasAttribute('data-cover')).toBe(true),
+    )
+    fireEvent.dblClick(background)
+    await waitFor(() =>
+      expect(puts).toEqual([{ cover: true }, { cover: false }]),
+    )
+    // A portrait does not.
+    fireEvent.dblClick(
+      view.container.querySelector('[data-display-slot="left"]'),
+    )
+    expect(puts).toHaveLength(2)
+  })
+
+  test('the background’s right-click menu covers or fits the screen', async () => {
+    const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
+    const background = view.container.querySelector(
+      '[data-display-slot="background"]',
+    )
+    await waitFor(() => expect(thumbs(view).background).not.toBe('empty'))
+    fireEvent.contextMenu(background)
+    let items = contextMenu.value.items
+    expect(items.map((item) => item.label)).toEqual([
+      'Select image',
+      'Cover the screen',
+    ])
+    items[1].run()
+    await waitFor(() =>
+      expect(background.hasAttribute('data-cover')).toBe(true),
+    )
+    fireEvent.contextMenu(background)
+    items = contextMenu.value.items
+    expect(items.map((item) => item.label)).toEqual([
+      'Select image',
+      'Fit the screen',
+    ])
+    items[1].run()
+    await waitFor(() =>
+      expect(puts).toEqual([{ cover: true }, { cover: false }]),
+    )
   })
 
   test('follows pushed changes', async () => {
@@ -147,7 +194,9 @@ describe('Player display panel', () => {
     await waitFor(() => expect(thumbs(view).left).not.toBe('empty'))
     fireEvent.click(view.getByLabelText('Clear the left'))
     await waitFor(() => expect(thumbs(view).left).toBe('empty'))
-    fireEvent.click(document.getElementById('player-display-cover'))
+    fireEvent.dblClick(
+      view.container.querySelector('[data-display-slot="background"]'),
+    )
     await waitFor(() => expect(puts).toHaveLength(2))
     fireEvent.click(view.getByText('Clear all'))
     await waitFor(() => expect(thumbs(view).background).toBe('empty'))
