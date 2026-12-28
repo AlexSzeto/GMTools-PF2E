@@ -35,7 +35,7 @@ A second way to make a card, **New card (visual)**, beside the current form edit
 
 ### Phase 2 — The visual editor
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/rules/entry-block.mjs`: export `statBlockClass(theme, { size })` (the existing `blockClass`), where `size: 'normal'` gives a 16px heading and 14px text, and `'small'` (default) keeps today's 14px and 12px.
   - New `public/js/app-ui/cards/visual-card-editor.mjs`, column kind `card-visual-editor` (path = card name, empty for a new card), registered in `public/js/app-ui/cards/index.mjs` with title "New card (visual)" / "Edit <name> (visual)" and the default 560px width:
     - The card in stat block order (as `CreatureBlock` draws it) at normal size. Each value is a **slot**: a filled slot shows its value and is clickable; an empty one is a **blank slot** with the field's hint text (or its label) inside a faded dashed outline, always visible.
@@ -48,7 +48,7 @@ A second way to make a card, **New card (visual)**, beside the current form edit
 
 ### Phase 3 — Build from tables
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - New `BuildFromTables` modal in `public/js/app-ui/cards/visual-card-editor.mjs` (reusing the form builder's layout from `creature-builder-panel.mjs`): the card's level as text, a Road map select, the tier selects for Perception, attributes, AC, saves, HP and spell DC, the skills (name and tier) and the strikes (name, attack tier, damage tier, damage type). Nothing else.
   - It starts from the visual draft's tiers. Choosing a road map applies `applyRoadMap`. Confirm writes the tiers back and rolls the core values again (a number whose tier changed starts with no adjustment; one whose tier stayed keeps its adjustment); skills and strikes are matched to the draft's entries (kept entries keep their other fields, new ones are added, removed ones are removed). Road map abilities are not added.
   - Tests: confirming with the Brute road map sets the tiers and numbers on the card; a kept strike keeps its traits; Cancel changes nothing.

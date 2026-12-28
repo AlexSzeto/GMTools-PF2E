@@ -12,6 +12,11 @@ import { CARD_COLUMN_WIDTH } from '../rules/entry-block.mjs'
 import { CardView } from './card-view.mjs'
 import { CardBuilderTools } from './creature-builder-panel.mjs'
 import { CardsPanel } from './cards-panel.mjs'
+import {
+  CARD_VISUAL_EDITOR_KIND,
+  VisualCardEditor,
+  openVisualCardEditor,
+} from './visual-card-editor.mjs'
 import { DcPanel, DCS_TARGET } from './dc-panel.mjs'
 
 /** The Cards panel's target: there is one library, so one panel. */
@@ -41,6 +46,14 @@ const editorTools = [
   (props) => html`<${CardBuilderTools} key="builder" ...${props} />`,
 ]
 
+/** Panel actions other features add to the visual card editor. */
+const visualEditorTools = []
+
+/** Adds buttons to the visual card editor's toolbar. */
+export function registerVisualEditorTool(tool) {
+  visualEditorTools.push(tool)
+}
+
 /** Adds buttons to the card editor's toolbar. */
 export function registerCardEditorTool(tool) {
   editorTools.push(tool)
@@ -63,6 +76,16 @@ export function cardsFor({
     { width: CARD_COLUMN_WIDTH },
   )
   registerColumnView(
+    CARD_VISUAL_EDITOR_KIND,
+    ({ column }) =>
+      html`<${VisualCardEditor}
+        column=${column}
+        state=${state}
+        tools=${(props) => visualEditorTools.map((tool) => tool({ ...props, state }))}
+      />`,
+    { title: 'Card editor (visual)' },
+  )
+  registerColumnView(
     CARD_EDITOR_KIND,
     ({ column }) =>
       html`<${CardEditor}
@@ -79,6 +102,7 @@ export function cardsFor({
       html`<${CardsPanel}
         links=${links}
         onNew=${() => openCardEditor(state)}
+        onNewVisual=${() => openVisualCardEditor(state)}
       />`,
     { title: 'Cards' },
   )
@@ -124,6 +148,13 @@ export function cardsFor({
     label: 'Edit card',
     icon: 'edit',
     run: (target) => openCardEditor(state, target.path),
+  })
+
+  links.registerLinkAction('card', {
+    id: 'edit-visual',
+    label: 'Edit card (visual)',
+    icon: 'edit',
+    run: (target) => openVisualCardEditor(state, target.path),
   })
 
   return { state, registry, links }

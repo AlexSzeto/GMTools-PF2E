@@ -1,0 +1,1358 @@
+// The visual card editor column: the card drawn as its finished stat block,
+// at normal size, where every value is a slot. A filled slot shows its value;
+// an empty one is a blank slot (a faded dashed box holding the field's hint).
+// Each list ends in a blank slot that adds an entry, and its entries reorder
+// by drag and drop. A slot opens the field panel (one field, focused) or, for
+// a strike, ability, spellcasting group, skill, weakness or resistance, a
+// modal. Numbers with a GM Core table keep their tier, roll and adjustment
+// while the card is open (visual-draft.mjs). It sits beside the form editor
+// (card-editor.mjs) so the two can be compared. See docs/cards.md.
+import { html } from 'htm/preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { css } from '../../custom-ui/goober-setup.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
+import { Input } from '../../custom-ui/io/input.mjs'
+import { Select } from '../../custom-ui/io/select.mjs'
+import { Textarea } from '../../custom-ui/io/textarea.mjs'
+import { Modal } from '../../custom-ui/overlays/modal.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
+import { blankCard, formatList, parseList } from '../../shared/card-format.mjs'
+import { strikeDamage } from '../../shared/creature-builder.mjs'
+import { TIERS } from '../../shared/gm-core-tables.mjs'
+import {
+  ACTIONS,
+  ACTION_CHOICES,
+  ATTRIBUTES,
+  SAVES,
+  SIZES,
+  signed,
+} from '../../shared/rules-format.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
+import {
+  ActionGlyph,
+  EntryText,
+  statBlockClass,
+} from '../rules/entry-block.mjs'
+import { findByName } from '../rules/rules-api.mjs'
+import { PanelActions } from '../workspace/panel-actions.mjs'
+import { workspace } from '../workspace/workspace-state.mjs'
+import { cardImageSrc, deleteCard, fetchCard, saveCard } from './card-api.mjs'
+import { withSpellIds } from './card-draft.mjs'
+import { IllustrationPicker } from './card-editor.mjs'
+import { CoreNumberField, FieldPanel, numberText } from './field-panel.mjs'
+import {
+  cardFromVisual,
+  core,
+  coreValue,
+  moveItem,
+  newUid,
+  rerollAll,
+  setLevel,
+  visualFromCard,
+} from './visual-draft.mjs'
+
+/** The column kind of the visual editor. Its path is the card's name. */
+export const CARD_VISUAL_EDITOR_KIND = 'card-visual-editor'
+
+/** The visual editor's target for a card, or a new card when `name` is empty. */
+export function visualEditorTarget(name = '') {
+  return { kind: CARD_VISUAL_EDITOR_KIND, path: name }
+}
+
+/** The visual editor's title for a card. */
+export function visualEditorTitle(name) {
+  return name ? `Edit ${name} (visual)` : 'New card (visual)'
+}
+
+/** Opens the visual editor beside, or focuses it where it is. */
+export function openVisualCardEditor(state, name = '') {
+  return state.openColumn(visualEditorTarget(name), {
+    placement: 'beside',
+    title: visualEditorTitle(name),
+  })
+}
+
+const ACTION_OPTIONS = ACTION_CHOICES.map((action) => ({
+  label: ACTIONS[action].label,
+  value: action,
+}))
+
+const ABILITY_ACTION_OPTIONS = [
+  { label: 'No action', value: '' },
+  ...ACTION_OPTIONS,
+]
+
+const SIZE_OPTIONS = Object.entries(SIZES).map(([value, label]) => ({
+  label,
+  value,
+}))
+
+const RARITY_OPTIONS = ['common', 'uncommon', 'rare', 'unique'].map(
+  (value) => ({ label: value, value }),
+)
+
+const RANGE_OPTIONS = [
+  { label: 'Melee', value: 'melee' },
+  { label: 'Ranged', value: 'ranged' },
+]
+
+const CATEGORY_OPTIONS = [
+  { label: 'Top (senses, interaction)', value: 'interaction' },
+  { label: 'Defenses', value: 'defensive' },
+  { label: 'Attacks', value: 'offensive' },
+]
+
+const CASTING_OPTIONS = [
+  { label: 'Innate', value: 'innate' },
+  { label: 'Prepared', value: 'prepared' },
+  { label: 'Spontaneous', value: 'spontaneous' },
+  { label: 'Focus', value: 'focus' },
+  { label: 'Ritual', value: 'ritual' },
+]
+
+const DAMAGE_TIER_OPTIONS = [
+  { label: 'None', value: '' },
+  ...TIERS.slice(0, 4).map((label, value) => ({ label, value: String(value) })),
+]
+
+/** Where each ability category sits on the card, and its add slot's hint. */
+const ABILITY_SECTIONS = {
+  interaction: 'Ability (top)',
+  defensive: 'Ability (defenses)',
+  offensive: 'Ability (attacks)',
+}
+
+function editorClass(theme) {
+  return css`
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing.medium.gap};
+    width: 100%;
+    & .card {
+      padding: ${theme.spacing.medium.padding};
+      border: 1px ${theme.border.style} ${theme.colors.border.secondary};
+      border-radius: ${theme.border.radius.small};
+    }
+    & .slot {
+      cursor: pointer;
+      border-radius: ${theme.border.radius.small};
+      outline: none;
+    }
+    & .slot:hover,
+    & .slot:focus-visible {
+      background: ${theme.colors.background.hover};
+      box-shadow: 0 0 0 2px ${theme.colors.background.hover};
+    }
+    & .blank {
+      display: inline-block;
+      min-width: 3em;
+      padding: 0 ${theme.spacing.small.padding};
+      font-weight: ${theme.typography.fontWeight.normal};
+      text-transform: none;
+      letter-spacing: normal;
+      color: ${theme.colors.text.secondary};
+      border: 2px dashed ${theme.colors.border.secondary};
+      border-radius: ${theme.border.radius.small};
+      opacity: 0.55;
+      cursor: text;
+      outline: none;
+    }
+    & .blank:hover,
+    & .blank:focus-visible {
+      opacity: 1;
+      background: ${theme.colors.background.hover};
+    }
+    & .blank.block {
+      display: block;
+      min-height: 2.2em;
+      box-sizing: border-box;
+    }
+    & [draggable='true'] {
+      cursor: grab;
+    }
+    & [data-dragging] {
+      opacity: 0.4;
+    }
+    & [data-drop-over] {
+      outline: 2px dashed ${theme.colors.border.highlight};
+      outline-offset: 1px;
+    }
+    & .heading .slot,
+    & .heading .blank {
+      font-weight: inherit;
+    }
+  `
+}
+
+/**
+ * A slot on the card: its value, or a blank slot with `hint` when `empty`.
+ * Enter and Space open it like a click.
+ */
+function Slot({ empty, hint, onOpen, block = false, children, ...rest }) {
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      onOpen(e)
+    }
+  }
+  return empty
+    ? html`<span
+        class=${block ? 'blank block' : 'blank'}
+        role="button"
+        tabindex="0"
+        data-blank-slot=${hint}
+        onClick=${onOpen}
+        onKeyDown=${onKeyDown}
+        ...${rest}
+        >${hint}</span
+      >`
+    : html`<span
+        class="slot"
+        role="button"
+        tabindex="0"
+        onClick=${onOpen}
+        onKeyDown=${onKeyDown}
+        ...${rest}
+        >${children}</span
+      >`
+}
+
+/** Parts joined with `separator`. */
+function joined(parts, separator = ', ') {
+  return parts.flatMap((part, i) => (i > 0 ? [separator, part] : [part]))
+}
+
+/** A bold label, as the stat block draws one. */
+const label = (text) => html`<span class="label">${text}</span>`
+
+/** `cold iron 5 (except magical)` */
+function amountText(amount) {
+  const value = coreValue(amount.value)
+  return [amount.type, value ?? '', amount.note ? `(${amount.note})` : '']
+    .filter((part) => part !== '')
+    .join(' ')
+}
+
+/** A strike as its stat block line, without the leading label. */
+function strikeText(strike) {
+  const bonus = coreValue(strike.bonus)
+  return [
+    html`<${ActionGlyph} actions=${strike.actions || '1'} />`,
+    ' ',
+    strike.name,
+    bonus !== null ? ` ${signed(bonus)}` : '',
+    strike.traits?.length ? ` (${strike.traits.join(', ')})` : '',
+    strike.damage ? [', ', label('Damage'), ' ', strike.damage] : '',
+  ]
+}
+
+/** A spellcasting group as one line. */
+function spellcastingText(group) {
+  const dc = coreValue(group.dc)
+  const attack = coreValue(group.attack)
+  const head = [
+    dc !== null ? `DC ${dc}` : null,
+    attack !== null ? `attack ${signed(attack)}` : null,
+    Number.isFinite(group.focusPoints)
+      ? `${group.focusPoints} Focus Points`
+      : null,
+  ].filter(Boolean)
+  const ranks = String(group.ranks ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return [label(group.name), ' ', [...head, ...ranks].join('; ')]
+}
+
+// ---------------------------------------------------------------------------
+// Modals for compound entries
+// ---------------------------------------------------------------------------
+
+/** Focuses the element with `id` once a modal has drawn it. */
+function useFocusOnOpen(id) {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const el = document.getElementById(id)
+      ;(el?.matches?.('input, textarea')
+        ? el
+        : el?.querySelector?.('input, textarea')
+      )?.focus()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [])
+}
+
+/** A modal that edits a copy of one entry and applies it on Apply. */
+function EntryModal({ heading, isNew, onApply, onRemove, onClose, children }) {
+  return html`<${Modal}
+    isOpen=${true}
+    onClose=${onClose}
+    title=${heading}
+    size="medium"
+    footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
+      ${
+        !isNew &&
+        onRemove &&
+        html`<${Button}
+          type="button"
+          size="small"
+          color="secondary"
+          icon="trash"
+          data-remove-entry
+          onClick=${onRemove}
+          >Remove<//
+        >`
+      }
+      <${Button} type="button" size="small" color="secondary" onClick=${onClose}
+        >Cancel<//
+      >
+      <${Button} type="button" size="small" data-apply-entry onClick=${onApply}
+        >${isNew ? 'Add' : 'Apply'}<//
+      >
+    <//>`}
+  >
+    <div
+      class="entry-fields"
+      style=${{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+      onKeyDown=${(e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault()
+          onApply()
+        }
+      }}
+    >
+      ${children}
+    </div>
+  <//>`
+}
+
+/** A plain text field of an entry modal. */
+function TextField({
+  id,
+  label: text,
+  hint,
+  value,
+  onInput,
+  widthScale = 'full',
+}) {
+  return html`<${Input}
+    label=${text}
+    id=${id}
+    size="small"
+    widthScale=${widthScale}
+    placeholder=${hint}
+    value=${value ?? ''}
+    onInput=${(e) => onInput(e.target.value)}
+  />`
+}
+
+/** A select of an entry modal. */
+function ChoiceField({
+  id,
+  label: text,
+  options,
+  value,
+  onChange,
+  widthScale = 'normal',
+}) {
+  return html`<${Select}
+    label=${text}
+    id=${id}
+    size="small"
+    widthScale=${widthScale}
+    options=${options}
+    value=${value}
+    onChange=${(e) => onChange(e.target.value)}
+  />`
+}
+
+/** The damage dice of `text` swapped for `dice`: `1d6+1 piercing` → `2d8+5 piercing`. */
+export function withDamageDice(text, dice) {
+  const rest = String(text ?? '')
+    .trim()
+    .replace(/^\d+d\d+(?:\s*[+-]\s*\d+)?/i, '')
+    .trim()
+  return rest ? `${dice} ${rest}` : dice
+}
+
+function StrikeModal({ entry, level, onApply, onRemove, onClose }) {
+  const [row, setRow] = useState(entry)
+  const set = (fields) => setRow({ ...row, ...fields })
+  useFocusOnOpen('visual-strike-name')
+  return html`<${EntryModal}
+    heading=${entry.name ? `Strike: ${entry.name}` : 'New strike'}
+    isNew=${!entry.name}
+    onApply=${() => onApply(row)}
+    onRemove=${onRemove}
+    onClose=${onClose}
+  >
+    <${HorizontalLayout} gap="small" alignItems="end">
+      <${ChoiceField}
+        id="visual-strike-range"
+        label="Range"
+        options=${RANGE_OPTIONS}
+        value=${row.range}
+        onChange=${(range) => set({ range })}
+        widthScale="compact"
+      />
+      <${ChoiceField}
+        id="visual-strike-actions"
+        label="Actions"
+        options=${ACTION_OPTIONS}
+        value=${row.actions}
+        onChange=${(actions) => set({ actions })}
+        widthScale="compact"
+      />
+    <//>
+    <${TextField}
+      id="visual-strike-name"
+      label="Name"
+      hint="jaws"
+      value=${row.name}
+      onInput=${(name) => set({ name })}
+    />
+    <${CoreNumberField}
+      id="visual-strike-bonus"
+      label="Bonus"
+      statId="strikeBonus"
+      level=${level}
+      number=${row.bonus}
+      isSigned=${true}
+      onChange=${(bonus) => set({ bonus })}
+    />
+    <${HorizontalLayout} gap="small" alignItems="end">
+      <${ChoiceField}
+        id="visual-strike-damage-tier"
+        label="Damage table"
+        options=${DAMAGE_TIER_OPTIONS}
+        value=${Number.isInteger(row.damageTier) ? String(row.damageTier) : ''}
+        onChange=${(value) => {
+          if (value === '') return set({ damageTier: null })
+          const tier = Number(value)
+          set({
+            damageTier: tier,
+            damage: withDamageDice(row.damage, strikeDamage(level, tier)),
+          })
+        }}
+      />
+      <${TextField}
+        id="visual-strike-damage"
+        label="Damage"
+        hint="1d6+1 piercing"
+        value=${row.damage}
+        onInput=${(damage) => set({ damage })}
+      />
+    <//>
+    <${TextField}
+      id="visual-strike-traits"
+      label="Traits"
+      hint="agile, finesse"
+      value=${formatList(row.traits)}
+      onInput=${(text) => set({ traits: parseList(text) })}
+    />
+  <//>`
+}
+
+function AbilityModal({ entry, onApply, onRemove, onClose }) {
+  const [row, setRow] = useState(entry)
+  const set = (fields) => setRow({ ...row, ...fields })
+  useFocusOnOpen('visual-ability-name')
+  return html`<${EntryModal}
+    heading=${entry.name ? `Ability: ${entry.name}` : 'New ability'}
+    isNew=${!entry.name}
+    onApply=${() => onApply(row)}
+    onRemove=${onRemove}
+    onClose=${onClose}
+  >
+    <${TextField}
+      id="visual-ability-name"
+      label="Name"
+      value=${row.name}
+      onInput=${(name) => set({ name })}
+    />
+    <${HorizontalLayout} gap="small" alignItems="end">
+      <${ChoiceField}
+        id="visual-ability-actions"
+        label="Actions"
+        options=${ABILITY_ACTION_OPTIONS}
+        value=${row.actions}
+        onChange=${(actions) => set({ actions })}
+      />
+      <${ChoiceField}
+        id="visual-ability-category"
+        label="Shown with"
+        options=${CATEGORY_OPTIONS}
+        value=${row.category}
+        onChange=${(category) => set({ category })}
+      />
+    <//>
+    <${TextField}
+      id="visual-ability-traits"
+      label="Traits"
+      value=${formatList(row.traits)}
+      onInput=${(text) => set({ traits: parseList(text) })}
+    />
+    <${Textarea}
+      label="Text"
+      id="visual-ability-body"
+      size="small"
+      rows=${4}
+      value=${row.body}
+      onInput=${(e) => set({ body: e.target.value })}
+    />
+  <//>`
+}
+
+function SpellcastingModal({ entry, level, onApply, onRemove, onClose }) {
+  const [row, setRow] = useState(entry)
+  const set = (fields) => setRow({ ...row, ...fields })
+  useFocusOnOpen('visual-spells-name')
+  return html`<${EntryModal}
+    heading=${entry.base ? `Spellcasting: ${entry.name}` : 'New spellcasting'}
+    isNew=${!entry.base}
+    onApply=${() => onApply(row)}
+    onRemove=${onRemove}
+    onClose=${onClose}
+  >
+    <${TextField}
+      id="visual-spells-name"
+      label="Name"
+      hint="Divine Innate Spells"
+      value=${row.name}
+      onInput=${(name) => set({ name })}
+    />
+    <${HorizontalLayout} gap="small" alignItems="end">
+      <${ChoiceField}
+        id="visual-spells-type"
+        label="Type"
+        options=${CASTING_OPTIONS}
+        value=${row.type || 'innate'}
+        onChange=${(type) => set({ type })}
+      />
+      <${TextField}
+        id="visual-spells-tradition"
+        label="Tradition"
+        hint="divine"
+        value=${row.tradition}
+        onInput=${(tradition) => set({ tradition })}
+        widthScale="normal"
+      />
+    <//>
+    <${CoreNumberField}
+      id="visual-spells-dc"
+      label="DC"
+      statId="spellDc"
+      level=${level}
+      number=${row.dc}
+      onChange=${(dc) => set({ dc })}
+    />
+    <${CoreNumberField}
+      id="visual-spells-attack"
+      label="Attack"
+      statId="spellAttack"
+      level=${level}
+      number=${row.attack}
+      isSigned=${true}
+      onChange=${(attack) => set({ attack })}
+    />
+    <${TextField}
+      id="visual-spells-focus"
+      label="Focus Points"
+      value=${numberText(row.focusPoints)}
+      widthScale="compact"
+      onInput=${(text) => {
+        const value = Number.parseInt(text, 10)
+        set({ focusPoints: Number.isFinite(value) ? value : null })
+      }}
+    />
+    <${Textarea}
+      label="Spells, one rank a line (3: fireball, haste (x2); 0 is cantrips)"
+      id="visual-spells-ranks"
+      size="small"
+      rows=${3}
+      value=${row.ranks}
+      onInput=${(e) => set({ ranks: e.target.value })}
+    />
+  <//>`
+}
+
+function SkillModal({ entry, level, onApply, onRemove, onClose }) {
+  const [row, setRow] = useState(entry)
+  const set = (fields) => setRow({ ...row, ...fields })
+  useFocusOnOpen('visual-skill-name')
+  return html`<${EntryModal}
+    heading=${entry.name ? `Skill: ${entry.name}` : 'New skill'}
+    isNew=${!entry.name}
+    onApply=${() => onApply(row)}
+    onRemove=${onRemove}
+    onClose=${onClose}
+  >
+    <${TextField}
+      id="visual-skill-name"
+      label="Skill"
+      hint="Athletics"
+      value=${row.name}
+      onInput=${(name) => set({ name })}
+    />
+    <${CoreNumberField}
+      id="visual-skill-value"
+      label="Modifier"
+      statId="skill"
+      level=${level}
+      number=${row.value}
+      isSigned=${true}
+      onChange=${(value) => set({ value })}
+    />
+  <//>`
+}
+
+function AmountModal({ what, hint, entry, level, onApply, onRemove, onClose }) {
+  const [row, setRow] = useState(entry)
+  const set = (fields) => setRow({ ...row, ...fields })
+  useFocusOnOpen('visual-amount-type')
+  return html`<${EntryModal}
+    heading=${entry.type ? `${what}: ${entry.type}` : `New ${what.toLowerCase()}`}
+    isNew=${!entry.type}
+    onApply=${() => onApply(row)}
+    onRemove=${onRemove}
+    onClose=${onClose}
+  >
+    <${TextField}
+      id="visual-amount-type"
+      label="Type"
+      hint=${hint}
+      value=${row.type}
+      onInput=${(type) => set({ type })}
+    />
+    <${CoreNumberField}
+      id="visual-amount-value"
+      label="Amount"
+      statId="resistance"
+      level=${level}
+      number=${row.value}
+      onChange=${(value) => set({ value })}
+    />
+    <${TextField}
+      id="visual-amount-note"
+      label="Note"
+      hint="except magical"
+      value=${row.note}
+      onInput=${(note) => set({ note })}
+    />
+  <//>`
+}
+
+/** Blank entries a modal starts from when it adds one. */
+const BLANK = {
+  strikes: () => ({
+    uid: newUid(),
+    name: '',
+    range: 'melee',
+    actions: '1',
+    bonus: core(),
+    damage: '',
+    damageTier: null,
+    traits: [],
+  }),
+  abilities: (category = 'offensive') => ({
+    uid: newUid(),
+    name: '',
+    actions: '',
+    category,
+    traits: [],
+    body: '',
+  }),
+  spellcasting: () => ({
+    uid: newUid(),
+    name: 'Spells',
+    tradition: '',
+    type: 'innate',
+    dc: core(),
+    attack: core(),
+    focusPoints: null,
+    ranks: '',
+  }),
+  skills: () => ({ uid: newUid(), name: '', value: core() }),
+  weaknesses: () => ({ uid: newUid(), type: '', value: core(), note: '' }),
+  resistances: () => ({ uid: newUid(), type: '', value: core(), note: '' }),
+}
+
+// ---------------------------------------------------------------------------
+// The editor
+// ---------------------------------------------------------------------------
+
+/** Closes the panel with `id`, docked or floating. */
+function closePanel(state, id) {
+  if (state.columns?.value?.some((column) => column.id === id)) {
+    state.closeColumn(id)
+  } else {
+    state.closeFloating(id)
+  }
+}
+
+/** Points the panel at the card a save named, keeping its place. */
+function retarget(state, column, name) {
+  const target = visualEditorTarget(name)
+  const title = visualEditorTitle(name)
+  if (state.replaceColumn?.(column.id, target, { title })) return
+  state.closeFloating(column.id)
+  state.openFloating(target, { title })
+}
+
+/**
+ * The visual card editor column view.
+ *
+ * @param {{ column: { id: string, target: { path: string } }, state?: object,
+ *   tools?: (props: { draft: object, setDraft: Function }) => any,
+ *   find?: typeof findByName }} props - `tools` draws extra panel actions
+ *   (Build from tables); `find` looks spells up on save
+ */
+export function VisualCardEditor({
+  column,
+  state = workspace,
+  tools,
+  find = findByName,
+}) {
+  const theme = currentTheme.value
+  const originalName = column.target.path
+  const [draft, setDraftState] = useState(
+    originalName ? null : visualFromCard(blankCard()),
+  )
+  const [dirty, setDirty] = useState(false)
+  const [error, setError] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [asking, setAsking] = useState(null)
+  const [picking, setPicking] = useState(false)
+  // The open field panel or modal.
+  const [open, setOpen] = useState(null)
+  // What is being dragged ({ list, group, index }) and where it would drop.
+  const dragging = useRef(null)
+  const [dropOver, setDropOver] = useState(null)
+
+  useEffect(() => {
+    if (!originalName) return
+    let live = true
+    fetchCard(originalName)
+      .then((card) => live && setDraftState(visualFromCard(card)))
+      .catch((err) => live && setError(err.message))
+    return () => {
+      live = false
+    }
+  }, [originalName])
+
+  const setDraft = (next) => {
+    setDraftState(next)
+    setDirty(true)
+  }
+  // Changes go through the latest draft, so a panel applied by a click
+  // elsewhere never writes over a change made since it opened.
+  const latest = useRef(draft)
+  latest.current = draft
+  const update = (fn) => setDraft(fn(latest.current))
+  const patch = (fields) => update((d) => ({ ...d, ...fields }))
+
+  if (!draft) {
+    return html`<div class=${editorClass(theme)} data-visual-card-editor>
+      <${ErrorPanel} error=${error} />
+      ${!error && html`<${Caption}>Loading ${originalName}…<//>`}
+    </div>`
+  }
+
+  const level = Number.isFinite(draft.level) ? draft.level : 0
+
+  /** Opens the field panel under the slot of `event`. */
+  const openField = (event, field, apply, remove) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    setOpen({
+      type: 'field',
+      anchor: { left: rect.left, bottom: rect.bottom },
+      field,
+      apply,
+      remove,
+    })
+  }
+  const close = () => setOpen(null)
+
+  // ---- single values -------------------------------------------------------
+
+  const textSlot = (key, text, hint, { kind = 'text', block = false } = {}) =>
+    html`<${Slot}
+      empty=${!String(draft[key] ?? '').trim()}
+      hint=${hint}
+      block=${block}
+      data-field=${key}
+      onOpen=${(e) =>
+        openField(
+          e,
+          { kind, label: text, hint, value: draft[key] ?? '' },
+          (value) => patch({ [key]: value }),
+        )}
+      >${draft[key]}<//
+    >`
+
+  const coreSlot = (key, text, statId, isSigned) => {
+    const value = coreValue(draft[key])
+    return html`<${Slot}
+      empty=${value === null}
+      hint=${text}
+      data-field=${key}
+      onOpen=${(e) =>
+        openField(
+          e,
+          {
+            kind: 'core',
+            label: text,
+            value: draft[key],
+            statId,
+            level,
+            isSigned,
+          },
+          (number) => patch({ [key]: number }),
+        )}
+      >${numberText(value, isSigned)}<//
+    >`
+  }
+
+  // ---- lists ---------------------------------------------------------------
+
+  /** Drag-and-drop handlers for entry `index` of `list` (within `group`). */
+  const dragProps = (list, index, group = list) => ({
+    draggable: 'true',
+    'data-dragging':
+      dragging.current?.list === list && dragging.current?.index === index
+        ? ''
+        : undefined,
+    'data-drop-over':
+      dropOver?.list === list && dropOver?.index === index ? '' : undefined,
+    onDragStart: (e) => {
+      dragging.current = { list, group, index }
+      e.dataTransfer?.setData?.('text/plain', String(index))
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+    },
+    onDragOver: (e) => {
+      const from = dragging.current
+      if (!from || from.list !== list || from.group !== group) return
+      e.preventDefault()
+      if (dropOver?.list !== list || dropOver?.index !== index) {
+        setDropOver({ list, index })
+      }
+    },
+    onDragLeave: () => setDropOver(null),
+    onDrop: (e) => {
+      const from = dragging.current
+      dragging.current = null
+      setDropOver(null)
+      if (!from || from.list !== list || from.group !== group) return
+      e.preventDefault()
+      update((d) => ({ ...d, [list]: moveItem(d[list], from.index, index) }))
+    },
+    onDragEnd: () => {
+      dragging.current = null
+      setDropOver(null)
+    },
+  })
+
+  /** A list of plain strings: one slot each, then a blank slot to add one. */
+  const stringList = (key, text, hint) => {
+    const items = draft[key] ?? []
+    const edit = (index) => (e) =>
+      openField(
+        e,
+        {
+          kind: 'text',
+          label: text,
+          hint,
+          value: index === null ? '' : items[index],
+        },
+        (value) =>
+          update((d) => {
+            const list = (d[key] ?? []).slice()
+            const typed = String(value ?? '').trim()
+            if (index === null) {
+              if (typed) list.push(typed)
+            } else if (typed) list[index] = typed
+            else list.splice(index, 1)
+            return { ...d, [key]: list }
+          }),
+        index === null
+          ? undefined
+          : () => {
+              close()
+              update((d) => ({
+                ...d,
+                [key]: (d[key] ?? []).filter((_, i) => i !== index),
+              }))
+            },
+      )
+    return [
+      ...joined(
+        items.map(
+          (item, index) =>
+            html`<${Slot}
+              key=${`${key}-${index}-${item}`}
+              data-entry=${`${key}:${index}`}
+              onOpen=${edit(index)}
+              ...${dragProps(key, index)}
+              >${item}<//
+            >`,
+        ),
+      ),
+      items.length ? ' ' : '',
+      html`<${Slot}
+        empty=${true}
+        hint=${hint}
+        data-add=${key}
+        onOpen=${edit(null)}
+      />`,
+    ]
+  }
+
+  /** A list whose entries open a modal. */
+  const modalList = (key, items, render, hint, { group, blank } = {}) => {
+    const entries = items.map(
+      ({ entry, index }) =>
+        html`<${Slot}
+          key=${entry.uid}
+          data-entry=${`${key}:${index}`}
+          onOpen=${() => setOpen({ type: 'modal', list: key, index })}
+          ...${dragProps(key, index, group)}
+          >${render(entry)}<//
+        >`,
+    )
+    return {
+      entries,
+      add: html`<${Slot}
+        empty=${true}
+        hint=${hint}
+        data-add=${group ? `${key}:${group}` : key}
+        onOpen=${() => setOpen({ type: 'modal', list: key, index: null, blank })}
+      />`,
+    }
+  }
+
+  const indexed = (key, filter = () => true) =>
+    (draft[key] ?? [])
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => filter(entry))
+
+  const skills = modalList(
+    'skills',
+    indexed('skills'),
+    (skill) =>
+      `${skill.name} ${numberText(coreValue(skill.value), true)}`.trim(),
+    'Athletics +9',
+  )
+  const weaknesses = modalList(
+    'weaknesses',
+    indexed('weaknesses'),
+    amountText,
+    'cold iron 5',
+  )
+  const resistances = modalList(
+    'resistances',
+    indexed('resistances'),
+    amountText,
+    'fire 10',
+  )
+  const strikes = modalList(
+    'strikes',
+    indexed('strikes'),
+    (strike) => [
+      label(strike.range === 'ranged' ? 'Ranged' : 'Melee'),
+      ' ',
+      ...strikeText(strike),
+    ],
+    'Strike: jaws +9, Damage 1d6+1 piercing',
+  )
+  const spellcasting = modalList(
+    'spellcasting',
+    indexed('spellcasting'),
+    spellcastingText,
+    'Divine Innate Spells',
+  )
+  const abilities = (category) =>
+    modalList(
+      'abilities',
+      indexed('abilities', (a) => (a.category ?? 'offensive') === category),
+      (ability) => [
+        label(ability.name),
+        ability.actions
+          ? [' ', html`<${ActionGlyph} actions=${ability.actions} />`]
+          : '',
+        ability.traits?.length ? ` (${ability.traits.join(', ')})` : '',
+        ability.body ? ` ${ability.body}` : '',
+      ],
+      ABILITY_SECTIONS[category],
+      { group: category, blank: category },
+    )
+
+  const abilityLines = (category) => {
+    const list = abilities(category)
+    return html`${list.entries.map(
+        (entry) => html`<p class="line ability">${entry}</p>`,
+      )}
+      <p class="line">${list.add}</p>`
+  }
+
+  // ---- the open modal ------------------------------------------------------
+
+  const applyEntry = (list, index) => (row) => {
+    close()
+    update((d) => {
+      const rows = (d[list] ?? []).slice()
+      if (index === null) rows.push(row)
+      else rows[index] = row
+      return { ...d, [list]: rows }
+    })
+  }
+  const removeEntry = (list, index) => () => {
+    close()
+    update((d) => ({
+      ...d,
+      [list]: (d[list] ?? []).filter((_, i) => i !== index),
+    }))
+  }
+
+  const modal = (() => {
+    if (open?.type !== 'modal') return null
+    const { list, index } = open
+    const entry = index === null ? BLANK[list](open.blank) : draft[list][index]
+    const props = {
+      key: `${list}-${index}-${entry.uid}`,
+      entry,
+      level,
+      onApply: applyEntry(list, index),
+      onRemove: index === null ? undefined : removeEntry(list, index),
+      onClose: close,
+    }
+    if (list === 'strikes') return html`<${StrikeModal} ...${props} />`
+    if (list === 'abilities') return html`<${AbilityModal} ...${props} />`
+    if (list === 'spellcasting')
+      return html`<${SpellcastingModal} ...${props} />`
+    if (list === 'skills') return html`<${SkillModal} ...${props} />`
+    if (list === 'weaknesses')
+      return html`<${AmountModal}
+        what="Weakness"
+        hint="cold iron"
+        ...${props}
+      />`
+    return html`<${AmountModal} what="Resistance" hint="fire" ...${props} />`
+  })()
+
+  // ---- saving --------------------------------------------------------------
+
+  const save = async () => {
+    setSaving(true)
+    setError(null)
+    try {
+      const card = await withSpellIds(cardFromVisual(draft), find)
+      const saved = await saveCard(card, originalName)
+      setDraftState(visualFromCard(saved))
+      setDirty(false)
+      if (saved.name !== originalName) retarget(state, column, saved.name)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const remove = async () => {
+    setAsking(null)
+    setError(null)
+    try {
+      await deleteCard(originalName)
+      closePanel(state, column.id)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  const cancel = () => {
+    if (dirty) setAsking('discard')
+    else closePanel(state, column.id)
+  }
+
+  // ---- the card ------------------------------------------------------------
+
+  const illustration = cardImageSrc(draft.illustration)
+  const card = html`<article
+    class=${`card ${statBlockClass(theme, { size: 'normal' })}`}
+    data-visual-card
+    aria-label=${draft.name || 'New card'}
+  >
+    <div class="heading">
+      <span>${textSlot('name', 'Name', 'Name')}</span>
+      <span>
+        ${textSlot('class', 'Class', 'for characters: Cleric')}${' '}
+        <${Slot}
+          empty=${!Number.isFinite(draft.level)}
+          hint="Level"
+          data-field="level"
+          onOpen=${(e) =>
+            openField(
+              e,
+              { kind: 'number', label: 'Level', value: draft.level },
+              (value) => update((d) => setLevel(d, value)),
+            )}
+          >${draft.class ? '' : 'Creature '}${numberText(draft.level)}<//
+        >
+      </span>
+    </div>
+    <div class="traits" data-traits>
+      <${Slot}
+        empty=${!draft.rarity || draft.rarity === 'common'}
+        hint="Rarity"
+        data-field="rarity"
+        onOpen=${(e) =>
+          openField(
+            e,
+            {
+              kind: 'select',
+              label: 'Rarity',
+              value: draft.rarity || 'common',
+              options: RARITY_OPTIONS,
+            },
+            (rarity) => {
+              close()
+              patch({ rarity })
+            },
+          )}
+        >${draft.rarity}<//
+      >${' '}
+      <${Slot}
+        data-field="size"
+        onOpen=${(e) =>
+          openField(
+            e,
+            {
+              kind: 'select',
+              label: 'Size',
+              value: draft.size || 'med',
+              options: SIZE_OPTIONS,
+            },
+            (size) => {
+              close()
+              patch({ size })
+            },
+          )}
+        >${SIZES[draft.size] ?? draft.size}<//
+      >${', '} ${stringList('traits', 'Trait', 'undead')}
+    </div>
+    <${Slot}
+      empty=${!illustration}
+      hint="Illustration"
+      block=${true}
+      data-field="illustration"
+      onOpen=${(e) =>
+        openField(
+          e,
+          { kind: 'text', label: 'Illustration', value: draft.illustration },
+          (value) => patch({ illustration: String(value).trim() }),
+          undefined,
+        )}
+      >${illustration && html`<img class="illustration" src=${illustration} alt="" />`}<//
+    >
+    <p class="line" data-stat="Perception">
+      ${label('Perception')}
+      ${coreSlot('perception', 'Perception', 'perception', true)}${'; '}
+      ${stringList('senses', 'Sense', 'darkvision')}${'; '}
+      ${textSlot('perceptionNote', 'Perception note', 'Perception note')}
+    </p>
+    <p class="line" data-stat="Languages">
+      ${label('Languages')}
+      ${stringList('languages', 'Language', 'Common')}${'; '}
+      ${textSlot('languageNote', 'Language note', 'Language note')}
+    </p>
+    <p class="line" data-stat="Skills">
+      ${label('Skills')}
+      ${joined(skills.entries)}${skills.entries.length ? ' ' : ''}${skills.add}
+    </p>
+    <p class="line" data-stat="Attributes">
+      ${joined(
+        ATTRIBUTES.map((key) => {
+          const name = key[0].toUpperCase() + key.slice(1)
+          return [label(name), ' ', coreSlot(key, name, key, true)]
+        }),
+      ).flat()}
+    </p>
+    <p class="line" data-stat="Items">
+      ${label('Items')} ${stringList('items', 'Item', 'shortbow')}
+    </p>
+    ${abilityLines('interaction')}
+    <hr />
+    <p class="line" data-stat="Defenses">
+      ${label('AC')}
+      ${coreSlot('ac', 'AC', 'ac', false)}${' ('}${textSlot('acNote', 'AC note', 'AC note')}${'); '}
+      ${joined(
+        Object.entries(SAVES).map(([key, name]) => [
+          label(name),
+          ' ',
+          coreSlot(key, name, key, true),
+        ]),
+      ).flat()}${'; '}
+      ${textSlot('saveNote', 'Save note', '+1 status to all saves vs. magic')}
+    </p>
+    <p class="line" data-stat="HP">
+      ${label('HP')} ${coreSlot('hp', 'HP', 'hp', false)}${', '}
+      ${textSlot('hpNote', 'HP note', 'negative healing')}${'; '}
+      ${label('Immunities')}
+      ${stringList('immunities', 'Immunity', 'death effects')}${'; '}
+      ${label('Weaknesses')}
+      ${joined(weaknesses.entries)}${weaknesses.entries.length ? ' ' : ''}${weaknesses.add}${'; '}
+      ${label('Resistances')}
+      ${joined(resistances.entries)}${resistances.entries.length ? ' ' : ''}${resistances.add}
+    </p>
+    ${abilityLines('defensive')}
+    <hr />
+    <p class="line" data-stat="Speed">
+      ${label('Speed')} ${stringList('speeds', 'Speed', '25 feet')}${'; '}
+      ${textSlot('speedNote', 'Speed note', 'Speed note')}
+    </p>
+    ${strikes.entries.map((entry) => html`<p class="line">${entry}</p>`)}
+    <p class="line">${strikes.add}</p>
+    ${spellcasting.entries.map((entry) => html`<p class="line">${entry}</p>`)}
+    <p class="line">${spellcasting.add}</p>
+    ${abilityLines('offensive')}
+    <p class="line" data-stat="Feats">
+      ${label('Feats')} ${stringList('feats', 'Feat', 'Power Attack')}
+    </p>
+    <hr />
+    <${Slot}
+      empty=${!String(draft.body ?? '').trim()}
+      hint="Description"
+      block=${true}
+      data-field="body"
+      onOpen=${(e) =>
+        openField(
+          e,
+          { kind: 'textarea', label: 'Description', value: draft.body },
+          (body) => patch({ body }),
+        )}
+      ><${EntryText}
+        text=${draft.body}
+        fontSize=${theme.typography.fontSize.medium}
+    /><//>
+  </article>`
+
+  const panel =
+    open?.type === 'field' &&
+    html`<${FieldPanel}
+      key=${`${open.field.label}-${open.anchor.left}-${open.anchor.bottom}`}
+      anchor=${open.anchor}
+      field=${open.field}
+      onApply=${(value) => {
+        close()
+        open.apply(value)
+      }}
+      onCancel=${close}
+      onRemove=${open.remove}
+      extra=${
+        open.field.label === 'Illustration' &&
+        html`<${Button}
+          type="button"
+          size="small"
+          color="secondary"
+          icon="image"
+          onClick=${() => {
+            close()
+            setPicking(true)
+          }}
+          >Pick a picture<//
+        >`
+      }
+    />`
+
+  return html`<div
+    class=${editorClass(theme)}
+    data-visual-card-editor=${originalName}
+  >
+    <${PanelActions} label="Card editor actions">
+      ${tools?.({ draft, setDraft })}
+      <${Button}
+        type="button"
+        size="small"
+        color="secondary"
+        icon="dice-5"
+        data-reroll-all
+        onClick=${() => update((d) => rerollAll(d))}
+        >Reroll<//
+      >
+    <//>
+    ${card}
+    <${ErrorPanel} error=${error} />
+    <${PanelActions} label="Save or delete">
+      ${
+        originalName &&
+        html`<${Button}
+          type="button"
+          size="small"
+          color="secondary"
+          icon="trash"
+          onClick=${() => setAsking('delete')}
+          >Delete<//
+        >`
+      }
+      <${Button} type="button" size="small" color="secondary" onClick=${cancel}
+        >Cancel<//
+      >
+      <${Button}
+        type="button"
+        size="small"
+        icon="save"
+        loading=${saving}
+        disabled=${!String(draft.name ?? '').trim()}
+        onClick=${save}
+        >Save<//
+      >
+    <//>
+    ${panel} ${modal}
+    ${
+      picking &&
+      html`<${IllustrationPicker}
+        onClose=${() => setPicking(false)}
+        onPick=${(path) => {
+          setPicking(false)
+          patch({ illustration: path })
+        }}
+      />`
+    }
+    ${
+      asking &&
+      html`<${Modal}
+        isOpen=${true}
+        onClose=${() => setAsking(null)}
+        title=${asking === 'delete' ? `Delete ${originalName}?` : 'Close without saving?'}
+        size="small"
+        footer=${html`<${HorizontalLayout}
+          gap="small"
+          justifyContent="flex-end"
+        >
+          <${Button}
+            type="button"
+            size="small"
+            color="secondary"
+            onClick=${() => setAsking(null)}
+            >Keep editing<//
+          >
+          <${Button}
+            type="button"
+            size="small"
+            data-confirm=${asking}
+            onClick=${asking === 'delete' ? remove : () => closePanel(state, column.id)}
+            >${asking === 'delete' ? 'Delete card' : 'Close'}<//
+          >
+        <//>`}
+      >
+        <${Caption}
+          >${
+            asking === 'delete'
+              ? 'Links to this card in documents will find nothing.'
+              : 'Your changes to this card will be lost.'
+          }<//
+        >
+      <//>`
+    }
+  </div>`
+}

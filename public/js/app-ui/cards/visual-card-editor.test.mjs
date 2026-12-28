@@ -1,0 +1,300 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from '@testing-library/preact'
+import { html } from 'htm/preact'
+import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
+import { clearSummaries } from '../rules/rules-api.mjs'
+import {
+  WorkspaceShell,
+  createWorkspace,
+} from '../workspace/workspace-shell.mjs'
+import { cardsFor } from './index.mjs'
+import { withDamageDice } from './visual-card-editor.mjs'
+
+let cards
+let puts
+
+beforeEach(() => {
+  cards = [{ name: 'Dagon', level: 2, traits: ['dwarf'], perception: 8 }]
+  puts = []
+  vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url, init = {}) => {
+      const u = new URL(url, 'http://localhost')
+      const method = init.method ?? 'GET'
+      const name = u.searchParams.get('name')
+      if (u.pathname === '/api/campaign/cards' && method === 'GET')
+        return Response.json(cards)
+      if (u.pathname === '/api/campaign/cards/one') {
+        const card = cards.find((c) => c.name === name)
+        return card
+          ? Response.json(card)
+          : Response.json({ error: 'No card' }, { status: 404 })
+      }
+      if (u.pathname === '/api/campaign/cards' && method === 'PUT') {
+        const body = JSON.parse(init.body)
+        puts.push(body)
+        cards = [...cards.filter((c) => c.name !== name), body]
+        return Response.json(body)
+      }
+      if (u.pathname === '/api/rules/summaries')
+        return Response.json({ summaries: {} })
+      if (u.pathname === '/api/rules/search')
+        return Response.json({ results: [] })
+      return new Response('{}', { status: 404 })
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  clearSummaries()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function open(path = '') {
+  const app = createWorkspace({ extensions: [cardsFor] })
+  const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`, {
+    wrapper: TooltipProvider,
+  })
+  app.state.openColumn(
+    { kind: 'card-visual-editor', path },
+    { title: 'New card (visual)' },
+  )
+  return { ...app, view }
+}
+
+async function editor(path = '') {
+  return waitFor(() => {
+    const el = document.querySelector(
+      `[data-visual-card-editor="${path}"] [data-visual-card]`,
+    )
+    expect(el).toBeTruthy()
+    return el.closest('[data-visual-card-editor]')
+  })
+}
+
+const panel = () => document.querySelector('[data-field-panel]')
+const panelInput = () => panel().querySelector('#card-field-panel-input')
+
+/** Opens the slot, types `text` and presses Enter. */
+async function typeInto(slot, text) {
+  fireEvent.click(slot)
+  await waitFor(() => expect(panelInput()).toBeTruthy())
+  fireEvent.input(panelInput(), { target: { value: text } })
+  fireEvent.keyDown(panelInput(), { key: 'Enter' })
+  await waitFor(() => expect(panel()).toBeNull())
+}
+
+/** Picks `option` in the custom Select with `id`. */
+function choose(id, option) {
+  fireEvent.click(document.getElementById(id))
+  const popover = document.querySelector('[data-select-popover]')
+  fireEvent.click(within(popover).getByRole('option', { name: option }))
+}
+
+describe('visual card editor', () => {
+  test('New card (visual) opens it; empty values are blank slots with hints', async () => {
+    const app = createWorkspace({ extensions: [cardsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openFloating({ kind: 'cards', path: 'cards' }, { title: 'Cards' })
+    fireEvent.click(await view.findByText('New card (visual)'))
+    const el = await editor('')
+    const blanks = [...el.querySelectorAll('[data-blank-slot]')].map(
+      (slot) => slot.textContent,
+    )
+    expect(blanks).toEqual(
+      expect.arrayContaining([
+        'Name',
+        'Perception',
+        'undead',
+        'darkvision',
+        'Athletics +9',
+        'Strike: jaws +9, Damage 1d6+1 piercing',
+        'Description',
+      ]),
+    )
+    const column = app.state.columns.value.find(
+      (c) => c.target.kind === 'card-visual-editor',
+    )
+    expect(column.width).toBe(560)
+  })
+
+  test('a slot opens the panel with its input focused; Enter applies', async () => {
+    open()
+    const el = await editor('')
+    fireEvent.click(el.querySelector('[data-blank-slot="Name"]'))
+    await waitFor(() => expect(document.activeElement).toBe(panelInput()))
+    fireEvent.input(panelInput(), { target: { value: 'Ghoul' } })
+    fireEvent.keyDown(panelInput(), { key: 'Enter' })
+    await waitFor(() =>
+      expect(el.querySelector('.heading').textContent).toContain('Ghoul'),
+    )
+    expect(panel()).toBeNull()
+    // Escape leaves the value as it was.
+    fireEvent.click(el.querySelector('[data-field="name"]'))
+    await waitFor(() => expect(panelInput()).toBeTruthy())
+    fireEvent.input(panelInput(), { target: { value: 'Ghast' } })
+    fireEvent.keyDown(panelInput(), { key: 'Escape' })
+    await waitFor(() => expect(panel()).toBeNull())
+    expect(el.querySelector('.heading').textContent).toContain('Ghoul')
+  })
+
+  test('a core tier sets the number; typing keeps it as an adjustment', async () => {
+    open()
+    const el = await editor('')
+    fireEvent.click(el.querySelector('[data-field="perception"]'))
+    await waitFor(() => expect(panelInput()).toBeTruthy())
+    // Perception at level 1, Moderate: 7.
+    choose('card-field-panel-input-tier', 'Moderate')
+    await waitFor(() => expect(panelInput().value).toBe('+7'))
+    fireEvent.input(panelInput(), { target: { value: '+9' } })
+    await waitFor(() =>
+      expect(panel().querySelector('[data-core-summary]').textContent).toBe(
+        'Moderate: table 7, +2',
+      ),
+    )
+    // Another tier keeps the +2: High is 10.
+    choose('card-field-panel-input-tier', 'High')
+    await waitFor(() => expect(panelInput().value).toBe('+12'))
+    fireEvent.keyDown(panelInput(), { key: 'Enter' })
+    await waitFor(() =>
+      expect(el.querySelector('[data-field="perception"]').textContent).toBe(
+        '+12',
+      ),
+    )
+  })
+
+  test('Reroll rolls every tiered number again and keeps adjustments', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    open()
+    const el = await editor('')
+    fireEvent.click(el.querySelector('[data-field="hp"]'))
+    await waitFor(() => expect(panelInput()).toBeTruthy())
+    // HP at level 1, Moderate: 19 to 21; the roll is 19.
+    choose('card-field-panel-input-tier', 'Moderate')
+    await waitFor(() => expect(panelInput().value).toBe('19'))
+    fireEvent.input(panelInput(), { target: { value: '20' } })
+    fireEvent.keyDown(panelInput(), { key: 'Enter' })
+    await waitFor(() =>
+      expect(el.querySelector('[data-field="hp"]').textContent).toBe('20'),
+    )
+    random.mockReturnValue(0.999)
+    fireEvent.click(el.querySelector('[data-reroll-all]'))
+    // Rolled 21, +1.
+    await waitFor(() =>
+      expect(el.querySelector('[data-field="hp"]').textContent).toBe('22'),
+    )
+  })
+
+  test('a strike is added and edited through its modal', async () => {
+    open()
+    const el = await editor('')
+    fireEvent.click(el.querySelector('[data-add="strikes"]'))
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe('visual-strike-name'),
+    )
+    fireEvent.input(document.getElementById('visual-strike-name'), {
+      target: { value: 'claw' },
+    })
+    fireEvent.input(document.getElementById('visual-strike-damage'), {
+      target: { value: '1d4 slashing' },
+    })
+    // The Moderate damage table at level 1 swaps the dice and keeps the type.
+    choose('visual-strike-damage-tier', 'Moderate')
+    await waitFor(() =>
+      expect(document.getElementById('visual-strike-damage').value).toBe(
+        '1d6+2 slashing',
+      ),
+    )
+    fireEvent.click(document.querySelector('[data-apply-entry]'))
+    await waitFor(() => {
+      const strike = el.querySelector('[data-entry="strikes:0"]')
+      expect(strike.textContent).toContain('claw')
+      expect(strike.textContent).toContain('1d6+2 slashing')
+    })
+    // Its modal removes it.
+    fireEvent.click(el.querySelector('[data-entry="strikes:0"]'))
+    fireEvent.click(
+      await waitFor(() => document.querySelector('[data-remove-entry]')),
+    )
+    await waitFor(() =>
+      expect(el.querySelector('[data-entry="strikes:0"]')).toBeNull(),
+    )
+  })
+
+  test('list entries reorder by drag and drop', async () => {
+    open()
+    const el = await editor('')
+    await typeInto(el.querySelector('[data-add="traits"]'), 'undead')
+    await typeInto(el.querySelector('[data-add="traits"]'), 'ghoul')
+    const traits = () =>
+      [...el.querySelectorAll('[data-entry^="traits:"]')].map(
+        (t) => t.textContent,
+      )
+    expect(traits()).toEqual(['undead', 'ghoul'])
+    const second = el.querySelector('[data-entry="traits:1"]')
+    const first = el.querySelector('[data-entry="traits:0"]')
+    fireEvent.dragStart(second)
+    fireEvent.dragOver(first)
+    fireEvent.drop(first)
+    await waitFor(() => expect(traits()).toEqual(['ghoul', 'undead']))
+    // A sense cannot be dropped among the traits.
+    await typeInto(el.querySelector('[data-add="senses"]'), 'darkvision')
+    fireEvent.dragStart(el.querySelector('[data-entry="senses:0"]'))
+    fireEvent.drop(el.querySelector('[data-entry="traits:0"]'))
+    expect(traits()).toEqual(['ghoul', 'undead'])
+  })
+
+  test('Save writes the final numbers only', async () => {
+    const { state } = open()
+    const el = await editor('')
+    await typeInto(el.querySelector('[data-blank-slot="Name"]'), 'Ghoul')
+    fireEvent.click(el.querySelector('[data-field="perception"]'))
+    await waitFor(() => expect(panelInput()).toBeTruthy())
+    choose('card-field-panel-input-tier', 'Moderate')
+    await waitFor(() => expect(panelInput().value).toBe('+7'))
+    fireEvent.input(panelInput(), { target: { value: '+9' } })
+    fireEvent.keyDown(panelInput(), { key: 'Enter' })
+    await waitFor(() => expect(panel()).toBeNull())
+    fireEvent.click(within(el).getByText('Save'))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0]).toEqual({
+      name: 'Ghoul',
+      level: 1,
+      size: 'med',
+      perception: 9,
+    })
+    // The editor now names the card.
+    await waitFor(() =>
+      expect(
+        state.columns.value.some((c) => c.id === 'card-visual-editor:Ghoul'),
+      ).toBe(true),
+    )
+  })
+
+  test('an existing card opens with its values in the slots', async () => {
+    open('Dagon')
+    const el = await editor('Dagon')
+    expect(el.querySelector('.heading').textContent).toContain('Dagon')
+    expect(el.querySelector('[data-field="perception"]').textContent).toBe('+8')
+    expect(el.querySelector('[data-entry="traits:0"]').textContent).toBe(
+      'dwarf',
+    )
+  })
+})
+
+describe('withDamageDice', () => {
+  test('swaps the dice and keeps the rest', () => {
+    expect(withDamageDice('1d6+1 piercing', '2d8+5')).toBe('2d8+5 piercing')
+    expect(withDamageDice('', '1d6')).toBe('1d6')
+    expect(withDamageDice('fire', '1d6')).toBe('1d6 fire')
+  })
+})

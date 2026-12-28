@@ -39,10 +39,10 @@ export function cardDetail(card) {
 }
 
 /**
- * @param {{ links?: object, onNew?: () => void }} props - `onNew` opens the
- *   editor for a new card
+ * @param {{ links?: object, onNew?: () => void, onNewVisual?: () => void }} props - `onNew` opens the
+ *   editor for a new card, `onNewVisual` the visual editor
  */
-export function CardsPanel({ links = linkActions, onNew }) {
+export function CardsPanel({ links = linkActions, onNew, onNewVisual }) {
   const theme = currentTheme.value
   const [cards, setCards] = useState(null)
   const [error, setError] = useState(null)
@@ -82,6 +82,18 @@ export function CardsPanel({ links = linkActions, onNew }) {
           onClick=${onNew}
           >New card<//
         >
+        ${
+          onNewVisual &&
+          html`<${Button}
+            type="button"
+            size="small"
+            color="secondary"
+            icon="plus"
+            data-new-visual
+            onClick=${onNewVisual}
+            >New card (visual)<//
+          >`
+        }
       <//>`
     }
     <${Input}

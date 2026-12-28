@@ -197,7 +197,7 @@ export function entryRenderers({ rolls = {}, vars = {}, links = linkActions }) {
 }
 
 /** Entry markdown text with its rolls and links. */
-export function EntryText({ text, rolls, vars, links }) {
+export function EntryText({ text, rolls, vars, links, fontSize }) {
   const renderers = useMemo(
     () => entryRenderers({ rolls, vars, links }),
     [rolls, vars, links],
@@ -207,7 +207,7 @@ export function EntryText({ text, rolls, vars, links }) {
     <${Markdown}
       content=${text}
       renderers=${renderers}
-      fontSize=${currentTheme.value.typography.fontSize.small}
+      fontSize=${fontSize ?? currentTheme.value.typography.fontSize.small}
     />
   </div>`
 }
@@ -275,14 +275,27 @@ export function TraitLinks({ traits, links }) {
  */
 export const CARD_COLUMN_WIDTH = 350
 
-function blockClass(theme) {
+/**
+ * A stat block's styles. `size: 'small'` (cards and rules entries) draws
+ * 14px names and 12px text; `'normal'` (the visual card editor) 16px and
+ * 14px. Traits stay 12px.
+ */
+export function statBlockClass(theme, { size = 'small' } = {}) {
+  const text =
+    size === 'normal'
+      ? theme.typography.fontSize.medium
+      : theme.typography.fontSize.small
+  const heading =
+    size === 'normal'
+      ? theme.typography.fontSize.large
+      : theme.typography.fontSize.medium
   return css`
     position: relative;
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.small.gap};
     color: ${theme.colors.text.primary};
-    font-size: ${theme.typography.fontSize.small};
+    font-size: ${text};
     line-height: 1.45;
     & .heading {
       display: flex;
@@ -290,7 +303,7 @@ function blockClass(theme) {
       align-items: baseline;
       gap: ${theme.spacing.medium.gap};
       font-weight: ${theme.typography.fontWeight.bold};
-      font-size: ${theme.typography.fontSize.medium};
+      font-size: ${heading};
       border-bottom: ${theme.border.width} ${theme.border.style}
         ${theme.colors.border.secondary};
       padding-bottom: ${theme.spacing.small.padding};
@@ -515,7 +528,7 @@ export function CreatureBlock({ entry, links = linkActions, imageSrc }) {
   const speeds = Object.entries(entry.speeds ?? {})
   const has = (list) => Array.isArray(list) && list.length > 0
   return html`<article
-    class=${blockClass(theme)}
+    class=${statBlockClass(theme)}
     data-stat-block
     data-entry=${entry.id}
     aria-label=${entry.name}
@@ -739,7 +752,7 @@ export function EntryBlock({
     ([key, text]) => !known.has(key) && typeof text === 'string' && text,
   )
   return html`<article
-    class=${blockClass(theme)}
+    class=${statBlockClass(theme)}
     data-stat-block
     data-entry=${entry.id}
     aria-label=${entry.name}
