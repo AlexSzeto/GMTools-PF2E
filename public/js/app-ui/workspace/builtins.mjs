@@ -95,7 +95,7 @@ export function SettingsPanel() {
   return html`<${Sections} data-settings>
     <section aria-labelledby="settings-image-generation">
       <${H2} id="settings-image-generation" style=${{ marginTop: 0 }}
-        >Image generation<//
+        >Image Generation<//
       >
       <${ImageGenerationSettings} />
     </section>
@@ -133,7 +133,7 @@ export function StatisticsPanel() {
       }
     </section>
     <section aria-labelledby="statistics-rules">
-      <${H2} id="statistics-rules">Rules library<//>
+      <${H2} id="statistics-rules">Rules Library<//>
       <${RulesSettings} />
     </section>
     <section aria-labelledby="statistics-backups">
@@ -155,7 +155,7 @@ export function builtinsFor({
 } = {}) {
   registry.registerPanel({
     id: 'document-details',
-    title: 'Edit details',
+    title: 'Edit Details',
     kind: 'modal',
     icon: 'edit',
     width: '480px',
@@ -238,7 +238,7 @@ export function builtinsFor({
         'document-details',
         {
           path: target.path,
-          title: `Edit details: ${state.documentTitle(target.path)}`,
+          title: `Edit Details: ${state.documentTitle(target.path)}`,
         },
         { key: target.path },
       ),

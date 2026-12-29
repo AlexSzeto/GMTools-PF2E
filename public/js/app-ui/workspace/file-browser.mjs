@@ -381,7 +381,7 @@ export function FileBrowser({
               size="small"
               widthScale="full"
               prefix="search"
-              placeholder="Filter documents"
+              placeholder="filter documents"
               aria-label="Filter documents"
               value=${filter}
               onInput=${(e) => setFilter(e.target.value)}
@@ -393,9 +393,9 @@ export function FileBrowser({
           size="small"
           color="secondary"
           icon=${folded ? 'chevrons-right' : 'chevrons-left'}
-          aria-label=${folded ? 'Expand the documents list' : 'Collapse the documents list'}
+          aria-label=${folded ? 'expand the documents list' : 'collapse the documents list'}
           aria-expanded=${!folded}
-          tooltip=${folded ? 'Expand the documents list' : 'Collapse the documents list'}
+          tooltip=${folded ? 'expand the documents list' : 'collapse the documents list'}
           data-collapse-documents
           onClick=${fold}
         />

@@ -6,6 +6,7 @@ description: when working on the client facing (i.e. /public) side of the websit
 
 These override anything below that says otherwise.
 
+- **Text case.** Titles have every word capitalized ("New Document", "Card Grid"); input hints are all lowercase ("add a creature…"); tooltips that say what a control does are all lowercase ("homebrew actions"). The full rule, and what it leaves alone, is `docs/list-conventions.md`'s "Text case"; `public/js/ui-text-case.test.mjs` checks the literal ones.
 - **No pills.** `Pill` is not used anywhere in the GM Tools editor (`public/js/app-ui/`). A status is plain text, and tags are plain text or the field they are typed in. The pill rules below (status indicators, the `generated` marker) do not apply here.
 - **Modals, not floating panels.** A new panel or dialog is a modal (`kind: 'modal'` in the panel registry, or custom-ui `Modal`), never a floating panel.
 - **Clickable results look like document paragraphs.** A list of results to choose from uses `ResultList` / `ResultItem` (`public/js/app-ui/result-list.mjs`), which scrolls inside about five rows.

@@ -440,7 +440,7 @@ function StrikeModal({ entry, level, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-strike-name')
   return html`<${EntryModal}
-    heading=${entry.name ? `Strike: ${entry.name}` : 'New strike'}
+    heading=${entry.name ? `Strike: ${entry.name}` : 'New Strike'}
     isNew=${!entry.name}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -518,7 +518,7 @@ function AbilityModal({ entry, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-ability-name')
   return html`<${EntryModal}
-    heading=${entry.name ? `Ability: ${entry.name}` : 'New ability'}
+    heading=${entry.name ? `Ability: ${entry.name}` : 'New Ability'}
     isNew=${!entry.name}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -568,7 +568,7 @@ function SpellcastingModal({ entry, level, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-spells-name')
   return html`<${EntryModal}
-    heading=${entry.base ? `Spellcasting: ${entry.name}` : 'New spellcasting'}
+    heading=${entry.base ? `Spellcasting: ${entry.name}` : 'New Spellcasting'}
     isNew=${!entry.base}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -577,7 +577,7 @@ function SpellcastingModal({ entry, level, onApply, onRemove, onClose }) {
     <${TextField}
       id="visual-spells-name"
       label="Name"
-      hint="Divine Innate Spells"
+      hint="divine innate spells"
       value=${row.name}
       onInput=${(name) => set({ name })}
     />
@@ -641,7 +641,7 @@ function SkillModal({ entry, level, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-skill-name')
   return html`<${EntryModal}
-    heading=${entry.name ? `Skill: ${entry.name}` : 'New skill'}
+    heading=${entry.name ? `Skill: ${entry.name}` : 'New Skill'}
     isNew=${!entry.name}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -650,7 +650,7 @@ function SkillModal({ entry, level, onApply, onRemove, onClose }) {
     <${TextField}
       id="visual-skill-name"
       label="Skill"
-      hint="Athletics"
+      hint="athletics"
       value=${row.name}
       onInput=${(name) => set({ name })}
     />
@@ -671,7 +671,7 @@ function AmountModal({ what, hint, entry, level, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-amount-type')
   return html`<${EntryModal}
-    heading=${entry.type ? `${what}: ${entry.type}` : `New ${what.toLowerCase()}`}
+    heading=${entry.type ? `${what}: ${entry.type}` : `New ${what}`}
     isNew=${!entry.type}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -1235,9 +1235,9 @@ export function VisualCardEditor({
     aria-label=${draft.name || 'New homebrew'}
   >
     <div class="heading">
-      <span>${textSlot('name', 'Name', 'Name')}</span>
+      <span>${textSlot('name', 'Name', 'name')}</span>
       <span>
-        ${textSlot('class', 'Class', 'for characters: Cleric')}${' '}
+        ${textSlot('class', 'Class', 'for characters: cleric')}${' '}
         <${Slot}
           empty=${!Number.isFinite(draft.level)}
           hint=${setPrompt('Level')}
@@ -1297,12 +1297,12 @@ export function VisualCardEditor({
       ${label('Perception')}
       ${coreSlot('perception', 'Perception', 'perception', true)}${'; '}
       ${stringList('senses', 'Sense', 'darkvision')}${'; '}
-      ${textSlot('perceptionNote', 'Perception note', 'Perception note')}
+      ${textSlot('perceptionNote', 'Perception note', 'perception note')}
     </p>
     <p class="line" data-stat="Languages">
       ${label('Languages')}
       ${stringList('languages', 'Language', 'Common')}${'; '}
-      ${textSlot('languageNote', 'Language note', 'Language note')}
+      ${textSlot('languageNote', 'Language note', 'language note')}
     </p>
     <p class="line" data-stat="Skills">
       ${label('Skills')}
@@ -1323,7 +1323,7 @@ export function VisualCardEditor({
     <hr />
     <p class="line" data-stat="Defenses">
       ${label('AC')}
-      ${coreSlot('ac', 'AC', 'ac', false)}${' ('}${textSlot('acNote', 'AC note', 'AC note')}${'); '}
+      ${coreSlot('ac', 'AC', 'ac', false)}${' ('}${textSlot('acNote', 'AC note', 'ac note')}${'); '}
       ${joined(
         Object.entries(SAVES).map(([key, name]) => [
           label(name),
@@ -1347,7 +1347,7 @@ export function VisualCardEditor({
     <hr />
     <p class="line" data-stat="Speed">
       ${label('Speed')} ${stringList('speeds', 'Speed', '25 feet')}${'; '}
-      ${textSlot('speedNote', 'Speed note', 'Speed note')}
+      ${textSlot('speedNote', 'Speed note', 'speed note')}
     </p>
     ${strikes.entries.map((entry) => html`<p class="line">${entry}</p>`)}
     <p class="line">${strikes.add}</p>
@@ -1483,7 +1483,7 @@ export function VisualCardEditor({
     ${
       picking &&
       html`<${ImagePickerModal}
-        title="Set illustration"
+        title="Set Illustration"
         state=${state}
         onClose=${() => setPicking(false)}
         onPick=${(image) => {

@@ -111,7 +111,7 @@ export function SessionsPanel({
   const remove = async (item) => {
     const choice = await showDialog(
       `Delete ${item.name}? Its favorites and the layouts kept for it go with it.`,
-      'Delete session',
+      'Delete Session',
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return
@@ -149,7 +149,7 @@ export function SessionsPanel({
       activateLabel=${(item) => `Switch to ${item.name}`}
       onEdit=${rename}
       onAdd=${add}
-      addHint="New session"
+      addHint="new session"
       canDelete=${(item) => item.id !== current && sessions.length > 1}
       onDelete=${remove}
       group="sessions"

@@ -121,14 +121,14 @@ describe('document actions', () => {
     fireEvent.click(view.getByRole('menuitem', { name: /Link names$/ }))
     expect(openPanel).toHaveBeenLastCalledWith(
       'name-linking',
-      { path: 'iga.md', title: 'Link known names in Iga' },
+      { path: 'iga.md', title: 'Link Known Names In Iga' },
       { key: 'iga.md' },
     )
     await openMenu(view)
     fireEvent.click(view.getByRole('menuitem', { name: /History…$/ }))
     expect(openPanel).toHaveBeenLastCalledWith(
       'document-history',
-      { path: 'iga.md', title: 'History of Iga' },
+      { path: 'iga.md', title: 'History Of Iga' },
       { key: 'iga.md' },
     )
     expect(

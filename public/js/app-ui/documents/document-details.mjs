@@ -112,7 +112,7 @@ export function DocumentTypeField({ id, current, documents, onCommit }) {
       label="Document type"
       size="small"
       widthScale="normal"
-      placeholder="No type"
+      placeholder="no type"
       suggestions=${knownTypes(documents)}
       showSearch=${false}
       value=${value}
@@ -206,7 +206,7 @@ export function DocumentDetailsModal({ path, state = workspace, close }) {
     const title = state.documentTitle(path)
     const choice = await showDialog(
       `Delete ${title}? The file is removed from the campaign; its text is kept in the document's history.`,
-      'Delete document',
+      'Delete Document',
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return

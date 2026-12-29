@@ -278,7 +278,7 @@ export function GridCloseButton({ column, state }) {
     size="small"
     icon="x"
     color="transparent"
-    tooltip="Close"
+    tooltip="close"
     aria-label="Close"
     data-grid-close
     onClick=${() => state.closeGridCard(column.id)}
@@ -353,7 +353,7 @@ function EndSlot({ state, onEmpty, width, height }) {
     data-drop-over=${drop.over || pointer?.end ? '' : undefined}
     ...${tooltipHandlers(
       tip,
-      'Click to find a card in Rules and Homebrews. Drop a card here to move it last',
+      'click to find a card in Rules and Homebrews. drop a card here to move it last',
     )}
     onClick=${() => onEmpty?.()}
     ...${drop.props}

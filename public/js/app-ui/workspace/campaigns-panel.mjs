@@ -133,7 +133,7 @@ export function CampaignsPanel({
       activateLabel=${(item) => `Switch to ${item.name}`}
       onEdit=${edit}
       onAdd=${add}
-      addHint="New campaign"
+      addHint="new campaign"
     />
   <//>`
 }

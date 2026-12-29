@@ -584,7 +584,7 @@ describe('Image Generation panel', () => {
     const play = vi
       .spyOn(globalAudioPlayer, 'toggle')
       .mockImplementation(() => {})
-    fireEvent.click(view.getByRole('button', { name: 'Play Tense Duel' }))
+    fireEvent.click(view.getByRole('button', { name: 'play Tense Duel' }))
     expect(play.mock.calls[0][0]).toBe(
       '/api/image-generation/jobs/job-music/audio',
     )

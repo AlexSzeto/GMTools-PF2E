@@ -53,7 +53,7 @@ The campaign's name, at the left, opens the **Campaigns** modal; its description
 - **Shortcuts**: a button that opens its modal.
 - **System**: Settings, Statistics.
 - **Assets**: Images, Audio.
-- **Reference**: Search, Rulebook, Card grid (opens the Card Grid docked, or focuses it), New document…, New homebrew….
+- **Reference**: Search, Rulebook, Card Grid (opens the Card Grid docked, or focuses it), New Document…, New Homebrew….
 - **Table**: Visuals (the player display), Mixer, Initiative, Party.
 
 A group is a button (`data-menu-group`) that opens its entries in the context menu under it; a group with none registered is left out. An entry `TOP_MENU` does not place is a button of its own after the groups. The DCs panel was removed with this menu (the Rulebook's GM Screen entry has the DC tables); a saved layout that still has it open skips it (`RETIRED_KINDS` in `session-store.mjs`).
@@ -64,7 +64,7 @@ The **Campaigns** modal (`campaigns-panel.mjs`, registry panel `campaigns`, open
 
 - **A click on a row** (not on its labels) switches to that campaign: it saves the open documents and the layout, stops the layout saving, sets `campaign` in gm-data, and loads the page again on the new campaign (`switchAndReload` in `leave-workspace.mjs`). Nothing from the old campaign is written into the new one as the page unloads.
 - **The name and the description** are labels: a click edits one in place, Enter or a click outside keeps it, Escape drops it. It is written into that campaign's `data.json`, keeping everything else in it. Renaming the loaded campaign renames it in the top menu.
-- **The last row**, a faded dashed field reading "New campaign", makes a new folder named after the campaign typed (`kingmaker`, then `kingmaker-2` when taken) with the usual sub-folders, `data.json` and a welcome document, when Enter is pressed. Making one does not switch to it.
+- **The last row**, a faded dashed field reading "new campaign", makes a new folder named after the campaign typed (`kingmaker`, then `kingmaker-2` when taken) with the usual sub-folders, `data.json` and a welcome document, when Enter is pressed. Making one does not switch to it.
 - Campaigns are not reordered or deleted here: to remove one, delete its folder by hand.
 
 Routes: `GET /api/campaigns`, `POST /api/campaigns`, `PUT /api/campaigns/:id`, `PUT /api/campaigns/current` ([server.md](server.md)). The combat, the player display and gm-data's other settings stay as they are across a switch.
@@ -76,7 +76,7 @@ A campaign is played as sessions, in play order, kept in its `data.json` under `
 - **A click on a row** (not on its name) switches to that session: it saves the open documents and layout and loads the page again on it (`switchAndReload`). The current row does nothing.
 - **The name** is a label: a click edits it in place, Enter or a click outside keeps it, Escape drops it. Renaming the current session renames it in the footer too.
 - **Drag** a row onto another to move it there; the new order saves at once (`PUT /api/campaign/sessions/order`).
-- **The last row**, a faded dashed field reading "New session", adds a session at the end when a name is typed and Enter pressed.
+- **The last row**, a faded dashed field reading "new session", adds a session at the end when a name is typed and Enter pressed.
 - **The trash** at the far right asks first. A session's favorites, and the layouts kept for it, go with it. The current session and the last one left have no trash.
 
 The first session of a campaign is named "Session 1", made on first use from the favorites gm-data held before sessions. Routes: [server.md](server.md).
@@ -85,12 +85,12 @@ The first session of a campaign is named "Session 1", made on first use from the
 
 A layout is everything open in the workspace and where: the columns (order, widths, split rows and row heights), the floating panels and where each was left, the Card Grid's cards and the pinned panels, plus the last width of every panel ever opened (what `snapshotLayout` saves). Layouts are kept by name in the campaign's `data.json` under `layouts` (`{ id, name, session, layout, locked? }`): a **global** layout (`session` null) is offered in every session, the others only in the session they belong to. Each session remembers the layout it has open (`layout` on its entry in `sessions`), and the workspace saves into it as it changes (see Session restore). The first use turns the layout gm-data kept before into a global layout named "Default".
 
-The footer shows the open layout's name after the session's (`data-layout-button`, `state.campaignLayout`); a click opens the **Layouts** modal (`layouts-panel.mjs`, registry panel `layouts`). It is a modal because it changes the layout around it. It holds two tables built with `ItemTable` (see [list-conventions.md](list-conventions.md)): **Global**, the layouts offered in every session, and **This session**, the ones kept to this session, the open one marked with a chevron:
+The footer shows the open layout's name after the session's (`data-layout-button`, `state.campaignLayout`); a click opens the **Layouts** modal (`layouts-panel.mjs`, registry panel `layouts`). It is a modal because it changes the layout around it. It holds two tables built with `ItemTable` (see [list-conventions.md](list-conventions.md)): **Global**, the layouts offered in every session, and **This Session**, the ones kept to this session, the open one marked with a chevron:
 
 - **A click on a row** (not on its name) loads that layout: the open layout is saved, then the workspace is swapped for the chosen one in place, without loading the page again (`loadLayout`: the session store stops, the workspace is emptied, the chosen layout restored, and saving starts again).
 - **Drag** a row within a list to reorder it, or to the other list to change its scope; both lists save at once (`PUT /api/campaign/layouts/order`).
 - **The name** is a label: a click edits it in place, Enter or a click outside keeps it, Escape drops it.
-- **Each list's last row**, a faded dashed field reading "New layout from what is open", saves what is open now under the name typed, in that list, and opens it.
+- **Each list's last row**, a faded dashed field reading "new layout from what is open", saves what is open now under the name typed, in that list, and opens it.
 - **The trash** at the far right asks first; deleting the open layout loads the next. The session's last layout has no trash.
 - **The lock** beside the trash (`data-lock`; `lock-open`, or `lock` with `aria-pressed` while locked) locks or unlocks the layout (`PUT /api/campaign/layouts/:id` with `locked`).
 - **The menu button** at the top holds **Close every panel**, which closes every column, floating panel and pinned panel (refused while the open layout is locked).
@@ -214,7 +214,7 @@ Favorites belong to a campaign session, kept in the campaign's `data.json` under
 Any column can hold two panels, one above the other.
 
 - **Split button**: every top or full panel's title bar has a split button (`split_scene_2` icon) after the title and the float button, before Close. On a full column it splits the column, leaving the bottom row empty. It is hidden once a column has two rows, empty or not, and a bottom panel has none. A column has at most two rows.
-- **Empty row**: has its own header with the title Empty row and a Close button; closing it joins the rows, so the top panel fills the column again. Below the header a short caption says the next panel goes there, and the whole row is a drop area with the shared dashed outline. A document dropped there opens in it; a panel dropped there moves into it.
+- **Empty Row**: has its own header with the title Empty Row and a Close button; closing it joins the rows, so the top panel fills the column again. Below the header a short caption says the next panel goes there, and the whole row is a drop area with the shared dashed outline. A document dropped there opens in it; a panel dropped there moves into it.
 - **Where new panels go**: a newly opened panel (a link, the file browser, a menu entry such as images or the player display) fills the leftmost empty bottom row. With no empty row it opens as before. A document link in a document is the exception: the linked document always opens as a full-height column right after the linking document's column, whatever empty rows there are. Drops go where they are dropped.
 - **Row divider**: the bar between the rows; drag it to set the row heights (each row keeps at least a fifth of the column).
 - **Closing**: closing either row lets the other fill the column, at the column's width.

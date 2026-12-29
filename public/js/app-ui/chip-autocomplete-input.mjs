@@ -112,7 +112,7 @@ export function ChipAutocompleteInput({
   const searchButtonProps = hasSearch
     ? {
         icon: 'search',
-        title: 'Browse all options',
+        title: 'browse all options',
         disabled,
         onClick: () => setSearchOpen(true),
       }

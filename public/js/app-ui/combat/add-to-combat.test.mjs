@@ -155,7 +155,7 @@ describe('Join encounter', () => {
     })
     // A card floats; its actions are under its menu button.
     fireEvent.click(
-      await within(view).findByRole('button', { name: 'Homebrew actions' }),
+      await within(view).findByRole('button', { name: 'homebrew actions' }),
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
@@ -195,7 +195,7 @@ describe('Join encounter', () => {
     })
     // A card floats; its actions are under its menu button.
     fireEvent.click(
-      await within(view).findByRole('button', { name: 'Homebrew actions' }),
+      await within(view).findByRole('button', { name: 'homebrew actions' }),
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {

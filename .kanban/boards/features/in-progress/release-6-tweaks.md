@@ -67,7 +67,7 @@ Small changes folded into the release: the party panel has no party level, since
 
 ### Phase 6 — Title Case titles, lowercase hints and tooltips
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Across `public/js/app-ui/` and the pages' entry files: every **title** has every word capitalized: panel, modal and column titles (`registerPanel` `title`, `title=` props of panels), the top menu's groups and entries (`menu-layout.mjs` labels and registered menu entry labels), section headings (`H1`/`H2`/`H3`), table column headings and dialog titles (`showDialog`'s title)
   - Every **input hint** (`placeholder`, ItemTable `hint`/`addHint`, the blank-slot hints) is all lowercase, e.g. "add a creature…", "new session", "filter documents"
   - Every **instructional tooltip on a button** (`tooltip=`, `tooltip:` in `buttonProps`, `Tool`/`useTooltipHandlers` labels on icon buttons) is all lowercase apart from names the user typed, e.g. "homebrew actions", "delete Session 2"
@@ -75,6 +75,7 @@ Small changes folded into the release: the party panel has no party level, since
   - A source-scan test (`public/js/ui-text-case.test.mjs`) fails on a literal `placeholder`, `addHint`, `hint` or button `tooltip` with a capital letter, and on a `registerPanel` title or `menu-layout.mjs` label with a lowercase word
   - Tests that matched the old wording are updated to the new
   - `docs/list-conventions.md` gains a "Text case" section with the three rules, and `.claude/rules/client.md`'s GM Tools editor rules point to it
+  - Kept as written in tooltips: what the user named, keys (Ctrl+Enter, Escape), AnyTale, and panel names (Rules and Homebrews, Card Grid); informational tooltips (a path, a card's name) are left alone; custom-ui's own default texts are left alone
 
 ## Implementation Details
 

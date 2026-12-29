@@ -613,7 +613,7 @@ describe('the illustration', () => {
 
   async function pickIga(view, el) {
     fireEvent.click(within(area(el)).getByText('set illustration'))
-    const dialog = await view.findByRole('dialog', { name: 'Set illustration' })
+    const dialog = await view.findByRole('dialog', { name: 'Set Illustration' })
     expect(dialog.querySelector('[data-images-panel]')).toBeTruthy()
     const pick = await waitFor(() => {
       const button = dialog.querySelector('button.pick')
@@ -622,7 +622,7 @@ describe('the illustration', () => {
     })
     fireEvent.click(pick)
     await waitFor(() =>
-      expect(view.queryByRole('dialog', { name: 'Set illustration' })).toBe(
+      expect(view.queryByRole('dialog', { name: 'Set Illustration' })).toBe(
         null,
       ),
     )

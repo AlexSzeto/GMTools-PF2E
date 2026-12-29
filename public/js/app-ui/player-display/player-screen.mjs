@@ -216,7 +216,7 @@ export function PlayerScreen({
     class=${`${screenClass}${idle ? ' idle' : ''}`}
     data-player-screen
     data-cover=${state.cover}
-    ...${tooltipHandlers(tip, 'Double-click for full screen')}
+    ...${tooltipHandlers(tip, 'double-click for full screen')}
     onDblClick=${toggleFullscreen}
   >
     ${

@@ -217,7 +217,7 @@ function SplitButton({ column, group, state }) {
     color="transparent"
     data-split-button
     aria-label="Split into two rows"
-    tooltip="Split into two rows"
+    tooltip="split into two rows"
     onClick=${() => state.splitColumn(column.id)}
   />`
 }
@@ -230,7 +230,7 @@ function FloatButton({ column, state }) {
     color="transparent"
     data-float-button
     aria-label="Float"
-    tooltip="Float"
+    tooltip="float"
     onClick=${() => state.floatColumn(column.id)}
   />`
 }
@@ -292,8 +292,8 @@ function Column({ column, group, state, registry, links, rowStyle }) {
         ...${tooltipHandlers(
           tip,
           locked
-            ? 'Click to scroll into view'
-            : 'Click to scroll into view. Drag onto another column to swap, or between columns to move',
+            ? 'click to scroll into view'
+            : 'click to scroll into view. drag onto another column to swap, or between columns to move',
         )}
         data-column-handle=${column.id}
         onClick=${(event) => {
@@ -339,7 +339,7 @@ function Column({ column, group, state, registry, links, rowStyle }) {
               size="small"
               icon="x"
               color="transparent"
-              tooltip="Close"
+              tooltip="close"
               data-close-button
               onClick=${() => state.closeColumn(column.id)}
             />`
@@ -383,14 +383,14 @@ function EmptyRow({ group, state, rowStyle }) {
       ...${drop.props}
     >
       <${Header} style=${{ cursor: 'default' }}>
-        <${Title}>Empty row<//>
+        <${Title}>Empty Row<//>
         ${
           !locked &&
           html`<${Button}
             size="small"
             icon="x"
             color="transparent"
-            tooltip="Close"
+            tooltip="close"
             aria-label="Close empty row"
             data-empty-row-close
             onClick=${() => state.joinColumn(topId)}
@@ -426,7 +426,7 @@ function RowResizer({ group, state }) {
   return html`<${RowDivider}
     role="separator"
     aria-orientation="horizontal"
-    ...${tooltipHandlers(tip, locked ? null : 'Drag to resize the rows')}
+    ...${tooltipHandlers(tip, locked ? null : 'drag to resize the rows')}
     style=${locked ? { cursor: 'default' } : undefined}
     data-row-divider=${group.top.id}
     onPointerDown=${start}
@@ -513,7 +513,7 @@ function ColumnDivider({ column, state, index }) {
     aria-orientation="vertical"
     ...${tooltipHandlers(
       tip,
-      locked ? null : `Drag to resize (at least ${MIN_COLUMN_WIDTH}px)`,
+      locked ? null : `drag to resize (at least ${MIN_COLUMN_WIDTH}px)`,
     )}
     style=${locked ? { cursor: 'default' } : undefined}
     onPointerDown=${start}
@@ -643,7 +643,7 @@ function FloatingColumn({ panel, index, state, registry, links }) {
     >
       <${Header}
         style=${{ cursor: 'move' }}
-        ...${tooltipHandlers(tip, 'Drag to move')}
+        ...${tooltipHandlers(tip, 'drag to move')}
         data-floating-handle=${panel.id}
         onPointerDown=${startMove}
       >
@@ -667,14 +667,14 @@ function FloatingColumn({ panel, index, state, registry, links }) {
               color="transparent"
               data-dock-button
               aria-label="Dock"
-              tooltip="Dock"
+              tooltip="dock"
               onClick=${() => state.dockFloating(panel.id)}
             />
             <${Button}
               size="small"
               icon="x"
               color="transparent"
-              tooltip="Close"
+              tooltip="close"
               aria-label="Close"
               onClick=${() => state.closeFloating(panel.id)}
             />`
@@ -789,7 +789,7 @@ export function Columns({
       <${OpenSpace}
         data-open-space
         data-drop-over=${openSpace.over ? '' : undefined}
-        ...${tooltipHandlers(tip, 'Right-click for workspace actions')}
+        ...${tooltipHandlers(tip, 'right-click for workspace actions')}
         onContextMenu=${(event) => openSpaceMenu(event, state)}
         ...${openSpace.props}
       />

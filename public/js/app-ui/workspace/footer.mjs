@@ -69,7 +69,7 @@ export function Footer({ state = workspace, registry = panels, children }) {
           size="tiny"
           color="transparent"
           icon="calendar"
-          tooltip="Sessions"
+          tooltip="sessions"
           aria-haspopup="dialog"
           data-session-button
           onClick=${() => registry.openPanel('sessions')}
@@ -82,7 +82,7 @@ export function Footer({ state = workspace, registry = panels, children }) {
           size="tiny"
           color="transparent"
           icon=${layout.locked ? 'lock' : 'layers'}
-          tooltip=${layout.locked ? 'Layouts (this one is locked)' : 'Layouts'}
+          tooltip=${layout.locked ? 'layouts (this one is locked)' : 'layouts'}
           aria-haspopup="dialog"
           data-layout-button
           data-locked=${layout.locked ? '' : undefined}

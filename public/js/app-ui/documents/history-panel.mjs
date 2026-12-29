@@ -109,7 +109,7 @@ const when = (iso) => new Date(iso).toLocaleString()
 export function openHistory(registry, column) {
   return registry.openPanel(
     'document-history',
-    { path: column.target.path, title: `History of ${column.title}` },
+    { path: column.target.path, title: `History Of ${column.title}` },
     { key: column.target.path },
   )
 }

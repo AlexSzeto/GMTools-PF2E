@@ -127,7 +127,7 @@ export function openBacklinks(state, href) {
   const id = parseRulesHref(href)?.id ?? href
   return state.openFloating(
     { kind: BACKLINKS_KIND, path: id },
-    { title: `Links to ${entryTitle(id)}` },
+    { title: `Links To ${entryTitle(id)}` },
   )
 }
 
@@ -209,7 +209,7 @@ export function rulesFor({
         column=${column}
         open=${(summary) => openRulesEntry(state, summary.id)}
       />`,
-    { title: 'What links here' },
+    { title: 'What Links Here' },
   )
 
   state.registerMenuEntry({
@@ -286,7 +286,7 @@ export function rulesFor({
 
   registry.registerPanel({
     id: RULEBOOK_FAVORITES,
-    title: 'Favorite rules',
+    title: 'Favorite Rules',
     kind: 'modal',
     icon: 'heart',
     width: '420px',
@@ -295,7 +295,7 @@ export function rulesFor({
 
   registry.registerPanel({
     id: 'rules-link-helper',
-    title: 'Link to rules or a homebrew',
+    title: 'Link To Rules Or A Homebrew',
     kind: 'modal',
     icon: 'link',
     width: '520px',

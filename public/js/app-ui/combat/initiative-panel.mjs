@@ -467,7 +467,7 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
   return html`<${Modal}
     isOpen=${isOpen}
     onClose=${onClose}
-    title=${card ? `Add ${card.name}` : 'Add a creature'}
+    title=${card ? `Add ${card.name}` : 'Add A Creature'}
     size="small"
     footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
       <${Button} type="button" size="small" color="secondary" onClick=${onClose}
@@ -683,7 +683,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
       align: 'right',
       signed: !blank,
       label: blank ? 'Set HP' : 'Apply Damage',
-      placeholder: blank ? 'HP' : 'Damage',
+      placeholder: blank ? 'hp' : 'damage',
       onSubmit: (value) =>
         changeEntry(entry.id, (current) =>
           blank
@@ -932,7 +932,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
       }
     }}
   >
-    Add a creature…
+    add a creature…
   </button>`
 
   // A card from the Card Grid or a Rules and Homebrews result; a Rule
@@ -1056,7 +1056,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
               ? inlineEdit(entry, 'initiative', {
                   value: numberText(entry.initiative),
                   label: `Initiative for ${entry.name}`,
-                  placeholder: 'Init',
+                  placeholder: 'init',
                   className: 'number',
                   inputMode: 'decimal',
                   'data-initiative': true,
@@ -1064,8 +1064,8 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
               : html`<${EditLabel}
                   className="number"
                   text=${numberText(entry.initiative)}
-                  blank="Init"
-                  label=${`Initiative for ${entry.name}`}
+                  blank="init"
+                  label=${`initiative for ${entry.name}`}
                   data-initiative-label
                   onEdit=${() => edit(entry, 'initiative')}
                 />`
@@ -1092,7 +1092,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
               ? inlineEdit(entry, 'name', {
                   value: entry.name,
                   label: `Name of ${entry.name}`,
-                  placeholder: 'Name',
+                  placeholder: 'name',
                   'data-name-field': true,
                 })
               : html`<${EditLabel}
@@ -1114,12 +1114,12 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
           aria-haspopup="dialog"
           onClick=${(e) => askHp(entry, e)}
         >
-          ${Number.isInteger(entry.hp) ? entry.hp : active ? '—' : 'HP'}
+          ${Number.isInteger(entry.hp) ? entry.hp : active ? '—' : 'hp'}
         </button>
       </span>
       <span role="cell">
         <${Tool}
-          label=${`More for ${entry.name}`}
+          label=${`more for ${entry.name}`}
           icon="dots-horizontal"
           data-row-menu
           aria-haspopup="menu"
@@ -1133,7 +1133,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
         ${
           !isPartyEntry(entry) &&
           html`<${Tool}
-            label=${`Remove ${entry.name}`}
+            label=${`remove ${entry.name}`}
             icon="trash"
             data-remove
             onClick=${() => apply((state) => removeEntry(state, entry.id))}
@@ -1156,15 +1156,15 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
             ? inlineEdit(entry, 'notes', {
                 value: entry.notes,
                 label: `Notes for ${entry.name}`,
-                placeholder: 'Notes',
+                placeholder: 'notes',
                 className: 'notes-field',
                 'data-notes-field': true,
               })
             : html`<${EditLabel}
                 className="notes"
                 text=${entry.notes}
-                blank="Notes"
-                label=${`Edit notes for ${entry.name}`}
+                blank="notes"
+                label=${`edit notes for ${entry.name}`}
                 data-notes
                 onEdit=${() => edit(entry, 'notes')}
               />`
@@ -1202,7 +1202,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
             >`
       }
       <${PanelMenuButton}
-        label="Encounter menu"
+        label="encounter menu"
         items=${encounterMenu}
         data-encounter-menu
       />
@@ -1280,7 +1280,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
     <${Modal}
       isOpen=${ending}
       onClose=${() => setEnding(false)}
-      title="End the encounter?"
+      title="End The Encounter?"
       size="small"
       footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
         <${Button}

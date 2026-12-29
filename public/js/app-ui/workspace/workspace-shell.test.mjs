@@ -499,7 +499,7 @@ describe('split rows', () => {
       return el
     })
     const header = empty.querySelector('header')
-    expect(header.textContent).toContain('Empty row')
+    expect(header.textContent).toContain('Empty Row')
     fireEvent.click(header.querySelector('[data-empty-row-close]'))
     await waitFor(() =>
       expect(document.querySelector('[data-empty-row]')).toBeNull(),

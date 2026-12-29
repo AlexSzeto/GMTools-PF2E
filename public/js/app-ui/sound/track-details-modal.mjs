@@ -132,7 +132,7 @@ export function TrackDetailsModal({
   const remove = async () => {
     const choice = await showDialog(
       `Delete the details of ${track.label || track.path}? The audio file stays in the campaign folder.`,
-      'Delete track details',
+      'Delete Track Details',
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return

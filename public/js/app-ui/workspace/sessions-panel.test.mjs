@@ -196,7 +196,7 @@ describe('Sessions modal', () => {
   test('typing a name in the last row and pressing Enter adds it at the end', async () => {
     await open()
     const field = document.querySelector('[data-add-field]')
-    expect(field.placeholder).toBe('New session')
+    expect(field.placeholder).toBe('new session')
     fireEvent.input(field, { target: { value: 'Into the Caldera' } })
     fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() => expect(names().at(-1)).toBe('Into the Caldera'))

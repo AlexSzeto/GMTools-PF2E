@@ -225,7 +225,7 @@ function PartyMember({
     }`}
     type=${html`<span data-member-type>${creatureType(member)}</span>
       <${Tool}
-        label=${`More for ${member.name}`}
+        label=${`more for ${member.name}`}
         icon="dots-horizontal"
         data-member-menu
         aria-haspopup="menu"
@@ -640,7 +640,7 @@ export function PartyPanel({ links = linkActions, tools }) {
     <${Modal}
       isOpen=${removing !== null}
       onClose=${() => setRemoving(null)}
-      title="Remove from the party?"
+      title="Remove From The Party?"
       size="small"
       footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
         <${Button}

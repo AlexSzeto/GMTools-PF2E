@@ -327,7 +327,7 @@ describe('Initiative panel: empty', () => {
     const typha = row(panel, 'Typha')
     // Before the encounter a blank value is a faded dashed box holding the
     // field's name, as in the homebrew editor.
-    expect(initiativeText(panel, 'Typha')).toBe('Init')
+    expect(initiativeText(panel, 'Typha')).toBe('init')
     for (const blank of [
       typha.querySelector('[data-initiative-label]'),
       typha.querySelector('[data-hp]'),
@@ -341,13 +341,13 @@ describe('Initiative panel: empty', () => {
       '[data-initiative]',
     )
     expect(init.value).toBe('')
-    expect(init.placeholder).toBe('Init')
+    expect(init.placeholder).toBe('init')
     fireEvent.keyDown(init, { key: 'Escape' })
-    await waitFor(() => expect(initiativeText(panel, 'Typha')).toBe('Init'))
-    expect(hpText(panel, 'Typha')).toBe('HP')
+    await waitFor(() => expect(initiativeText(panel, 'Typha')).toBe('init'))
+    expect(hpText(panel, 'Typha')).toBe('hp')
     // The second line is always there, with the notes as a label.
     expect(typha.querySelector('[data-second]')).toBeTruthy()
-    expect(typha.querySelector('[data-notes]').textContent.trim()).toBe('Notes')
+    expect(typha.querySelector('[data-notes]').textContent.trim()).toBe('notes')
     expect(typha.querySelector('[data-notes]').className).toContain('blank')
     // A PC follows the party, so it has no remove button.
     expect(typha.querySelector('[data-remove]')).toBe(null)
@@ -605,7 +605,7 @@ describe('Initiative panel: before the encounter', () => {
   test('the empty row at the end takes a dropped row, and a click adds a creature', async () => {
     const { panel } = await openInitiative()
     const end = panel.querySelector('[data-row-end]')
-    expect(end.textContent.trim()).toBe('Add a creature…')
+    expect(end.textContent.trim()).toBe('add a creature…')
     // It starts in the name column, past the labels' padding and border, so
     // its edge lines up with the names' text.
     const style = getComputedStyle(end)
@@ -1131,7 +1131,7 @@ describe('Initiative panel: during the encounter', () => {
   test('notes: always on the second line as a label; a click edits, a click outside or Enter keeps, Escape puts back', async () => {
     const { panel } = await openInitiative()
     const label = () => row(panel, 'Grom').querySelector('[data-notes]')
-    expect(label().textContent.trim()).toBe('Notes')
+    expect(label().textContent.trim()).toBe('notes')
     expect(row(panel, 'Grom').querySelector('[data-notes-field]')).toBe(null)
     // The row menu has no notes item: the label is always there.
     fireEvent.click(rowMenu(panel, 'Grom'))

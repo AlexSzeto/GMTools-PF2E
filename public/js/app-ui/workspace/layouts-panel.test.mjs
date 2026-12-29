@@ -155,7 +155,7 @@ describe('Layouts modal', () => {
     const headers = [...document.querySelectorAll('[role="columnheader"]')].map(
       (h) => h.textContent.trim(),
     )
-    expect(headers).toEqual(expect.arrayContaining(['Global', 'This session']))
+    expect(headers).toEqual(expect.arrayContaining(['Global', 'This Session']))
     expect(row('global', 'Default').getAttribute('aria-current')).toBe('true')
     expect(row('session', 'Combat').hasAttribute('aria-current')).toBe(false)
     // No switches, forms or badges.

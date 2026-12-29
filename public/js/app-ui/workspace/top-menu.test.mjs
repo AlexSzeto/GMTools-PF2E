@@ -88,9 +88,9 @@ describe('the top menu', () => {
     expect(items.map((i) => i.textContent)).toEqual([
       expect.stringContaining('Search'),
       expect.stringContaining('label rulebook'),
-      expect.stringContaining('Card grid'),
-      expect.stringContaining('New document…'),
-      expect.stringContaining('New homebrew…'),
+      expect.stringContaining('Card Grid'),
+      expect.stringContaining('New Document…'),
+      expect.stringContaining('New Homebrew…'),
     ])
     fireEvent.click(items[2])
     await waitFor(() => expect(ran).toEqual(['card-grid']))
@@ -166,13 +166,13 @@ describe('Shortcuts, Settings and Statistics', () => {
       [...el.querySelectorAll('section > h2')].map((h) => h.textContent)
     const settings = render(html`<${SettingsPanel} />`)
     const settingsRoot = settings.container.querySelector('[data-settings]')
-    expect(headings(settingsRoot)).toEqual(['Image generation'])
+    expect(headings(settingsRoot)).toEqual(['Image Generation'])
     const statistics = render(html`<${StatisticsPanel} />`)
     const statisticsRoot =
       statistics.container.querySelector('[data-statistics]')
     expect(headings(statisticsRoot)).toEqual([
       'Campaign',
-      'Rules library',
+      'Rules Library',
       'Backups',
     ])
     // Every section ends with the same space below it.

@@ -192,7 +192,7 @@ export function LayoutsPanel({
       `Delete the layout ${item.name}?${
         item.id === current ? ' It is open, so the next layout loads.' : ''
       }`,
-      'Delete layout',
+      'Delete Layout',
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return
@@ -257,12 +257,12 @@ export function LayoutsPanel({
       activateLabel=${(item) => `Load ${item.name}`}
       onEdit=${rename}
       onAdd=${add(list === 'global')}
-      addHint="New layout from what is open"
+      addHint="new layout from what is open"
       canDelete=${() => items.length > 1}
       onDelete=${remove}
       rowActions=${(item) => [
         {
-          label: item.locked ? `Unlock ${item.name}` : `Lock ${item.name}`,
+          label: item.locked ? `unlock ${item.name}` : `lock ${item.name}`,
           icon: item.locked ? 'lock' : 'lock-open',
           pressed: item.locked === true,
           data: 'lock',
@@ -276,13 +276,13 @@ export function LayoutsPanel({
   return html`<${VerticalLayout} gap="small" data-layouts-panel>
     <${PanelActions} label="Layout actions">
       <${PanelMenuButton}
-        label="Layouts menu"
+        label="layouts menu"
         items=${menu}
         data-layouts-menu
       />
     <//>
     <${ErrorPanel} error=${error} />
     ${table('global', 'Global', 'Global layouts')}
-    ${table('session', 'This session', "This session's layouts")}
+    ${table('session', 'This Session', "This session's layouts")}
   <//>`
 }

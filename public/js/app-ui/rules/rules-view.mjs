@@ -168,7 +168,7 @@ export function RulesView({
           column.grid
             ? html`<${GridCloseButton} column=${column} state=${state} />`
             : html`<${PanelMenuButton}
-                label="Rules actions"
+                label="rules actions"
                 items=${() =>
                   links
                     .getLinkActions(target)

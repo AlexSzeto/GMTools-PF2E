@@ -70,8 +70,8 @@ describe('MusicPreview', () => {
     const view = render(
       html`<${MusicPreview} url="/campaign-audio/rain.ogg" name="Rain" />`,
     )
-    fireEvent.click(view.getByRole('button', { name: 'Loop Rain' }))
-    fireEvent.click(view.getByRole('button', { name: 'Play Rain' }))
+    fireEvent.click(view.getByRole('button', { name: 'loop Rain' }))
+    fireEvent.click(view.getByRole('button', { name: 'play Rain' }))
     expect(toggle).toHaveBeenCalledWith(
       '/campaign-audio/rain.ogg',
       null,
@@ -85,7 +85,7 @@ describe('MusicPreview', () => {
     const view = render(
       html`<${MusicPreview} url="/campaign-audio/rain.ogg" name="Rain" />`,
     )
-    const loop = view.getByRole('button', { name: 'Loop Rain' })
+    const loop = view.getByRole('button', { name: 'loop Rain' })
     expect(loop.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(loop)
     expect(loop.getAttribute('aria-pressed')).toBe('true')

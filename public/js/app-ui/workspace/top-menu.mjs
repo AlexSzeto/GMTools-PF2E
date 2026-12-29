@@ -76,7 +76,7 @@ function openGroup(event, items) {
 export function TopMenu({ state = workspace, registry = panels }) {
   const campaign = useStore(state.campaign)
   const entries = useStore(state.menuEntries)
-  const hover = useTooltipHandlers('Campaigns')
+  const hover = useTooltipHandlers('campaigns')
   return html`
     <${Bar}>
       <${CampaignName}

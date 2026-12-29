@@ -315,7 +315,7 @@ export function ImageDetailsModal({
   const remove = async () => {
     const choice = await showDialog(
       `Delete the details of ${image.label || image.path}? The image file stays in the campaign folder.`,
-      'Delete image details',
+      'Delete Image Details',
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return
@@ -342,7 +342,7 @@ export function ImageDetailsModal({
       <img
         src=${imageSrc(image.path)}
         alt=${image.label}
-        ...${tooltipHandlers(tip, 'Right-click for image actions')}
+        ...${tooltipHandlers(tip, 'right-click for image actions')}
         onContextMenu=${(event) => imageMenu(event, actions)}
       />
       <div class="fields">
@@ -504,7 +504,7 @@ export function ImagesPanel({
         !onPick &&
         html`<${PanelActions} label="Image library actions">
           <${PanelMenuButton}
-            label="Image library actions"
+            label="image library actions"
             items=${menuItems}
             loading=${uploading}
             data-images-menu

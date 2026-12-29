@@ -45,7 +45,7 @@ export const adjustableName = (adjustment, onSelect) => (text) =>
     value=${adjustment}
     options=${ADJUSTMENT_OPTIONS}
     onSelect=${onSelect}
-    tooltip="Click to make it elite or weak"
+    tooltip="click to make it elite or weak"
     data-adjust-name=${adjustment || 'normal'}
     >${text}<//
   >`
@@ -117,7 +117,7 @@ export function CardView({ column, links = linkActions, state = workspace }) {
           column.grid
             ? html`<${GridCloseButton} column=${column} state=${state} />`
             : html`<${PanelMenuButton}
-                label="Homebrew actions"
+                label="homebrew actions"
                 items=${() =>
                   links
                     .getLinkActions(cardTarget(name, adjustment))

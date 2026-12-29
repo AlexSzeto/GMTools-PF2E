@@ -76,7 +76,7 @@ describe('Campaigns modal', () => {
     const blank = row('Abomination Vaults').querySelector(
       '[data-field="description"]',
     )
-    expect(blank.textContent.trim()).toBe('Description')
+    expect(blank.textContent.trim()).toBe('description')
     expect(blank.className).toContain('blank')
     // No delete, no reorder, no forms.
     expect(document.querySelector('[data-delete]')).toBe(null)
@@ -86,7 +86,7 @@ describe('Campaigns modal', () => {
   test('typing a name in the last row and pressing Enter makes a campaign', async () => {
     await open()
     const field = document.querySelector('[data-add-field]')
-    expect(field.placeholder).toBe('New campaign')
+    expect(field.placeholder).toBe('new campaign')
     fireEvent.input(field, { target: { value: 'Kingmaker' } })
     fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() =>

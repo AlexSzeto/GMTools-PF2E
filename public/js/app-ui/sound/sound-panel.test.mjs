@@ -317,7 +317,7 @@ describe('Sound column', () => {
       expect.objectContaining({ path: 'rain.ogg' }),
     )
     expect(document.querySelector('[data-track-details]')).toBe(null)
-    expect(view.queryByRole('button', { name: 'Audio library actions' })).toBe(
+    expect(view.queryByRole('button', { name: 'audio library actions' })).toBe(
       null,
     )
   })
@@ -325,7 +325,7 @@ describe('Sound column', () => {
   test('the menu holds Upload and Generate', async () => {
     const generate = vi.fn()
     const view = await open(createLinkActions(), { onGenerate: generate })
-    fireEvent.click(view.getByRole('button', { name: 'Audio library actions' }))
+    fireEvent.click(view.getByRole('button', { name: 'audio library actions' }))
     expect(contextMenu.value.items.map((item) => item.label)).toEqual([
       'Upload',
       'Generate',

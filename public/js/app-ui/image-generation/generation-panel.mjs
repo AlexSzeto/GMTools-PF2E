@@ -711,10 +711,10 @@ export function GenerationPanel({
             rows=${4}
             placeholder=${
               brew
-                ? 'Steady rain on a tavern roof, a fire crackling inside'
+                ? 'steady rain on a tavern roof, a fire crackling inside'
                 : audio
-                  ? 'Tense strings and war drums for a duel on a burning bridge'
-                  : 'A weathered half-orc priest in grey robes, lantern light'
+                  ? 'tense strings and war drums for a duel on a burning bridge'
+                  : 'a weathered half-orc priest in grey robes, lantern light'
             }
             value=${prompt}
             onInput=${(e) => setPrompt(e.target.value)}
@@ -757,7 +757,7 @@ export function GenerationPanel({
               icon="sparkles"
               disabled=${!canGenerate}
               loading=${busy}
-              tooltip="Generate (Ctrl+Enter)"
+              tooltip="generate (Ctrl+Enter)"
               >Generate<//
             >
           <//>

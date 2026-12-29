@@ -93,11 +93,11 @@ describe('Mixer', () => {
     player.play({ path: 'duel.mp3', label: 'Duel' }, '1')
     await waitFor(() => expect(text(view, 'data-mixer-name', '1')).toBe('Duel'))
     expect(text(view, 'data-mixer-detail', '1')).toBe('Music · Combat')
-    fireEvent.click(view.getByRole('button', { name: 'Stop Channel 1' }))
+    fireEvent.click(view.getByRole('button', { name: 'stop Channel 1' }))
     expect(player.state.value.channels['1'].playing).toBe(false)
     // The row keeps the track, so Play starts it again.
     expect(text(view, 'data-mixer-name', '1')).toBe('Duel')
-    fireEvent.click(view.getByRole('button', { name: 'Play Channel 1' }))
+    fireEvent.click(view.getByRole('button', { name: 'play Channel 1' }))
     expect(player.state.value.channels['1']).toMatchObject({
       path: 'duel.mp3',
       playing: true,
@@ -159,7 +159,7 @@ describe('Mixer', () => {
     const view = render(html`<${MixerPanel} player=${player} />`)
     player.play({ path: 'duel.mp3', label: 'Duel' }, '1')
     player.play({ path: 'rain.ogg', label: 'Rain' }, '2')
-    fireEvent.click(view.getByRole('button', { name: 'Mixer actions' }))
+    fireEvent.click(view.getByRole('button', { name: 'mixer actions' }))
     const item = contextMenu.value.items.find((i) => i.id === 'stop-all')
     expect(item.label).toBe('Stop All Playback')
     item.run()
@@ -184,7 +184,7 @@ describe('Mixer', () => {
       html`<${MixerPanel} player=${player} onOpen=${(c) => opened.push(c)} />`,
     )
     fireEvent.click(
-      view.getByRole('button', { name: 'Choose audio for Channel 2' }),
+      view.getByRole('button', { name: 'choose audio for Channel 2' }),
     )
     expect(opened).toEqual(['2'])
   })

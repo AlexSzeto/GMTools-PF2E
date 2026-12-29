@@ -299,7 +299,7 @@ export function ItemTable({
   activateLabel = (item) => item.name,
   onEdit,
   onAdd,
-  addHint = 'New',
+  addHint = 'new',
   canDelete = () => false,
   onDelete,
   rowActions = null,
@@ -442,16 +442,16 @@ export function ItemTable({
                 ? html`<${InlineEdit}
                     value=${item[field.key] ?? ''}
                     label=${`${field.heading} of ${item.name}`}
-                    placeholder=${field.hint ?? field.heading}
+                    placeholder=${field.hint ?? field.heading.toLowerCase()}
                     data-field-input=${field.key}
                     onCommit=${(text) => commit(item, field, text)}
                     onCancel=${() => setEditing(null)}
                   />`
                 : html`<${ValueLabel}
                     text=${item[field.key] ?? ''}
-                    hint=${field.hint ?? field.heading}
+                    hint=${field.hint ?? field.heading.toLowerCase()}
                     label=${`${field.heading} of ${item.name}`}
-                    tooltip=${onEdit ? `Edit ${field.heading.toLowerCase()}` : null}
+                    tooltip=${onEdit ? `edit ${field.heading.toLowerCase()}` : null}
                     data-field=${field.key}
                     onEdit=${() =>
                       onEdit && setEditing({ id: item.id, key: field.key })}
@@ -475,7 +475,7 @@ export function ItemTable({
           onDelete &&
           canDelete(item) &&
           html`<${Tool}
-            label=${`Delete ${item.name}`}
+            label=${`delete ${item.name}`}
             icon="trash"
             data-delete
             onClick=${() => onDelete(item)}

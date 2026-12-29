@@ -165,7 +165,7 @@ describe('Images panel', () => {
     const generate = vi.fn()
     const view = render(html`<${ImagesPanel} onGenerate=${generate} />`)
     await view.findByText('Zekie')
-    fireEvent.click(view.getByRole('button', { name: 'Image library actions' }))
+    fireEvent.click(view.getByRole('button', { name: 'image library actions' }))
     expect(contextMenu.value.items.map((item) => item.label)).toEqual([
       'Upload',
       'Generate',
@@ -431,7 +431,7 @@ describe('Images panel', () => {
     expect(input.hidden).toBe(true)
     const opened = vi.fn()
     input.click = opened
-    fireEvent.click(view.getByRole('button', { name: 'Image library actions' }))
+    fireEvent.click(view.getByRole('button', { name: 'image library actions' }))
     contextMenu.value.items.find((item) => item.label === 'Upload').run()
     expect(opened).toHaveBeenCalled()
     // No upload form.

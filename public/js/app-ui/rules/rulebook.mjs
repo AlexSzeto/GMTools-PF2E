@@ -318,7 +318,7 @@ export function RulebookView({
         />`
       }
       <${PanelMenuButton}
-        label="Rulebook actions"
+        label="rulebook actions"
         items=${menuItems}
         data-actions-menu
       />
@@ -359,7 +359,7 @@ function FavoriteHeart({ state, id, name }) {
     color=${favorite ? 'primary' : 'secondary'}
     aria-pressed=${favorite}
     aria-label=${`Favorite ${name}`}
-    tooltip=${favorite ? 'Remove from favorites' : 'Add to favorites'}
+    tooltip=${favorite ? 'remove from favorites' : 'add to favorites'}
     data-rulebook-favorite
     onClick=${() => toggleFavorite(state, key, name)}
   />`
@@ -414,7 +414,7 @@ export function RulebookFavoritesPanel({ state = workspace, close }) {
               icon="heart"
               color="primary"
               aria-label=${`Remove ${nameOf(id)} from favorites`}
-              tooltip="Remove from favorites"
+              tooltip="remove from favorites"
               data-unfavorite=${id}
               onClick=${() =>
                 toggleFavorite(state, `${FAVORITE_PREFIX}${id}`, nameOf(id))}

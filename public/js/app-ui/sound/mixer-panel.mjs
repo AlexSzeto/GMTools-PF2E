@@ -116,8 +116,8 @@ export function SoundChannel({ player, channel, onOpen }) {
           size="small"
           icon="folder"
           color="secondary"
-          aria-label=${`Choose audio for ${name}`}
-          tooltip=${`Choose audio for ${name}`}
+          aria-label=${`choose audio for ${name}`}
+          tooltip=${`choose audio for ${name}`}
           onClick=${onOpen}
         />
         ${
@@ -127,8 +127,8 @@ export function SoundChannel({ player, channel, onOpen }) {
                 size="small"
                 icon="stop"
                 color="secondary"
-                aria-label=${`Stop ${name}`}
-                tooltip=${`Stop ${loaded.label}`}
+                aria-label=${`stop ${name}`}
+                tooltip=${`stop ${loaded.label}`}
                 onClick=${() => player.stop(channel)}
               />`
             : html`<${Button}
@@ -137,8 +137,8 @@ export function SoundChannel({ player, channel, onOpen }) {
                 icon="play"
                 color="primary"
                 disabled=${!loaded}
-                aria-label=${`Play ${name}`}
-                tooltip=${loaded ? `Play ${loaded.label}` : 'Choose a track first'}
+                aria-label=${`play ${name}`}
+                tooltip=${loaded ? `play ${loaded.label}` : 'choose a track first'}
                 onClick=${() => loaded && player.play(loaded, channel)}
               />`
         }
@@ -149,7 +149,7 @@ export function SoundChannel({ player, channel, onOpen }) {
           color="secondary"
           disabled=${!loaded}
           aria-label=${`Unload ${name}`}
-          tooltip="Unload: stop and free the channel"
+          tooltip="unload: stop and free the channel"
           onClick=${() => player.unload(channel)}
         />
       </div>
@@ -182,7 +182,7 @@ export function MixerPanel({ player = soundPlayer, onOpen = () => {} }) {
   return html`<${VerticalLayout} gap="small" data-mixer-panel>
     <${PanelActions} label="Mixer actions">
       <${PanelMenuButton}
-        label="Mixer actions"
+        label="mixer actions"
         items=${[
           {
             id: 'stop-all',

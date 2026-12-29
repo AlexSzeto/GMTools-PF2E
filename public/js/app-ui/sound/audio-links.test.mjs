@@ -118,7 +118,7 @@ describe('audio links in documents', () => {
     expect(link.dataset.audioLink).toBe('weather/rain.ogg')
     const preview = link.querySelector('[data-music-preview]')
     await waitFor(() => expect(preview.textContent).toContain('Ambience'))
-    expect(view.getByRole('button', { name: 'Play Outside rain' })).toBeTruthy()
+    expect(view.getByRole('button', { name: 'play Outside rain' })).toBeTruthy()
     // A wider padding than the grid's, and taller to keep the same room.
     const look = getComputedStyle(preview)
     expect(look.padding).toBe('8px')
@@ -176,7 +176,7 @@ describe('audio links in documents', () => {
       label: 'Outside rain',
     })
     data.clear()
-    const play = view.getByRole('button', { name: 'Play Outside rain' })
+    const play = view.getByRole('button', { name: 'play Outside rain' })
     expect(dragStart(play).defaultPrevented).toBe(true)
     expect(data.size).toBe(0)
   })

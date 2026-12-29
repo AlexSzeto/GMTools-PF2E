@@ -213,7 +213,7 @@ describe('workspace links and built-in panels', () => {
     const menu = await view.findByRole('menu')
     expect(within(menu).queryByText('Preview')).toBe(null)
     fireEvent.click(within(menu).getByText('Edit details'))
-    await view.findByText('Edit details: Iga')
+    await view.findByText('Edit Details: Iga')
     const details = document.querySelector('[data-document-details]')
     expect(within(details).getByLabelText('Name').value).toBe('Iga')
     const type = within(details).getByLabelText('Document type')
@@ -234,7 +234,7 @@ describe('workspace links and built-in panels', () => {
     fireEvent.click(
       within(await view.findByRole('menu')).getByText('Edit details'),
     )
-    await view.findByText('Edit details: Iga')
+    await view.findByText('Edit Details: Iga')
     state.openColumn(
       { kind: 'document', path: 'npcs/iga.md' },
       { title: 'Iga' },
