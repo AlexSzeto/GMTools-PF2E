@@ -288,8 +288,18 @@ describe('Player display panel', () => {
       /\.slot\.background:not\(\[data-empty\]\)\{border:none;?\}/,
     )
     expect(styles).toContain('outline-offset:-2px')
-    // The portrait's label sits 8px above it.
-    expect(styles).toContain('bottom:calc(100% + 8px)')
+    // Each label sits 2px above its image: the portraits' by offset, the
+    // background's in its own column with the screen, not the panel's 8px gap.
+    expect(styles).toContain('bottom:calc(100% + 2px)')
+    expect(styles).not.toContain('bottom:calc(100% + 8px)')
+    const backgroundHeader = view.container.querySelector(
+      '[data-slot-header="background"]',
+    )
+    const frame = backgroundHeader.parentElement
+    expect(frame.querySelector(':scope > [data-screen-preview]')).not.toBe(null)
+    expect(styles).toMatch(
+      /\.background-frame\{display:flex;flex-direction:column;gap:2px;?\}/,
+    )
     expect(slot('left').hasAttribute('data-empty')).toBe(false)
     expect(slot('background').hasAttribute('data-empty')).toBe(false)
   })
@@ -320,6 +330,12 @@ describe('Player display panel', () => {
     const follows = (a, b) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(follows(overlay, turnOrder)).toBe(true)
+    // NPC lines take the track's own colour, like the PCs.
+    expect(
+      [...document.querySelectorAll('style')]
+        .map((el) => el.textContent)
+        .join(''),
+    ).not.toMatch(/li\.npc\{/)
     expect(follows(turnOrder, left)).toBe(true)
     expect(left.hasAttribute('data-hidden')).toBe(true)
     const styles = [...document.querySelectorAll('style')]

@@ -53,6 +53,12 @@ function panelClass(theme) {
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
     width: 100%;
+    /* The background's label sits closer to its image than the panel's gap. */
+    & .background-frame {
+      display: flex;
+      flex-direction: column;
+      gap: ${theme.spacing.tiny.gap};
+    }
     & .screen {
       position: relative;
       width: 100%;
@@ -153,7 +159,7 @@ function panelClass(theme) {
       position: absolute;
       left: 0;
       right: 0;
-      bottom: calc(100% + ${theme.spacing.medium.gap});
+      bottom: calc(100% + ${theme.spacing.tiny.gap});
     }
     & .slot-header p {
       flex: 1;
@@ -367,17 +373,19 @@ export function PlayerDisplayPanel({
       >
     <//>
     <${ErrorPanel} error=${error} />
-    ${slotHeader('background')}
-    <div class="screen" data-screen-preview>
-      ${slotView('background')}
-      ${
-        encounter &&
-        html`<div class="overlay" data-overlay></div>
-          <${TurnOrder} order=${order} />`
-      }
-      <div class="halves">
-        <div class="half">${portraitView('left')}</div>
-        <div class="half">${portraitView('right')}</div>
+    <div class="background-frame">
+      ${slotHeader('background')}
+      <div class="screen" data-screen-preview>
+        ${slotView('background')}
+        ${
+          encounter &&
+          html`<div class="overlay" data-overlay></div>
+            <${TurnOrder} order=${order} />`
+        }
+        <div class="halves">
+          <div class="half">${portraitView('left')}</div>
+          <div class="half">${portraitView('right')}</div>
+        </div>
       </div>
     </div>
     <${Caption} style=${{ margin: 0 }}

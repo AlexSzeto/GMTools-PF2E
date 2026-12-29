@@ -69,9 +69,6 @@ const orderClass = css`
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  & li.npc {
-    color: #b88;
-  }
   & li[data-current] {
     font-weight: bold;
     color: #fff;

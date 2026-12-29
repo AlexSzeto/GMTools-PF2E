@@ -40,7 +40,17 @@ Small changes folded into the release: the party panel has no party level, since
   - Tests: server order and type routes; client drag within a group, across groups (type changes, goes last), and into Favorites
   - `docs/documents.md`
 
+### Phase 3 — Visuals and turn order leftovers
+
+- [x] Complete initial implementation
+  - `public/js/app-ui/player-display/player-display-panel.mjs`: each slot's name/clear row sits 2px (`theme.spacing.tiny.gap`) from its image instead of 8px. The background's header and the screen preview move into their own `.background-frame` column with a 2px gap, so the panel's 8px flex gap no longer separates them; `.portrait-frame > .slot-header` sits at `bottom: calc(100% + 2px)`
+  - `public/js/app-ui/combat/turn-order.mjs`: NPC rows on the players' turn order use the track's own text colour (the `li.npc` colour rule goes); the current turn stays bold white
+  - Tests: `player-display-panel.test.mjs` asserts the 2px portrait offset and the background frame's 2px gap; a turn-order assertion that NPC rows carry no colour of their own
+  - `docs/player-display.md`
+
 ## Implementation Details
+
+- From Alex (Phase 3): "On the Visuals panel, reduce the gap between the image name/close button and the image itself from 8px to 2px, which means that the background name can't be using the same shared flex layout in the same panel. NPCs on the player side of the initiative tracker use the same font color as the rest of the track."
 
 - From Alex: "A document dropped to a different folder changes type, and a document added to a type always get added to the last position in the list - this allows a document to go to the last position without needing to add blank entries on the document list."
 - "Folder" here is a type group in the documents list (Favorites, the suggested types, other types, Uncategorized); Uncategorized means no type.
