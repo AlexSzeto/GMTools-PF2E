@@ -118,7 +118,7 @@ function holdControls(event) {
 /**
  * @param {{ links?: object, state?: object, path?: string|null,
  *   onSelect?: (path: string|null) => void, onPick?: (track: object) => void,
- *   onGenerate?: () => void, autoFocus?: boolean }} props
+ *   onGenerate?: () => void, autoFocus?: boolean, initialFilter?: string }} props
  *   `path` is the track whose properties are open; `onSelect` hears each
  *   change of it. With `onPick`, clicking a track picks it instead of opening
  *   its properties. `onGenerate` is the menu's Generate.
@@ -131,12 +131,14 @@ export function SoundPanel({
   onPick = null,
   onGenerate = () => {},
   autoFocus = false,
+  initialFilter = '',
 }) {
   const tip = useContext(TooltipContext)
   const theme = currentTheme.value
   const [tracks, setTracks] = useState(null)
   const [error, setError] = useState(null)
-  const [text, setText] = useState('')
+  // A helper started on selected text filters by it.
+  const [text, setText] = useState(initialFilter)
   const favorites = useStore(state.favorites)
 
   // Load at first, and again when a track arrives from elsewhere, such as a

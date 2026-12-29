@@ -23,13 +23,15 @@ export { imageMarkdown, imageText, imageTitle } from '../media-markdown.mjs'
  * editor, so a kept image goes in here.
  *
  * @param {{ target?: string, close: () => void, state?: object,
- *   onGenerate?: (target: string) => void }} props
+ *   onGenerate?: (target: string) => void, query?: string }} props
+ *   `query` starts the filter: the text selected in the editor
  */
 export function ImageHelperPanel({
   target,
   close,
   state = workspace,
   onGenerate = () => {},
+  query = '',
 }) {
   const [error, setError] = useState(null)
 
@@ -56,6 +58,7 @@ export function ImageHelperPanel({
     <${ImagesPanel}
       state=${state}
       onPick=${choose}
+      initialFilter=${query}
       autoFocus
       onGenerate=${() => {
         onGenerate(target)

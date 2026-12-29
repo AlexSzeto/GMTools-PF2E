@@ -6,6 +6,7 @@ import { openVisualCardEditorWith } from '../cards/visual-card-editor.mjs'
 import { cardFromEntry } from '../../shared/card-format.mjs'
 import { registerHelper } from '../helpers/helper-registry.mjs'
 import {
+  editorSelection,
   holdEditor,
   insertIntoEditor,
   releaseEditor,
@@ -131,8 +132,11 @@ export function openBacklinks(state, href) {
   )
 }
 
-/** The Link to rules helper's panel: search, and a click inserts the link. */
-export function RulesLinkHelperPanel({ target, close, search }) {
+/**
+ * The Link to rules helper's panel: search, and a click inserts the link.
+ * `query` starts the search: the text selected in the editor.
+ */
+export function RulesLinkHelperPanel({ target, close, search, query = '' }) {
   const [error, setError] = useState(null)
   useEffect(() => {
     if (!target) return
@@ -157,6 +161,7 @@ export function RulesLinkHelperPanel({ target, close, search }) {
       idPrefix="rules-link-helper"
       label="Find a rules entry or homebrew"
       search=${search}
+      initialQuery=${query}
       onChoose=${(summary) => insert(rulesLinkMarkdown(summary))}
       onChooseHomebrew=${(card) => insert(homebrewLinkMarkdown(card.name))}
     />`
@@ -307,7 +312,11 @@ export function rulesFor({
     label: 'Link to Rules or a Homebrew…',
     icon: 'link',
     run: ({ editor, registry: panelRegistry = registry }) =>
-      panelRegistry.openPanel('rules-link-helper', { target: editor }),
+      panelRegistry.openPanel('rules-link-helper', {
+        target: editor,
+        // Text selected in the editor starts the search.
+        query: editorSelection(editor).trim(),
+      }),
   })
 
   return { state, registry, links }

@@ -396,7 +396,8 @@ export function ImageDetailsModal({
 /**
  * @param {{ path?: string, onSelect?: (path: string|null) => void,
  *   onPick?: (image: object) => void, onGenerate?: () => void,
- *   links?: object, state?: object, autoFocus?: boolean }} props
+ *   links?: object, state?: object, autoFocus?: boolean,
+ *   initialFilter?: string }} props
  *   `path` is the image whose properties show first; `onSelect` hears each
  *   change of it. With `onPick` the panel picks a resource: clicking an image
  *   hands it to `onPick` instead of opening its properties. `onGenerate` is
@@ -410,12 +411,14 @@ export function ImagesPanel({
   links = linkActions,
   state = workspace,
   autoFocus = false,
+  initialFilter = '',
 }) {
   const tip = useContext(TooltipContext)
   const theme = currentTheme.value
   const [images, setImages] = useState(null)
   const [error, setError] = useState(null)
-  const [text, setText] = useState('')
+  // A helper started on selected text filters by it.
+  const [text, setText] = useState(initialFilter)
   const [selected, setSelectedState] = useState(path ?? null)
   const favorites = useStore(state.favorites)
   const setSelected = (next) => {

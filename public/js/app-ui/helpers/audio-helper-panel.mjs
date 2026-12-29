@@ -22,7 +22,8 @@ import {
  * for this editor, so a kept track goes in here.
  *
  * @param {{ target?: string, close: () => void, state?: object,
- *   links?: object, onGenerate?: (target: string) => void }} props
+ *   links?: object, onGenerate?: (target: string) => void, query?: string }} props
+ *   `query` starts the filter: the text selected in the editor
  */
 export function AudioHelperPanel({
   target,
@@ -30,6 +31,7 @@ export function AudioHelperPanel({
   state = workspace,
   links = linkActions,
   onGenerate = () => {},
+  query = '',
 }) {
   const [error, setError] = useState(null)
 
@@ -57,6 +59,7 @@ export function AudioHelperPanel({
       state=${state}
       links=${links}
       onPick=${choose}
+      initialFilter=${query}
       autoFocus
       onGenerate=${() => {
         onGenerate(target)

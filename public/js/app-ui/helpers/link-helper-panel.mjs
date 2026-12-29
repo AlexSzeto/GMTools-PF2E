@@ -57,11 +57,17 @@ function panelClass(theme) {
 /**
  * Panel content.
  *
- * @param {{ target: string, close: () => void, delay?: number }} props -
- *   `target` is the editor id the helper was started from
+ * @param {{ target: string, close: () => void, delay?: number,
+ *   query?: string }} props - `target` is the editor id the helper was
+ *   started from; `query` starts the search (the text selected there)
  */
-export function LinkHelperPanel({ target, close, delay = SEARCH_DELAY_MS }) {
-  const [query, setQuery] = useState('')
+export function LinkHelperPanel({
+  target,
+  close,
+  delay = SEARCH_DELAY_MS,
+  query: initialQuery = '',
+}) {
+  const [query, setQuery] = useState(initialQuery)
   const [results, setResults] = useState(null)
   const [error, setError] = useState(null)
   const theme = currentTheme.value

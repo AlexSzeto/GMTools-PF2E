@@ -8,7 +8,6 @@ import { LlmResponseError } from '../llm/ollama.mjs'
 export const NAME_KINDS = {
   person: 'person',
   place: 'place',
-  tavern: 'tavern or inn',
   faction: 'faction, guild or organization',
   item: 'item or artifact',
 }

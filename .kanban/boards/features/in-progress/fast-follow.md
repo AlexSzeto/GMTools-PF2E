@@ -23,7 +23,9 @@ Fixes and small changes found once Release 6 and the live Drakonis campaign are 
 ## Stories
 
 - [ ] `heading-links.md` — Links to Headings
+- [ ] `helpers-prefill-selection.md` — Helpers Start from the Selected Text
 - [ ] `image-details-preview-click-views.md` — Clicking the Image Details Preview Views It Full Size
+- [ ] `remove-tavern-names.md` — Remove Tavern Names
 - [ ] `text-model-setting.md` — Text Model in Settings
 
 ## Tickets
@@ -39,3 +41,5 @@ Fixes and small changes found once Release 6 and the live Drakonis campaign are 
 - From Alex: "Small polish: clicking on the the preview image in the image Edit Details modal should trigger its "View Full Size" action."
 - From Alex: "Both servers should have the model mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M. Allow the model to be selectable in the Settings section - once an AnyTale server is connected, there should be an endpoint for fetching the current server's text generation LLM list."
 - From Alex: "Allow documents to link to a heading or another document's heading, via the format in this example" (same document: `[Setup & Installation](#setup--installation)`; another: `[Installation Guide](./docs/setup.md#setup--installation)`).
+- From Alex, on heading slugs (quoting Gemini): lower case, spaces to hyphens, all punctuation and special characters removed except hyphens and underscores.
+- From Alex: "When a context action starts for a document's edit text (insert image/audio, link to document/rule/homebrew), the corresponding modal should prefill its search/filter field with the currently selected text, as they already do for text generation requests." and "Delete the generate tavern name action (it is too specific)."
