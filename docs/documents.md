@@ -52,6 +52,7 @@ The row or header under the pointer shows the drop-area outline (`dropAreaBorder
 - **Document type**: free text (custom-ui `AutocompleteInput`) suggesting the known types, which are the suggested types and then every other type the campaign's documents use (`knownTypes` in `workspace/document-types.mjs`). On Enter or when the field loses focus, the type, lower-cased, is written to `type:` (an empty field removes it, and an emptied block is removed) and saved at once (`setDocumentType`), so the file browser regroups the document.
 - A caption shows Saving… then Saved., or the error.
 - **Delete** asks to confirm, then `DELETE /api/campaign/documents?path=` keeps the text in the document's history (`before-delete`) and removes the file. The page forgets the document's pending saves, closes its columns, drops it from the file browser (`state.removeDocument`) and from the session's favorites.
+- The documents sidebar's right-click menu has **Delete** too, last and after a divider, asking the same question (`confirmDeleteDocument` in `document-details.mjs`, registered by `documentsFor`). It is listed there only: the `document` link action carries `when: place === 'sidebar'`, and `FileBrowser` draws its links with `place="sidebar"` (`getLinkActions(target, { place })`), so a document link inside a document never offers it. A failed delete shows the server's reason as an error notification.
 
 ## Snippets
 

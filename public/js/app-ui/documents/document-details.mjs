@@ -81,6 +81,26 @@ export async function deleteDocument(state, path) {
 }
 
 /**
+ * Asks whether to delete a document, and deletes it on Delete. Edit Details
+ * and the sidebar's Delete both ask this way.
+ *
+ * @param {object} state - Workspace state
+ * @param {string} path
+ * @returns {Promise<boolean>} Whether it was deleted; a failed delete rejects
+ */
+export async function confirmDeleteDocument(state, path) {
+  const title = state.documentTitle(path)
+  const choice = await showDialog(
+    `Delete ${title}? The file is removed from the campaign; its text is kept in the document's history.`,
+    'Delete Document',
+    ['Delete', 'Cancel'],
+  )
+  if (choice !== 'Delete') return false
+  await deleteDocument(state, path)
+  return true
+}
+
+/**
  * The Document type field: a free-text field suggesting the known types.
  * The type is written on Enter, or when the field loses focus.
  *
@@ -203,17 +223,10 @@ export function DocumentDetailsModal({ path, state = workspace, close }) {
   }
 
   const remove = async () => {
-    const title = state.documentTitle(path)
-    const choice = await showDialog(
-      `Delete ${title}? The file is removed from the campaign; its text is kept in the document's history.`,
-      'Delete Document',
-      ['Delete', 'Cancel'],
-    )
-    if (choice !== 'Delete') return
     setDeleting(true)
     try {
-      await deleteDocument(state, path)
-      close()
+      if (await confirmDeleteDocument(state, path)) close()
+      else setDeleting(false)
     } catch (error) {
       setStatus({ error: error.message })
       setDeleting(false)

@@ -195,7 +195,16 @@ describe('paragraph right-click menu', () => {
       { path: 'keep.md', label: 'Keep' },
     ]
     app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
-    fireEvent.contextMenu(await view.findByText('Keep'))
+    // The link in the paragraph, not the sidebar's entry of the same name.
+    const link = await waitFor(() => {
+      const found = [
+        ...view.container.querySelectorAll('[data-column] [data-snippet] *'),
+      ].find((el) => el.textContent === 'Keep' && el.closest('[data-target]'))
+      if (!found) throw new Error('no link yet')
+      return found
+    })
+    fireEvent.contextMenu(link)
+    expect(labels()).toContain('Open')
     expect(labels()).not.toContain('Delete')
   })
 })

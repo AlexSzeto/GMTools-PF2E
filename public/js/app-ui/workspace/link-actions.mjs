@@ -12,7 +12,9 @@ import { workspace } from './workspace-state.mjs'
  * @property {(target: object, context: object) => void} run - Receives the
  *   target and `{ state, registry }`
  * @property {(target: object, context: object) => boolean} [when] - Lists the
- *   action only for targets this accepts (Make a card: creatures only)
+ *   action only for targets this accepts (Make a card: creatures only); the
+ *   context carries `place`, where the link is drawn (`'sidebar'` for the
+ *   documents sidebar), so an action can be listed in one place only
  */
 
 /**
@@ -32,12 +34,18 @@ export function createLinkActions({
     actions.set(kind, [...list, action])
   }
 
-  /** The actions for a target, with labels resolved and `run()` bound to it. */
-  function getLinkActions(target) {
+  /**
+   * The actions for a target, with labels resolved and `run()` bound to it.
+   *
+   * @param {object} target
+   * @param {{ place?: string }} [where] - Where the link is drawn
+   */
+  function getLinkActions(target, { place } = {}) {
     const resolve = (value) =>
       typeof value === 'function' ? value(target, context) : value
+    const here = { ...context, place }
     return (actions.get(target.kind) ?? [])
-      .filter((action) => !action.when || action.when(target, context))
+      .filter((action) => !action.when || action.when(target, here))
       .map((action) => ({
         ...action,
         label: resolve(action.label),

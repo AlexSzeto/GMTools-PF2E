@@ -31,6 +31,8 @@ const DefaultLink = styled('button')`
  * @param {object} [props.links] - Link model (defaults to the app's)
  * @param {() => void} [props.afterView] - Called after a click has viewed the
  *   target (a heading link scrolls the opened document to its heading)
+ * @param {string} [props.place] - Where the link is drawn ('sidebar'), for
+ *   actions listed in one place only
  */
 export function WorkspaceLink({
   target,
@@ -40,6 +42,7 @@ export function WorkspaceLink({
   as = DefaultLink,
   links = linkActions,
   afterView,
+  place,
   children,
   ...rest
 }) {
@@ -53,7 +56,7 @@ export function WorkspaceLink({
     showContextMenu({
       x: event.clientX,
       y: event.clientY,
-      items: links.getLinkActions(target),
+      items: links.getLinkActions(target, { place }),
     })
   }
   return html`

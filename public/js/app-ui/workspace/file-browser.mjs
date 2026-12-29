@@ -227,6 +227,7 @@ function Group({ group, open, onToggle, openIds, starred, links, drag }) {
                   links=${links}
                   target=${{ kind: 'document', path: doc.path }}
                   placement="beside"
+                  place="sidebar"
                   title=${doc.label}
                   data-open=${isOpen}
                   data-favorite=${favorite ? '' : undefined}
