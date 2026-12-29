@@ -38,6 +38,8 @@ A key combination set in Settings opens one of the top menu's entries, and the m
   - `context-menu.mjs`: an item's optional `shortcut` shows right-aligned in the secondary text colour. `top-menu.mjs` passes each group item's combination; a top-level button with a combination shows it as its tooltip.
   - The Shortcuts modal (`ShortcutsPanel` in `builtins.mjs`) lists the bound menu entries after the registered shortcuts.
   - Tests: pressing Ctrl+Shift+F in a workspace opens the Search Documents column; the Reference menu shows "Ctrl+Shift+F" beside Search Documents; an unbound combination does nothing.
+- [x] Menu items stay on one line
+  - Found on 3293: "Search Documents" wrapped to two lines to make room for its shortcut. `context-menu.mjs`'s `Item` is `white-space: nowrap`, so the menu widens instead.
 
 ### Phase 3 — Settings section
 

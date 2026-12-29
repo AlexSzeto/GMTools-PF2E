@@ -85,6 +85,8 @@ const Item = styled('button')`
   background: transparent;
   cursor: pointer;
   text-align: left;
+  /* One line per item: the menu widens for a label and its shortcut. */
+  white-space: nowrap;
   font-family: inherit;
   font-size: ${() => currentTheme.value.typography.fontSize.medium};
   color: ${() => currentTheme.value.colors.text.primary};
