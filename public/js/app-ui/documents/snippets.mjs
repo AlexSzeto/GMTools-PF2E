@@ -131,3 +131,35 @@ export function insertSnippetBefore(text, snippet, next) {
   if (addition.trim() === '') return text
   return `${text.slice(0, snippet.start)}${addition}\n\n${text.slice(snippet.start)}`
 }
+
+/**
+ * Swaps two snippets, leaving every other byte of the document as it was.
+ *
+ * @param {string} text - The whole document
+ * @param {{ start: number, end: number }} a - From `splitSnippets(text)`
+ * @param {{ start: number, end: number }} b - Another one
+ * @returns {string}
+ */
+export function swapSnippets(text, a, b) {
+  if (a.start === b.start) return text
+  const [first, second] = a.start < b.start ? [a, b] : [b, a]
+  return (
+    text.slice(0, first.start) +
+    text.slice(second.start, second.end) +
+    text.slice(first.end, second.start) +
+    text.slice(first.start, first.end) +
+    text.slice(second.end)
+  )
+}
+
+/**
+ * Moves a snippet to the end of the document.
+ *
+ * @param {string} text - The whole document
+ * @param {{ start: number, end: number }} snippet - From `splitSnippets(text)`
+ * @returns {string}
+ */
+export function moveSnippetToEnd(text, snippet) {
+  const moved = text.slice(snippet.start, snippet.end)
+  return appendSnippet(replaceSnippet(text, snippet, ''), moved)
+}

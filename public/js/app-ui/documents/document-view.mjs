@@ -25,9 +25,19 @@ import { documentSessionFor, useDocument } from './document-session.mjs'
 import {
   appendSnippet,
   insertSnippetBefore,
+  moveSnippetToEnd,
   replaceSnippet,
   splitSnippets,
+  swapSnippets,
 } from './snippets.mjs'
+import {
+  blockDropMarkdown,
+  blockHeadingSlug,
+  endBlockDrag,
+  isBlockDrag,
+  readBlockDrag,
+  startBlockDrag,
+} from './block-drag.mjs'
 import { audioMarkdown, imageMarkdown } from '../media-markdown.mjs'
 import {
   endAudioDrag,
@@ -271,6 +281,7 @@ export function FormattedDocument({
     if (hit && event.currentTarget.contains(hit)) {
       return Number(hit.getAttribute('data-snippet'))
     }
+    if (event.target?.closest?.('[data-add-snippet]')) return 'end'
     for (const node of event.currentTarget.querySelectorAll(
       ':scope > [data-snippet]',
     )) {
@@ -282,17 +293,65 @@ export function FormattedDocument({
     return 'end'
   }
   // A homebrew or rules entry (a Rules and Homebrews result, or a Card Grid
-  // card) drops the same way, as its link on its own line: a link card.
+  // card) drops the same way, as its link on its own line: a link card. A
+  // block of a document drops too (see dropBlock).
   const isMediaDrag = (event) =>
-    isImageDrag(event) || isAudioDrag(event) || isAnyCardDrag(event)
+    isImageDrag(event) ||
+    isAudioDrag(event) ||
+    isAnyCardDrag(event) ||
+    isBlockDrag(event)
   const dragOver = (event) => {
     if (!canDrop || !isMediaDrag(event)) return
     event.preventDefault()
     const at = dropTarget(event)
     if (at !== dropAt) setDropAt(at)
-    // A Card Grid card allows only a move (it stays in the grid all the same).
-    event.dataTransfer.dropEffect =
-      event.dataTransfer.effectAllowed === 'move' ? 'move' : 'copy'
+    // A Card Grid card allows only a move (it stays in the grid all the
+    // same); a block moves within its document and is copied to another.
+    const block = isBlockDrag(event) ? readBlockDrag(event) : null
+    event.dataTransfer.dropEffect = block
+      ? block.path === path
+        ? 'move'
+        : 'copy'
+      : event.dataTransfer.effectAllowed === 'move'
+        ? 'move'
+        : 'copy'
+  }
+  // A block dragged within its document swaps with the block it lands on,
+  // or goes to the end under the last one. Into another document it is
+  // copied above the block it lands on (a heading block as a link to it).
+  const dropBlock = (block, at) => {
+    if (block.path === path) {
+      const from = snippets.find(
+        (snippet) =>
+          snippet.start === block.start && snippet.text === block.text,
+      )
+      if (!from) return
+      if (at === 'end') onChange(moveSnippetToEnd(text, from))
+      else if (snippets[at] && snippets[at] !== from) {
+        onChange(swapSnippets(text, from, snippets[at]))
+      } else return
+    } else {
+      const markdown = blockDropMarkdown(block, path)
+      const snippet = at === 'end' ? null : snippets[at]
+      onChange(
+        snippet
+          ? insertSnippetBefore(text, snippet, markdown)
+          : appendSnippet(text, markdown),
+      )
+    }
+    onSave?.()
+  }
+  const dragBlock = (event, snippet) => {
+    // An image or link inside the block keeps its own drag.
+    if (event.target !== event.currentTarget) return
+    startBlockDrag(event, {
+      path,
+      title: state?.documentTitle?.(path) ?? path,
+      text: snippet.text,
+      start: snippet.start,
+      end: snippet.end,
+      slug: blockHeadingSlug(text, snippet),
+    })
   }
   const dragLeave = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setDropAt(null)
@@ -302,6 +361,12 @@ export function FormattedDocument({
     event.preventDefault()
     const at = dropTarget(event)
     setDropAt(null)
+    if (isBlockDrag(event)) {
+      const block = readBlockDrag(event)
+      endBlockDrag()
+      if (block) dropBlock(block, at)
+      return
+    }
     let markdown = null
     if (isAnyCardDrag(event)) {
       const target = droppedCardTarget(event)
@@ -404,9 +469,14 @@ export function FormattedDocument({
             onToggleTask=${toggles[index]}
             data-editable=${onChange ? '' : undefined}
             data-drop-before=${dropAt === index ? '' : undefined}
+            draggable=${onChange && !editing ? 'true' : undefined}
+            ondragstart=${onChange ? (event) => dragBlock(event, snippet) : undefined}
+            ondragend=${onChange ? endBlockDrag : undefined}
             ...${tooltipHandlers(
               tip,
-              onChange ? 'Double-click to edit, right-click for more' : null,
+              onChange
+                ? 'double-click to edit, drag to move or copy, right-click for more'
+                : null,
             )}
             onDblClick=${() => start(index)}
             onContextMenu=${(event) => menu(event, index)}

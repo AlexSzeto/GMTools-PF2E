@@ -2,9 +2,11 @@ import { describe, expect, test } from 'vitest'
 import {
   appendSnippet,
   insertSnippetBefore,
+  moveSnippetToEnd,
   replaceSnippet,
   splitFrontMatter,
   splitSnippets,
+  swapSnippets,
   wordCount,
 } from './snippets.mjs'
 
@@ -149,5 +151,26 @@ describe('insertSnippetBefore', () => {
     const text = '# Iga\n'
     const [first] = splitSnippets(text)
     expect(insertSnippetBefore(text, first, '  \n')).toBe(text)
+  })
+})
+
+describe('swapSnippets and moveSnippetToEnd', () => {
+  const TEXT = '---\ntype: npc\n---\n# Iga\n\nOne.\n\nTwo\nlines.\n'
+  test('swaps two snippets either way round and keeps the rest', () => {
+    const [heading, one, two] = splitSnippets(TEXT)
+    const swapped = '---\ntype: npc\n---\n# Iga\n\nTwo\nlines.\n\nOne.\n'
+    expect(swapSnippets(TEXT, one, two)).toBe(swapped)
+    expect(swapSnippets(TEXT, two, one)).toBe(swapped)
+    expect(swapSnippets(TEXT, heading, two)).toBe(
+      '---\ntype: npc\n---\nTwo\nlines.\n\nOne.\n\n# Iga\n',
+    )
+    expect(swapSnippets(TEXT, one, one)).toBe(TEXT)
+  })
+
+  test('moves a snippet to the end', () => {
+    const [, one] = splitSnippets(TEXT)
+    expect(moveSnippetToEnd(TEXT, one)).toBe(
+      '---\ntype: npc\n---\n# Iga\n\nTwo\nlines.\n\nOne.\n',
+    )
   })
 })
