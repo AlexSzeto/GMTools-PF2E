@@ -40,9 +40,25 @@ The GM can search the full text of every document in the campaign from one place
   - Tests: `router.test.mjs` (lines, ranges, case, offsets, phrase as typed, front matter skipped, empty phrase), `service.test.mjs` (`phraseMatches`: long-line preview, per-document cap, regex characters as text), `document-search.test.mjs` (summary wording, rows and marks, no-match caption, a line opens and scrolls to its paragraph, a document row opens without scrolling)
   - Docs: `documents.md`, `server.md`, `workspace.md`, `rules.md`
 
+- [ ] Apply Alex's answers (on hold until the remaining questions are settled)
+  - Menu: **Reference › Document Search** and **Card Search** (the rules and homebrews search, renamed from Search / Search Rules) in `public/js/app-ui/workspace/menu-layout.mjs`, and the panel titles to match (`DOCUMENT_SEARCH_TITLE` in `documents/document-search.mjs`, `SEARCH_TITLE` in `rules/rules-homebrews-panel.mjs`), with docs and tests that name them
+  - Result rows follow Link to Document's rows; each line's preview is centred on the match, and the match is highlighted with the background and text colours reversed
+  - Opening a line flashes the document's panel, as following a link to a heading does, and scrolls so the match is visible (the paragraph mark added in the first pass goes unless Alex keeps it)
+
 ## Implementation Details
 
-Alex asked for the recommended answer to each grooming question (2026-12-29) and can change any of them in review:
+**Alex's answers, 2026-12-29** (these replace the recommendations below where they differ):
+
+- "the flow should be Open Full Text Search -> Enter search term -> Select result item -> View document containing search term, scroll view so search term is visible."
+- Opens as: "Panel" — a workspace panel like the card search, not a modal.
+- Menu name: "Split search into "Card Search" and "Document Search"."
+- Results: "each matching line under its document like an IDE. Link to document already has the template on how the list items should look - just center the text on the search term and highlight it by reversing background/font colors."
+- Opening a result: "scroll to the match. highlight the document panel, same as following a link to a heading."
+- Still open: what counts as a match (4), raw or flattened text (5), result limits (8) and the endpoint (9).
+
+**First pass (built before the hold reached this session):**
+
+Built with the recommended answer to each question, as the relayed request asked; Alex's answers above supersede 1, 2, 3, 6 and 7 where they differ:
 
 1. **Where it lives:** a floating column like the rules Search, so the results stay open while documents are read and it docks like any column.
 2. **Menu wording:** **Reference › Search Documents**, first in the group; the rules search's menu item is renamed **Search Rules** (its panel title stays "Search").
