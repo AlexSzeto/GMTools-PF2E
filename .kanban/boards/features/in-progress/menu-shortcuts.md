@@ -33,7 +33,7 @@ A key combination set in Settings opens one of the top menu's entries, and the m
 
 ### Phase 2 — Shortcuts open menu entries and show in the menu
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/shortcuts.mjs`: a `menuShortcuts` store loaded from `GET /api/shortcuts`, and `runMenuShortcut(event, state)`, which runs the menu entry bound to the pressed combination (`state.menuEntries`), preventing the browser's default. `WorkspaceShell` (`workspace-shell.mjs`) loads the bindings and listens for keydown on the window.
   - `context-menu.mjs`: an item's optional `shortcut` shows right-aligned in the secondary text colour. `top-menu.mjs` passes each group item's combination; a top-level button with a combination shows it as its tooltip.
   - The Shortcuts modal (`ShortcutsPanel` in `builtins.mjs`) lists the bound menu entries after the registered shortcuts.

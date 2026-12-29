@@ -8,7 +8,8 @@ import { Caption, H2 } from '../../custom-ui/themed-base.mjs'
 import { isFavorite, toggleFavorite } from './favorites.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
-import { registerShortcut, shortcuts } from './shortcuts.mjs'
+import { menuEntriesInOrder } from './menu-layout.mjs'
+import { menuShortcuts, registerShortcut, shortcuts } from './shortcuts.mjs'
 import { useStore } from './store.mjs'
 import { workspace } from './workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
@@ -73,12 +74,23 @@ function FactList({ rows }) {
   `
 }
 
-/** A modal: every listed keyboard shortcut. */
-export function ShortcutsPanel() {
+/**
+ * A modal: every listed keyboard shortcut, then the combinations set in
+ * Settings that open menu entries, in menu order.
+ *
+ * @param {{ state?: object }} props
+ */
+export function ShortcutsPanel({ state = workspace }) {
   const list = useStore(shortcuts)
-  if (list.length === 0) return html`<${Caption}>No shortcuts yet.<//>`
+  const keys = useStore(menuShortcuts)
+  const entries = useStore(state.menuEntries)
+  const opened = menuEntriesInOrder(entries)
+    .filter((entry) => keys[entry.id])
+    .map((entry) => ({ keys: keys[entry.id], description: entry.label }))
+  const rows = [...list, ...opened]
+  if (rows.length === 0) return html`<${Caption}>No shortcuts yet.<//>`
   return html`<${FactList}
-    rows=${list.map((s) => [html`<${Keys}>${s.keys}<//>`, s.description])}
+    rows=${rows.map((s) => [html`<${Keys}>${s.keys}<//>`, s.description])}
   />`
 }
 
@@ -169,7 +181,8 @@ export function builtinsFor({
     width: '480px',
     icon: 'help-circle',
     menu: true,
-    component: ShortcutsPanel,
+    component: (props) =>
+      html`<${ShortcutsPanel} state=${state} ...${props} />`,
   })
   // Opened by the campaign name in the top menu.
   registry.registerPanel({

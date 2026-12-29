@@ -9,6 +9,7 @@ import { showContextMenu } from './context-menu.mjs'
 import { arrangeMenu } from './menu-layout.mjs'
 import { useStore } from './store.mjs'
 import { panels } from './panel-registry.mjs'
+import { menuShortcuts } from './shortcuts.mjs'
 import { workspace } from './workspace-state.mjs'
 import { useTooltipHandlers } from '../../custom-ui/overlays/tooltip.mjs'
 
@@ -54,8 +55,9 @@ const Entries = styled('nav')`
   gap: ${() => currentTheme.value.spacing.small.gap};
 `
 
-/** Opens a group's entries in the context menu, under its button. */
-function openGroup(event, items) {
+/** Opens a group's entries in the context menu, under its button, each with
+ * the key combination that opens it. */
+function openGroup(event, items, keys = menuShortcuts.value) {
   const rect = event.currentTarget.getBoundingClientRect()
   showContextMenu({
     x: rect.left,
@@ -65,6 +67,7 @@ function openGroup(event, items) {
       label: entry.label,
       icon: entry.icon,
       run: entry.onClick,
+      shortcut: keys[entry.id],
     })),
   })
 }
@@ -76,6 +79,7 @@ function openGroup(event, items) {
 export function TopMenu({ state = workspace, registry = panels }) {
   const campaign = useStore(state.campaign)
   const entries = useStore(state.menuEntries)
+  const keys = useStore(menuShortcuts)
   const hover = useTooltipHandlers('campaigns')
   return html`
     <${Bar}>
@@ -95,6 +99,7 @@ export function TopMenu({ state = workspace, registry = panels }) {
                 size="small"
                 icon=${entry.icon}
                 color="transparent"
+                tooltip=${keys[entry.id]}
                 onClick=${entry.onClick}
                 >${entry.label}<//
               >`
@@ -105,7 +110,7 @@ export function TopMenu({ state = workspace, registry = panels }) {
                 color="transparent"
                 aria-haspopup="menu"
                 data-menu-group=${group.id}
-                onClick=${(event) => openGroup(event, items)}
+                onClick=${(event) => openGroup(event, items, keys)}
                 >${group.label}<//
               >`,
         )}
