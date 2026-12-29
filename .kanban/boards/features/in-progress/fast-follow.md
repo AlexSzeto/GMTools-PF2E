@@ -22,6 +22,7 @@ Fixes and small changes found once Release 6 and the live Drakonis campaign are 
 
 ## Stories
 
+- [ ] `backslash-escapes.md` — Backslash Escapes in the Document View
 - [ ] `closing-column-keeps-scroll.md` — Closing a Column Keeps the Others' Scroll
 - [ ] `drag-document-blocks.md` — Drag Document Blocks
 - [ ] `heading-links.md` — Links to Headings

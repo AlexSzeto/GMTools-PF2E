@@ -862,3 +862,56 @@ describe('dragging blocks', () => {
     expect(data.types).not.toContain('application/x-gmtools-block')
   })
 })
+
+describe('backslash escapes', () => {
+  const ESCAPED = [
+    '## Rooms \\& Halls',
+    '',
+    '\\*not italic\\* and \\*\\*',
+    '',
+    '\\[Keep\\](keep.md)',
+    '',
+    '\\# Not a heading',
+    '',
+    '\\- not a list',
+    '',
+  ].join('\n')
+
+  test('escaped characters show as themselves and start no markup', async () => {
+    files['iga.md'] = ESCAPED
+    const app = createWorkspace({ extensions: [documentsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    await view.findByText('*not italic* and **')
+    const body = document.querySelector('[data-document-body]')
+    expect(body.querySelector('em, strong')).toBe(null)
+    expect(view.getByText('[Keep](keep.md)').closest('a, button')).toBe(null)
+    expect(view.getByText('# Not a heading').tagName).toBe('P')
+    expect(view.getByText('- not a list').tagName).toBe('P')
+    expect(body.querySelector('ul')).toBe(null)
+    expect(body.textContent).not.toContain('\\')
+    // The heading's slug comes from its text, the escape read as "&".
+    expect(body.querySelector('h2').getAttribute('data-heading-slug')).toBe(
+      'rooms--halls',
+    )
+  })
+
+  test('editing a paragraph keeps its backslashes', async () => {
+    files['iga.md'] = ESCAPED
+    const app = createWorkspace({ extensions: [documentsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    fireEvent.dblClick(await view.findByText('*not italic* and **'))
+    const editor = await view.findByLabelText('Snippet markdown')
+    expect(editor.value).toBe('\\*not italic\\* and \\*\\*')
+    fireEvent.input(editor, {
+      target: { value: '\\*still not italic\\*' },
+    })
+    fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+    expect(puts[0].text).toBe(
+      ESCAPED.replace('\\*not italic\\* and \\*\\*', '\\*still not italic\\*'),
+    )
+    await view.findByText('*still not italic*')
+  })
+})

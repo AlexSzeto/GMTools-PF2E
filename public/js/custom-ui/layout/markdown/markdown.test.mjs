@@ -30,6 +30,18 @@ describe('Markdown default renderers', () => {
     expect(strong.textContent).toBe('b')
   })
 
+  test('a backslash escape renders the character without its backslash', () => {
+    const { container } = render(
+      html`<${Markdown}
+        content=${'Type \\* for one. \\*not italic\\* and \\*\\*.'}
+      />`,
+    )
+    expect(container.querySelector('p').textContent).toBe(
+      'Type * for one. *not italic* and **.',
+    )
+    expect(container.querySelector('em')).toBe(null)
+  })
+
   test('renders italic emphasis', () => {
     const { container } = renderMarkdown('*i*')
     const em = container.querySelector('em')
