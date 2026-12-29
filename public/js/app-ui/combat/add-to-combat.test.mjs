@@ -48,6 +48,7 @@ const CARDS = {
     level: 2,
     perception: 4,
   },
+  Grom: { name: 'Grom', level: 2, perception: 9, hp: 40 },
 }
 
 let combat
@@ -115,6 +116,24 @@ const panel = () =>
 const names = (el) =>
   [...el.querySelectorAll('[data-entry]')].map((e) => e.dataset.entry)
 
+/** The rows that are not the party's, in the last combat saved. */
+const creatures = () =>
+  (puts.at(-1)?.entries ?? []).filter((e) => e.kind === 'npc' && !e.member)
+
+/** Waits for the add form's Count, types `count` and presses Enter. */
+async function confirmCount(count = '1') {
+  const field = await waitFor(() => {
+    const input = document.querySelector('#combat-add-count')
+    expect(input).toBeTruthy()
+    return input
+  })
+  fireEvent.input(field, { target: { value: count } })
+  fireEvent.keyDown(field, { key: 'Enter' })
+  await waitFor(() =>
+    expect(document.querySelector('#combat-add-count')).toBe(null),
+  )
+}
+
 describe('Join encounter', () => {
   test('a card joins from its card panel and opens the Initiative panel', async () => {
     const app = open()
@@ -138,10 +157,14 @@ describe('Join encounter', () => {
         name: /Join encounter$/,
       }),
     )
-    await waitFor(() => expect(puts).toHaveLength(1))
-    expect(puts[0].entries[0]).toMatchObject({
+    // It asks how many first, and asks nothing about initiative.
+    await confirmCount()
+    expect(document.querySelector('#combat-add-initiative')).toBe(null)
+    await waitFor(() => expect(creatures()).toHaveLength(1))
+    expect(creatures()[0]).toMatchObject({
       name: 'Abyssal Hound',
       kind: 'npc',
+      initiative: null,
       hp: 18,
       maxHp: 18,
       notes: '',
@@ -174,8 +197,9 @@ describe('Join encounter', () => {
         name: /Join encounter$/,
       }),
     )
-    await waitFor(() => expect(puts).toHaveLength(1))
-    expect(puts[0].entries[0]).toMatchObject({
+    await confirmCount()
+    await waitFor(() => expect(creatures()).toHaveLength(1))
+    expect(creatures()[0]).toMatchObject({
       name: 'Elite Abyssal Hound',
       hp: 28,
       maxHp: 28,
@@ -188,14 +212,10 @@ describe('Join encounter', () => {
     combat = { active: true, turn: 0, entries: [] }
     const app = open()
     await addCardToCombat(app.state, 'Abyssal Hound?adjustment=weak')
-    const field = await waitFor(() => {
-      const input = document.querySelector('#combat-add-initiative')
-      expect(input).toBeTruthy()
-      return input
-    })
-    expect(document.body.textContent).toContain('Add Weak Abyssal Hound')
-    fireEvent.input(field, { target: { value: '12' } })
-    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() =>
+      expect(document.body.textContent).toContain('Add Weak Abyssal Hound'),
+    )
+    await confirmCount()
     const joined = () =>
       puts.at(-1)?.entries.find((e) => e.card === 'Abyssal Hound')
     await waitFor(() => expect(joined()).toBeTruthy())
@@ -204,7 +224,7 @@ describe('Join encounter', () => {
       hp: 8,
       card: 'Abyssal Hound',
       adjustment: 'weak',
-      initiative: 12,
+      initiative: null,
     })
   })
 
@@ -224,9 +244,10 @@ describe('Join encounter', () => {
       app.state,
       'creature/goblin-warrior?adjustment=elite',
     )
-    await waitFor(() => expect(puts).toHaveLength(1))
+    await confirmCount()
+    await waitFor(() => expect(creatures()).toHaveLength(1))
     // Elite from level -1: level 1, HP +10.
-    expect(puts[0].entries[0]).toMatchObject({
+    expect(creatures()[0]).toMatchObject({
       name: 'Elite Goblin Warrior',
       hp: 16,
       maxHp: 16,
@@ -252,16 +273,30 @@ describe('Join encounter', () => {
     )
   })
 
-  test('a second copy is numbered; a card without HP joins with HP blank', async () => {
+  test('copies share the name and carry token numbers; a card without HP joins with HP blank', async () => {
     const app = open()
     await addCardToCombat(app.state, 'Abyssal Hound')
+    await confirmCount('2')
     await addCardToCombat(app.state, 'Abyssal Hound')
+    await confirmCount()
     await addCardToCombat(app.state, 'Shade')
-    expect(combat.entries.map((e) => [e.name, e.hp])).toEqual([
-      ['Abyssal Hound', 18],
-      ['Abyssal Hound 2', 18],
-      ['Shade', null],
+    await confirmCount()
+    await waitFor(() => expect(creatures()).toHaveLength(4))
+    expect(creatures().map((e) => [e.name, e.hp, e.notes])).toEqual([
+      ['Abyssal Hound', 18, 'Token 1'],
+      ['Abyssal Hound', 18, 'Token 2'],
+      ['Abyssal Hound', 18, 'Token 3'],
+      ['Shade', null, ''],
     ])
+  })
+
+  test("a party member's card adds nothing: the party's row is there", async () => {
+    const app = open()
+    await addCardToCombat(app.state, 'Grom')
+    const el = await panel()
+    await waitFor(() => expect(names(el)).toEqual(['Grom', 'Typha']))
+    expect(document.querySelector('#combat-add-count')).toBe(null)
+    expect(creatures()).toEqual([])
   })
 
   test('a card that cannot load says so in the Initiative panel', async () => {
@@ -304,7 +339,7 @@ describe('Join encounter', () => {
     expect(el.querySelector('[data-add-party], [data-roll]')).toBe(null)
   })
 
-  test('a card added once the encounter started asks for initiative and joins in order', async () => {
+  test('a card added once the encounter started asks how many and joins at the end', async () => {
     const pc = (id, name, initiative) => ({
       id,
       name,
@@ -324,23 +359,20 @@ describe('Join encounter', () => {
     const app = open()
     await addCardToCombat(app.state, 'Abyssal Hound')
     const el = await panel()
-    // Nothing joins until the initiative is typed.
-    const field = await waitFor(() => {
-      const input = document.querySelector('#combat-add-initiative')
-      expect(input).toBeTruthy()
-      return input
-    })
+    // Nothing joins until the count is confirmed.
+    await waitFor(() =>
+      expect(document.querySelector('#combat-add-count')).toBeTruthy(),
+    )
     expect(puts).toHaveLength(0)
     expect(document.querySelector('#combat-add-name')).toBe(null)
-    fireEvent.input(field, { target: { value: '15' } })
-    fireEvent.keyDown(field, { key: 'Enter' })
+    await confirmCount()
     await waitFor(() =>
-      expect(names(el)).toEqual(['Grom', 'Abyssal Hound', 'Typha']),
+      expect(names(el)).toEqual(['Grom', 'Typha', 'Abyssal Hound']),
     )
-    // The turn stays with Typha, who now sits third.
-    expect(puts.at(-1)).toMatchObject({ active: true, turn: 2 })
-    expect(puts.at(-1).entries[1]).toMatchObject({
-      initiative: 15,
+    // The turn stays with Typha.
+    expect(puts.at(-1)).toMatchObject({ active: true, turn: 1 })
+    expect(puts.at(-1).entries[2]).toMatchObject({
+      initiative: null,
       hp: 18,
       card: 'Abyssal Hound',
     })

@@ -24,13 +24,12 @@ import {
   adjustHp,
   changeUseCount,
   endCombat,
+  addCopies,
   entryFromCard,
-  insertEntry,
   conditionHref,
   conditionKey,
   lowerCondition,
   moveEntryTo,
-  newEntry,
   nextTurn,
   raiseCondition,
   removeCondition,
@@ -42,6 +41,7 @@ import {
   isPartyEntry,
   syncParty,
   turnTo,
+  shareInitiative,
   uniqueEntryName,
   updateEntry,
 } from '../../shared/combat-format.mjs'
@@ -447,15 +447,15 @@ function EditLabel({
 const MAX_ADD_COUNT = 20
 
 /**
- * The form for a creature joining: from the menu (name, initiative and HP
- * typed in) or from a card once the encounter has started (name and HP from
- * the card, initiative to type). Count adds that many copies.
+ * The form for a creature joining: from the menu (name and HP typed in) or
+ * from a card (HP from the card). Count adds that many copies. There is no
+ * initiative: a new row goes to the end, and Start encounter sorts it once
+ * its initiative is typed.
  */
 
 function AddForm({ isOpen, card, onAdd, onClose }) {
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
-  const [initiative, setInitiative] = useState('')
   const [count, setCount] = useState('1')
   const [problem, setProblem] = useState(null)
   const form = useRef(null)
@@ -465,7 +465,6 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
     if (!isOpen) return
     setName(card?.name ?? '')
     setHp(numberText(card ? cardHp(card) : null))
-    setInitiative('')
     setCount('1')
     setProblem(null)
   }, [isOpen, card])
@@ -478,13 +477,8 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
   const submit = () => {
     const typedName = field('combat-add-name', name)
     const typedHp = parseNumber(field('combat-add-hp', hp), true)
-    const typedInit = parseNumber(
-      field('combat-add-initiative', initiative),
-      false,
-    )
     if (!card && !typedName.trim())
       return setProblem('Give the creature a name.')
-    if (typedInit === undefined) return setProblem('Initiative is a number.')
     if (typedHp === undefined || (typedHp !== null && typedHp < 0))
       return setProblem('HP is a whole number.')
     const typedCount = parseNumber(field('combat-add-count', count), true)
@@ -498,7 +492,6 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
     onAdd({
       name: typedName.trim(),
       hp: typedHp,
-      initiative: typedInit,
       count: typedCount,
     })
   }
@@ -551,16 +544,6 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
           />`
         }
         <${Input}
-          label="Initiative"
-          id="combat-add-initiative"
-          size="small"
-          widthScale="compact"
-          inputMode="decimal"
-          value=${initiative}
-          autoFocus=${Boolean(card)}
-          onInput=${(e) => setInitiative(e.target.value)}
-        />
-        <${Input}
           label="HP"
           id="combat-add-hp"
           size="small"
@@ -575,6 +558,7 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
           size="small"
           widthScale="compact"
           inputMode="numeric"
+          autoFocus=${Boolean(card)}
           value=${count}
           onInput=${(e) => setCount(e.target.value)}
         />
@@ -670,9 +654,8 @@ export function InitiativePanel({ links = linkActions }) {
     if (field === 'initiative') {
       const value = parseNumber(text, false)
       if (value === undefined) return
-      changeEntry(entry.id, (current) =>
-        value === current.initiative ? current : { initiative: value },
-      )
+      // Every copy of the creature takes the same initiative.
+      apply((state) => shareInitiative(state, entry.id, value))
     } else if (field === 'name') {
       const name = text.trim()
       if (!name) return
@@ -1286,23 +1269,24 @@ export function InitiativePanel({ links = linkActions }) {
         setAdding(false)
         addRequest.value = null
       }}
-      onAdd=${({ name, hp, initiative, count }) => {
+      onAdd=${({ name, hp, count }) => {
         const card = addingCard
         const rules = request?.rules ?? ''
         setAdding(false)
         addRequest.value = null
-        apply((state) => {
-          // Each copy is its own entry; uniqueEntryName numbers the second
-          // and later ones ("Goblin 2").
-          let next = state
-          for (let copy = 0; copy < count; copy += 1) {
-            const base = card
-              ? entryFromCard(next, card, { rules })
-              : newEntry({ name: uniqueEntryName(next, name) })
-            next = insertEntry(next, { ...base, hp, maxHp: hp, initiative })
-          }
-          return next
-        })
+        // Copies share the name and are told apart by a token in their
+        // notes. With no initiative they go to the end of the list.
+        apply((state) =>
+          addCopies(
+            state,
+            {
+              ...(card ? entryFromCard(state, card, { rules }) : { name }),
+              hp,
+              maxHp: hp,
+            },
+            count,
+          ),
+        )
       }}
     />
     <${Modal}

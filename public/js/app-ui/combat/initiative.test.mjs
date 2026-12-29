@@ -417,6 +417,42 @@ describe('Initiative panel: before the encounter', () => {
     await waitFor(() => expect(initiativeText(panel, 'Grom')).toBe('9'))
   })
 
+  test('initiative typed on one copy of a creature sets it on every copy', async () => {
+    combat = {
+      ...combat,
+      entries: [
+        ...combat.entries,
+        entry({
+          id: 'h2',
+          name: 'Abyssal Hound',
+          card: 'Abyssal Hound',
+          initiative: 4,
+        }),
+        entry({ id: 'b1', name: 'Bandit', initiative: 3 }),
+      ],
+    }
+    const { panel } = await openInitiative()
+    const hound = panel.querySelectorAll('[data-entry="Abyssal Hound"]')[1]
+    fireEvent.click(hound.querySelector('[data-initiative-label]'))
+    const field = await waitFor(() => {
+      const el = hound.querySelector('[data-initiative]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.input(field, { target: { value: '17' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(puts).toHaveLength(1))
+    const by = (id) => puts[0].entries.find((e) => e.id === id)
+    expect(
+      puts[0].entries
+        .filter((e) => e.card === 'Abyssal Hound')
+        .map((e) => e.initiative),
+    ).toEqual([17, 17])
+    // Another creature and the party keep theirs.
+    expect(by('b1').initiative).toBe(3)
+    expect(puts[0].entries.find((e) => e.name === 'Grom').initiative).toBe(12)
+  })
+
   test("an NPC's name edits in place from Rename; a PC's name comes from the party", async () => {
     const { panel } = await openInitiative()
     expect(row(panel, 'Grom').querySelector('[data-name] button')).toBe(null)
@@ -1226,7 +1262,7 @@ describe('Initiative panel: during the encounter', () => {
     )
   })
 
-  test('a creature added from the menu joins in initiative order', async () => {
+  test('a creature added from the menu joins at the end, with no initiative asked', async () => {
     combat = {
       ...combat,
       entries: [
@@ -1242,34 +1278,33 @@ describe('Initiative panel: during the encounter', () => {
       expect(el).toBeTruthy()
       return el
     })
+    expect(form.querySelector('#combat-add-initiative')).toBe(null)
     // A name is needed.
     fireEvent.click(document.querySelector('[data-confirm="add"]'))
     await within(form).findByText('Give the creature a name.')
     fireEvent.input(form.querySelector('#combat-add-name'), {
       target: { value: 'Goblin' },
     })
-    fireEvent.input(form.querySelector('#combat-add-initiative'), {
-      target: { value: '15' },
-    })
     fireEvent.input(form.querySelector('#combat-add-hp'), {
       target: { value: '6' },
     })
     fireEvent.keyDown(form.querySelector('#combat-add-hp'), { key: 'Enter' })
     await waitFor(() =>
-      expect(names(panel)).toEqual(['Abyssal Hound', 'Goblin', 'Grom']),
+      expect(names(panel)).toEqual(['Abyssal Hound', 'Grom', 'Goblin']),
     )
-    expect(puts.at(-1).entries[1]).toMatchObject({
+    expect(puts.at(-1).entries[2]).toMatchObject({
       name: 'Goblin',
       kind: 'npc',
-      initiative: 15,
+      initiative: null,
       hp: 6,
       maxHp: 6,
+      notes: '',
     })
     // Grom's turn stays Grom's.
     expect(row(panel, 'Grom').hasAttribute('data-current')).toBe(true)
   })
 
-  test('Count adds that many numbered copies; the old hint is gone', async () => {
+  test('Count adds copies under one name, each with a token number', async () => {
     const { panel } = await openInitiative()
     await pick(menu(panel), 'Add a creature…')
     const form = await waitFor(() => {
@@ -1281,9 +1316,6 @@ describe('Initiative panel: during the encounter', () => {
     expect(form.querySelector('#combat-add-count').value).toBe('1')
     fireEvent.input(form.querySelector('#combat-add-name'), {
       target: { value: 'Goblin' },
-    })
-    fireEvent.input(form.querySelector('#combat-add-initiative'), {
-      target: { value: '15' },
     })
     fireEvent.input(form.querySelector('#combat-add-hp'), {
       target: { value: '6' },
@@ -1301,21 +1333,19 @@ describe('Initiative panel: during the encounter', () => {
     })
     fireEvent.click(document.querySelector('[data-confirm="add"]'))
     await waitFor(() =>
-      expect(names(panel)).toEqual(
-        expect.arrayContaining(['Goblin', 'Goblin 2', 'Goblin 3']),
-      ),
+      expect(names(panel).filter((n) => n === 'Goblin')).toHaveLength(3),
     )
     const goblins = puts
       .at(-1)
-      .entries.filter((entry) => entry.name.startsWith('Goblin'))
-    expect(goblins.map((entry) => entry.name)).toEqual([
-      'Goblin',
-      'Goblin 2',
-      'Goblin 3',
+      .entries.filter((entry) => entry.name === 'Goblin')
+    expect(goblins.map((entry) => entry.notes)).toEqual([
+      'Token 1',
+      'Token 2',
+      'Token 3',
     ])
     expect(new Set(goblins.map((entry) => entry.id)).size).toBe(3)
     for (const goblin of goblins)
-      expect(goblin).toMatchObject({ initiative: 15, hp: 6, maxHp: 6 })
+      expect(goblin).toMatchObject({ initiative: null, hp: 6, maxHp: 6 })
   })
 
   test('End encounter asks first, then keeps the party only', async () => {

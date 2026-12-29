@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import {
+  addCopies,
+  creatureKey,
+  shareInitiative,
   adjustHp,
   conditionHref,
   conditionKey,
@@ -138,7 +141,7 @@ describe('stacked uses', () => {
 })
 
 describe('entries', () => {
-  test('from a card: HP and a number for a second copy', () => {
+  test('from a card: HP, and a second copy keeps the name', () => {
     const first = entryFromCard(emptyCombat(), HOUND)
     expect(first).toMatchObject({
       name: 'Abyssal Hound',
@@ -149,10 +152,11 @@ describe('entries', () => {
       card: 'Abyssal Hound',
     })
     const second = entryFromCard(combat([first]), HOUND)
-    expect(second.name).toBe('Abyssal Hound 2')
+    expect(second.name).toBe('Abyssal Hound')
     expect(second.id).not.toBe(first.id)
-    expect(uniqueEntryName(combat([first, second]), 'abyssal hound')).toBe(
-      'abyssal hound 3',
+    // A rename still keeps names apart.
+    expect(uniqueEntryName(combat([first]), 'abyssal hound')).toBe(
+      'abyssal hound 2',
     )
   })
 
@@ -484,5 +488,103 @@ describe('conditions', () => {
     expect(conditionHref({ id: 'condition/prone', value: null })).toBe(
       'condition/prone',
     )
+  })
+})
+
+describe('copies of a creature', () => {
+  const hound = (fields = {}) =>
+    newEntry({ name: 'Abyssal Hound', card: 'Abyssal Hound', ...fields })
+  const notes = (state) => state.entries.map((e) => [e.name, e.notes])
+
+  test('creatureKey: same card and adjustment, same library creature, same typed name; never the party', () => {
+    expect(creatureKey(hound())).toBe(creatureKey(hound({ name: 'Rex' })))
+    expect(creatureKey(hound())).not.toBe(
+      creatureKey(hound({ adjustment: 'elite' })),
+    )
+    expect(
+      creatureKey(newEntry({ name: 'Goblin', rules: 'creature/goblin' })),
+    ).toBe(creatureKey(newEntry({ name: 'Other', rules: 'creature/goblin' })))
+    expect(creatureKey(newEntry({ name: 'Bandit' }))).toBe(
+      creatureKey(newEntry({ name: ' bandit ' })),
+    )
+    expect(creatureKey(newEntry({ name: 'Grom', kind: 'pc' }))).toBe(null)
+    expect(
+      creatureKey(newEntry({ name: 'Ally', kind: 'npc', member: 'm1' })),
+    ).toBe(null)
+  })
+
+  test('one copy gets no token; several share the name with Token 1, 2, 3', () => {
+    const one = addCopies(emptyCombat(), { name: 'Bandit', hp: 9 }, 1)
+    expect(notes(one)).toEqual([['Bandit', '']])
+    const three = addCopies(emptyCombat(), hound({ hp: 18 }), 3)
+    expect(notes(three)).toEqual([
+      ['Abyssal Hound', 'Token 1'],
+      ['Abyssal Hound', 'Token 2'],
+      ['Abyssal Hound', 'Token 3'],
+    ])
+    expect(new Set(three.entries.map((e) => e.id)).size).toBe(3)
+    expect(
+      three.entries.every((e) => e.hp === 18 && e.initiative === null),
+    ).toBe(true)
+  })
+
+  test('numbers continue; a lone earlier copy with blank notes becomes Token 1', () => {
+    let state = addCopies(emptyCombat(), hound(), 1)
+    state = addCopies(state, hound(), 1)
+    expect(notes(state)).toEqual([
+      ['Abyssal Hound', 'Token 1'],
+      ['Abyssal Hound', 'Token 2'],
+    ])
+    state = addCopies(state, hound(), 2)
+    expect(state.entries.map((e) => e.notes)).toEqual([
+      'Token 1',
+      'Token 2',
+      'Token 3',
+      'Token 4',
+    ])
+    // A copy with notes of its own keeps them; numbering goes on after the
+    // highest token.
+    const kept = addCopies(
+      combat([
+        hound({ notes: 'by the door' }),
+        hound({ notes: 'Token 7 wounded' }),
+      ]),
+      hound(),
+      1,
+    )
+    expect(kept.entries.map((e) => e.notes)).toEqual([
+      'by the door',
+      'Token 7 wounded',
+      'Token 8',
+    ])
+    // Another creature is not counted.
+    const other = addCopies(state, { name: 'Shade', card: 'Shade' }, 1)
+    expect(other.entries.at(-1).notes).toBe('')
+  })
+
+  test('copies added during the encounter go to the end and the turn stays', () => {
+    const grom = newEntry({ name: 'Grom', kind: 'pc', initiative: 10 })
+    const start = { active: true, turn: 0, entries: [grom] }
+    const next = addCopies(start, hound(), 2)
+    expect(next.entries.map((e) => e.name)).toEqual([
+      'Grom',
+      'Abyssal Hound',
+      'Abyssal Hound',
+    ])
+    expect(next.turn).toBe(0)
+  })
+
+  test('shareInitiative sets every copy, and nothing else', () => {
+    const a = hound()
+    const b = hound()
+    const elite = hound({ adjustment: 'elite' })
+    const grom = newEntry({ name: 'Grom', kind: 'pc', initiative: 5 })
+    const state = combat([a, b, elite, grom])
+    const next = shareInitiative(state, b.id, 14)
+    expect(next.entries.map((e) => e.initiative)).toEqual([14, 14, null, 5])
+    expect(shareInitiative(next, a.id, 14)).toBe(next)
+    // A party row sets only itself.
+    const pc = shareInitiative(state, grom.id, 9)
+    expect(pc.entries.map((e) => e.initiative)).toEqual([null, null, null, 9])
   })
 })
