@@ -26,7 +26,7 @@ A key combination set in Settings opens one of the top menu's entries, and the m
 
 ### Phase 1 — Key combinations and saved bindings
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New shared module `public/js/shared/key-combo.mjs`: `comboFromEvent(event)` (the combination a keydown makes, as `Ctrl+Alt+Shift+<key>`, or null for a bare modifier), `normalizeCombo(text)` (one spelling for any typed order or case) and `comboProblem(combo)` (why a combination can't be a shortcut, or null). Test file `key-combo.test.mjs` asserts the spelling for letters with Shift held, digits, F-keys, and each refusal.
   - `server/config.default.json` and `server/resource/schemas/config.schema.json` gain `shortcuts.menu`: a map of menu entry id to combination, defaulting to `{ "document-search": "Ctrl+Shift+F" }`. A config without `shortcuts` gets the default from the schema when it loads; no migration.
   - New domain `server/features/shortcuts/`: `service.mjs` (`list()`, `bind(entry, keys)`, `unbind(entry)`, writing `config.json` the way `saveTextModelChoice` in `server/features/anytale/hosts.mjs` does) and `router.mjs` (`GET /api/shortcuts`, `PUT /api/shortcuts/menu/:entry` with `{ keys }`, `DELETE /api/shortcuts/menu/:entry`), mounted in `server/server.mjs`. A combination with a problem is 400; one already bound to another entry is 409, naming that entry. Tests: `service.test.mjs`, `router.test.mjs`.

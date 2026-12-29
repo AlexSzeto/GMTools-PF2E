@@ -131,7 +131,9 @@
         },
         "keywordLinks": {
           "type": "object",
-          "additionalProperties": { "type": "string" },
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {
             "Tiny": "rule/gm-screen/size-and-reach",
             "Small": "rule/gm-screen/size-and-reach",
@@ -328,6 +330,25 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "shortcuts": {
+      "type": "object",
+      "default": {
+        "menu": {
+          "document-search": "Ctrl+Shift+F"
+        }
+      },
+      "properties": {
+        "menu": {
+          "type": "object",
+          "default": {
+            "document-search": "Ctrl+Shift+F"
+          },
+          "additionalProperties": {
+            "type": "string"
           }
         }
       }

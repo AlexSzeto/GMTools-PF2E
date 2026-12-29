@@ -61,5 +61,10 @@
       }
     }
   },
-  "version": 1
+  "version": 1,
+  "shortcuts": {
+    "menu": {
+      "document-search": "Ctrl+Shift+F"
+    }
+  }
 }
