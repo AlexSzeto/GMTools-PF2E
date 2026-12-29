@@ -3,7 +3,9 @@
 // This session. A click on a row loads that layout in place, the open one
 // has the chevron, names edit in place, a drag reorders a list or moves a
 // layout to the other one (changing its scope), each list's last row saves
-// what is open as a new layout there, and the trash deletes. Close every
+// what is open as a new layout there (an editable copy of a locked one), the
+// lock button beside the trash locks a layout as a preview and template
+// (see `isLocked` in workspace-state.mjs), and the trash deletes. Close every
 // panel is in the menu button. Opened by the layout's name in the footer.
 // It is a modal because it changes the layout around it.
 import { html } from 'htm/preact'
@@ -39,12 +41,12 @@ async function call(url, method, body) {
 const layoutUrl = (id) => `/api/campaign/layouts/${encodeURIComponent(id)}`
 
 /**
- * Saves a layout's name and/or scope (a field left out stays); a new one
- * holds `layout` and opens.
+ * Saves a layout's name, scope and/or lock (a field left out stays); a new
+ * one holds `layout` and opens.
  */
-export const saveLayout = (item, { name, global }, layout) =>
+export const saveLayout = (item, { name, global, locked }, layout) =>
   item.id
-    ? call(layoutUrl(item.id), 'PUT', { name, global })
+    ? call(layoutUrl(item.id), 'PUT', { name, global, locked })
     : call('/api/campaign/layouts', 'POST', { name, global, layout })
 /**
  * Puts the layouts in two lists, each in order: `global` ones are offered
@@ -55,12 +57,19 @@ export const arrangeLayouts = (global, session) =>
 /** Deletes a layout. */
 export const deleteLayout = (id) => call(layoutUrl(id), 'DELETE')
 
-/** Closes every column, floating panel and pinned panel. */
+/**
+ * Closes every column, floating panel and pinned panel, a locked layout's
+ * too (another layout is about to load).
+ */
 export function closeEverything(state, registry) {
-  state.clearWorkspace()
-  for (const panel of registry.open.value) {
-    if (panel.kind === 'floating') registry.closePanel(panel.instanceId)
+  const close = () => {
+    state.clearWorkspace()
+    for (const panel of registry.open.value) {
+      if (panel.kind === 'floating') registry.closePanel(panel.instanceId)
+    }
   }
+  if (state.unlocked) state.unlocked(close)
+  else close()
 }
 
 /**
@@ -166,6 +175,18 @@ export function LayoutsPanel({
     }
   }
 
+  /** Locks or unlocks a layout; the open one's lock applies at once. */
+  const toggleLock = async (item) => {
+    try {
+      replace(await saveLayout(item, { locked: !item.locked }))
+      setError(null)
+    } catch (err) {
+      setError(
+        `Could not ${item.locked ? 'unlock' : 'lock'} ${item.name}: ${err.message}`,
+      )
+    }
+  }
+
   const remove = async (item) => {
     const choice = await showDialog(
       `Delete the layout ${item.name}?${
@@ -215,7 +236,8 @@ export function LayoutsPanel({
       id: 'close-everything',
       label: 'Close every panel',
       icon: 'x',
-      run: () => closeEverything(state, registry),
+      // A locked layout keeps its panels.
+      run: () => state.refuseLocked?.() || closeEverything(state, registry),
     },
   ]
 
@@ -238,6 +260,15 @@ export function LayoutsPanel({
       addHint="New layout from what is open"
       canDelete=${() => items.length > 1}
       onDelete=${remove}
+      rowActions=${(item) => [
+        {
+          label: item.locked ? `Unlock ${item.name}` : `Lock ${item.name}`,
+          icon: item.locked ? 'lock' : 'lock-open',
+          pressed: item.locked === true,
+          data: 'lock',
+          onClick: () => toggleLock(item),
+        },
+      ]}
       group="layouts"
       list=${list}
       onMove=${move}

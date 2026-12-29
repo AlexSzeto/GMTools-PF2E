@@ -98,6 +98,23 @@ describe('panel registry', () => {
     expect(registry.fullPanel()).toBe(null)
   })
 
+  test('a locked layout keeps its pinned floating panels and takes no new one; other panels open', () => {
+    const { state, registry } = setup()
+    const notes = registry.openPanel('notes')
+    registry.togglePin(notes.instanceId)
+    state.campaignLayout.value = { id: 'l1', name: 'Prep', locked: true }
+    registry.closePanel(notes.instanceId)
+    registry.togglePin(notes.instanceId)
+    expect(registry.openPanel('details', {}, { key: 'x' })).toBe(null)
+    expect(registry.open.value.map((p) => [p.id, p.pinned])).toEqual([
+      ['notes', true],
+    ])
+    // Not part of the layout: a full-sized panel still opens.
+    registry.openPanel('settings')
+    expect(registry.open.value.map((p) => p.id)).toEqual(['notes', 'settings'])
+    expect(state.latestNotification().level).toBe('warning')
+  })
+
   test('opening an unknown panel notifies instead of throwing', () => {
     const { state, registry } = setup()
     expect(registry.openPanel('nope')).toBe(null)

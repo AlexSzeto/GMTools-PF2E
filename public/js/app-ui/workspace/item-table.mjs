@@ -175,6 +175,13 @@ function tableClass(theme, columns) {
       color: ${quiet};
       cursor: pointer;
     }
+    & .tools {
+      display: inline-flex;
+      gap: ${theme.spacing.tiny.gap};
+    }
+    & .tool[aria-pressed='true'] {
+      color: ${theme.colors.text.primary};
+    }
     & .tool:hover,
     & .tool:focus-visible {
       color: ${theme.colors.text.primary};
@@ -270,6 +277,7 @@ function AddField({ hint, onAdd }) {
  *   addHint?: string,
  *   canDelete?: (item: object) => boolean,
  *   onDelete?: (item: object) => void,
+ *   rowActions?: (item: object) => { label: string, icon: string, onClick: () => void, pressed?: boolean, data?: string }[],
  *   group?: string|null,
  *   list?: string,
  *   onMove?: (move: { id: string, from: string, to: string, index: number }) => void,
@@ -279,6 +287,8 @@ function AddField({ hint, onAdd }) {
  *   cleared). `group` turns on dragging: rows drag within the list and to
  *   any other list of the same group, and `onMove` gets where one landed
  *   (`moveBetween` applies it). `onAdd` rejects to keep the typed name.
+ *   `rowActions` adds small icon buttons just left of the trash (`pressed`
+ *   marks a toggle that is on; `data` names a `data-` attribute for it).
  */
 export function ItemTable({
   label,
@@ -292,6 +302,7 @@ export function ItemTable({
   addHint = 'New',
   canDelete = () => false,
   onDelete,
+  rowActions = null,
   group = null,
   list = 'items',
   onMove,
@@ -307,7 +318,7 @@ export function ItemTable({
   const columns = [
     '1.25em',
     ...fields.map((f) => f.width ?? 'minmax(0, 1fr)'),
-    '1.75em',
+    rowActions ? 'max-content' : '1.75em',
   ].join(' ')
 
   const isRowDrag = (event) =>
@@ -448,7 +459,18 @@ export function ItemTable({
             }
           </span>`,
       )}
-      <span role="cell">
+      <span role="cell" class="tools">
+        ${(rowActions?.(item) ?? []).map(
+          (action) =>
+            html`<${Tool}
+              key=${action.label}
+              label=${action.label}
+              icon=${action.icon}
+              aria-pressed=${action.pressed === undefined ? undefined : String(action.pressed)}
+              ...${action.data ? { [`data-${action.data}`]: true } : {}}
+              onClick=${action.onClick}
+            />`,
+        )}
         ${
           onDelete &&
           canDelete(item) &&

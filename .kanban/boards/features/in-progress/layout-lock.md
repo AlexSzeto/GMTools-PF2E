@@ -26,8 +26,8 @@ A saved layout can be locked from the Layouts modal, so it serves as a preview a
 
 ### Phase 1 — Locked layouts
 
-- [ ] Complete initial implementation
-  - Server (`server/features/layouts/service.mjs`): a layout entry may carry `locked: true`; `summary` (what `list`, `create`, `update` return) includes `locked` (false when absent); `update(id, { locked })` sets or clears it; `saveCurrent` leaves a locked layout's contents as they are and answers with the stored contents; `create` always makes an unlocked layout. `server/resource/schemas/layout-entry.schema.json` accepts `locked` (boolean). Tests in `service.test.mjs` and `router.test.mjs`: locking and unlocking through `PUT /api/campaign/layouts/:id`, a save into a locked layout keeps the stored contents, a new layout from a locked one is unlocked
+- [x] Complete initial implementation
+  - Server (`server/features/layouts/service.mjs`): a layout entry may carry `locked: true`; `summary` (what `list`, `create`, `update` return) carries `locked: true` for a locked layout (and no `locked` key otherwise); `update(id, { locked })` sets or clears it; `saveCurrent` leaves a locked layout's contents as they are and answers with the stored contents; `create` always makes an unlocked layout. `server/resource/schemas/layout-entry.schema.json` accepts `locked` (boolean). Tests in `router.test.mjs`: locking and unlocking through `PUT /api/campaign/layouts/:id`, a save into a locked layout keeps the stored contents, a new layout from a locked one is unlocked
   - `public/js/app-ui/workspace/item-table.mjs`: a new `rowActions(item)` prop returns icon buttons (`{ label, icon, onClick, pressed?, data? }`) drawn in the last cell just left of the trash, the cell widening to fit
   - `public/js/app-ui/workspace/layouts-panel.mjs`: each row has a lock button next to the trash (`lock` icon with `aria-pressed` while locked, `lock-open` while not; `data-lock`), which saves `locked` through `saveLayout`; the menu's Close every panel is disabled while the open layout is locked; `closeEverything` and the layout switch run unlocked so loading or deleting still works
   - `public/js/app-ui/workspace/workspace-state.mjs`: `isLocked()` is true while `campaignLayout.value.locked` is true, outside `unlocked(fn)` (which the session restore and `closeEverything` use). While locked:
@@ -37,8 +37,8 @@ A saved layout can be locked from the Layouts modal, so it serves as a preview a
     - allowed: `moveFloating`, `raiseFloating`, replacing a panel's contents, focus, and everything in `restore*` and `clearWorkspace`
   - `public/js/app-ui/workspace/panel-registry.mjs`: while locked, opening a floating registry panel that is not open, closing a floating one and unpinning one are refused the same way; modals are unaffected
   - `public/js/app-ui/workspace/session-store.mjs`: `restore` applies the layout inside `state.unlocked`
-  - The controls that would be refused are hidden while locked: column close, split/join, float, resize handles and drag handles in `columns.mjs`; close and dock on floating panels in `floating-panel-host.mjs` and the registry's floating host
-  - The footer's layout button shows a lock icon beside the name while the open layout is locked
+  - The controls that would be refused are hidden while locked: column close, split/join, float, resize handles and drag handles in `columns.mjs`; close and dock on floating column panels (`columns.mjs`); a grid card's close, Float and drag (`card-grid.mjs`); a pinned registry panel's pin toggle and menu Close (`floating-panel-host.mjs`; custom-ui `FloatingPanel`'s own close button stays, and the registry refuses it); `panelMenu` leaves out Close panel when given no close
+  - The footer's layout button shows the `lock` icon in place of `layers` while the open layout is locked (`data-locked`)
   - Tests: state guards (each refused action leaves the columns and floating panels unchanged; moveFloating still moves; restore works while locked), registry guards, the Layouts modal's lock button (saves `locked: true`, then shows pressed; unlock saves false), Close every panel disabled while locked
   - `docs/workspace.md` (Layouts section) and `docs/server.md` (the layout entry route)
 
@@ -48,4 +48,5 @@ A saved layout can be locked from the Layouts modal, so it serves as a preview a
 - **Docked panels cannot be closed either** while locked. Alex's list names moving, resizing and splitting; closing a docked panel changes the template as much as those do, so it is refused too.
 - **Contents may change, structure may not.** Showing another document in the document column, or another card in an open card's place, is allowed while locked; nothing about it is saved, because the server keeps a locked layout's stored contents.
 - **Duplicating** is the Layouts modal's existing last row: typing a name saves what is open as a new, unlocked layout and opens it.
+- **The file browser and document links open beside**, so in a locked layout they are refused unless the document is already open (then it is focused). Dropping a document on a panel still shows it there.
 - A locked layout can still be renamed, moved between Global and This session, and deleted (deleting asks first).

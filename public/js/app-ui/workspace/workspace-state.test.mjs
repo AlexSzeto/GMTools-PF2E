@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   DEFAULT_COLUMN_WIDTH,
+  LOCKED_MESSAGE,
   MIN_COLUMN_WIDTH,
   columnGroups,
   defaultColumnWidth,
@@ -926,6 +927,75 @@ describe('Card Grid', () => {
     expect(ids(state)).toEqual([])
     state.openInGrid(card('E'))
     state.clearWorkspace()
+    expect(ids(state)).toEqual([])
+  })
+})
+
+describe('locked layouts', () => {
+  const images = { kind: 'images', path: 'images' }
+
+  /** A state with a document column, a resource column and a floating panel, then locked. */
+  function locked() {
+    const state = createWorkspaceState()
+    state.openColumn(doc('world.md'))
+    state.openColumn(doc('iga.md'), { placement: 'beside' })
+    state.openFloating(images, { title: 'Images' })
+    state.campaignLayout.value = { id: 'l1', name: 'Prep', locked: true }
+    return state
+  }
+  const ids = (state) => state.columns.value.map((c) => c.id)
+  const lockNotices = (state) =>
+    state.notifications.value.filter((n) => n.message === LOCKED_MESSAGE)
+
+  test('docked panels keep their places, sizes and rows, and do not close', () => {
+    const state = locked()
+    const before = JSON.stringify(state.columns.value)
+    state.closeColumn('document:iga.md')
+    state.moveColumn('document:iga.md', 0)
+    state.swapColumns('document:iga.md', 'document:world.md')
+    state.setColumnWidth('document:iga.md', 900)
+    state.splitColumn('document:iga.md')
+    state.floatColumn('document:iga.md')
+    expect(JSON.stringify(state.columns.value)).toBe(before)
+    expect(state.isLocked()).toBe(true)
+    // One notice, however many refusals in a row.
+    expect(lockNotices(state)).toHaveLength(1)
+  })
+
+  test('nothing new opens; an open target is focused, and the document column shows another document', () => {
+    const state = locked()
+    state.openColumn(doc('notes.md'), { placement: 'beside' })
+    state.insertColumn(doc('notes.md'), { index: 1 })
+    state.openFloating({ kind: 'mixer', path: 'mixer' })
+    state.openInGrid({ kind: 'card', path: 'Hound' })
+    expect(ids(state)).toEqual(['document:world.md', 'document:iga.md'])
+    expect(state.floating.value).toHaveLength(1)
+    expect(state.gridCards.value).toEqual([])
+    state.openColumn(doc('iga.md'))
+    expect(state.focusRequest.value.id).toBe('document:iga.md')
+    // The document column's contents change; the panels do not.
+    state.openColumn(doc('sessions.md'))
+    expect(ids(state)).toEqual(['document:sessions.md', 'document:iga.md'])
+  })
+
+  test('floating panels move but do not close or dock', () => {
+    const state = locked()
+    state.moveFloating('images:images', { left: 40, top: 50 })
+    expect(state.floating.value[0].position).toEqual({ left: 40, top: 50 })
+    state.closeFloating('images:images')
+    state.dockFloating('images:images')
+    expect(state.floating.value.map((p) => p.id)).toEqual(['images:images'])
+    expect(ids(state)).toEqual(['document:world.md', 'document:iga.md'])
+  })
+
+  test('unlocked(fn) lifts the lock while a layout is cleared or restored', () => {
+    const state = locked()
+    state.unlocked(() => state.closeColumn('document:iga.md'))
+    expect(ids(state)).toEqual(['document:world.md'])
+    expect(state.isLocked()).toBe(true)
+    state.campaignLayout.value = { id: 'l1', name: 'Prep' }
+    expect(state.isLocked()).toBe(false)
+    state.closeColumn('document:world.md')
     expect(ids(state)).toEqual([])
   })
 })

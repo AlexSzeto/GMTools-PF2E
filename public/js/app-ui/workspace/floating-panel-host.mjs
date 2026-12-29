@@ -5,8 +5,9 @@ import { styled } from '../../custom-ui/goober-setup.mjs'
 import { FloatingPanel } from '../../custom-ui/overlays/floating-panel.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { panelMenu } from './panel-menu.mjs'
-import { useStore } from './store.mjs'
+import { useLayoutLocked, useStore } from './store.mjs'
 import { panels } from './panel-registry.mjs'
+import { workspace } from './workspace-state.mjs'
 
 /** Elements inside this attribute never count as an outside click. */
 export const KEEP_PANELS_ATTRIBUTE = 'data-keep-panels'
@@ -28,9 +29,9 @@ function isInsideKeeper(node) {
 }
 
 /**
- * @param {{ registry?: object }} props
+ * @param {{ registry?: object, state?: object }} props
  */
-export function FloatingPanelHost({ registry = panels }) {
+export function FloatingPanelHost({ registry = panels, state = workspace }) {
   const open = useStore(registry.open)
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export function FloatingPanelHost({ registry = panels }) {
     return () => document.removeEventListener('mousedown', onMouseDown)
   }, [registry])
 
+  const locked = useLayoutLocked(state)
   return html`${open
     .filter((panel) => panel.kind === 'floating')
     .map((panel) => {
@@ -48,13 +50,17 @@ export function FloatingPanelHost({ registry = panels }) {
       if (!definition) return null
       const Content = definition.component
       const close = () => registry.closePanel(panel.instanceId)
-      const actions = [
-        {
-          icon: panel.pinned ? 'pin-off' : 'pin',
-          color: panel.pinned ? 'primary' : 'secondary',
-          onClick: () => registry.togglePin(panel.instanceId),
-        },
-      ]
+      // A locked layout keeps its panels pinned, and they do not close.
+      const fixed = locked && panel.pinned
+      const actions = fixed
+        ? []
+        : [
+            {
+              icon: panel.pinned ? 'pin-off' : 'pin',
+              color: panel.pinned ? 'primary' : 'secondary',
+              onClick: () => registry.togglePin(panel.instanceId),
+            },
+          ]
       if (panel.pinned) {
         actions.push({
           icon: 'minus',
@@ -71,7 +77,7 @@ export function FloatingPanelHost({ registry = panels }) {
           width=${definition.width ?? '360px'}
           data-floating-panel=${panel.instanceId}
           data-pinned=${panel.pinned}
-          onContextMenu=${(event) => panelMenu(event, close)}
+          onContextMenu=${(event) => panelMenu(event, fixed ? null : close)}
           style=${panel.minimized ? { display: 'none' } : undefined}
         >
           <${PanelTitle}>${panel.props.title ?? definition.title}<//>

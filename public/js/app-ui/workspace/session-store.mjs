@@ -69,6 +69,8 @@ export function createSessionStore({
 
   async function save() {
     timer = null
+    // A locked layout keeps what it holds (the server drops saves into it).
+    if (state.isLocked?.()) return
     const layout = snapshotLayout(state, registry)
     const body = JSON.stringify(layout)
     if (body === lastSaved) return
@@ -144,72 +146,83 @@ export function createSessionStore({
       })
       return
     }
-    state.columnWidths.value = { ...state.columnWidths.value, ...layout.widths }
-    const known = new Set(state.documents.value.map((doc) => doc.path))
-    const missing = []
-    const entries = []
-    // The top panel of the saved column being read was skipped: its bottom
-    // panel, if any, fills the column instead.
-    let skippedTop = null
-    // Cards docked as columns in a layout saved before the Card Grid move
-    // into the grid, after the cards saved there.
-    const grid = [...(layout.grid ?? [])]
-    for (const column of layout.columns ?? []) {
-      const { target } = column
-      if (retired(target)) {
-        // Its bottom panel, if any, fills the column, as a missing
-        // document's does.
-        if (column.row !== 'bottom') skippedTop = column.split ? column : null
-        continue
+    // A locked layout is put back as saved: the lock is for the GM's changes.
+    const apply = () => {
+      state.columnWidths.value = {
+        ...state.columnWidths.value,
+        ...layout.widths,
       }
-      const card = isGridKind(target.kind)
-      if (card) grid.push({ target })
-      const gone =
-        card || (target.kind === 'document' && !known.has(target.path))
-      if (gone && !card) missing.push(target.path)
-      const entry = { ...column, title: columnTitle(target, state) }
-      if (column.row === 'bottom') {
-        // A missing bottom document leaves its row empty.
-        if (gone) continue
-        if (skippedTop) {
-          const { row, ...full } = entry
-          entries.push({ ...full, width: skippedTop.width ?? column.width })
-          skippedTop = null
+      const known = new Set(state.documents.value.map((doc) => doc.path))
+      const missing = []
+      const entries = []
+      // The top panel of the saved column being read was skipped: its bottom
+      // panel, if any, fills the column instead.
+      let skippedTop = null
+      // Cards docked as columns in a layout saved before the Card Grid move
+      // into the grid, after the cards saved there.
+      const grid = [...(layout.grid ?? [])]
+      for (const column of layout.columns ?? []) {
+        const { target } = column
+        if (retired(target)) {
+          // Its bottom panel, if any, fills the column, as a missing
+          // document's does.
+          if (column.row !== 'bottom') skippedTop = column.split ? column : null
           continue
         }
-        entries.push(entry)
-        continue
+        const card = isGridKind(target.kind)
+        if (card) grid.push({ target })
+        const gone =
+          card || (target.kind === 'document' && !known.has(target.path))
+        if (gone && !card) missing.push(target.path)
+        const entry = { ...column, title: columnTitle(target, state) }
+        if (column.row === 'bottom') {
+          // A missing bottom document leaves its row empty.
+          if (gone) continue
+          if (skippedTop) {
+            const { row, ...full } = entry
+            entries.push({ ...full, width: skippedTop.width ?? column.width })
+            skippedTop = null
+            continue
+          }
+          entries.push(entry)
+          continue
+        }
+        skippedTop = gone && column.split ? column : null
+        if (!gone) entries.push(entry)
       }
-      skippedTop = gone && column.split ? column : null
-      if (!gone) entries.push(entry)
-    }
-    state.restoreColumns(entries)
-    const floating = []
-    for (const { target, position } of layout.floating ?? []) {
-      if (retired(target)) continue
-      if (target.kind === 'document' && !known.has(target.path)) {
-        missing.push(target.path)
-        continue
+      state.restoreColumns(entries)
+      const floating = []
+      for (const { target, position } of layout.floating ?? []) {
+        if (retired(target)) continue
+        if (target.kind === 'document' && !known.has(target.path)) {
+          missing.push(target.path)
+          continue
+        }
+        floating.push({
+          target,
+          title: columnTitle(target, state),
+          ...(position && { position }),
+        })
       }
-      floating.push({
-        target,
-        title: columnTitle(target, state),
-        ...(position && { position }),
-      })
+      state.restoreFloating(floating)
+      state.restoreGrid?.(
+        grid.map(({ target }) => ({
+          target,
+          title: columnTitle(target, state),
+        })),
+      )
+      for (const saved of layout.panels ?? []) {
+        if (!registry.getDefinition(saved.id)) continue
+        const panel = registry.openPanel(saved.id, saved.props ?? {}, {
+          key: saved.key ?? '',
+        })
+        if (!panel) continue
+        if (!panel.pinned) registry.togglePin(panel.instanceId)
+        if (saved.minimized) registry.minimizePanel(panel.instanceId)
+      }
+      return missing
     }
-    state.restoreFloating(floating)
-    state.restoreGrid?.(
-      grid.map(({ target }) => ({ target, title: columnTitle(target, state) })),
-    )
-    for (const saved of layout.panels ?? []) {
-      if (!registry.getDefinition(saved.id)) continue
-      const panel = registry.openPanel(saved.id, saved.props ?? {}, {
-        key: saved.key ?? '',
-      })
-      if (!panel) continue
-      if (!panel.pinned) registry.togglePin(panel.instanceId)
-      if (saved.minimized) registry.minimizePanel(panel.instanceId)
-    }
+    const missing = state.unlocked ? state.unlocked(apply) : apply()
     lastSaved = JSON.stringify(snapshotLayout(state, registry))
     if (missing.length) {
       state.notify(

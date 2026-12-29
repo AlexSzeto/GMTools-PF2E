@@ -81,10 +81,11 @@ export function Footer({ state = workspace, registry = panels, children }) {
         html`<${Button}
           size="tiny"
           color="transparent"
-          icon="layers"
-          tooltip="Layouts"
+          icon=${layout.locked ? 'lock' : 'layers'}
+          tooltip=${layout.locked ? 'Layouts (this one is locked)' : 'Layouts'}
           aria-haspopup="dialog"
           data-layout-button
+          data-locked=${layout.locked ? '' : undefined}
           onClick=${() => registry.openPanel('layouts')}
           >${layout.name}<//
         >`

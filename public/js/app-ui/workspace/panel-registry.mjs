@@ -63,6 +63,8 @@ export function createPanelRegistry({ state = workspace } = {}) {
     }
     const instanceKey = `${id}:${key}`
     const existing = open.value.find((p) => p.instanceKey === instanceKey)
+    // A locked layout takes no new floating panel; modals are not part of it.
+    if (!existing && definition.kind === 'floating' && refused()) return null
     if (existing) {
       const restored = { ...existing, props, minimized: false }
       open.value = [...open.value.filter((p) => p !== existing), restored]
@@ -97,13 +99,25 @@ export function createPanelRegistry({ state = workspace } = {}) {
     update(instanceId, (p) => ({ props: { ...p.props, title } }))
   }
 
-  /** Closes one panel. */
+  /** Whether the open layout is locked, after saying so. */
+  const refused = () => state.refuseLocked?.() === true
+
+  const isFloating = (instanceId) =>
+    open.value.some((p) => p.instanceId === instanceId && p.kind === 'floating')
+
+  /** Closes one panel. A locked layout keeps its floating panels. */
   function closePanel(instanceId) {
+    if (isFloating(instanceId) && refused()) return
     open.value = open.value.filter((p) => p.instanceId !== instanceId)
   }
 
-  /** Pins or unpins a floating panel. Unpinning also restores it. */
+  /**
+   * Pins or unpins a floating panel. Unpinning also restores it. A locked
+   * layout keeps its panels pinned, so an outside click cannot close them.
+   */
   function togglePin(instanceId) {
+    const panel = open.value.find((p) => p.instanceId === instanceId)
+    if (panel?.pinned && refused()) return
     update(instanceId, (p) => ({ pinned: !p.pinned, minimized: false }))
   }
 

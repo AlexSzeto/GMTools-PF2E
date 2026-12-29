@@ -95,7 +95,7 @@ export function WorkspaceShell({
         ><${PanelTray} registry=${registry}
       /><//>
       <${FloatingColumns} state=${state} registry=${registry} links=${links} />
-      <${FloatingPanelHost} registry=${registry} />
+      <${FloatingPanelHost} registry=${registry} state=${state} />
       <${ModalPanelHost} registry=${registry} />
       <${ContextMenuHost} />
       <${NumberPromptHost} />

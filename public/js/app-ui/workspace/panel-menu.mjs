@@ -21,9 +21,12 @@ export function panelMenu(event, close, items = []) {
   showContextMenu({
     x: event.clientX,
     y: event.clientY,
+    // No close for a panel that cannot close (a locked layout's).
     items: [
       ...items,
-      { id: 'close-panel', label: 'Close panel', icon: 'x', run: close },
+      ...(close
+        ? [{ id: 'close-panel', label: 'Close panel', icon: 'x', run: close }]
+        : []),
     ],
   })
   return true

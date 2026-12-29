@@ -1,8 +1,10 @@
 /**
  * Saved layouts: what is open in the workspace and where, kept by name in
  * the campaign's data.json under `layouts`, each
- * `{ id, name, session, layout }`. `session` is null for a global layout
- * (offered in every session) or the id of the one session it belongs to.
+ * `{ id, name, session, layout, locked? }`. `session` is null for a global
+ * layout (offered in every session) or the id of the one session it belongs
+ * to. A `locked` layout is a preview and template: saves into it are dropped,
+ * so its contents stay as they were when it was locked.
  * Each session remembers the layout it has open (`layout` on its entry in
  * `sessions`), and the workspace saves into that one as it changes.
  *
@@ -109,6 +111,7 @@ export function createLayoutService({
     id: layout.id,
     name: layout.name,
     global: layout.session == null,
+    ...(layout.locked === true && { locked: true }),
   })
 
   /** @returns {object} The open layout's contents */
@@ -118,10 +121,17 @@ export function createLayoutService({
     return opened.current.layout ?? emptyLayout()
   }
 
-  /** Saves the workspace into the open layout. */
+  /**
+   * Saves the workspace into the open layout. A locked one keeps what it
+   * holds, and that is the answer.
+   */
   function saveCurrent(layout) {
     checkLayout(layout)
     const opened = open()
+    if (opened.current.locked === true) {
+      close(opened)
+      return opened.current.layout ?? emptyLayout()
+    }
     opened.current.layout = layout
     close(opened, true)
     return layout
@@ -174,12 +184,14 @@ export function createLayoutService({
     return summary(made)
   }
 
-  /** Renames a layout, or makes it global or this session's own. */
-  function update(id, { name, global }) {
+  /** Renames a layout, makes it global or this session's own, or locks it. */
+  function update(id, { name, global, locked }) {
     const opened = open()
     const layout = findVisible(opened, id)
     if (name !== undefined) layout.name = name.trim()
     if (global !== undefined) layout.session = global ? null : opened.sessionId
+    if (locked === true) layout.locked = true
+    if (locked === false) delete layout.locked
     close(opened, true)
     return summary(layout)
   }

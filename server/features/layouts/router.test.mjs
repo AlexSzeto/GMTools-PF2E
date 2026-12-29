@@ -184,6 +184,40 @@ describe('layout routes', () => {
     expect(stored().layouts.map((l) => l.name)).toEqual(['Default'])
   })
 
+  test('a locked layout keeps its contents through saves; a copy of it is unlocked', async () => {
+    const locked = await request(app)
+      .put('/api/campaign/layouts/l1')
+      .send({ locked: true })
+    expect(locked.status).toBe(200)
+    expect(locked.body).toEqual({
+      id: 'l1',
+      name: 'Default',
+      global: true,
+      locked: true,
+    })
+    expect((await list()).layouts[0].locked).toBe(true)
+    const save = await request(app).put('/api/campaign/layout').send(LAYOUT_B)
+    expect(save.status).toBe(200)
+    expect(save.body).toEqual(OLD_LAYOUT)
+    expect(stored().layouts[0].layout).toEqual(OLD_LAYOUT)
+    // Saving what is open as a new layout makes an editable copy.
+    const copy = await request(app)
+      .post('/api/campaign/layouts')
+      .send({ name: 'Copy', layout: LAYOUT_B })
+    expect(copy.body).toEqual({ id: 'l2', name: 'Copy', global: true })
+    await request(app).put('/api/campaign/layout').send(OLD_LAYOUT)
+    expect(stored().layouts[1].layout).toEqual(OLD_LAYOUT)
+    const unlocked = await request(app)
+      .put('/api/campaign/layouts/l1')
+      .send({ locked: false })
+    expect(unlocked.body).toEqual({ id: 'l1', name: 'Default', global: true })
+    expect(stored().layouts[0]).not.toHaveProperty('locked')
+    const bad = await request(app)
+      .put('/api/campaign/layouts/l1')
+      .send({ locked: 'yes' })
+    expect(bad.status).toBe(400)
+  })
+
   test('order puts every visible layout in a list, setting its scope and order', async () => {
     await request(app).post('/api/campaign/layouts').send({ name: 'Prep' })
     await request(app)

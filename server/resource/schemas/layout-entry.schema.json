@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Layout entry",
-  "description": "The body of PUT /api/campaign/layouts/:id: a new name, and/or whether the layout is offered in every session (global) or only the current one.",
+  "description": "The body of PUT /api/campaign/layouts/:id: a new name, whether the layout is offered in every session (global) or only the current one, and/or whether it is locked (a preview and template whose contents saves leave alone).",
   "type": "object",
   "minProperties": 1,
   "properties": {
@@ -11,7 +11,8 @@
       "maxLength": 200,
       "pattern": "\\S"
     },
-    "global": { "type": "boolean" }
+    "global": { "type": "boolean" },
+    "locked": { "type": "boolean" }
   },
   "additionalProperties": false
 }

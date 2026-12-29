@@ -302,4 +302,112 @@ describe('Layouts modal', () => {
     await waitFor(() => expect(names('global')).toEqual(['Default']))
     expect(document.querySelector('[data-delete]')).toBe(null)
   })
+
+  test('the lock button beside the trash locks a layout and unlocks it', async () => {
+    const { state, view } = setup()
+    await ready()
+    const lock = () => row('global', 'Default').querySelector('[data-lock]')
+    expect(lock().getAttribute('aria-pressed')).toBe('false')
+    // It sits just left of the trash.
+    expect(lock().nextElementSibling?.hasAttribute('data-delete')).toBe(true)
+    fireEvent.click(lock())
+    await waitFor(() =>
+      expect(lock().getAttribute('aria-pressed')).toBe('true'),
+    )
+    expect(requests.at(-1)).toMatchObject({
+      url: '/api/campaign/layouts/l1',
+      method: 'PUT',
+      body: { locked: true },
+    })
+    // Default is open, so its lock applies at once.
+    expect(state.isLocked()).toBe(true)
+    state.closeColumn('document:world.md')
+    expect(state.columns.value).toHaveLength(1)
+    fireEvent.click(lock())
+    await waitFor(() =>
+      expect(lock().getAttribute('aria-pressed')).toBe('false'),
+    )
+    expect(requests.at(-1).body).toEqual({ locked: false })
+    expect(state.isLocked()).toBe(false)
+    expect(view.container.querySelector('[data-layouts-panel]')).toBeTruthy()
+  })
+
+  test('Close every panel leaves a locked layout as it is; loading another still works', async () => {
+    layouts[0] = { ...layouts[0], locked: true }
+    const { state } = setup()
+    await ready()
+    fireEvent.click(document.querySelector('[data-layouts-menu]'))
+    fireEvent.click(
+      await within(document.body).findByRole('menuitem', {
+        name: /Close every panel/,
+      }),
+    )
+    expect(state.columns.value.map((c) => c.id)).toEqual(['document:world.md'])
+    expect(state.latestNotification().message).toMatch(/locked/)
+    fireEvent.click(row('session', 'Combat'))
+    await waitFor(() =>
+      expect(state.columns.value.map((c) => c.id)).toEqual([
+        'document:npcs/iga.md',
+      ]),
+    )
+    expect(state.isLocked()).toBe(false)
+  })
+
+  test('a locked layout restores as saved and keeps what it holds', async () => {
+    layouts[1] = { ...layouts[1], locked: true }
+    const { state, session } = setup()
+    await ready()
+    fireEvent.click(row('session', 'Combat'))
+    await waitFor(() =>
+      expect(state.columns.value.map((c) => c.id)).toEqual([
+        'document:npcs/iga.md',
+      ]),
+    )
+    expect(state.isLocked()).toBe(true)
+    await session.restore()
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:npcs/iga.md',
+    ])
+    const saves = requests.filter(
+      (r) => r.url === '/api/campaign/layout' && r.method === 'PUT',
+    ).length
+    await session.save()
+    expect(
+      requests.filter(
+        (r) => r.url === '/api/campaign/layout' && r.method === 'PUT',
+      ),
+    ).toHaveLength(saves)
+  })
+
+  test('a locked layout hides the controls it refuses; the footer shows the lock', async () => {
+    const app = createWorkspace()
+    app.state.documents.value = DOCS
+    app.state.openColumn({ kind: 'document', path: 'world.md' })
+    app.state.openFloating({ kind: 'document', path: 'npcs/iga.md' })
+    app.state.campaignLayout.value = { id: 'l1', name: 'Default', global: true }
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    // Floating panels draw outside the shell, so the whole page is searched.
+    const controls = () =>
+      document.querySelectorAll(
+        '[data-float-button], [data-split-button], [data-close-button], [data-dock-button]',
+      ).length
+    expect(controls()).toBe(4)
+    app.state.campaignLayout.value = {
+      ...app.state.campaignLayout.value,
+      locked: true,
+    }
+    await waitFor(() => expect(controls()).toBe(0))
+    expect(
+      view.container
+        .querySelector('[data-column-handle]')
+        .getAttribute('draggable'),
+    ).toBe('false')
+    expect(
+      view.container
+        .querySelector('[data-layout-button]')
+        .hasAttribute('data-locked'),
+    ).toBe(true)
+    // The floating panel still has its move handle.
+    expect(document.querySelector('[data-floating-handle]')).toBeTruthy()
+  })
 })

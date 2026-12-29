@@ -22,7 +22,7 @@ import { setColumnDragImage } from './columns.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panelMenu } from './panel-menu.mjs'
 import { panels } from './panel-registry.mjs'
-import { createStore, useStore } from './store.mjs'
+import { createStore, useLayoutLocked, useStore } from './store.mjs'
 import {
   CARD_GRID_TARGET,
   CARD_GRID_TITLE,
@@ -271,6 +271,8 @@ function cardClass(theme, flashing, dropping, dragging) {
  * @param {{ column: { id: string }, state: object }} props
  */
 export function GridCloseButton({ column, state }) {
+  // A locked layout keeps its cards.
+  if (useLayoutLocked(state)) return null
   return html`<${Button}
     type="button"
     size="small"
@@ -290,11 +292,13 @@ const IN_GRID = new Set(['open-column'])
  * A grid card's right-click menu items: its link actions, then Float
  * (`panelMenu` adds Close panel).
  */
-function gridCardMenuItems(card, state, links) {
+function gridCardMenuItems(card, state, links, locked) {
+  const actions = links
+    .getLinkActions(card.target)
+    .filter((action) => !IN_GRID.has(action.id))
+  if (locked) return actions
   return [
-    ...links
-      .getLinkActions(card.target)
-      .filter((action) => !IN_GRID.has(action.id)),
+    ...actions,
     {
       id: 'grid-float',
       label: 'Float',
@@ -377,6 +381,7 @@ function GridCard({ card, state, registry, links }) {
   const [dragging, setDragging] = useState(false)
   const request = useStore(state.focusRequest)
   const pointer = useStore(gridPointerOver)
+  const locked = useLayoutLocked(state)
   // Where the pointer held the card when its drag started, so a card dragged
   // out of the grid floats where it was let go.
   const grip = useRef({ x: 0, y: 0 })
@@ -486,11 +491,11 @@ function GridCard({ card, state, registry, links }) {
   return html`<section
     ref=${ref}
     class=${cardClass(currentTheme.value, flashing, dropping, dragging)}
-    draggable="true"
+    draggable=${locked ? 'false' : 'true'}
     data-dragging=${dragging ? '' : undefined}
     data-drop-over=${dropping ? '' : undefined}
     ondragstart=${(event) => {
-      if (event.target?.closest?.(NOT_A_HANDLE)) {
+      if (locked || event.target?.closest?.(NOT_A_HANDLE)) {
         event.preventDefault()
         return
       }
@@ -525,8 +530,8 @@ function GridCard({ card, state, registry, links }) {
     onContextMenu=${(event) =>
       panelMenu(
         event,
-        () => state.closeGridCard(card.id),
-        gridCardMenuItems(card, state, links),
+        locked ? null : () => state.closeGridCard(card.id),
+        gridCardMenuItems(card, state, links, locked),
       )}
   >
     <div class="grid-card-body">
