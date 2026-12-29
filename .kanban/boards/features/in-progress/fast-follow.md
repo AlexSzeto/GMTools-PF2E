@@ -26,6 +26,7 @@ Fixes and small changes found once Release 6 and the live Drakonis campaign are 
 - [ ] `helpers-prefill-selection.md` — Helpers Start from the Selected Text
 - [ ] `image-details-preview-click-views.md` — Clicking the Image Details Preview Views It Full Size
 - [ ] `remove-tavern-names.md` — Remove Tavern Names
+- [ ] `search-all-documents.md` — Search All Documents
 - [ ] `text-model-setting.md` — Text Model in Settings
 
 ## Tickets
