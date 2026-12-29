@@ -19,6 +19,7 @@ import {
   setDocumentType,
 } from './document-details.mjs'
 import { documentRenderers } from './document-renderers.mjs'
+import { useHeadingScroll } from './heading-links.mjs'
 import { MarkdownEditor } from './document-editor.mjs'
 import { documentSessionFor, useDocument } from './document-session.mjs'
 import {
@@ -170,6 +171,15 @@ export function FormattedDocument({
   const base = editing ? editing.base : text
   const snippets = useMemo(() => splitSnippets(base), [base])
   const documents = useStore(state?.documents ?? EMPTY_STORE)
+  // A heading link (here or in another document) scrolls this one to its
+  // heading; a heading it does not have is reported and nothing moves.
+  const bodyRef = useRef(null)
+  useHeadingScroll(path, bodyRef, base, (slug) =>
+    state?.notify?.(
+      `No heading #${slug} in ${state.documentTitle?.(path) ?? path}.`,
+      { level: 'warning' },
+    ),
+  )
   const renderers = useMemo(
     () =>
       documentRenderers({
@@ -349,6 +359,7 @@ export function FormattedDocument({
   // in every DOM.
   const body = (content) =>
     html`<div
+      ref=${bodyRef}
       class=${bodyClass()}
       data-document-body
       ondragover=${dragOver}

@@ -9,7 +9,7 @@ dueDate: null
 created: '2026-12-29T09:41:42Z'
 modified: '2026-12-29T09:41:42Z'
 completedAt: null
-labels: ['feature']
+labels: ['story']
 attachments: []
 order: 'h0Zt'
 metadata:
