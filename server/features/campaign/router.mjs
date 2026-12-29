@@ -77,6 +77,11 @@ export function createCampaignRouter({ service }) {
     res.json(service.searchDocuments(String(req.query.q ?? '')))
   })
 
+  // Full-text search: every line of every document holding the phrase.
+  router.get('/api/campaign/documents/text-search', (req, res) => {
+    res.json(service.searchDocumentText(String(req.query.q ?? '')))
+  })
+
   router.get('/api/campaign/documents/content', (req, res) => {
     withPathErrors(res, () => {
       const { text, version } = service.readDocumentWithVersion(req.query.path)

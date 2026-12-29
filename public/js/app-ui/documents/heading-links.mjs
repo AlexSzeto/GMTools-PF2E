@@ -78,7 +78,11 @@ export function headingSlugs(root) {
   })
 }
 
-/** The heading a link asked a document to show: `{ path, slug }` or null. */
+/**
+ * What a document was asked to show: a heading a link names,
+ * `{ path, slug }`, or the block holding a search match, `{ path, offset }`
+ * (an offset into the document's text). Null when nothing is asked.
+ */
 export const headingRequest = createStore(null)
 
 /**
@@ -93,20 +97,45 @@ export function requestHeading(path, slug) {
 }
 
 /**
+ * Asks the document at `path` to scroll to the block holding `offset` (a
+ * search match) and mark it for a moment, now or once it has loaded.
+ *
+ * @param {string} path
+ * @param {number} offset - Into the document's whole text
+ */
+export function requestMatch(path, offset) {
+  headingRequest.value = { path, offset }
+}
+
+/** How long a block found by a search stays marked. */
+export const MATCH_MARK_MS = 2000
+
+/**
  * Scrolls the document at `path` to the heading a link asked for, once the
  * document's text is showing in `bodyRef`. A heading the document does not
  * have is reported through `onMissing`, and the document stays where it is.
+ * A search match scrolls to the block `findBlock(offset)` gives, which is
+ * marked with `data-search-hit` for a moment.
  *
  * @param {string} path
  * @param {{ current: Element|null }} bodyRef
  * @param {string} text - The document's text: the headings change with it
  * @param {(slug: string) => void} [onMissing]
+ * @param {(offset: number) => Element|null} [findBlock]
  */
-export function useHeadingScroll(path, bodyRef, text, onMissing) {
+export function useHeadingScroll(path, bodyRef, text, onMissing, findBlock) {
   const request = useStore(headingRequest)
   useEffect(() => {
     if (!request || !path || request.path !== path || !bodyRef.current) return
     headingRequest.value = null
+    if (request.offset !== undefined) {
+      const block = findBlock?.(request.offset)
+      if (!block) return
+      block.scrollIntoView?.({ block: 'center', inline: 'nearest' })
+      block.setAttribute('data-search-hit', '')
+      setTimeout(() => block.removeAttribute('data-search-hit'), MATCH_MARK_MS)
+      return
+    }
     const found = headingSlugs(bodyRef.current).find(
       (heading) => heading.slug === request.slug,
     )

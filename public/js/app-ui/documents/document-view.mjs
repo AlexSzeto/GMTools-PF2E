@@ -77,6 +77,10 @@ function snippetClass(theme) {
     &[data-drop-before] {
       border: ${dropAreaBorder(theme, true)};
     }
+    &[data-search-hit] {
+      background: ${theme.colors.background.hover};
+      border-color: ${theme.colors.border.secondary};
+    }
   `
 }
 
@@ -184,11 +188,23 @@ export function FormattedDocument({
   // A heading link (here or in another document) scrolls this one to its
   // heading; a heading it does not have is reported and nothing moves.
   const bodyRef = useRef(null)
-  useHeadingScroll(path, bodyRef, base, (slug) =>
-    state?.notify?.(
-      `No heading #${slug} in ${state.documentTitle?.(path) ?? path}.`,
-      { level: 'warning' },
-    ),
+  useHeadingScroll(
+    path,
+    bodyRef,
+    base,
+    (slug) =>
+      state?.notify?.(
+        `No heading #${slug} in ${state.documentTitle?.(path) ?? path}.`,
+        { level: 'warning' },
+      ),
+    (offset) => {
+      const index = snippets.findIndex(
+        (snippet) => offset >= snippet.start && offset <= snippet.end,
+      )
+      return index === -1
+        ? null
+        : bodyRef.current?.querySelector(`[data-snippet="${index}"]`)
+    },
   )
   const renderers = useMemo(
     () =>

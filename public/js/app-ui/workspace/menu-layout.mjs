@@ -23,7 +23,8 @@ export const TOP_MENU = Object.freeze([
     label: 'Reference',
     icon: 'book',
     items: [
-      { entry: 'rules', label: 'Search' },
+      { entry: 'document-search', label: 'Search Documents' },
+      { entry: 'rules', label: 'Search Rules' },
       { entry: 'rulebook' },
       { entry: 'card-grid', label: 'Card Grid' },
       { entry: 'panel:new-document', label: 'New Document…' },

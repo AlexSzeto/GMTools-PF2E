@@ -170,6 +170,85 @@ export function documentExcerpt(body, words = [], size = 120) {
 }
 
 /**
+ * Where a phrase occurs in one document's text, line by line, ignoring case.
+ * Front matter is skipped. Each matching line gives its number (from 1, in
+ * the whole file), the offset of its first match in the whole text, a
+ * preview of the line (cut around the first match when it is long, with
+ * `…` at a cut end) and the matches' ranges in that preview.
+ *
+ * @param {string} text - The whole document
+ * @param {string} phrase - What to find, as typed (trimmed here)
+ * @param {{ perDocument?: number, previewSize?: number }} [options] -
+ *   `perDocument` caps the lines returned (every match is still counted)
+ * @returns {{ total: number, lines: number, matches: { line: number, offset: number,
+ *   preview: string, ranges: [number, number][] }[] }}
+ */
+export function phraseMatches(
+  text,
+  phrase,
+  { perDocument = 5, previewSize = 160 } = {},
+) {
+  const needle = String(phrase ?? '').trim()
+  if (!needle) return { total: 0, lines: 0, matches: [] }
+  const pattern = new RegExp(
+    needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    'giu',
+  )
+  const source = String(text ?? '')
+  const bodyStart = parseFrontMatter(source).block.length
+  const before = source.slice(0, bodyStart)
+  let lineNumber = before ? before.split('\n').length - 1 : 0
+  let total = 0
+  let lines = 0
+  const matches = []
+  let pos = bodyStart
+  while (pos <= source.length) {
+    const newline = source.indexOf('\n', pos)
+    const end = newline === -1 ? source.length : newline
+    const line = source.slice(pos, end).replace(/\r$/, '')
+    lineNumber += 1
+    const found = [...line.matchAll(pattern)].map((m) => [
+      m.index,
+      m.index + m[0].length,
+    ])
+    if (found.length) {
+      total += found.length
+      lines += 1
+      if (matches.length < perDocument) {
+        matches.push({
+          line: lineNumber,
+          offset: pos + found[0][0],
+          ...linePreview(line, found, previewSize),
+        })
+      }
+    }
+    if (newline === -1) break
+    pos = newline + 1
+  }
+  return { total, lines, matches }
+}
+
+/** A line cut to about `size` characters around its first match. */
+function linePreview(line, ranges, size) {
+  const lead = line.length - line.trimStart().length
+  let start = lead
+  let end = line.trimEnd().length
+  if (end - start > size) {
+    start = Math.max(lead, ranges[0][0] - Math.floor(size / 4))
+    end = Math.min(end, start + size)
+  }
+  const prefix = start > lead ? '…' : ''
+  const suffix = end < line.trimEnd().length ? '…' : ''
+  const shift = prefix.length - start
+  return {
+    preview: `${prefix}${line.slice(start, end)}${suffix}`,
+    ranges: ranges
+      .filter(([a, b]) => a >= start && b <= end)
+      .map(([a, b]) => [a + shift, b + shift]),
+  }
+}
+
+/**
  * Resolve `relativePath` inside `base`, refusing anything that escapes it.
  * @param {string} base - Absolute folder
  * @param {string} relativePath - Path from the request
@@ -414,6 +493,49 @@ export function createCampaignService({
           rank[a.match] - rank[b.match] || a.label.localeCompare(b.label),
       )
       .slice(0, limit)
+  }
+
+  /**
+   * Every document whose text holds `phrase` (ignoring case), in the GM's
+   * document order, with the lines it is on (see `phraseMatches`). At most
+   * `maxDocuments` documents are returned; the totals count them all.
+   *
+   * @param {string} phrase
+   * @param {{ maxDocuments?: number, perDocument?: number }} [options]
+   * @returns {{ phrase: string, documents: object[], totalMatches: number,
+   *   totalDocuments: number }}
+   */
+  function searchDocumentText(
+    phrase,
+    { maxDocuments = 50, perDocument = 5 } = {},
+  ) {
+    const needle = String(phrase ?? '').trim()
+    const result = {
+      phrase: needle,
+      documents: [],
+      totalMatches: 0,
+      totalDocuments: 0,
+    }
+    if (!needle) return result
+    for (const { doc, text } of readAllDocuments()) {
+      const { total, lines, matches } = phraseMatches(text, needle, {
+        perDocument,
+      })
+      if (!total) continue
+      result.totalMatches += total
+      result.totalDocuments += 1
+      if (result.documents.length < maxDocuments) {
+        result.documents.push({
+          path: doc.path,
+          label: doc.label,
+          type: doc.type,
+          total,
+          lines,
+          matches,
+        })
+      }
+    }
+    return result
   }
 
   /**
@@ -719,6 +841,7 @@ export function createCampaignService({
     listDocuments,
     setDocumentOrder,
     searchDocuments,
+    searchDocumentText,
     documentFile,
     readDocument,
     readDocumentWithVersion,

@@ -1,0 +1,59 @@
+---
+version: 1
+id: 'search-all-documents'
+boardId: 'features'
+status: 'in-progress'
+priority: 'medium'
+assignee: null
+dueDate: null
+created: '2026-12-29T10:18:52Z'
+modified: '2026-12-29T10:46:23.765Z'
+completedAt: null
+labels: ['story']
+attachments: []
+order: 'h0ZzV'
+metadata:
+  feature: 'fast-follow'
+---
+
+# Search All Documents
+
+## Goal
+
+The GM can search the full text of every document in the campaign from one place, the way an IDE's "Search All Files…" works: type words, see every document that contains them, each with its name and a preview of the text around the match, and open a document from its result. It is opened from **Reference** in the top menu.
+
+## Notes
+
+- Alex, 2026-12-29: "create a new feature/story card (let Jarvis choose depending on scope) that allows the full text of all existing documents be searchable, effectively replicating a typical "Search All Files..." UI in a typical IDE, with search result item showing document names and a preview of the text surrounding the matching text. Case sensitivity, match whole words, regex search are not requirements right now, but may be added later. The search UI would be opened under the Reference section in the main menu."
+- **Later, not now:** match case, match whole word and regex options. Whatever is built should leave room for them (a row of toggles beside the search field, and a matcher the server can swap).
+- **Sized as a story, not a feature.** It is one user capability with one panel and one endpoint. The server already reads every document on each search and has a text-excerpt helper, so no index or new storage is needed. The new work is the result shape (several matches per document), one panel, and taking the reader to the match. Estimated at two or three phases.
+
+## Tasks
+
+### Phase 1 — Search Documents panel
+
+- [x] Complete initial implementation
+  - `server/features/campaign/service.mjs`: `phraseMatches(text, phrase, { perDocument, previewSize })` (exported) and the service's `searchDocumentText(phrase, { maxDocuments, perDocument })`; route `GET /api/campaign/documents/text-search?q=` in `router.mjs`. The Link to Document search route is unchanged
+  - `public/js/app-ui/documents/document-search.mjs`: `DocumentSearchPanel`, `openDocumentSearch`, `searchSummary`; registered as the `document-search` column view with the **Search Documents** menu entry in `documents/index.mjs`
+  - `public/js/app-ui/workspace/menu-layout.mjs`: Reference starts with **Search Documents**, then the rules search renamed **Search Rules** in the menu
+  - `documents/heading-links.mjs`: `requestMatch(path, offset)`; `useHeadingScroll` takes a `findBlock` for it, scrolls the block holding the offset to the middle and marks it `data-search-hit` for 2 s (`document-view.mjs` styles it)
+  - Tests: `router.test.mjs` (lines, ranges, case, offsets, phrase as typed, front matter skipped, empty phrase), `service.test.mjs` (`phraseMatches`: long-line preview, per-document cap, regex characters as text), `document-search.test.mjs` (summary wording, rows and marks, no-match caption, a line opens and scrolls to its paragraph, a document row opens without scrolling)
+  - Docs: `documents.md`, `server.md`, `workspace.md`, `rules.md`
+
+## Implementation Details
+
+Alex asked for the recommended answer to each grooming question (2026-12-29) and can change any of them in review:
+
+1. **Where it lives:** a floating column like the rules Search, so the results stay open while documents are read and it docks like any column.
+2. **Menu wording:** **Reference › Search Documents**, first in the group; the rules search's menu item is renamed **Search Rules** (its panel title stays "Search").
+3. **Matches per document:** IDE style. A document row (label, type, how many matches and how many lines are not listed), then up to 5 matching lines under it.
+4. **What counts as a match:** the phrase as typed (trimmed, any case), words together, which is how a Search All Files box behaves. A label or alias with no match in the text is not listed. The title heading is part of the text, so a title still matches.
+5. **Raw or flattened text:** the raw markdown lines, front matter skipped, so the preview shows the line as written.
+6. **Opening a result:** a line opens the document (as a document link does) and scrolls to the paragraph holding the match, marked with the hover background for 2 s. The document row opens it without scrolling.
+7. **Highlighting:** the phrase is marked in each preview (bold, in the primary highlight colour).
+8. **Limits:** 50 documents and 5 lines per document; the totals count everything, and the summary says "the first 50 documents listed" when there are more.
+9. **Endpoint:** a separate route, `/api/campaign/documents/text-search`, so Link to Document keeps its one-row-per-document search.
+
+Later, not now: match case, whole word and regex options. `phraseMatches` builds one RegExp from the phrase, so they become flags on it, plus toggles beside the field.
+
+The research this was built from is in the card's history at `5e076db`.

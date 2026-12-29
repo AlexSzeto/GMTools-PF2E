@@ -14,6 +14,12 @@ import { NewDocumentPanel } from './new-document-panel.mjs'
 import { SaveConflictPanel } from './save-conflict-panel.mjs'
 import { SaveStatus } from './save-status.mjs'
 import { HistoryPanel } from './history-panel.mjs'
+import {
+  DOCUMENT_SEARCH_TARGET,
+  DOCUMENT_SEARCH_TITLE,
+  DocumentSearchPanel,
+  openDocumentSearch,
+} from './document-search.mjs'
 
 // The document's own actions live in its actions menu (`DocumentView`), so
 // right-clicking the column body shows only Close panel.
@@ -32,6 +38,17 @@ export function documentsFor({
 } = {}) {
   imagesFor({ state, registry, links })
   soundFor({ state, registry, links })
+  registerColumnView(
+    DOCUMENT_SEARCH_TARGET.kind,
+    () => html`<${DocumentSearchPanel} state=${state} links=${links} />`,
+    { title: DOCUMENT_SEARCH_TITLE },
+  )
+  state.registerMenuEntry({
+    id: 'document-search',
+    label: DOCUMENT_SEARCH_TITLE,
+    icon: 'search',
+    onClick: () => openDocumentSearch(state),
+  })
   registry.registerPanel({
     id: 'new-document',
     title: 'New Document',
