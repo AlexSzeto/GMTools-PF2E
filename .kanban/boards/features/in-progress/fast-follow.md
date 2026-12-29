@@ -22,6 +22,7 @@ Fixes and small changes found once Release 6 and the live Drakonis campaign are 
 
 ## Stories
 
+- [ ] `closing-column-keeps-scroll.md` — Closing a Column Keeps the Others' Scroll
 - [ ] `heading-links.md` — Links to Headings
 - [ ] `helpers-prefill-selection.md` — Helpers Start from the Selected Text
 - [ ] `image-details-preview-click-views.md` — Clicking the Image Details Preview Views It Full Size

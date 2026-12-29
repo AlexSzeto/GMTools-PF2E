@@ -374,6 +374,22 @@ describe('dragging columns by their title bar', () => {
     expect(ids(app)).toHaveLength(2)
   })
 
+  test('closing a column leaves the columns after it mounted, so they keep their scroll', async () => {
+    const { app } = await setup()
+    const keep = 'document:npcs/keep.md'
+    const iga = 'document:npcs/iga.md'
+    const before = { keep: frame(keep), iga: frame(iga) }
+    // A remounted column would be a new element, with its scroll back at 0.
+    before.keep.dataset.scrolled = 'yes'
+    app.state.closeColumn('document:getting-started.md')
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-column-handle]')).toHaveLength(2),
+    )
+    expect(frame(keep)).toBe(before.keep)
+    expect(frame(iga)).toBe(before.iga)
+    expect(frame(keep).dataset.scrolled).toBe('yes')
+  })
+
   test('dropping a column on another swaps their places and widths', async () => {
     const { app } = await setup()
     dragDocument(
