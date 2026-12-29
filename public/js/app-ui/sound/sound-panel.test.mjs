@@ -403,7 +403,7 @@ describe('Sound column', () => {
       'Play in Channel 1',
       'Play in Channel 2',
       'Play in Channel 3',
-      'Edit details',
+      'Edit Details',
     ])
   })
 

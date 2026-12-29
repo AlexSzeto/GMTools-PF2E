@@ -109,7 +109,7 @@ const when = (iso) => new Date(iso).toLocaleString()
 export function openHistory(registry, column) {
   return registry.openPanel(
     'document-history',
-    { path: column.target.path, title: `History Of ${column.title}` },
+    { path: column.target.path, title: `History of ${column.title}` },
     { key: column.target.path },
   )
 }
@@ -177,7 +177,7 @@ export function HistoryPanel({ path, state }) {
           color="secondary"
           disabled=${busy}
           onClick=${() => restore({ id: restored.undo }, { undoing: true })}
-          >Undo restore<//
+          >Undo Restore<//
         >
       </div>`
     }
@@ -221,7 +221,7 @@ ${preview ?? 'Loading…'}</pre>
             disabled=${busy || preview === null}
             loading=${busy}
             onClick=${() => restore(chosen)}
-            >Restore this version<//
+            >Restore This Version<//
           >
         </div>`
     }

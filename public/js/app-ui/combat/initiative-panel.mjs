@@ -467,7 +467,7 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
   return html`<${Modal}
     isOpen=${isOpen}
     onClose=${onClose}
-    title=${card ? `Add ${card.name}` : 'Add A Creature'}
+    title=${card ? `Add ${card.name}` : 'Add a Creature'}
     size="small"
     footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
       <${Button} type="button" size="small" color="secondary" onClick=${onClose}
@@ -736,7 +736,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
       })
     items.push({
       id: 'set',
-      label: 'Set the number…',
+      label: 'Set the Number…',
       icon: 'edit',
       run: () =>
         showNumberPrompt({
@@ -783,7 +783,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
       })
     items.push({
       id: 'set',
-      label: 'Set the number…',
+      label: 'Set the Number…',
       icon: 'edit',
       run: () =>
         showNumberPrompt({
@@ -812,20 +812,20 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
     if (entry.card)
       items.push({
         id: 'card',
-        label: 'Show the homebrew',
+        label: 'Show the Homebrew',
         icon: 'file-detail',
         run: () => openCard(entry),
       })
     if (entry.rules)
       items.push({
         id: 'rules',
-        label: 'Show the stat block',
+        label: 'Show the Stat Block',
         icon: 'file-detail',
         run: () => openRules(entry),
       })
     items.push({
       id: 'add-condition',
-      label: 'Add a condition…',
+      label: 'Add a Condition…',
       icon: 'plus',
       run: () => setPicking(entry.id),
     })
@@ -858,7 +858,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
     const items = [
       {
         id: 'add',
-        label: 'Add a creature…',
+        label: 'Add a Creature…',
         icon: 'plus',
         run: () => setAdding(true),
       },
@@ -866,7 +866,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
     if (state?.active)
       items.push({
         id: 'end',
-        label: 'End encounter…',
+        label: 'End Encounter…',
         icon: 'stop',
         dividerBefore: true,
         run: () => setEnding(true),
@@ -874,7 +874,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
     else if (state?.entries.length)
       items.push({
         id: 'start',
-        label: 'Start encounter',
+        label: 'Start Encounter',
         icon: 'play',
         dividerBefore: true,
         run: () => apply(startCombat),
@@ -1188,7 +1188,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
               icon="chevron-right"
               data-next
               onClick=${() => apply(nextTurn)}
-              >Next turn<//
+              >Next Turn<//
             >`
           : html`<${Button}
               type="button"
@@ -1198,7 +1198,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
               data-start
               disabled=${entries.length === 0}
               onClick=${() => apply(startCombat)}
-              >Start encounter<//
+              >Start Encounter<//
             >`
       }
       <${PanelMenuButton}
@@ -1280,7 +1280,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
     <${Modal}
       isOpen=${ending}
       onClose=${() => setEnding(false)}
-      title="End The Encounter?"
+      title="End the Encounter?"
       size="small"
       footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
         <${Button}
@@ -1288,7 +1288,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
           size="small"
           color="secondary"
           onClick=${() => setEnding(false)}
-          >Keep going<//
+          >Keep Going<//
         >
         <${Button}
           type="button"
@@ -1299,7 +1299,7 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
             setEnding(false)
             apply(endCombat)
           }}
-          >End encounter<//
+          >End Encounter<//
         >
       <//>`}
     >

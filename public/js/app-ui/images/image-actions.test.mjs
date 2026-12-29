@@ -20,13 +20,13 @@ function model() {
   )
   links.registerLinkAction('image', {
     id: 'view',
-    label: 'View full size',
+    label: 'View Full Size',
     icon: 'image',
     run: () => {},
   })
   links.registerLinkAction('image', {
     id: 'show-left',
-    label: 'Show on the left',
+    label: 'Show on the Left',
     icon: 'chevron-left',
     run: (target) => links.viewed.push(['left', target.path]),
   })
@@ -67,13 +67,13 @@ describe('image actions', () => {
 
   test('a right-click lists the image actions, then the extra items', () => {
     const links = model()
-    const extra = { id: 'remove', label: 'Remove illustration', run: () => {} }
+    const extra = { id: 'remove', label: 'Remove Illustration', run: () => {} }
     fireEvent.contextMenu(image({ links, extraMenuItems: [extra] }))
     const items = contextMenu.value.items
     expect(items.map((item) => item.label)).toEqual([
-      'View full size',
-      'Show on the left',
-      'Remove illustration',
+      'View Full Size',
+      'Show on the Left',
+      'Remove Illustration',
     ])
     items[1].run()
     expect(links.viewed).toEqual([['left', 'portraits/iga.png']])

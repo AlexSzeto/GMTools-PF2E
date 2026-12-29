@@ -199,7 +199,7 @@ export function soundFor({
 
   links.registerLinkAction('music', {
     id: 'edit-details',
-    label: 'Edit details',
+    label: 'Edit Details',
     icon: 'edit',
     run: (target) => openSoundColumn(state, target.path),
   })

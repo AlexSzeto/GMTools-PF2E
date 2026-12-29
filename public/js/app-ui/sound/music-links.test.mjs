@@ -131,7 +131,7 @@ describe('music links in documents', () => {
       'Play in Channel 1',
       'Play in Channel 2',
       'Play in Channel 3',
-      'Edit details',
+      'Edit Details',
     ])
     items[2].run()
     await waitFor(() =>
@@ -154,10 +154,10 @@ describe('music links in documents', () => {
     )
   })
 
-  test('Edit details opens the floating Sound panel on that track', async () => {
+  test('Edit Details opens the floating Sound panel on that track', async () => {
     const { state, view } = await open()
     fireEvent.contextMenu(view.getByText('the market theme'))
-    contextMenu.value.items.find((item) => item.label === 'Edit details').run()
+    contextMenu.value.items.find((item) => item.label === 'Edit Details').run()
     await waitFor(() => {
       const panel = state.floating.value.find((p) => p.target.kind === 'sound')
       expect(panel.title).toBe('Audio')

@@ -1,8 +1,12 @@
 /**
  * Text case in the GM Tools editor (docs/list-conventions.md, "Text case").
  *
- * - Titles have every word capitalized: registered panel titles and the top
- *   menu's names ("New Document", "Card Grid").
+ * - Titles and button text are in title case: every word is capitalized
+ *   except the small words in SMALL_WORDS, which stay lowercase unless they
+ *   come first ("New Document", "Start Encounter", "Confirm and Roll", "End
+ *   the Encounter?"). Checked: registered panel titles, the top menu's names,
+ *   modal and dialog titles, a `Button`'s literal text, dialog buttons and
+ *   menu items.
  * - Input hints are all lowercase: a literal `placeholder`, `addHint` or
  *   `hint` ("add a creature…", "new session").
  * - Tooltips that say what a control does are all lowercase ("homebrew
@@ -72,11 +76,59 @@ const TOOLTIPS = [
 ]
 // Registered panels' titles, inside `registerPanel({ … })`.
 const PANEL_TITLE = /registerPanel\(\{[^}]*?\btitle: '([^']+)'/g
+const TITLES = [
+  PANEL_TITLE,
+  // A literal title on a component (a modal, a panel); not a buttonProps
+  // `title:`, which is a tooltip.
+  /\btitle="([^"]+)"/g,
+  /\btitle=\$\{'([^']+)'\}/g,
+  // showDialog(text, 'Title', buttons)
+  /showDialog\(\s*(?:`[^`]*`|'[^']*'),\s*'([^']+)'/g,
+]
+// A menu item (`{ id, label, icon, run }`) and a dialog's buttons.
+const ACTIONS = [
+  /\blabel: '([^']+)',\s*icon: '/g,
+  /showDialog\([\s\S]*?,\s*\[('[^\]]+)\]/g,
+]
 
-const everyWordCapitalized = (text) =>
-  (text.match(/[A-Za-z][A-Za-z']*/g) ?? []).every(
-    (word) => word[0] === word[0].toUpperCase(),
-  )
+/** Words a title keeps lowercase unless they come first. */
+const SMALL_WORDS = new Set(
+  'a an the and or nor but to in of on at by for from with as per vs via'.split(
+    ' ',
+  ),
+)
+
+/**
+ * `text` in title case: every word capitalized but the small words, which
+ * are lowercase unless they come first or follow a colon or dash. A word's
+ * other letters are kept (GM, HP).
+ */
+function titleCase(text) {
+  let first = true
+  return text.replace(/[A-Za-z][A-Za-z']*/g, (word, index) => {
+    const start = first || /[:—–]\s*$/.test(text.slice(0, index))
+    first = false
+    if (!start && SMALL_WORDS.has(word.toLowerCase())) return word.toLowerCase()
+    return word[0].toUpperCase() + word.slice(1)
+  })
+}
+
+const isTitleCase = (text) => titleCase(text) === text
+
+/** A `Button`'s literal text: `<${Button} …>Start Encounter<//`. */
+function buttonTexts(src) {
+  const found = []
+  for (const match of src.matchAll(/<\$\{Button\}/g)) {
+    const end = src.indexOf('<//', match.index)
+    if (end < 0) continue
+    const tag = src.slice(match.index + 2, end)
+    if (tag.includes('<${')) continue // a nested element, not plain text
+    const text = tag.slice(tag.lastIndexOf('>') + 1).trim()
+    if (!text || text.includes('${') || !/[A-Za-z]/.test(text)) continue
+    found.push({ text, line: src.slice(0, match.index).split('\n').length })
+  }
+  return found
+}
 
 function problems(check) {
   const out = []
@@ -110,10 +162,16 @@ describe('text case', () => {
     ).toEqual([])
   })
 
-  test('panel titles and the top menu have every word capitalized', () => {
-    const titles = problems((src) =>
-      literals(src, [PANEL_TITLE]).filter(
-        ({ text }) => !everyWordCapitalized(text),
+  test('titles, button text and menu items are in title case', () => {
+    const actions = (src) =>
+      literals(src, ACTIONS).flatMap(({ text, line }) =>
+        text.startsWith("'")
+          ? [...text.matchAll(/'([^']+)'/g)].map((m) => ({ text: m[1], line }))
+          : [{ text, line }],
+      )
+    const found = problems((src) =>
+      [...literals(src, TITLES), ...buttonTexts(src), ...actions(src)].filter(
+        ({ text }) => !isTitleCase(text),
       ),
     )
     const menu = readFileSync(
@@ -121,11 +179,21 @@ describe('text case', () => {
       'utf8',
     )
     const labels = literals(menu, [/\blabel: '([^']+)'/g])
-      .filter(({ text }) => !everyWordCapitalized(text))
+      .filter(({ text }) => !isTitleCase(text))
       .map(
         ({ line, text }) => `app-ui/workspace/menu-layout.mjs:${line}: ${text}`,
       )
-    expect([...titles, ...labels]).toEqual([])
+    expect([...found, ...labels]).toEqual([])
+  })
+
+  test('title case keeps small words lowercase unless they come first', () => {
+    expect(titleCase('confirm and roll')).toBe('Confirm and Roll')
+    expect(titleCase('end the encounter?')).toBe('End the Encounter?')
+    expect(titleCase('the end')).toBe('The End')
+    expect(titleCase('Edit Details: a name')).toBe('Edit Details: A Name')
+    expect(titleCase('Build from GM Core Tables')).toBe(
+      'Build from GM Core Tables',
+    )
   })
 
   test('the scan finds what it looks for', () => {
@@ -136,5 +204,10 @@ describe('text case', () => {
     expect(count(HINTS)).toBeGreaterThan(5)
     expect(count(TOOLTIPS)).toBeGreaterThan(10)
     expect(count([PANEL_TITLE])).toBeGreaterThan(10)
+    expect(count(TITLES)).toBeGreaterThan(20)
+    expect(count(ACTIONS)).toBeGreaterThan(20)
+    expect(
+      all.reduce((n, src) => n + buttonTexts(src).length, 0),
+    ).toBeGreaterThan(15)
   })
 })

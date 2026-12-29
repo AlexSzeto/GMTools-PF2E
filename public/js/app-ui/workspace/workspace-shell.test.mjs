@@ -356,7 +356,7 @@ describe('dragging columns by their title bar', () => {
     const space = document.querySelector('[data-open-space]')
     fireEvent.contextMenu(space)
     const items = contextMenu.value.items
-    expect(items.map((item) => item.label)).toEqual(['Close all'])
+    expect(items.map((item) => item.label)).toEqual(['Close All'])
     items[0].run()
     contextMenu.value = null
     await waitFor(() => expect(app.state.columns.value).toEqual([]))
@@ -367,7 +367,7 @@ describe('dragging columns by their title bar', () => {
     const { app } = await setup()
     fireEvent.contextMenu(handle('document:npcs/iga.md'))
     const items = contextMenu.value.items
-    expect(items.map((item) => item.label)).toEqual(['Close panel'])
+    expect(items.map((item) => item.label)).toEqual(['Close Panel'])
     items[0].run()
     contextMenu.value = null
     await waitFor(() => expect(ids(app)).not.toContain('document:npcs/iga.md'))

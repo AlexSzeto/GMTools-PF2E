@@ -653,8 +653,8 @@ describe('Image Generation panel', () => {
     )
     fireEvent.contextMenu(await view.findByAltText('a misty tower'))
     expect(contextMenu.value.items.map((i) => i.label)).toEqual([
-      'View full size',
-      'Keep in library',
+      'View Full Size',
+      'Keep in Library',
       'Discard',
     ])
     act(() => contextMenu.value.items[0].run())

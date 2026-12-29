@@ -76,7 +76,21 @@ function frameClass(theme, flashing, dropping, dragging) {
   `
 }
 
+/**
+ * The height a column header has with its small icon buttons in it: one
+ * small control, the header's top and bottom padding, and its bottom border.
+ * A locked layout hides those buttons, so the header keeps this as its
+ * minimum height to stay the same size (43px in the default theme).
+ */
+export function headerMinHeight(theme) {
+  const { height } = theme.controlSize.small
+  const padding = theme.spacing.small.padding
+  return `calc(${height} + 2 * ${padding} + 1px)`
+}
+
 const Header = styled('header')`
+  box-sizing: border-box;
+  min-height: ${() => headerMinHeight(currentTheme.value)};
   display: flex;
   cursor: grab;
   align-items: center;
@@ -730,7 +744,7 @@ function openSpaceMenu(event, state) {
     items: [
       {
         id: 'close-all',
-        label: 'Close all',
+        label: 'Close All',
         icon: 'x',
         run: () => state.clearWorkspace(),
       },

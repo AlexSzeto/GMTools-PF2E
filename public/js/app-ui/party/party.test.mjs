@@ -201,26 +201,26 @@ describe('Party panel', () => {
   test('the menu: Rename only for NPCs, Remove for all', async () => {
     const { panel } = await openParty()
     expect(await menuOf(panel, 'Grom')).toEqual([
-      'Show the homebrew',
-      'Edit homebrew',
-      'Remove from the party',
+      'Show the Homebrew',
+      'Edit Homebrew',
+      'Remove from the Party',
     ])
     fireEvent.keyDown(document.body, { key: 'Escape' })
     await waitFor(() =>
       expect(within(document.body).queryAllByRole('menuitem')).toHaveLength(0),
     )
     expect(await menuOf(panel, 'Rex')).toEqual([
-      'Show the homebrew',
-      'Edit homebrew',
+      'Show the Homebrew',
+      'Edit Homebrew',
       'Rename',
-      'Remove from the party',
+      'Remove from the Party',
     ])
   })
 
-  test('Edit homebrew opens the homebrew editor', async () => {
+  test('Edit Homebrew opens the homebrew editor', async () => {
     const { state, panel } = await openParty()
     await menuOf(panel, 'Grom')
-    await pick('Edit homebrew')
+    await pick('Edit Homebrew')
     await waitFor(() =>
       expect(
         [...state.columns.value, ...state.floating.value].some(
@@ -259,7 +259,7 @@ describe('Party panel', () => {
   test('remove asks first', async () => {
     const { panel } = await openParty()
     await menuOf(panel, 'Rex')
-    await pick('Remove from the party')
+    await pick('Remove from the Party')
     const confirm = await waitFor(() => {
       const el = document.querySelector('[data-confirm="remove"]')
       expect(el).toBeTruthy()
@@ -364,10 +364,10 @@ describe('Party panel', () => {
     expect(member(panel, 'John').querySelector('[data-no-card]')).toBeTruthy()
     expect(member(panel, 'John').querySelector('[data-member-name]')).toBeNull()
     expect(await menuOf(panel, 'John')).toEqual([
-      'Make a homebrew',
-      'Remove from the party',
+      'Make a Homebrew',
+      'Remove from the Party',
     ])
-    await pick('Make a homebrew')
+    await pick('Make a Homebrew')
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(cardPuts[0]).toEqual({
       name: 'John',

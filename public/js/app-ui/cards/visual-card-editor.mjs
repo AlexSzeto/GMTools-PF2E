@@ -35,7 +35,7 @@ import {
   statBlockClass,
 } from '../rules/entry-block.mjs'
 import { findByName } from '../rules/rules-api.mjs'
-import { PanelActions } from '../workspace/panel-actions.mjs'
+import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -91,7 +91,7 @@ export function visualEditorTarget(name = '') {
 
 /** The card editor's title for a card. */
 export function visualEditorTitle(name) {
-  return name ? `Edit ${name}` : 'New homebrew'
+  return name ? `Edit ${name}` : 'New Homebrew'
 }
 
 /**
@@ -1158,13 +1158,13 @@ export function VisualCardEditor({
   const illustrationItems = [
     {
       id: 'change-illustration',
-      label: 'Change illustration',
+      label: 'Change Illustration',
       icon: 'image',
       run: () => setPicking(true),
     },
     {
       id: 'remove-illustration',
-      label: 'Remove illustration',
+      label: 'Remove Illustration',
       icon: 'trash',
       run: () => patch({ illustration: '' }),
     },
@@ -1394,33 +1394,30 @@ export function VisualCardEditor({
     data-visual-card-editor=${originalName}
   >
     <${PanelActions} label="Homebrew editor actions">
-      <${Button}
-        type="button"
-        size="small"
-        color="secondary"
-        icon="dice-5"
-        data-build-tables
-        onClick=${() => setBuilding(true)}
-        >Build from tables<//
-      >
-      <${Button}
-        type="button"
-        size="small"
-        color="secondary"
-        icon="refresh"
-        data-reroll-all
-        onClick=${() => update((d) => rerollAll(d))}
-        >Reroll<//
-      >
-      <${Button}
-        type="button"
-        size="small"
-        color="secondary"
-        icon="user"
-        data-import-pathbuilder
-        onClick=${() => setImporting(true)}
-        >Import from Pathbuilder<//
-      >
+      <${PanelMenuButton}
+        label="homebrew editor actions"
+        items=${[
+          {
+            id: 'build-tables',
+            label: 'Build from Tables',
+            icon: 'dice-5',
+            run: () => setBuilding(true),
+          },
+          {
+            id: 'reroll-all',
+            label: 'Reroll',
+            icon: 'refresh',
+            run: () => update((d) => rerollAll(d)),
+          },
+          {
+            id: 'import-pathbuilder',
+            label: 'Import from Pathbuilder',
+            icon: 'user',
+            run: () => setImporting(true),
+          },
+        ]}
+        data-editor-menu
+      />
     <//>
     ${card}
     <${ErrorPanel} error=${error} />
@@ -1508,14 +1505,14 @@ export function VisualCardEditor({
             size="small"
             color="secondary"
             onClick=${() => setAsking(null)}
-            >Keep editing<//
+            >Keep Editing<//
           >
           <${Button}
             type="button"
             size="small"
             data-confirm=${asking}
             onClick=${remove}
-            >Delete homebrew<//
+            >Delete Homebrew<//
           >
         <//>`}
       >

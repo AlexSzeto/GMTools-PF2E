@@ -132,7 +132,7 @@ export function clipboardItems(editor, state) {
     },
     {
       id: 'clipboard-select-all',
-      label: 'Select all',
+      label: 'Select All',
       icon: 'select-all',
       run: run('select-all'),
     },

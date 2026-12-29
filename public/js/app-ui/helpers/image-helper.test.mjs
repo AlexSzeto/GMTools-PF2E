@@ -103,7 +103,7 @@ describe('insert image helper', () => {
     editor.setSelectionRange(7, 7) // start of "A dwarf priest."
     fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })
     fireEvent.click(
-      await view.findByRole('menuitem', { name: /Insert image…$/ }),
+      await view.findByRole('menuitem', { name: /Insert Image…$/ }),
     )
 
     await view.findByText('Portrait Iga')
@@ -125,7 +125,7 @@ describe('insert image helper', () => {
         '# Iga\n\n![Portrait Iga](portrait-iga.jpg)A dwarf priest.\n',
       ),
     )
-    await chooseAction(view, /Done editing$/)
+    await chooseAction(view, /Done Editing$/)
     const img = await view.findByAltText('Portrait Iga')
     expect(img.getAttribute('src')).toBe('/campaign-media/portrait-iga.jpg')
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
@@ -139,7 +139,7 @@ describe('insert image helper', () => {
     const editor = view.getByLabelText('Document markdown')
     fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })
     fireEvent.click(
-      await view.findByRole('menuitem', { name: /Insert image…$/ }),
+      await view.findByRole('menuitem', { name: /Insert Image…$/ }),
     )
     await view.findByText('Portrait Iga')
     expect(view.queryByRole('button', { name: 'Image library actions' })).toBe(

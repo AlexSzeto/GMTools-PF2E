@@ -76,8 +76,23 @@ Small changes folded into the release: the party panel has no party level, since
   - Tests that matched the old wording are updated to the new
   - `docs/list-conventions.md` gains a "Text case" section with the three rules, and `.claude/rules/client.md`'s GM Tools editor rules point to it
   - Kept as written in tooltips: what the user named, keys (Ctrl+Enter, Escape), AnyTale, and panel names (Rules and Homebrews, Card Grid); informational tooltips (a path, a card's name) are left alone; custom-ui's own default texts are left alone
+- [x] Small words stay lowercase, and button text follows titles
+  - Titles and **button text** (`Button` children, dialog buttons in `showDialog`'s button list, menu entries) capitalize every word except small words ("a", "an", "the", "and", "or", "nor", "but", "to", "in", "of", "on", "at", "by", "for", "from", "with", "as", "per", "vs") unless the small word comes first: "Start Encounter", "Confirm and Roll", "End the Encounter?", "Link to Document", "Import from Pathbuilder"
+  - Revert the small words Phase 6 capitalized, across `public/js/app-ui/`
+  - Sweep again for missed titles, hints, tooltips and button text (the New Homebrew panel among them)
+  - `public/js/ui-text-case.test.mjs`: one `titleCase` check (small-word aware) for panel titles, menu labels and literal button text
+  - `docs/list-conventions.md`'s "Text case" and `.claude/rules/client.md` updated for buttons and the small-word rule; tests that matched the old wording updated
+
+### Phase 7 — Homebrew editor actions in a menu
+
+- [x] Complete initial implementation
+  - `public/js/app-ui/cards/visual-card-editor.mjs`: the "Build from Tables", "Reroll" and "Import from Pathbuilder" buttons in the New Homebrew / Homebrew Editor panel move into a `PanelMenuButton` (hamburger, tooltip "homebrew editor actions") with those three items, same icons and actions
+  - Tests in `visual-card-editor.test.mjs` open the menu and pick the item instead of clicking the buttons
+  - `docs/cards.md` describes the menu if it names the buttons
 
 ## Implementation Details
+
+- From Alex (Phase 6 fix and Phase 7): "Button text follow the title text lead and use all capitalized words (i.e. Start Encounter) except "the", "and", "to", "or", "in", etc. (i.e. "Confirm and Roll"). Fold the "Build from Tables", "Reroll", and "Import from Pathbuilder" actions in the "New Homebrew" (this one was missed, so there might be more capitalization missing) panel into a hamburger menu."
 
 - From Alex (Phases 5 and 6): "Add the Lore catch all document type, mapped to the globe icon (both box icon and material icon uses globe). Update all titles so every word is capitalized (i.e. "New Document", "Card Grid") and every input hint is all lower case (i.e. "add a creature"). Instructional tooltips for buttons should be all lowercase (i.e. "homebrew actions")."
 

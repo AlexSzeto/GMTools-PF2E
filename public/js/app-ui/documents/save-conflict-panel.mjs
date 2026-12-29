@@ -96,7 +96,7 @@ export function SaveConflictPanel({ path, state, session, close }) {
         disabled=${busy !== null}
         loading=${busy === 'keep'}
         onClick=${keep}
-        >Keep the saved version<//
+        >Keep the Saved Version<//
       >
       <${Button}
         size="small"
@@ -105,7 +105,7 @@ export function SaveConflictPanel({ path, state, session, close }) {
         disabled=${busy !== null}
         loading=${busy === 'copy'}
         onClick=${copy}
-        >Save mine as a copy<//
+        >Save Mine as a Copy<//
       >
       <${Button}
         size="small"
@@ -114,7 +114,7 @@ export function SaveConflictPanel({ path, state, session, close }) {
         disabled=${busy !== null}
         loading=${busy === 'overwrite'}
         onClick=${overwrite}
-        >Overwrite with mine<//
+        >Overwrite with Mine<//
       >
     </div>
   </div>`

@@ -350,13 +350,13 @@ export function PartyPanel({ links = linkActions, tools }) {
     if (member.card && !member.cardMissing) {
       items.push({
         id: 'show',
-        label: 'Show the homebrew',
+        label: 'Show the Homebrew',
         icon: 'file-detail',
         run: () => showCard(member),
       })
       items.push({
         id: 'edit',
-        label: 'Edit homebrew',
+        label: 'Edit Homebrew',
         icon: 'edit',
         run: () => editCard(member),
       })
@@ -364,7 +364,7 @@ export function PartyPanel({ links = linkActions, tools }) {
     if (!member.card)
       items.push({
         id: 'make',
-        label: 'Make a homebrew',
+        label: 'Make a Homebrew',
         icon: 'plus',
         run: () => makeCard(member),
       })
@@ -377,7 +377,7 @@ export function PartyPanel({ links = linkActions, tools }) {
       })
     items.push({
       id: 'remove',
-      label: 'Remove from the party',
+      label: 'Remove from the Party',
       icon: 'trash',
       dividerBefore: true,
       run: () => setRemoving(member),
@@ -640,7 +640,7 @@ export function PartyPanel({ links = linkActions, tools }) {
     <${Modal}
       isOpen=${removing !== null}
       onClose=${() => setRemoving(null)}
-      title="Remove From The Party?"
+      title="Remove from the Party?"
       size="small"
       footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
         <${Button}

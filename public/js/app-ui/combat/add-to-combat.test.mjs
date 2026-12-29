@@ -139,12 +139,12 @@ async function confirmCount(count = '1') {
   )
 }
 
-describe('Join encounter', () => {
+describe('Join Encounter', () => {
   test('a card joins from its card panel and opens the Initiative panel', async () => {
     const app = open()
     expect(
       app.links.getLinkActions(cardTarget('Abyssal Hound')).map((a) => a.label),
-    ).toContain('Join encounter')
+    ).toContain('Join Encounter')
     app.links.viewTarget(cardTarget('Abyssal Hound'), {
       title: 'Abyssal Hound',
     })
@@ -159,7 +159,7 @@ describe('Join encounter', () => {
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
-        name: /Join encounter$/,
+        name: /Join Encounter$/,
       }),
     )
     // It asks how many first, and asks nothing about initiative.
@@ -199,7 +199,7 @@ describe('Join encounter', () => {
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
-        name: /Join encounter$/,
+        name: /Join Encounter$/,
       }),
     )
     await confirmCount()
@@ -239,12 +239,12 @@ describe('Join encounter', () => {
       app.links
         .getLinkActions(rulesTarget('creature/goblin-warrior'))
         .map((a) => a.label),
-    ).toContain('Join encounter')
+    ).toContain('Join Encounter')
     expect(
       app.links
         .getLinkActions(rulesTarget('spell/fireball'))
         .map((a) => a.label),
-    ).not.toContain('Join encounter')
+    ).not.toContain('Join Encounter')
     await addRulesCreatureToCombat(
       app.state,
       'creature/goblin-warrior?adjustment=elite',
@@ -268,7 +268,7 @@ describe('Join encounter', () => {
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
-        name: /Show the stat block$/,
+        name: /Show the Stat Block$/,
       }),
     )
     await waitFor(() =>

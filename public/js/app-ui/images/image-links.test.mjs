@@ -115,20 +115,20 @@ describe('image links in documents', () => {
     const { view } = await open()
     fireEvent.contextMenu(view.getByText('her portrait'))
     expect(contextMenu.value.items.map((item) => item.label)).toContain(
-      'View full size',
+      'View Full Size',
     )
     contextMenu.value = null
     fireEvent.contextMenu(view.getByAltText('Zekie'))
     const items = contextMenu.value.items
     expect(items.map((item) => item.label)).toEqual(
-      expect.arrayContaining(['View full size', 'Edit details']),
+      expect.arrayContaining(['View Full Size', 'Edit Details']),
     )
   })
 
-  test('Edit details opens the floating Images panel on that image', async () => {
+  test('Edit Details opens the floating Images panel on that image', async () => {
     const { state, view } = await open()
     fireEvent.contextMenu(view.getByText('her portrait'))
-    contextMenu.value.items.find((item) => item.label === 'Edit details').run()
+    contextMenu.value.items.find((item) => item.label === 'Edit Details').run()
     await waitFor(() => {
       const panel = state.floating.value.find((c) => c.target.kind === 'images')
       expect(panel.title).toBe('Images')

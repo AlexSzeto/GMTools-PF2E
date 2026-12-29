@@ -413,9 +413,9 @@ export function FormattedDocument({
 export function documentMenuItems({ editing, toggleEdit, linkNames, history }) {
   return [
     editing
-      ? { id: 'edit', label: 'Done editing', icon: 'check', run: toggleEdit }
+      ? { id: 'edit', label: 'Done Editing', icon: 'check', run: toggleEdit }
       : { id: 'edit', label: 'Edit', icon: 'edit', run: toggleEdit },
-    { id: 'link-names', label: 'Link names', icon: 'link', run: linkNames },
+    { id: 'link-names', label: 'Link Names', icon: 'link', run: linkNames },
     { id: 'history', label: 'History…', icon: 'time', run: history },
   ]
 }
@@ -435,7 +435,7 @@ export function DocumentView({ column, state, registry, links }) {
   const linkNames = () =>
     registry.openPanel(
       'name-linking',
-      { path, title: `Link Known Names In ${state.documentTitle(path)}` },
+      { path, title: `Link Known Names in ${state.documentTitle(path)}` },
       { key: path },
     )
   const openMenu = (event) => {

@@ -25,7 +25,7 @@ export function panelMenu(event, close, items = []) {
     items: [
       ...items,
       ...(close
-        ? [{ id: 'close-panel', label: 'Close panel', icon: 'x', run: close }]
+        ? [{ id: 'close-panel', label: 'Close Panel', icon: 'x', run: close }]
         : []),
     ],
   })

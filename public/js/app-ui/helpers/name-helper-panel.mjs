@@ -308,7 +308,7 @@ export function NameHelperPanel({
                       color="secondary"
                       aria-label=${`Copy the description of ${n.name}`}
                       onClick=${() => copy(n)}
-                      >Copy description<//
+                      >Copy Description<//
                     ></span
                   >`
                 }

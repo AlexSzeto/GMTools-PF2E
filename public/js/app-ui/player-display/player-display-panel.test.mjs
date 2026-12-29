@@ -122,7 +122,7 @@ describe('Player display panel', () => {
     expect(panel.firstElementChild).toBe(actions)
     expect(actions.textContent).toContain('Open')
     expect(actions.textContent).not.toContain('Open player display')
-    expect(actions.textContent).toContain('Clear all')
+    expect(actions.textContent).toContain('Clear All')
     expect(document.getElementById('player-display-cover')).toBe(null)
     expect(view.queryByText('Background covers the screen')).toBe(null)
   })
@@ -158,8 +158,8 @@ describe('Player display panel', () => {
     fireEvent.contextMenu(background)
     let items = contextMenu.value.items
     expect(items.map((item) => item.label)).toEqual([
-      'Select image',
-      'Cover the screen',
+      'Select Image',
+      'Cover the Screen',
     ])
     items[1].run()
     await waitFor(() =>
@@ -168,8 +168,8 @@ describe('Player display panel', () => {
     fireEvent.contextMenu(background)
     items = contextMenu.value.items
     expect(items.map((item) => item.label)).toEqual([
-      'Select image',
-      'Fit the screen',
+      'Select Image',
+      'Fit the Screen',
     ])
     items[1].run()
     await waitFor(() =>
@@ -198,7 +198,7 @@ describe('Player display panel', () => {
       view.container.querySelector('[data-display-slot="background"]'),
     )
     await waitFor(() => expect(puts).toHaveLength(2))
-    fireEvent.click(view.getByText('Clear all'))
+    fireEvent.click(view.getByText('Clear All'))
     await waitFor(() => expect(thumbs(view).background).toBe('empty'))
     expect(puts).toEqual([
       { left: '' },
@@ -252,7 +252,7 @@ describe('Player display panel', () => {
       view.container.querySelector('[data-display-slot="left"]'),
     )
     const items = contextMenu.value.items
-    expect(items.map((item) => item.label)).toEqual(['Select image'])
+    expect(items.map((item) => item.label)).toEqual(['Select Image'])
     items[0].run()
     expect(onSelect).toHaveBeenCalledWith('left')
   })

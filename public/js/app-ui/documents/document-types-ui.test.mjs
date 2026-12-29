@@ -146,7 +146,7 @@ describe('document name and type in the edit form', () => {
     )
     // The type sits beside the name.
     expect(within(row).getByLabelText('Document type').value).toBe('location')
-    await chooseAction(view, /Done editing$/)
+    await chooseAction(view, /Done Editing$/)
     await waitFor(() => expect(view.queryByLabelText('Name')).toBeNull())
   })
 

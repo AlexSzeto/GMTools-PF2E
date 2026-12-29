@@ -35,19 +35,19 @@ export const SEND_ACTIONS = [
   {
     slot: 'background',
     id: 'show-background',
-    label: 'Show as background',
+    label: 'Show as Background',
     icon: 'image-alt',
   },
   {
     slot: 'left',
     id: 'show-left',
-    label: 'Show on the left',
+    label: 'Show on the Left',
     icon: 'chevron-left',
   },
   {
     slot: 'right',
     id: 'show-right',
-    label: 'Show on the right',
+    label: 'Show on the Right',
     icon: 'chevron-right',
   },
 ]

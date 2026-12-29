@@ -323,7 +323,7 @@ describe('whole-document editing', () => {
     const editor = view.getByLabelText('Document markdown')
     expect(editor.value).toBe(DOC)
     fireEvent.input(editor, { target: { value: '# Iga\n\nRetired.\n' } })
-    await chooseAction(view, /Done editing$/)
+    await chooseAction(view, /Done Editing$/)
     await view.findByText('Retired.')
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
     expect(files['iga.md']).toBe('# Iga\n\nRetired.\n')

@@ -61,7 +61,7 @@ export function PartyImport({ members, onImport, onClose }) {
   return html`<${Modal}
     isOpen=${true}
     onClose=${onClose}
-    title="Import From Pathbuilder"
+    title="Import from Pathbuilder"
     size="medium"
     footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
       <${Button} type="button" size="small" color="secondary" onClick=${onClose}

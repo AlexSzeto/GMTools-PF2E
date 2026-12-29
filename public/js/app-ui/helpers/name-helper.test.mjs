@@ -79,21 +79,21 @@ describe('name helper', () => {
       'Tavern name…',
       'Faction name…',
       'Item name…',
-      'Insert image…',
-      'Insert audio…',
-      'Generate image…',
-      'Link to document…',
+      'Insert Image…',
+      'Insert Audio…',
+      'Generate Image…',
+      'Link to Document…',
       'Cut',
       'Copy',
       'Paste',
-      'Select all',
+      'Select All',
     ]
     expect(items).toHaveLength(labels.length)
     items.forEach((item, i) =>
       expect(item.textContent.trim().endsWith(labels[i])).toBe(true),
     )
     // A rule between the name helpers and Insert image.
-    const insertImage = items[labels.indexOf('Insert image…')].closest('li')
+    const insertImage = items[labels.indexOf('Insert Image…')].closest('li')
     expect(insertImage.previousElementSibling.getAttribute('role')).toBe(
       'separator',
     )
@@ -242,7 +242,7 @@ describe('name helper', () => {
     await view.findByText('Grenna')
     expect(view.queryByLabelText('Insert Grenna')).toBe(null)
     const copy = view.getByLabelText('Copy the description of Grenna')
-    expect(copy.textContent).toContain('Copy description')
+    expect(copy.textContent).toContain('Copy Description')
     fireEvent.click(copy)
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('Keeps the bellows.'),

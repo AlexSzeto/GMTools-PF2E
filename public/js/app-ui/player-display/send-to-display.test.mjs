@@ -68,15 +68,15 @@ describe('send to the player display', () => {
     fireEvent.contextMenu(view.getByText('the old mill'))
     expect(contextMenu.value.items.map((i) => i.label)).toEqual(
       expect.arrayContaining([
-        'Show as background',
-        'Show on the left',
-        'Show on the right',
+        'Show as Background',
+        'Show on the Left',
+        'Show on the Right',
       ]),
     )
-    await menuItem('Show as background').run()
+    await menuItem('Show as Background').run()
     fireEvent.contextMenu(view.getByAltText('Iga'))
-    await menuItem('Show on the left').run()
-    await menuItem('Show on the right').run()
+    await menuItem('Show on the Left').run()
+    await menuItem('Show on the Right').run()
     expect(puts).toEqual([
       { background: 'location-old-mill.jpg' },
       { left: 'portrait-iga.jpg' },
@@ -93,7 +93,7 @@ describe('send to the player display', () => {
     refuse = true
     const { state, view } = await open()
     fireEvent.contextMenu(view.getByAltText('Iga'))
-    await menuItem('Show on the left').run()
+    await menuItem('Show on the Left').run()
     const [note] = state.notifications.value
     expect(note.level).toBe('error')
     expect(note.message).toBe('Could not show the image on the left: Nope.')
@@ -148,7 +148,7 @@ describe('dragging and selecting images for the display', () => {
     expect(data.get('text/plain')).toBe('![Iga](portrait-iga.jpg)')
   })
 
-  test('Select image on a region opens the picker, and a pick shows it there', async () => {
+  test('Select Image on a region opens the picker, and a pick shows it there', async () => {
     const { state, registry, view } = await open()
     openPlayerDisplayColumn(state)
     const left = await waitFor(() => {
@@ -157,7 +157,7 @@ describe('dragging and selecting images for the display', () => {
       return el
     })
     fireEvent.contextMenu(left)
-    contextMenu.value.items.find((item) => item.label === 'Select image').run()
+    contextMenu.value.items.find((item) => item.label === 'Select Image').run()
     await waitFor(() =>
       expect(registry.open.value.map((p) => p.id)).toContain('image-picker'),
     )

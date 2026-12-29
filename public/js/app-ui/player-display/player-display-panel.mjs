@@ -255,7 +255,7 @@ export function PlayerDisplayPanel({
       items: [
         {
           id: 'select-image',
-          label: 'Select image',
+          label: 'Select Image',
           icon: 'image',
           run: () => onSelect(slot),
         },
@@ -264,13 +264,13 @@ export function PlayerDisplayPanel({
               display?.cover
                 ? {
                     id: 'fit-screen',
-                    label: 'Fit the screen',
+                    label: 'Fit the Screen',
                     icon: 'collapse-right',
                     run: toggleCover,
                   }
                 : {
                     id: 'cover-screen',
-                    label: 'Cover the screen',
+                    label: 'Cover the Screen',
                     icon: 'expand-right',
                     run: toggleCover,
                   },
@@ -369,7 +369,7 @@ export function PlayerDisplayPanel({
         icon="trash"
         disabled=${!anything}
         onClick=${() => change({ background: '', left: '', right: '' })}
-        >Clear all<//
+        >Clear All<//
       >
     <//>
     <${ErrorPanel} error=${error} />

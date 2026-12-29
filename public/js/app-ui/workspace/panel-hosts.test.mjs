@@ -64,7 +64,7 @@ describe('panel hosts', () => {
     registry.openPanel('notes')
     fireEvent.contextMenu(await view.findByText('Note body'))
     expect(contextMenu.value.items.map((item) => item.label)).toEqual([
-      'Close panel',
+      'Close Panel',
     ])
     contextMenu.value.items[0].run()
     await waitFor(() => expect(view.queryByText('Note body')).toBe(null))

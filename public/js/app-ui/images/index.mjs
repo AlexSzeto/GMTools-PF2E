@@ -82,14 +82,14 @@ export function imagesFor({
 
   links.registerLinkAction('image', {
     id: 'view',
-    label: 'View full size',
+    label: 'View Full Size',
     icon: 'image',
     run: (target) => openImagePreview(registry, target.path),
   })
 
   links.registerLinkAction('image', {
     id: 'edit-details',
-    label: 'Edit details',
+    label: 'Edit Details',
     icon: 'edit',
     run: (target) => {
       // From the preview: close it so the column shows.

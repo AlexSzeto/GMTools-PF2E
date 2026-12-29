@@ -399,7 +399,7 @@ describe('favorites', () => {
     const { links, view } = browse()
     const target = { kind: 'document', path: 'npcs/iga.md' }
     const action = links.getLinkActions(target).find((a) => a.id === 'favorite')
-    expect(action.label).toBe('Add to favorites')
+    expect(action.label).toBe('Add to Favorites')
     await action.run()
     expect(puts).toEqual([['npcs/iga.md']])
     await waitFor(() =>
@@ -407,7 +407,7 @@ describe('favorites', () => {
     )
     expect(
       links.getLinkActions(target).find((a) => a.id === 'favorite').label,
-    ).toBe('Remove from favorites')
+    ).toBe('Remove from Favorites')
   })
 
   test('removing a favorite saves the shorter list', async () => {

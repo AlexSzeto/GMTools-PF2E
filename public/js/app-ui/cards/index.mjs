@@ -117,7 +117,7 @@ export function cardsFor({
 
   links.registerLinkAction('card', {
     id: 'edit',
-    label: 'Edit homebrew',
+    label: 'Edit Homebrew',
     icon: 'edit',
     // An Elite or Weak view edits the card itself.
     run: (target) =>

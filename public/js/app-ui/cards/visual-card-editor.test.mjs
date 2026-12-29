@@ -94,7 +94,7 @@ function open(path = '') {
   })
   app.state.openColumn(
     { kind: 'card-visual-editor', path },
-    { title: 'New homebrew' },
+    { title: 'New Homebrew' },
   )
   return { ...app, view }
 }
@@ -128,8 +128,26 @@ function choose(id, option) {
   fireEvent.click(within(popover).getByRole('option', { name: option }))
 }
 
+const EDITOR_ACTIONS = {
+  'build-tables': 'Build from Tables',
+  'reroll-all': 'Reroll',
+  'import-pathbuilder': 'Import from Pathbuilder',
+}
+
+/** Opens the editor's hamburger menu and clicks the item with this id. */
+async function pickEditorAction(el, id) {
+  fireEvent.click(el.querySelector('[data-editor-menu]'))
+  fireEvent.click(
+    // The item's name starts with its icon's ligature text.
+    await within(document.body).findByRole('menuitem', {
+      name: new RegExp(`${EDITOR_ACTIONS[id]}$`),
+    }),
+  )
+  expect(contextMenu.value).toBeNull()
+}
+
 describe('visual card editor', () => {
-  test('New homebrew opens it; empty values are blank slots with hints', async () => {
+  test('New Homebrew opens it; empty values are blank slots with hints', async () => {
     const app = createWorkspace({ extensions: [cardsFor] })
     render(html`<${WorkspaceShell} ...${app} load=${false} />`)
     // New homebrew is a top menu entry (in Data).
@@ -225,7 +243,7 @@ describe('visual card editor', () => {
       expect(el.querySelector('[data-field="hp"]').textContent).toBe('20'),
     )
     random.mockReturnValue(0.999)
-    fireEvent.click(el.querySelector('[data-reroll-all]'))
+    await pickEditorAction(el, 'reroll-all')
     // Rolled 21, +1.
     await waitFor(() =>
       expect(el.querySelector('[data-field="hp"]').textContent).toBe('22'),
@@ -444,7 +462,7 @@ describe('Import from Pathbuilder', () => {
   async function importText(text) {
     open('Dagon')
     const el = await editor('Dagon')
-    fireEvent.click(within(el).getByText('Import from Pathbuilder'))
+    await pickEditorAction(el, 'import-pathbuilder')
     const modal = await waitFor(() => {
       const found = document.querySelector('[data-pathbuilder-import]')
       expect(found).toBeTruthy()
@@ -499,7 +517,7 @@ describe('Build from tables', () => {
     open()
     const el = await editor('')
     await addStrike(el)
-    fireEvent.click(el.querySelector('[data-build-tables]'))
+    await pickEditorAction(el, 'build-tables')
     await waitFor(() =>
       expect(document.querySelector('[data-build-from-tables]')).toBeTruthy(),
     )
@@ -529,7 +547,7 @@ describe('Build from tables', () => {
     open()
     const el = await editor('')
     await typeInto(el.querySelector('[data-blank-slot="set name"]'), 'Ogre')
-    fireEvent.click(el.querySelector('[data-build-tables]'))
+    await pickEditorAction(el, 'build-tables')
     await waitFor(() =>
       expect(document.querySelector('[data-build-from-tables]')).toBeTruthy(),
     )
@@ -547,7 +565,7 @@ describe('Build from tables', () => {
     cards.push({ name: 'Archer', level: 2, roadMap: 'Sniper' })
     open('Archer')
     const el = await editor('Archer')
-    fireEvent.click(el.querySelector('[data-build-tables]'))
+    await pickEditorAction(el, 'build-tables')
     await waitFor(() =>
       expect(
         document.getElementById('visual-build-road-map').textContent,
@@ -568,7 +586,7 @@ describe('Build from tables', () => {
   test('Cancel changes nothing', async () => {
     open()
     const el = await editor('')
-    fireEvent.click(el.querySelector('[data-build-tables]'))
+    await pickEditorAction(el, 'build-tables')
     await waitFor(() =>
       expect(document.querySelector('[data-build-from-tables]')).toBeTruthy(),
     )
@@ -604,7 +622,7 @@ describe('the illustration', () => {
     })
     app.state.openColumn(
       { kind: 'card-visual-editor', path: '' },
-      { title: 'New homebrew' },
+      { title: 'New Homebrew' },
     )
     return { ...app, view }
   }
@@ -649,13 +667,13 @@ describe('the illustration', () => {
     fireEvent.contextMenu(area(el).querySelector('img.illustration'))
     const labels = contextMenu.value.items.map((item) => item.label)
     expect(labels).toEqual([
-      'View full size',
-      'Edit details',
-      'Show as background',
-      'Show on the left',
-      'Show on the right',
-      'Change illustration',
-      'Remove illustration',
+      'View Full Size',
+      'Edit Details',
+      'Show as Background',
+      'Show on the Left',
+      'Show on the Right',
+      'Change Illustration',
+      'Remove Illustration',
     ])
     contextMenu.value.items.at(-1).run()
     await waitFor(() =>
@@ -723,8 +741,8 @@ describe('the illustration', () => {
     expect(img.hasAttribute('draggable')).toBe(false)
     fireEvent.contextMenu(img)
     expect(contextMenu.value.items.map((item) => item.label)).toEqual([
-      'Change illustration',
-      'Remove illustration',
+      'Change Illustration',
+      'Remove Illustration',
     ])
   })
 

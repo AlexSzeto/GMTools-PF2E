@@ -283,15 +283,15 @@ describe('link cards in documents', () => {
   test('a right-click lists Edit homebrew, Join encounter and What links here where they apply', async () => {
     await open()
     expect(await menuLabels(await card('card:Dagon'))).toEqual([
-      'Edit homebrew',
-      'Join encounter',
+      'Edit Homebrew',
+      'Join Encounter',
     ])
     fireEvent.keyDown(document.body, { key: 'Escape' })
     await waitFor(() =>
       expect(within(document.body).queryAllByRole('menuitem')).toHaveLength(0),
     )
     expect(await menuLabels(await card('rules:spell/fireball?rank=4'))).toEqual(
-      ['What links here'],
+      ['What Links Here'],
     )
   })
 })

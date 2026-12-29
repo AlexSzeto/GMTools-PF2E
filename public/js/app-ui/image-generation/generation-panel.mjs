@@ -329,13 +329,13 @@ function Result({ job, keeping, onKeep, onDiscard, onCancel, onView }) {
                   items: [
                     {
                       id: 'view',
-                      label: 'View full size',
+                      label: 'View Full Size',
                       icon: 'image',
                       run: () => onView(job),
                     },
                     {
                       id: 'keep',
-                      label: 'Keep in library',
+                      label: 'Keep in Library',
                       icon: 'image-add',
                       run: () => onKeep(job),
                     },

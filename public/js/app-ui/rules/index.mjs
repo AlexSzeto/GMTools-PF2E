@@ -127,7 +127,7 @@ export function openBacklinks(state, href) {
   const id = parseRulesHref(href)?.id ?? href
   return state.openFloating(
     { kind: BACKLINKS_KIND, path: id },
-    { title: `Links To ${entryTitle(id)}` },
+    { title: `Links to ${entryTitle(id)}` },
   )
 }
 
@@ -261,7 +261,7 @@ export function rulesFor({
 
   links.registerLinkAction(RULES_KIND, {
     id: 'links-here',
-    label: 'What links here',
+    label: 'What Links Here',
     icon: 'link',
     // Hidden once the entry's summary says nothing links to it.
     when: (target) => {
@@ -273,7 +273,7 @@ export function rulesFor({
 
   links.registerLinkAction(RULES_KIND, {
     id: 'make-card',
-    label: 'Make a homebrew',
+    label: 'Make a Homebrew',
     icon: 'file-plus',
     when: (target) => target.path.startsWith('creature/'),
     run: async (target) => {
@@ -295,7 +295,7 @@ export function rulesFor({
 
   registry.registerPanel({
     id: 'rules-link-helper',
-    title: 'Link To Rules Or A Homebrew',
+    title: 'Link to Rules or a Homebrew',
     kind: 'modal',
     icon: 'link',
     width: '520px',
@@ -304,7 +304,7 @@ export function rulesFor({
 
   registerHelper({
     id: 'link-rules',
-    label: 'Link to rules or a homebrew…',
+    label: 'Link to Rules or a Homebrew…',
     icon: 'link',
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('rules-link-helper', { target: editor }),

@@ -141,7 +141,7 @@ describe('helper menu', () => {
       'Cut',
       'Copy',
       'Paste',
-      'Select all',
+      'Select All',
     ]
     expect(items).toHaveLength(labels.length)
     items.forEach((item, i) =>
@@ -304,10 +304,10 @@ describe('editor clipboard items', () => {
     )
   })
 
-  test('Select all selects the whole text', async () => {
+  test('Select All selects the whole text', async () => {
     const { view, editor } = await editSnippet()
     editor.setSelectionRange(0, 0)
-    fireEvent.click(await menuItem(view, editor, 'Select all'))
+    fireEvent.click(await menuItem(view, editor, 'Select All'))
     await waitFor(() => {
       const textarea = view.getByLabelText('Snippet markdown')
       expect(textarea.selectionStart).toBe(0)

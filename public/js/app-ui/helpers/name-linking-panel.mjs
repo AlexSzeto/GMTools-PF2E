@@ -131,7 +131,7 @@ export function NameLinkingPanel({ path, state = workspace }) {
                       tooltip=${count > 1 ? undefined : 'only one place to link'}
                       disabled=${count < 2}
                       onClick=${() => apply(s, 'all')}
-                      >Link all<//
+                      >Link All<//
                     >
                     <${Button}
                       size="small"

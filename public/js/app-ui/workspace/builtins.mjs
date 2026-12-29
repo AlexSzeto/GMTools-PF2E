@@ -231,7 +231,7 @@ export function builtinsFor({
   })
   links.registerLinkAction('document', {
     id: 'details',
-    label: 'Edit details',
+    label: 'Edit Details',
     icon: 'edit',
     run: (target) =>
       registry.openPanel(
@@ -248,8 +248,8 @@ export function builtinsFor({
     id: 'favorite',
     label: (target) =>
       isFavorite(state, target.path)
-        ? 'Remove from favorites'
-        : 'Add to favorites',
+        ? 'Remove from Favorites'
+        : 'Add to Favorites',
     icon: 'heart',
     run: (target) => toggleFavorite(state, target.path),
   })

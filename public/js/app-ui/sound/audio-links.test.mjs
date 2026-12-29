@@ -145,7 +145,7 @@ describe('audio links in documents', () => {
       'Play in Channel 1',
       'Play in Channel 2',
       'Play in Channel 3',
-      'Edit details',
+      'Edit Details',
     ])
     items[2].run()
     await waitFor(() =>
@@ -193,10 +193,10 @@ describe('audio links in documents', () => {
     const items = [...document.querySelectorAll('[role="menuitem"]')].map(
       (item) => item.textContent,
     )
-    const image = items.findIndex((text) => /Insert image…$/.test(text))
-    expect(items[image + 1]).toMatch(/Insert audio…$/)
+    const image = items.findIndex((text) => /Insert Image…$/.test(text))
+    expect(items[image + 1]).toMatch(/Insert Audio…$/)
     fireEvent.click(
-      await view.findByRole('menuitem', { name: /Insert audio…$/ }),
+      await view.findByRole('menuitem', { name: /Insert Audio…$/ }),
     )
     fireEvent.click(await view.findByText('Market Day'))
     await waitFor(() => expect(registry.open.value).toHaveLength(0))

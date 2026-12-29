@@ -234,7 +234,7 @@ export function LayoutsPanel({
   const menu = () => [
     {
       id: 'close-everything',
-      label: 'Close every panel',
+      label: 'Close Every Panel',
       icon: 'x',
       // A locked layout keeps its panels.
       run: () => state.refuseLocked?.() || closeEverything(state, registry),

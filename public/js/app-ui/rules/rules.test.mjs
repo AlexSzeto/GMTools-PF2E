@@ -551,7 +551,7 @@ describe('rules column', () => {
       return el
     })
     expect(five.querySelector('[data-rank-pick]').textContent).toBe('Spell 5')
-    expect(within(five).queryByText('Make a homebrew')).toBeNull()
+    expect(within(five).queryByText('Make a Homebrew')).toBeNull()
   })
 
   test('an entry with one rank or none has a plain title', async () => {
@@ -624,10 +624,10 @@ describe('rules column', () => {
     )
     expect(labels.some((l) => l.endsWith('Open in the Card Grid'))).toBe(true)
     expect(labels.some((l) => l.endsWith('Float'))).toBe(false)
-    expect(labels.some((l) => l.endsWith('Close panel'))).toBe(false)
+    expect(labels.some((l) => l.endsWith('Close Panel'))).toBe(false)
   })
 
-  test('What links here lists the entries that link to it', async () => {
+  test('What Links Here lists the entries that link to it', async () => {
     const { state } = renderApp()
     state.openColumn(rulesTarget('spell/fireball'), { title: 'Fireball' })
     const view = await waitFor(() => {
@@ -640,7 +640,7 @@ describe('rules column', () => {
     fireEvent.contextMenu(view.querySelector('[data-stat-block]'))
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
-        name: /What links here$/,
+        name: /What Links Here$/,
       }),
     )
     const list = await waitFor(() => {
@@ -653,7 +653,7 @@ describe('rules column', () => {
     expect(list.textContent).toContain('1 entry links')
   })
 
-  test('What links here is left out when nothing links to the entry', async () => {
+  test('What Links Here is left out when nothing links to the entry', async () => {
     const { state } = renderApp()
     state.openColumn(rulesTarget('creature/goblin-warrior'), {
       title: 'Goblin Warrior',
@@ -666,17 +666,17 @@ describe('rules column', () => {
       expect(summaryCache.value.get('creature/goblin-warrior')).toBeTruthy()
       return el
     })
-    expect(within(view).queryByText('Make a homebrew')).toBeNull()
+    expect(within(view).queryByText('Make a Homebrew')).toBeNull()
     // In the grid its actions are in its right-click menu.
     fireEvent.contextMenu(view.querySelector('[data-stat-block]'))
     const labels = (await within(document.body).findAllByRole('menuitem')).map(
       (item) => item.textContent,
     )
-    expect(labels.some((l) => l.endsWith('Make a homebrew'))).toBe(true)
-    expect(labels.some((l) => l.endsWith('What links here'))).toBe(false)
+    expect(labels.some((l) => l.endsWith('Make a Homebrew'))).toBe(true)
+    expect(labels.some((l) => l.endsWith('What Links Here'))).toBe(false)
   })
 
-  test('Make a homebrew fills the new-card editor from a creature', async () => {
+  test('Make a Homebrew fills the new-card editor from a creature', async () => {
     const { state } = renderApp()
     state.openColumn(rulesTarget('creature/goblin-warrior'), {
       title: 'Goblin Warrior',
@@ -692,7 +692,7 @@ describe('rules column', () => {
     fireEvent.contextMenu(view.querySelector('[data-stat-block]'))
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
-        name: /Make a homebrew$/,
+        name: /Make a Homebrew$/,
       }),
     )
     const editor = await waitFor(() => {
@@ -976,7 +976,7 @@ describe('Search panel', () => {
     expect(
       state.columns.value.find((c) => c.target.kind === 'card-visual-editor')
         .title,
-    ).toBe('New homebrew')
+    ).toBe('New Homebrew')
   })
 
   test('searches with filters and floats the entry chosen', async () => {

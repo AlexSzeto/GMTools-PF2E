@@ -132,14 +132,14 @@ export function combatFor({
 
   links.registerLinkAction('card', {
     id: 'add-to-combat',
-    label: 'Join encounter',
+    label: 'Join Encounter',
     icon: 'flag',
     run: (target) => addCardToCombat(state, target.path),
   })
 
   links.registerLinkAction(RULES_KIND, {
     id: 'add-to-combat',
-    label: 'Join encounter',
+    label: 'Join Encounter',
     icon: 'flag',
     when: (target) => target.path.startsWith('creature/'),
     run: (target) => addRulesCreatureToCombat(state, target.path),

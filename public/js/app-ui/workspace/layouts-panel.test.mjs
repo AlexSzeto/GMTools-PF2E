@@ -8,9 +8,11 @@ import {
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { ContextMenuHost, hideContextMenu } from './context-menu.mjs'
+import { headerMinHeight } from './columns.mjs'
 import { rowDragType } from './item-table.mjs'
 import { LayoutsPanel } from './layouts-panel.mjs'
 import { createSessionStore } from './session-store.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
 import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
 
 const DOCS = [
@@ -267,16 +269,16 @@ describe('Layouts modal', () => {
     await waitFor(() => expect(names('session')).toEqual(['Combat', 'Ambush']))
   })
 
-  test('Close every panel is in the menu, and empties the workspace', async () => {
+  test('Close Every Panel is in the menu, and empties the workspace', async () => {
     const { state, view } = setup()
     await ready()
-    expect(view.queryByRole('button', { name: /Close every panel$/ })).toBe(
+    expect(view.queryByRole('button', { name: /Close Every Panel$/ })).toBe(
       null,
     )
     fireEvent.click(document.querySelector('[data-layouts-menu]'))
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
-        name: /Close every panel$/,
+        name: /Close Every Panel$/,
       }),
     )
     expect(state.columns.value).toEqual([])
@@ -332,14 +334,14 @@ describe('Layouts modal', () => {
     expect(view.container.querySelector('[data-layouts-panel]')).toBeTruthy()
   })
 
-  test('Close every panel leaves a locked layout as it is; loading another still works', async () => {
+  test('Close Every Panel leaves a locked layout as it is; loading another still works', async () => {
     layouts[0] = { ...layouts[0], locked: true }
     const { state } = setup()
     await ready()
     fireEvent.click(document.querySelector('[data-layouts-menu]'))
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
-        name: /Close every panel/,
+        name: /Close Every Panel/,
       }),
     )
     expect(state.columns.value.map((c) => c.id)).toEqual(['document:world.md'])
@@ -377,6 +379,13 @@ describe('Layouts modal', () => {
         (r) => r.url === '/api/campaign/layout' && r.method === 'PUT',
       ),
     ).toHaveLength(saves)
+  })
+
+  test('a column header keeps the height of its small buttons when the lock hides them', () => {
+    // One small control (34px), 4px padding above and below, a 1px border.
+    expect(headerMinHeight(currentTheme.value)).toBe(
+      'calc(34px + 2 * 4px + 1px)',
+    )
   })
 
   test('a locked layout hides the controls it refuses; the footer shows the lock', async () => {

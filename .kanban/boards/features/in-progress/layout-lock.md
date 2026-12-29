@@ -41,8 +41,13 @@ A saved layout can be locked from the Layouts modal, so it serves as a preview a
   - The footer's layout button shows the `lock` icon in place of `layers` while the open layout is locked (`data-locked`)
   - Tests: state guards (each refused action leaves the columns and floating panels unchanged; moveFloating still moves; restore works while locked), registry guards, the Layouts modal's lock button (saves `locked: true`, then shows pressed; unlock saves false), Close every panel disabled while locked
   - `docs/workspace.md` (Layouts section) and `docs/server.md` (the layout entry route)
+- [x] Locked panel headers keep their height
+  - `public/js/app-ui/workspace/columns.mjs` `Header`: a `min-height` equal to an icon-only small button plus the header padding and bottom border (43px), so a docked or floating header whose Float, Split and Close buttons are hidden by the lock stays the height of an unlocked one
+  - Test: a locked column header and an unlocked one render with the same `min-height` rule (computed from the theme, not hardcoded)
 
 ## Implementation Details
+
+- From Alex (header height fix): "Force locked panel headers to still have the same height as a normal panel header, even without the icon buttons (43px)."
 
 - From Alex: "Add the ability to lock layouts from the layout modal. When a layout is locked, docked panels cannot be moved, resized, or split/unsplit, and floating panel cannot be closed or docked, only moved. New panels cannot be added to the layout. They are meant to be previews and templates to be duplicated into editable layouts. an icon button next to the delete button lock/unlocks a layout."
 - **Docked panels cannot be closed either** while locked. Alex's list names moving, resizing and splitting; closing a docked panel changes the template as much as those do, so it is refused too.

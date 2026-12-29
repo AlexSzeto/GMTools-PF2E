@@ -93,7 +93,7 @@ describe('document actions', () => {
 
   test('the menu lists Edit, Link names and History…', async () => {
     const { view } = await open()
-    expect(await openMenu(view)).toEqual(['Edit', 'Link names', 'History…'])
+    expect(await openMenu(view)).toEqual(['Edit', 'Link Names', 'History…'])
   })
 
   test('Edit opens the editor and the menu then offers Done editing', async () => {
@@ -104,31 +104,31 @@ describe('document actions', () => {
       '# Iga\n\nA dwarf priest.\n',
     )
     expect(await openMenu(view)).toEqual([
-      'Done editing',
-      'Link names',
+      'Done Editing',
+      'Link Names',
       'History…',
     ])
-    fireEvent.click(view.getByRole('menuitem', { name: /Done editing$/ }))
+    fireEvent.click(view.getByRole('menuitem', { name: /Done Editing$/ }))
     await waitFor(() =>
       expect(view.queryByLabelText('Document markdown')).toBeNull(),
     )
   })
 
-  test('Link names and History… open their panels', async () => {
+  test('Link Names and History… open their panels', async () => {
     const { view, registry } = await open()
     const openPanel = vi.spyOn(registry, 'openPanel')
     await openMenu(view)
-    fireEvent.click(view.getByRole('menuitem', { name: /Link names$/ }))
+    fireEvent.click(view.getByRole('menuitem', { name: /Link Names$/ }))
     expect(openPanel).toHaveBeenLastCalledWith(
       'name-linking',
-      { path: 'iga.md', title: 'Link Known Names In Iga' },
+      { path: 'iga.md', title: 'Link Known Names in Iga' },
       { key: 'iga.md' },
     )
     await openMenu(view)
     fireEvent.click(view.getByRole('menuitem', { name: /History…$/ }))
     expect(openPanel).toHaveBeenLastCalledWith(
       'document-history',
-      { path: 'iga.md', title: 'History Of Iga' },
+      { path: 'iga.md', title: 'History of Iga' },
       { key: 'iga.md' },
     )
     expect(
@@ -142,7 +142,7 @@ describe('document actions', () => {
       view.container.querySelector('[data-column-handle="document:iga.md"]'),
     )
     expect(contextMenu.value.items.map((item) => item.label)).toEqual([
-      'Close panel',
+      'Close Panel',
     ])
   })
 })

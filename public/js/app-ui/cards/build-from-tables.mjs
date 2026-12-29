@@ -107,7 +107,7 @@ export function BuildFromTables({ draft, onConfirm, onClose }) {
   return html`<${Modal}
     isOpen=${true}
     onClose=${onClose}
-    title="Build From GM Core Tables"
+    title="Build from GM Core Tables"
     size="large"
     footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
       <${Button} type="button" size="small" color="secondary" onClick=${onClose}
@@ -119,7 +119,7 @@ export function BuildFromTables({ draft, onConfirm, onClose }) {
         icon="dice-5"
         data-confirm-build
         onClick=${() => onConfirm({ ...build, roadMap })}
-        >Confirm and roll<//
+        >Confirm and Roll<//
       >
     <//>`}
   >
@@ -213,7 +213,7 @@ export function BuildFromTables({ draft, onConfirm, onClose }) {
                 { uid: null, name: SKILL_NAMES[0], tier: 2 },
               ],
             })}
-          >Add skill<//
+          >Add Skill<//
         >
       </div>
       <${H3} style=${{ margin: 0 }}>Strikes<//>
@@ -301,7 +301,7 @@ export function BuildFromTables({ draft, onConfirm, onClose }) {
                 },
               ],
             })}
-          >Add strike<//
+          >Add Strike<//
         >
       </div>
     </div>
