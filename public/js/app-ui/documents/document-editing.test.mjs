@@ -328,6 +328,24 @@ describe('whole-document editing', () => {
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
     expect(files['iga.md']).toBe('# Iga\n\nRetired.\n')
   })
+
+  test('a new top heading retitles the panel once it saves', async () => {
+    const { state, view } = await open()
+    state.documents.value = [{ path: 'iga.md', label: 'Iga' }]
+    fireEvent.dblClick(view.getByText('Iga', { selector: 'h1' }))
+    const editor = await view.findByLabelText('Snippet markdown')
+    fireEvent.input(editor, { target: { value: '# Iga the Priest' } })
+    fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+    await waitFor(() =>
+      expect(state.columns.value[0].title).toBe('Iga the Priest'),
+    )
+    expect(
+      document.querySelector('[data-column-handle="document:iga.md"]')
+        .textContent,
+    ).toContain('Iga the Priest')
+    expect(state.documents.value[0].label).toBe('Iga the Priest')
+  })
 })
 
 describe('whole-document editing keys', () => {

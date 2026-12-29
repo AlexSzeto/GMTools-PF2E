@@ -27,6 +27,7 @@ Fixes and small changes found once Release 6 and the live Drakonis campaign are 
 - [ ] `heading-links.md` — Links to Headings
 - [ ] `helpers-prefill-selection.md` — Helpers Start from the Selected Text
 - [ ] `image-details-preview-click-views.md` — Clicking the Image Details Preview Views It Full Size
+- [ ] `panel-title-follows-heading.md` — Panel Title Follows the Top Heading
 - [ ] `remove-tavern-names.md` — Remove Tavern Names
 - [ ] `search-all-documents.md` — Search All Documents
 - [ ] `text-model-setting.md` — Text Model in Settings
