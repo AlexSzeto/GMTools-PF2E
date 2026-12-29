@@ -78,6 +78,9 @@ function detailsClass(theme) {
       border-radius: ${theme.border.radius.small};
       background: ${theme.colors.background.tertiary};
     }
+    & > img.viewable {
+      cursor: pointer;
+    }
     & .fields {
       flex: 1;
       min-width: 220px;
@@ -263,8 +266,9 @@ function sameDetails(a, b) {
  * saves when it loses focus, the category when one is picked, and any
  * unsaved change when the modal closes. Delete takes the image out of the
  * library after a confirmation: its file moves to the campaign's
- * `deleted/images/` folder. Right-clicking
- * the image lists its actions. Key it by path so each image starts fresh.
+ * `deleted/images/` folder. Clicking the image runs its View Full Size
+ * action (`view`), and right-clicking it lists its actions. Key it by path so
+ * each image starts fresh.
  *
  * @param {{ image: object, actions?: object[], onSaved?: (entry: object) => void,
  *   onDeleted?: (path: string) => void, onClose: (entry: object) => void }} props
@@ -313,6 +317,9 @@ export function ImageDetailsModal({
   }
 
   const [deleting, setDeleting] = useState(false)
+  // Clicking the picture runs its View Full Size action.
+  const viewAction = actions.find((action) => action.id === 'view')
+
   const remove = async () => {
     const choice = await showDialog(
       `Delete ${image.label || image.path}? It leaves the library, and its file moves to the campaign's deleted/images folder.`,
@@ -344,7 +351,14 @@ export function ImageDetailsModal({
       <img
         src=${imageSrc(image.path)}
         alt=${image.label}
-        ...${tooltipHandlers(tip, 'right-click for image actions')}
+        class=${viewAction ? 'viewable' : undefined}
+        ...${tooltipHandlers(
+          tip,
+          viewAction
+            ? 'click to view full size, right-click for image actions'
+            : 'right-click for image actions',
+        )}
+        onClick=${viewAction ? () => viewAction.run() : undefined}
         onContextMenu=${(event) => imageMenu(event, actions)}
       />
       <div class="fields">

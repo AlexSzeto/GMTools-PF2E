@@ -381,6 +381,41 @@ describe('Images panel', () => {
     )
   })
 
+  test('clicking the picture in the modal views it full size', async () => {
+    const links = createLinkActions()
+    const viewed = []
+    links.registerLinkAction('image', {
+      id: 'view',
+      label: 'View Full Size',
+      icon: 'image',
+      run: (target) => viewed.push(target.path),
+    })
+    render(html`<${ImagesPanel} links=${links} path="portrait-zekie.png" />`)
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-image-details]')
+      expect(el).not.toBe(null)
+      return el
+    })
+    const picture = form.querySelector('img')
+    expect(picture.classList.contains('viewable')).toBe(true)
+    fireEvent.click(picture)
+    expect(viewed).toEqual(['portrait-zekie.png'])
+  })
+
+  test('without a View Full Size action the picture does nothing on click', async () => {
+    const links = createLinkActions()
+    render(html`<${ImagesPanel} links=${links} path="portrait-zekie.png" />`)
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-image-details]')
+      expect(el).not.toBe(null)
+      return el
+    })
+    const picture = form.querySelector('img')
+    expect(picture.classList.contains('viewable')).toBe(false)
+    fireEvent.click(picture)
+    expect(document.querySelector('[data-image-details]')).not.toBe(null)
+  })
+
   test('a right-click lists the image actions, on a thumbnail and in the modal', async () => {
     const links = createLinkActions()
     const shownTo = []
