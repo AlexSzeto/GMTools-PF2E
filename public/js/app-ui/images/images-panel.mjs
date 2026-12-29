@@ -27,7 +27,7 @@ import {
   IMAGE_SUBTYPES,
   SUBTYPE_LABELS,
   announceLibraryChange,
-  deleteImageDetails,
+  deleteImage,
   fetchImageLibrary,
   filterLibrary,
   imageFavoriteKey,
@@ -77,6 +77,9 @@ function detailsClass(theme) {
       flex: none;
       border-radius: ${theme.border.radius.small};
       background: ${theme.colors.background.tertiary};
+    }
+    & > img.viewable {
+      cursor: pointer;
     }
     & .fields {
       flex: 1;
@@ -261,15 +264,17 @@ function sameDetails(a, b) {
  * An image's properties, in a modal: the Images column's editor, and the
  * step after Keep in Generate Media. There is no Save button: a text field
  * saves when it loses focus, the category when one is picked, and any
- * unsaved change when the modal closes. Delete removes the image's details
- * from the library after a confirmation, and leaves the file. Right-clicking
- * the image lists its actions. Key it by path so each image starts fresh.
+ * unsaved change when the modal closes. Delete takes the image out of the
+ * library after a confirmation: its file moves to the campaign's
+ * `deleted/images/` folder. Clicking the image runs its View Full Size
+ * action (`view`), and right-clicking it lists its actions. Key it by path so
+ * each image starts fresh.
  *
  * @param {{ image: object, actions?: object[], onSaved?: (entry: object) => void,
- *   onDeleted?: (entry: object) => void, onClose: (entry: object) => void }} props
+ *   onDeleted?: (path: string) => void, onClose: (entry: object) => void }} props
  *   `onClose` hears the image with the details as they stand at closing,
- *   which may still be saving. `onDeleted` hears the image as it is after a
- *   delete; the modal closes without calling `onClose`.
+ *   which may still be saving. `onDeleted` hears the deleted image's path;
+ *   the host closes the modal, and `onClose` is not called.
  */
 export function ImageDetailsModal({
   image,
@@ -312,16 +317,20 @@ export function ImageDetailsModal({
   }
 
   const [deleting, setDeleting] = useState(false)
+  // Clicking the picture runs its View Full Size action.
+  const viewAction = actions.find((action) => action.id === 'view')
+
   const remove = async () => {
     const choice = await showDialog(
-      `Delete the details of ${image.label || image.path}? The image file stays in the campaign folder.`,
-      'Delete Image Details',
+      `Delete ${image.label || image.path}? It leaves the library, and its file moves to the campaign's deleted/images folder.`,
+      'Delete Image',
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return
     setDeleting(true)
     try {
-      onDeleted(await deleteImageDetails(image.path))
+      await deleteImage(image.path)
+      onDeleted(image.path)
     } catch (err) {
       setStatus({ error: err.message })
       setDeleting(false)
@@ -342,7 +351,14 @@ export function ImageDetailsModal({
       <img
         src=${imageSrc(image.path)}
         alt=${image.label}
-        ...${tooltipHandlers(tip, 'right-click for image actions')}
+        class=${viewAction ? 'viewable' : undefined}
+        ...${tooltipHandlers(
+          tip,
+          viewAction
+            ? 'click to view full size, right-click for image actions'
+            : 'right-click for image actions',
+        )}
+        onClick=${viewAction ? () => viewAction.run() : undefined}
         onContextMenu=${(event) => imageMenu(event, actions)}
       />
       <div class="fields">
@@ -380,7 +396,8 @@ export function ImageDetailsModal({
 /**
  * @param {{ path?: string, onSelect?: (path: string|null) => void,
  *   onPick?: (image: object) => void, onGenerate?: () => void,
- *   links?: object, state?: object, autoFocus?: boolean }} props
+ *   links?: object, state?: object, autoFocus?: boolean,
+ *   initialFilter?: string }} props
  *   `path` is the image whose properties show first; `onSelect` hears each
  *   change of it. With `onPick` the panel picks a resource: clicking an image
  *   hands it to `onPick` instead of opening its properties. `onGenerate` is
@@ -394,12 +411,14 @@ export function ImagesPanel({
   links = linkActions,
   state = workspace,
   autoFocus = false,
+  initialFilter = '',
 }) {
   const tip = useContext(TooltipContext)
   const theme = currentTheme.value
   const [images, setImages] = useState(null)
   const [error, setError] = useState(null)
-  const [text, setText] = useState('')
+  // A helper started on selected text filters by it.
+  const [text, setText] = useState(initialFilter)
   const [selected, setSelectedState] = useState(path ?? null)
   const favorites = useStore(state.favorites)
   const setSelected = (next) => {
@@ -468,9 +487,9 @@ export function ImagesPanel({
     }
   }
 
-  const deleted = (entry) => {
+  const deleted = (path) => {
     setSelected(null)
-    if (entry) saved(entry)
+    setImages((list) => list.filter((image) => image.path !== path))
     announceLibraryChange()
   }
 

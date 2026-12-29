@@ -2,6 +2,7 @@
 // A column can be split into a top and a bottom row. Floating panels sit
 // above the columns at a fixed size.
 import { html } from 'htm/preact'
+import { Fragment } from 'preact'
 import { createPortal } from 'preact/compat'
 import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { css, styled } from '../../custom-ui/goober-setup.mjs'
@@ -784,20 +785,22 @@ export function Columns({
   return html`
     <${Area}>
       ${columnGroups(columns).map(
+        // Keyed as a pair, so closing a column moves the ones after it
+        // instead of remounting them, which would lose their scroll.
         (group, index) => html`
-          <${ColumnStack}
-            key=${group.top.id}
-            group=${group}
-            state=${state}
-            registry=${registry}
-            links=${links}
-          />
-          <${ColumnDivider}
-            key=${`${group.top.id}-divider`}
-            column=${group.top}
-            state=${state}
-            index=${index + 1}
-          />
+          <${Fragment} key=${group.top.id}>
+            <${ColumnStack}
+              group=${group}
+              state=${state}
+              registry=${registry}
+              links=${links}
+            />
+            <${ColumnDivider}
+              column=${group.top}
+              state=${state}
+              index=${index + 1}
+            />
+          <//>
         `,
       )}
       <${OpenSpace}

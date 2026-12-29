@@ -49,7 +49,7 @@ describe('buildNamePrompt', () => {
   })
 
   test('asks for 5 names when no count is given', () => {
-    expect(buildNamePrompt({ kind: 'tavern', prompt: 'x' })).toContain(
+    expect(buildNamePrompt({ kind: 'place', prompt: 'x' })).toContain(
       'list of 5 different',
     )
   })
@@ -159,9 +159,12 @@ describe('name service', () => {
     expect(Object.keys(NAME_KINDS)).toEqual([
       'person',
       'place',
-      'tavern',
       'faction',
       'item',
     ])
+    // Tavern names were dropped as too specific.
+    await expect(
+      service.generateNames({ kind: 'tavern', prompt: 'rowdy dockside inn' }),
+    ).rejects.toThrow('Unknown name kind "tavern"')
   })
 })

@@ -12,6 +12,7 @@ import {
   copyHeading,
   DocumentConflictError,
   titleFromName,
+  phraseMatches,
 } from './service.mjs'
 
 describe('campaign service', () => {
@@ -236,5 +237,32 @@ describe('versioned document saves', () => {
     )
     expect(copyHeading('# Iga (copy)\n')).toBe('# Iga (copy)\n')
     expect(copyHeading('## Only a subheading\n')).toBe('## Only a subheading\n')
+  })
+})
+
+describe('phraseMatches', () => {
+  test('cuts a long line around its first match and keeps the ranges on it', () => {
+    const line = `${'a'.repeat(100)} the Gaping Maw ${'b'.repeat(200)}`
+    const { matches } = phraseMatches(`# Title\n\n${line}\n`, 'gaping maw', {
+      previewSize: 60,
+    })
+    const [{ preview, ranges, line: number }] = matches
+    expect(number).toBe(3)
+    expect(preview.startsWith('…')).toBe(true)
+    expect(preview.endsWith('…')).toBe(true)
+    expect(preview.length).toBe(62)
+    expect(preview.slice(ranges[0][0], ranges[0][1])).toBe('Gaping Maw')
+  })
+
+  test('counts every match but returns at most perDocument lines', () => {
+    const text = Array.from({ length: 8 }, (_, i) => `maw ${i} maw`).join('\n')
+    const { total, matches } = phraseMatches(text, 'MAW', { perDocument: 3 })
+    expect(total).toBe(16)
+    expect(matches.map((m) => m.line)).toEqual([1, 2, 3])
+  })
+
+  test('regex characters in the phrase are plain text', () => {
+    const { total } = phraseMatches('cost (5 gp)?\n5 gp', '(5 gp)?')
+    expect(total).toBe(1)
   })
 })

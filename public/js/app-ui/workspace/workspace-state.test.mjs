@@ -999,3 +999,35 @@ describe('locked layouts', () => {
     expect(ids(state)).toEqual([])
   })
 })
+
+describe('upsertDocument retitles', () => {
+  test('a new label retitles the column, floating panel or grid card showing the document', () => {
+    const state = createWorkspaceState()
+    const doc = (path) => ({ kind: 'document', path })
+    state.openColumn(doc('a.md'), { title: 'A' })
+    state.openColumn(doc('keep.md'), { title: 'Keep', placement: 'beside' })
+    state.openFloating(doc('b.md'), { title: 'B' })
+    state.openInGrid(doc('c.md'), { title: 'C' })
+    const keep = state.columns.value.find((c) => c.target.path === 'keep.md')
+    for (const path of ['a.md', 'b.md', 'c.md']) {
+      state.upsertDocument({ path, label: `New ${path}` })
+    }
+    const title = (list, path) =>
+      list.find((p) => p.target.path === path)?.title
+    expect(title(state.columns.value, 'a.md')).toBe('New a.md')
+    expect(title(state.floating.value, 'b.md')).toBe('New b.md')
+    expect(title(state.gridCards.value, 'c.md')).toBe('New c.md')
+    // Another document's column is left as it was.
+    expect(state.columns.value.find((c) => c.target.path === 'keep.md')).toBe(
+      keep,
+    )
+  })
+
+  test('an unchanged label leaves the panel lists as they were', () => {
+    const state = createWorkspaceState()
+    state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    const before = state.columns.value
+    state.upsertDocument({ path: 'iga.md', label: 'Iga' })
+    expect(state.columns.value).toBe(before)
+  })
+})

@@ -76,7 +76,6 @@ describe('name helper', () => {
     const labels = [
       'Person name…',
       'Place name…',
-      'Tavern name…',
       'Faction name…',
       'Item name…',
       'Insert Image…',
@@ -148,10 +147,10 @@ describe('name helper', () => {
     fireEvent.dblClick(await view.findByText('The party met at the forge.'))
     fireEvent.contextMenu(view.getByLabelText('Snippet markdown'))
     fireEvent.click(
-      await view.findByRole('menuitem', { name: /Tavern name…$/ }),
+      await view.findByRole('menuitem', { name: /Faction name…$/ }),
     )
     const dialog = await view.findByRole('dialog')
-    expect(dialog.textContent).toContain('Tavern Names')
+    expect(dialog.textContent).toContain('Faction Names')
     // No kind choice: the menu already picked it.
     expect(view.queryAllByRole('radio')).toHaveLength(0)
     const prompt = view.getByLabelText('Description')
@@ -163,11 +162,11 @@ describe('name helper', () => {
       prompt.compareDocumentPosition(generate) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
-    fireEvent.input(prompt, { target: { value: 'rowdy dockside inn' } })
+    fireEvent.input(prompt, { target: { value: 'stern dwarf mining clan' } })
     fireEvent.keyDown(prompt, { key: 'Enter', ctrlKey: true })
     await view.findByText('Old Ruk')
     expect(nameRequests).toEqual([
-      { kind: 'tavern', prompt: 'rowdy dockside inn' },
+      { kind: 'faction', prompt: 'stern dwarf mining clan' },
     ])
   })
 

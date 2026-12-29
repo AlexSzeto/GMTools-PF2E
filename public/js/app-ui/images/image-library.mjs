@@ -62,16 +62,17 @@ export async function saveImageDetails(path, details) {
 }
 
 /**
- * Remove an image's details from the library, leaving its file.
+ * Take an image out of the library. Its file moves to the campaign's
+ * `deleted/images/` folder, where it can be recovered by hand.
  * @param {string} path - Path under `images/`
- * @returns {Promise<object>} The image's entry as it is now
+ * @returns {Promise<{ path: string, movedTo: string }>}
  */
-export async function deleteImageDetails(path) {
+export async function deleteImage(path) {
   const res = await fetch(
-    `/api/campaign/images/details?path=${encodeURIComponent(path)}`,
+    `/api/campaign/images?path=${encodeURIComponent(path)}`,
     { method: 'DELETE' },
   )
-  if (!res.ok) throw await errorFrom(res, 'Could not delete the image details')
+  if (!res.ok) throw await errorFrom(res, 'Could not delete the image')
   return res.json()
 }
 

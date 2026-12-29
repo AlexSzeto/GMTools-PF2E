@@ -34,12 +34,6 @@ export const NAME_KINDS = [
   },
   { id: 'place', label: 'Place', icon: 'map', example: 'ruined dwarven keep' },
   {
-    id: 'tavern',
-    label: 'Tavern',
-    icon: 'home',
-    example: 'rowdy dockside inn',
-  },
-  {
     id: 'faction',
     label: 'Faction',
     icon: 'group',

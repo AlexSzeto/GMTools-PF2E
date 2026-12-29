@@ -22,6 +22,7 @@ import {
 } from '../../../public/js/shared/image-subtypes.mjs'
 import { cleanTags, sanitizeImageDetails } from './sanitizer.mjs'
 import { createCampaignDataFile } from '../campaign/data-file.mjs'
+import { moveToDeleted } from '../campaign/deleted.mjs'
 
 /** Largest image the upload route takes. */
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
@@ -181,28 +182,38 @@ export function createImageLibraryService({ campaign }) {
   }
 
   /**
-   * Remove an image's entry from data.json, leaving the file: the library
-   * then lists the image with details made from its file name.
+   * Take an image out of the library: move its file into the campaign's
+   * `deleted/images/` folder (keeping its sub-folder, with a number added
+   * when a file of that name was deleted before) and drop its data.json
+   * entry. Nothing is lost: the file can be moved back by hand.
+   *
+   * The library lists the files in `images/`, so removing only the entry
+   * would leave the image listed under a name made from its file name.
    *
    * @param {string} imagePath - Path under images/
-   * @returns {object} The image's library entry as it is now
+   * @returns {{ path: string, movedTo: string }} `movedTo` is relative to
+   *   the campaign folder
    */
-  function deleteDetails(imagePath) {
-    campaign.mediaFile(imagePath)
+  function deleteImage(imagePath) {
+    const file = campaign.mediaFile(imagePath)
     const key = normalizeEntryPath(imagePath)
-    const file = readData({ forWrite: true })
-    if (Array.isArray(file.data.images)) {
-      const before = file.data.images.length
-      file.data.images = file.data.images.filter(
+    // Read first, so a data.json that cannot be read stops the delete
+    // before the file moves.
+    const data = readData({ forWrite: true })
+    const movedTo = moveToDeleted(campaign.getFolder(), 'images', file, key)
+    if (Array.isArray(data.data.images)) {
+      const before = data.data.images.length
+      data.data.images = data.data.images.filter(
         (entry) =>
           !entry ||
           typeof entry !== 'object' ||
           normalizeEntryPath(entry.path) !== key,
       )
-      if (file.data.images.length !== before) writeData(file)
+      if (data.data.images.length !== before) writeData(data)
     }
-    return get(key)
+    log('images', 'info', `Deleted ${key}: moved to ${movedTo}`)
+    return { path: key, movedTo }
   }
 
-  return { list, get, setDetails, deleteDetails, upload }
+  return { list, get, setDetails, deleteImage, upload }
 }

@@ -538,6 +538,10 @@ export const defaultRenderers = {
       ? html`<span key=${key}>${children}</span>`
       : (text ?? ''),
 
+  // A backslash escape (`\*`): the lexer gives the character on its own as
+  // `text`, and it starts no markup, so it shows as itself.
+  escape: ({ text }) => text ?? '',
+
   strong: ({ children, text, key }) =>
     html`<strong key=${key}>${inlineContent(children, text)}</strong>`,
 

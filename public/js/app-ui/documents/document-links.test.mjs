@@ -4,6 +4,7 @@ import { html } from 'htm/preact'
 import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
 import { expectTooltip } from '../../app-ui/expect-tooltip.test-helper.mjs'
 import { documentsFor } from './index.mjs'
+import { MATCH_MARK_MS } from './heading-links.mjs'
 import { relativeDocumentLink, resolveDocumentLink } from './document-links.mjs'
 import {
   WorkspaceShell,
@@ -154,5 +155,137 @@ describe('document links in the formatted view', () => {
     const wiki = view.getByText('the wiki').closest('a')
     expect(wiki.getAttribute('href')).toBe('https://example.com/iga')
     expect(wiki.getAttribute('target')).toBe('_blank')
+  })
+})
+
+describe('links to headings', () => {
+  /** Records which headings were scrolled into view, by their slug. */
+  let scrolled
+  let scrolledTo
+  beforeEach(() => {
+    scrolled = []
+    scrolledTo = []
+    // Columns scroll into view too: only headings are recorded.
+    Element.prototype.scrollIntoView = function () {
+      const slug = this.getAttribute('data-heading-slug')
+      if (!slug) return
+      scrolled.push(slug)
+      scrolledTo.push(this)
+    }
+    files = {
+      'guide.md': [
+        '# Guide',
+        '',
+        'Jump back to [Setup & Installation](#setup--installation).',
+        '',
+        'Read [the second Notes](#notes-1) or [nothing](#no-such-heading).',
+        '',
+        'Check out the [Installation Guide](./docs/setup.md#setup--installation),',
+        '[its notes](setup.md#notes) and [a lost part](setup.md#nowhere).',
+        '',
+        '## Setup & Installation',
+        '',
+        'Install it.',
+        '',
+        '## Notes',
+        '',
+        'First notes.',
+        '',
+        '#### Notes',
+        '',
+        'Deeper notes.',
+        '',
+      ].join('\n'),
+      'setup.md':
+        '# Setup\n\n## Setup & Installation\n\nSteps.\n\n## Notes\n\nMore.\n',
+    }
+  })
+  afterEach(() => {
+    delete Element.prototype.scrollIntoView
+  })
+
+  async function openGuide() {
+    const app = createWorkspace({ extensions: [documentsFor] })
+    app.state.documents.value = [
+      { path: 'guide.md', label: 'Guide', type: '', aliases: [] },
+      { path: 'setup.md', label: 'Setup', type: '', aliases: [] },
+    ]
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`, {
+      wrapper: TooltipProvider,
+    })
+    app.state.openColumn(
+      { kind: 'document', path: 'guide.md' },
+      { title: 'Guide', placement: 'document' },
+    )
+    await view.findByText('Install it.')
+    return { ...app, view }
+  }
+
+  test('a heading link in the same document scrolls to that heading', async () => {
+    const { state, view } = await openGuide()
+    const link = view.getByText('Setup & Installation', { selector: 'a' })
+    expect(link.getAttribute('href')).toBe('#setup--installation')
+    fireEvent.click(link)
+    await waitFor(() => expect(scrolled).toEqual(['setup--installation']))
+    expect(state.columns.value).toHaveLength(1)
+  })
+
+  test("following a heading link marks the heading's paragraph for a moment", async () => {
+    const { view } = await openGuide()
+    fireEvent.click(view.getByText('Setup & Installation', { selector: 'a' }))
+    await waitFor(() => expect(scrolledTo).toHaveLength(1))
+    const paragraph = scrolledTo[0].closest('[data-snippet]')
+    expect(paragraph.textContent).toBe('Setup & Installation')
+    expect(paragraph.hasAttribute('data-scroll-mark')).toBe(true)
+    // Only that paragraph is marked, and only for MATCH_MARK_MS.
+    expect(document.querySelectorAll('[data-scroll-mark]')).toHaveLength(1)
+    await waitFor(
+      () => expect(paragraph.hasAttribute('data-scroll-mark')).toBe(false),
+      { timeout: MATCH_MARK_MS + 500 },
+    )
+  })
+
+  test('a repeated heading is found by its number, a deeper one too', async () => {
+    const { view } = await openGuide()
+    fireEvent.click(view.getByText('the second Notes'))
+    await waitFor(() => expect(scrolledTo).toHaveLength(1))
+    // `#notes-1` is the second "Notes": the level-4 one, not the first.
+    expect(scrolledTo[0].querySelector('h4')?.textContent).toBe('Notes')
+  })
+
+  test('a missing heading says so and scrolls nowhere', async () => {
+    const { state, view } = await openGuide()
+    fireEvent.click(view.getByText('nothing'))
+    await waitFor(() =>
+      expect(state.notifications.value.at(-1)).toMatchObject({
+        message: 'No heading #no-such-heading in Guide.',
+        level: 'warning',
+      }),
+    )
+    expect(scrolled).toEqual([])
+  })
+
+  test('a link to another document’s heading opens it and scrolls there', async () => {
+    const { state, view } = await openGuide()
+    // `./docs/setup.md` is read from the campaign docs folder.
+    fireEvent.click(view.getByText('Installation Guide'))
+    await waitFor(() => expect(state.columns.value).toHaveLength(2))
+    expect(state.columns.value[1].target).toEqual({
+      kind: 'document',
+      path: 'setup.md',
+    })
+    await view.findByText('Steps.')
+    await waitFor(() => expect(scrolled).toEqual(['setup--installation']))
+    // Open already: the next link scrolls it again.
+    fireEvent.click(view.getByText('its notes'))
+    await waitFor(() =>
+      expect(scrolled).toEqual(['setup--installation', 'notes']),
+    )
+    fireEvent.click(view.getByText('a lost part'))
+    await waitFor(() =>
+      expect(state.notifications.value.at(-1)?.message).toBe(
+        'No heading #nowhere in Setup.',
+      ),
+    )
   })
 })

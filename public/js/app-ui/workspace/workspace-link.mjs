@@ -29,6 +29,8 @@ const DefaultLink = styled('button')`
  *   column opens right after it
  * @param {any} [props.as] - Element or component to render (default: a link-styled button)
  * @param {object} [props.links] - Link model (defaults to the app's)
+ * @param {() => void} [props.afterView] - Called after a click has viewed the
+ *   target (a heading link scrolls the opened document to its heading)
  */
 export function WorkspaceLink({
   target,
@@ -37,12 +39,14 @@ export function WorkspaceLink({
   after,
   as = DefaultLink,
   links = linkActions,
+  afterView,
   children,
   ...rest
 }) {
   const onClick = (event) => {
     event.preventDefault()
     links.viewTarget(target, { placement, title, after })
+    afterView?.()
   }
   const onContextMenu = (event) => {
     event.preventDefault()

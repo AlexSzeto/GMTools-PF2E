@@ -18,6 +18,7 @@ import {
   slugify,
 } from '../campaign/service.mjs'
 import { createCampaignDataFile } from '../campaign/data-file.mjs'
+import { moveToDeleted } from '../campaign/deleted.mjs'
 import { cleanTags } from '../images/sanitizer.mjs'
 import {
   inferMusicType,
@@ -217,16 +218,25 @@ export function createSoundLibraryService({ campaign }) {
   }
 
   /**
-   * Remove a track's entries from `bgms` and `ambiences`, leaving the file:
-   * the library then lists it as music with details made from its file name.
+   * Take a track out of the library: move its file into the campaign's
+   * `deleted/audio/` folder (keeping its sub-folder, with a number added when
+   * a file of that name was deleted before) and drop its entries from `bgms`
+   * and `ambiences`. Nothing is lost: the file can be moved back by hand.
+   *
+   * The library lists the files in `audio/`, so removing only the entries
+   * would leave the track listed as music named from its file name.
    *
    * @param {string} audioPath - Path under audio/
-   * @returns {object} The track's library entry as it is now
+   * @returns {{ path: string, movedTo: string }} `movedTo` is relative to
+   *   the campaign folder
    */
-  function deleteDetails(audioPath) {
-    campaign.audioFile(audioPath)
+  function deleteTrack(audioPath) {
+    const audioFile = campaign.audioFile(audioPath)
     const key = normalizeAudioPath(audioPath)
+    // Read first, so a data.json that cannot be read stops the delete
+    // before the file moves.
     const file = dataFile.read({ forWrite: true })
+    const movedTo = moveToDeleted(campaign.getFolder(), 'audio', audioFile, key)
     let changed = false
     for (const listName of ['bgms', 'ambiences']) {
       const entries = file.data[listName]
@@ -243,8 +253,9 @@ export function createSoundLibraryService({ campaign }) {
       }
     }
     if (changed) dataFile.write(file)
-    return get(key)
+    log('sound', 'info', `Deleted ${key}: moved to ${movedTo}`)
+    return { path: key, movedTo }
   }
 
-  return { list, get, setDetails, deleteDetails, upload }
+  return { list, get, setDetails, deleteTrack, upload }
 }

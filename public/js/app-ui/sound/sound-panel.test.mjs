@@ -78,18 +78,10 @@ beforeEach(() => {
         return Response.json(tracks)
       if (u.pathname === '/api/campaign/session/favorites')
         return Response.json(JSON.parse(init.body))
-      if (
-        u.pathname === '/api/campaign/audio/details' &&
-        init.method === 'DELETE'
-      ) {
+      if (u.pathname === '/api/campaign/audio' && init.method === 'DELETE') {
         const path = u.searchParams.get('path')
-        const entry = {
-          ...tracks.find((t) => t.path === path),
-          label: 'From File',
-          tags: [],
-        }
-        tracks = tracks.map((t) => (t.path === path ? entry : t))
-        return Response.json(entry)
+        tracks = tracks.filter((t) => t.path !== path)
+        return Response.json({ path, movedTo: `deleted/audio/${path}` })
       }
       if (u.pathname === '/api/campaign/audio/details') {
         const path = u.searchParams.get('path')
@@ -368,7 +360,7 @@ describe('Sound column', () => {
     expect(document.getElementById('sound-edit-type')).toBe(null)
   })
 
-  test('Delete asks first, then removes the details', async () => {
+  test('Delete asks first, then takes the track out of the list for good', async () => {
     const view = await open()
     view.rerender(
       html`<${SoundPanel} links=${createLinkActions()} path="rain.ogg" />`,
@@ -376,7 +368,7 @@ describe('Sound column', () => {
     const dialog = await view.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: /Delete$/ }))
     await waitFor(() =>
-      expect(document.body.textContent).toMatch(/audio file stays/),
+      expect(document.body.textContent).toMatch(/deleted\/audio folder/),
     )
     const deletes = within(document.body).getAllByRole('button', {
       name: /Delete$/,
@@ -385,9 +377,19 @@ describe('Sound column', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-track-details]')).toBe(null),
     )
-    expect(
-      requests.find((r) => r.method === 'DELETE').url.searchParams.get('path'),
-    ).toBe('rain.ogg')
+    const del = requests.find((r) => r.method === 'DELETE')
+    expect(del.url.pathname).toBe('/api/campaign/audio')
+    expect(del.url.searchParams.get('path')).toBe('rain.ogg')
+    await waitFor(() =>
+      expect(rows(view)).toEqual(['bgm-engarde-or-die.mp3', 'market-day.mp3']),
+    )
+    // A new filter does not bring it back.
+    fireEvent.input(view.getByLabelText('Filter'), {
+      target: { value: 'rain' },
+    })
+    expect(rows(view)).toEqual([])
+    fireEvent.input(view.getByLabelText('Filter'), { target: { value: '' } })
+    expect(rows(view)).toEqual(['bgm-engarde-or-die.mp3', 'market-day.mp3'])
   })
 
   test('right-clicking a track lists its link actions', async () => {

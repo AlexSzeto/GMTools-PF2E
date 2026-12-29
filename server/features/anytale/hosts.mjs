@@ -12,6 +12,9 @@
  *
  * With no `hosts`, the `imageGeneration.url` and `textGeneration.url` settings
  * are used as they are and there is nothing to switch.
+ *
+ * The language model (`textGeneration.model`) is chosen from the list the
+ * current host serves, and the choice is written back the same way.
  */
 import fs from 'fs'
 import { CONFIG_PATH } from '../../core/paths.mjs'
@@ -41,11 +44,24 @@ export function saveHostChoice(name, configPath = CONFIG_PATH) {
 }
 
 /**
+ * Writes the chosen language model into config.json as
+ * `textGeneration.model`, keeping everything else in the file as it is.
+ */
+export function saveTextModelChoice(model, configPath = CONFIG_PATH) {
+  const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'))
+  raw.textGeneration = { ...(raw.textGeneration ?? {}), model }
+  const temp = `${configPath}.tmp`
+  fs.writeFileSync(temp, JSON.stringify(raw, null, 2) + '\n')
+  fs.renameSync(temp, configPath)
+}
+
+/**
  * @param {{
  *   anytale?: { host?: string, hosts?: Record<string, string> },
  *   imageGeneration?: object,
  *   textGeneration?: object,
  *   save?: (name: string) => void,
+ *   saveTextModel?: (model: string) => void,
  *   makeImageClient?: typeof createAnyTaleClient,
  *   makeTextClient?: typeof createAnyTaleLlmClient,
  * }} options
@@ -55,6 +71,7 @@ export function createAnyTaleHosts({
   imageGeneration = {},
   textGeneration = {},
   save = saveHostChoice,
+  saveTextModel = saveTextModelChoice,
   makeImageClient = createAnyTaleClient,
   makeTextClient = createAnyTaleLlmClient,
 } = {}) {
@@ -64,6 +81,14 @@ export function createAnyTaleHosts({
   const names = hosts.map(([name]) => name)
   let current = names.includes(anytale.host) ? anytale.host : (names[0] ?? '')
   const listeners = new Set()
+  let textModel = textGeneration.model
+
+  const makeText = (url) =>
+    makeTextClient({
+      ...textGeneration,
+      ...(textModel ? { model: textModel } : {}),
+      ...(url ? { url } : {}),
+    })
 
   /** Clients per host name, made on first use. '' is the plain config. */
   const made = new Map()
@@ -74,7 +99,7 @@ export function createAnyTaleHosts({
         image: makeImageClient(
           url ? { ...imageGeneration, url } : imageGeneration,
         ),
-        text: makeTextClient(url ? { ...textGeneration, url } : textGeneration),
+        text: makeText(url),
       })
     }
     return made.get(name)
@@ -125,11 +150,54 @@ export function createAnyTaleHosts({
     return list()
   }
 
-  /** Calls `listener(name)` after a switch. Returns the unsubscribe. */
+  /**
+   * The current host's language models and the one in use. Throws
+   * `LlmUnavailableError` when the host does not answer.
+   * @returns {Promise<{ host: string, url: string, model: string, models: string[] }>}
+   */
+  async function textModels() {
+    const client = active().text
+    const models = await client.listModels()
+    return {
+      host: current,
+      url: client.url,
+      model: textModel || client.model,
+      models,
+    }
+  }
+
+  /**
+   * Uses another language model the current host lists, saves the choice and
+   * tells the listeners.
+   * @param {string} model
+   */
+  async function useTextModel(model) {
+    const listed = await textModels()
+    if (!listed.models.includes(model)) {
+      throw new AnyTaleHostError(
+        `${current || 'AnyTale'} has no language model called "${model}"`,
+      )
+    }
+    if (model !== textModel) {
+      textModel = model
+      for (const [name, clients] of made) {
+        const url = hosts.find(([n]) => n === name)?.[1]
+        clients.text = makeText(url)
+      }
+      saveTextModel(model)
+      for (const listener of listeners) listener(current)
+    }
+    return { ...listed, model }
+  }
+
+  /**
+   * Calls `listener(name)` after a host switch or a new language model.
+   * Returns the unsubscribe.
+   */
   function onChange(listener) {
     listeners.add(listener)
     return () => listeners.delete(listener)
   }
 
-  return { image, text, list, use, onChange }
+  return { image, text, list, use, textModels, useTextModel, onChange }
 }

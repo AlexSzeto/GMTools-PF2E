@@ -328,6 +328,24 @@ describe('whole-document editing', () => {
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
     expect(files['iga.md']).toBe('# Iga\n\nRetired.\n')
   })
+
+  test('a new top heading retitles the panel once it saves', async () => {
+    const { state, view } = await open()
+    state.documents.value = [{ path: 'iga.md', label: 'Iga' }]
+    fireEvent.dblClick(view.getByText('Iga', { selector: 'h1' }))
+    const editor = await view.findByLabelText('Snippet markdown')
+    fireEvent.input(editor, { target: { value: '# Iga the Priest' } })
+    fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+    await waitFor(() =>
+      expect(state.columns.value[0].title).toBe('Iga the Priest'),
+    )
+    expect(
+      document.querySelector('[data-column-handle="document:iga.md"]')
+        .textContent,
+    ).toContain('Iga the Priest')
+    expect(state.documents.value[0].label).toBe('Iga the Priest')
+  })
 })
 
 describe('whole-document editing keys', () => {
@@ -716,5 +734,184 @@ describe('dropping a homebrew or a rules entry into a document', () => {
       result({ kind: 'card', path: 'Dagon' }, 'Dagon'),
     )
     expect(over.defaultPrevented).toBe(false)
+  })
+})
+
+describe('dragging blocks', () => {
+  const STORMHAVEN = '# Stormhaven\n\n## The Gaping Maw\n\nA sea cave.\n'
+  function transfer() {
+    const data = new Map()
+    return {
+      get types() {
+        return [...data.keys()]
+      },
+      getData: (type) => data.get(type) ?? '',
+      setData: (type, value) => data.set(type, value),
+      effectAllowed: 'none',
+      dropEffect: 'none',
+    }
+  }
+  function drag(element, type, dataTransfer) {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    act(() => {
+      element.dispatchEvent(event)
+    })
+    return event
+  }
+  const block = (view, text) => view.getByText(text).closest('[data-snippet]')
+  /** Drags the block holding `from` and drops it on `onto`. */
+  function moveBlock(from, onto) {
+    const data = transfer()
+    drag(from, 'dragstart', data)
+    drag(onto, 'dragover', data)
+    const effect = data.dropEffect
+    drag(onto, 'drop', data)
+    drag(from, 'dragend', data)
+    return effect
+  }
+
+  async function openBoth() {
+    files['places/stormhaven.md'] = STORMHAVEN
+    const app = createWorkspace({ extensions: [documentsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.documents.value = [
+      { path: 'iga.md', label: 'Iga' },
+      { path: 'places/stormhaven.md', label: 'Stormhaven' },
+    ]
+    app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    app.state.openColumn(
+      { kind: 'document', path: 'places/stormhaven.md' },
+      { placement: 'beside', title: 'Stormhaven' },
+    )
+    await view.findByText('A dwarf priest.')
+    await view.findByText('A sea cave.')
+    return view
+  }
+
+  test('blocks are draggable while the document can be changed', async () => {
+    const { view } = await open()
+    expect(block(view, 'A dwarf priest.').getAttribute('draggable')).toBe(
+      'true',
+    )
+  })
+
+  test('within a document, a block dropped on another swaps with it', async () => {
+    const { view } = await open()
+    const effect = moveBlock(
+      block(view, 'Lives in Uruzad.'),
+      view.getByText('A dwarf priest.'),
+    )
+    expect(effect).toBe('move')
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe('# Iga\n\nLives in Uruzad.\n\nA dwarf priest.\n')
+  })
+
+  test('within a document, a block dropped under the last one moves to the end', async () => {
+    const { view } = await open()
+    moveBlock(
+      view.container.querySelector('[data-snippet="0"]'),
+      view.container.querySelector('[data-add-snippet]'),
+    )
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe('A dwarf priest.\n\nLives in Uruzad.\n\n# Iga\n')
+  })
+
+  test('a block dropped on itself changes nothing', async () => {
+    const { view } = await open()
+    const self = block(view, 'A dwarf priest.')
+    moveBlock(self, self)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(puts).toHaveLength(0)
+  })
+
+  test('into another document, a paragraph is copied above the block it lands on', async () => {
+    const view = await openBoth()
+    const effect = moveBlock(
+      block(view, 'A sea cave.'),
+      view.getByText('Lives in Uruzad.'),
+    )
+    expect(effect).toBe('copy')
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0]).toEqual({
+      path: 'iga.md',
+      text: '# Iga\n\nA dwarf priest.\n\nA sea cave.\n\nLives in Uruzad.\n',
+    })
+    expect(files['places/stormhaven.md']).toBe(STORMHAVEN)
+  })
+
+  test('into another document, a heading becomes a link to it', async () => {
+    const view = await openBoth()
+    moveBlock(
+      block(view, 'The Gaping Maw'),
+      view.container.querySelector(
+        '[data-column="document:iga.md"] [data-add-snippet]',
+      ),
+    )
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].text).toBe(
+      `${DOC}\n[The Gaping Maw (Stormhaven)](places/stormhaven.md#the-gaping-maw)\n`,
+    )
+  })
+
+  test('an image inside a block keeps its own drag', async () => {
+    files['iga.md'] = '# Iga\n\n![Iga](iga.jpg) A dwarf priest.\n'
+    const { view } = await open('iga.md', 'Iga')
+    const data = transfer()
+    drag(view.getByAltText('Iga'), 'dragstart', data)
+    expect(data.types).not.toContain('application/x-gmtools-block')
+  })
+})
+
+describe('backslash escapes', () => {
+  const ESCAPED = [
+    '## Rooms \\& Halls',
+    '',
+    '\\*not italic\\* and \\*\\*',
+    '',
+    '\\[Keep\\](keep.md)',
+    '',
+    '\\# Not a heading',
+    '',
+    '\\- not a list',
+    '',
+  ].join('\n')
+
+  test('escaped characters show as themselves and start no markup', async () => {
+    files['iga.md'] = ESCAPED
+    const app = createWorkspace({ extensions: [documentsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    await view.findByText('*not italic* and **')
+    const body = document.querySelector('[data-document-body]')
+    expect(body.querySelector('em, strong')).toBe(null)
+    expect(view.getByText('[Keep](keep.md)').closest('a, button')).toBe(null)
+    expect(view.getByText('# Not a heading').tagName).toBe('P')
+    expect(view.getByText('- not a list').tagName).toBe('P')
+    expect(body.querySelector('ul')).toBe(null)
+    expect(body.textContent).not.toContain('\\')
+    // The heading's slug comes from its text, the escape read as "&".
+    expect(body.querySelector('h2').getAttribute('data-heading-slug')).toBe(
+      'rooms--halls',
+    )
+  })
+
+  test('editing a paragraph keeps its backslashes', async () => {
+    files['iga.md'] = ESCAPED
+    const app = createWorkspace({ extensions: [documentsFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    fireEvent.dblClick(await view.findByText('*not italic* and **'))
+    const editor = await view.findByLabelText('Snippet markdown')
+    expect(editor.value).toBe('\\*not italic\\* and \\*\\*')
+    fireEvent.input(editor, {
+      target: { value: '\\*still not italic\\*' },
+    })
+    fireEvent.keyDown(editor, { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
+    expect(puts[0].text).toBe(
+      ESCAPED.replace('\\*not italic\\* and \\*\\*', '\\*still not italic\\*'),
+    )
+    await view.findByText('*still not italic*')
   })
 })

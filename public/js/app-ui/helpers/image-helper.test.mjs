@@ -131,6 +131,24 @@ describe('insert image helper', () => {
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
   })
 
+  test('the selected text fills the filter', async () => {
+    const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
+    const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
+    app.state.openColumn({ kind: 'document', path: 'iga.md' }, { title: 'Iga' })
+    await chooseAction(view, /Edit$/)
+    const editor = view.getByLabelText('Document markdown')
+    editor.setSelectionRange(2, 5) // "Iga" in the heading
+    fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })
+    fireEvent.click(
+      await view.findByRole('menuitem', { name: /Insert Image…$/ }),
+    )
+
+    await view.findByText('Portrait Iga')
+    expect(view.getByLabelText('Filter').value).toBe('Iga')
+    expect(view.queryByText('Keep Map')).toBe(null)
+    expect(view.queryByText('Portrait Auric')).toBe(null)
+  })
+
   test('the picker has no library menu', async () => {
     const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)

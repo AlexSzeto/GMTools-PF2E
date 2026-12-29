@@ -1171,6 +1171,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     const entry = { path, label, type, aliases }
     const list = documents.value
     const at = list.findIndex((d) => d.path === path)
+    // A new label (the top heading changed) retitles the panels showing it.
+    retitleDocument(path, label)
     if (at === -1 || (list[at].type ?? null) !== type) {
       documents.value = [...list.filter((d) => d.path !== path), entry]
       return
@@ -1179,18 +1181,22 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   }
 
   /**
-   * Gives every column and floating panel showing the document at `path` a
-   * new title, after a rename.
+   * Gives every column, floating panel and Card Grid card showing the
+   * document at `path` a new title, after a rename or a new top heading.
+   * Lists with nothing to change are left as they are.
    */
   function retitleDocument(path, title) {
-    const shows = (panel) =>
-      panel.target.kind === 'document' && panel.target.path === path
-    columns.value = columns.value.map((column) =>
-      shows(column) ? { ...column, title } : column,
-    )
-    floating.value = floating.value.map((panel) =>
-      shows(panel) ? { ...panel, title } : panel,
-    )
+    if (!title) return
+    const stale = (panel) =>
+      panel.target.kind === 'document' &&
+      panel.target.path === path &&
+      panel.title !== title
+    for (const store of [columns, floating, gridCards]) {
+      if (!store.value.some(stale)) continue
+      store.value = store.value.map((panel) =>
+        stale(panel) ? { ...panel, title } : panel,
+      )
+    }
   }
 
   /**

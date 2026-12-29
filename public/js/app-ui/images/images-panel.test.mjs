@@ -61,18 +61,11 @@ beforeEach(() => {
         return Response.json(images)
       if (u.pathname === '/api/campaign/session/favorites')
         return Response.json(JSON.parse(init.body))
-      if (
-        u.pathname === '/api/campaign/images/details' &&
-        init.method === 'DELETE'
-      ) {
+      if (u.pathname === '/api/campaign/images' && init.method === 'DELETE') {
+        // The server moves the file away, so the image leaves the list.
         const path = u.searchParams.get('path')
-        const entry = {
-          ...images.find((i) => i.path === path),
-          label: 'From File',
-          tags: [],
-        }
-        images = images.map((i) => (i.path === path ? entry : i))
-        return Response.json(entry)
+        images = images.filter((i) => i.path !== path)
+        return Response.json({ path, movedTo: `deleted/images/${path}` })
       }
       if (u.pathname === '/api/campaign/images/details') {
         const path = u.searchParams.get('path')
@@ -216,17 +209,20 @@ describe('Images panel', () => {
     expect(document.querySelector('[data-image-details]')).toBe(null)
   })
 
-  test('Delete asks first, then removes the details and closes', async () => {
+  test('Delete asks first, then takes the image out of the grid for good', async () => {
     const view = render(html`<${ImagesPanel} path="portrait-zekie.png" />`)
     await waitFor(() =>
       expect(document.querySelector('[data-image-details]')).toBeTruthy(),
     )
+    expect(shown(view)).toContain('Zekie')
     const details = document
       .querySelector('[data-image-details]')
       .closest('[role="dialog"]')
     fireEvent.click(within(details).getByRole('button', { name: /Delete$/ }))
-    // The confirmation says the file stays, and has its own Delete.
-    await waitFor(() => expect(document.body.textContent).toMatch(/file stays/))
+    // The confirmation says where the file goes, and has its own Delete.
+    await waitFor(() =>
+      expect(document.body.textContent).toMatch(/deleted\/images folder/),
+    )
     const deletes = within(document.body).getAllByRole('button', {
       name: /Delete$/,
     })
@@ -236,8 +232,14 @@ describe('Images panel', () => {
       expect(document.querySelector('[data-image-details]')).toBe(null),
     )
     const removed = requests.find((r) => r.method === 'DELETE')
+    expect(removed.url.pathname).toBe('/api/campaign/images')
     expect(removed.url.searchParams.get('path')).toBe('portrait-zekie.png')
-    await waitFor(() => expect(shown(view)).toContain('From File'))
+    // Gone from the grid at once, and a new filter does not bring it back.
+    await waitFor(() => expect(shown(view)).not.toContain('Zekie'))
+    fireEvent.input(view.getByLabelText('Filter'), { target: { value: 'z' } })
+    fireEvent.input(view.getByLabelText('Filter'), { target: { value: '' } })
+    await waitFor(() => expect(shown(view).length).toBeGreaterThan(0))
+    expect(shown(view)).not.toContain('Zekie')
   })
 
   test('loads the library again when an image arrives from elsewhere', async () => {
@@ -377,6 +379,41 @@ describe('Images panel', () => {
     expect((await within(form).findByRole('alert')).textContent).toBe(
       'That label is bad.',
     )
+  })
+
+  test('clicking the picture in the modal views it full size', async () => {
+    const links = createLinkActions()
+    const viewed = []
+    links.registerLinkAction('image', {
+      id: 'view',
+      label: 'View Full Size',
+      icon: 'image',
+      run: (target) => viewed.push(target.path),
+    })
+    render(html`<${ImagesPanel} links=${links} path="portrait-zekie.png" />`)
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-image-details]')
+      expect(el).not.toBe(null)
+      return el
+    })
+    const picture = form.querySelector('img')
+    expect(picture.classList.contains('viewable')).toBe(true)
+    fireEvent.click(picture)
+    expect(viewed).toEqual(['portrait-zekie.png'])
+  })
+
+  test('without a View Full Size action the picture does nothing on click', async () => {
+    const links = createLinkActions()
+    render(html`<${ImagesPanel} links=${links} path="portrait-zekie.png" />`)
+    const form = await waitFor(() => {
+      const el = document.querySelector('[data-image-details]')
+      expect(el).not.toBe(null)
+      return el
+    })
+    const picture = form.querySelector('img')
+    expect(picture.classList.contains('viewable')).toBe(false)
+    fireEvent.click(picture)
+    expect(document.querySelector('[data-image-details]')).not.toBe(null)
   })
 
   test('a right-click lists the image actions, on a thumbnail and in the modal', async () => {

@@ -106,7 +106,7 @@ function searchClass(theme, fill) {
  *   onChooseHomebrew?: (card: object) => void, idPrefix?: string,
  *   label?: string, delay?: number, search?: typeof searchRules,
  *   loadHomebrews?: typeof fetchCards, links?: object, fill?: boolean,
- *   actions?: any }} props - with `onChooseHomebrew`, the campaign's
+ *   actions?: any, initialQuery?: string }} props - with `onChooseHomebrew`, the campaign's
  *   homebrews are searched too and listed first; `fill` makes the results
  *   take all the height the panel has left; `actions` go above the search
  */
@@ -121,9 +121,11 @@ export function RulesSearch({
   links = linkActions,
   fill = false,
   actions = null,
+  initialQuery = '',
 }) {
   const theme = currentTheme.value
-  const [query, setQuery] = useState('')
+  // A helper started on selected text searches for it.
+  const [query, setQuery] = useState(initialQuery)
   const [kinds, setKinds] = useState([])
   const [remaster, setRemaster] = useState(true)
   const [found, setFound] = useState(null)

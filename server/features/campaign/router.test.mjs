@@ -519,4 +519,87 @@ describe('campaign router', () => {
       expect(res.body).toEqual([])
     })
   })
+
+  describe('full-text search', () => {
+    beforeEach(() => {
+      const docs = service.folderFor('docs')
+      fs.writeFileSync(
+        path.join(docs, 'ferry.md'),
+        '---\ntype: location\n---\n# The Ferry\n\nOld Iga runs the ferry. The ferry leaks.\n\nNo boats today.\n\n- ask about the FERRY\n',
+      )
+    })
+
+    test('lists each matching line, ignoring case, with the matches marked', async () => {
+      const res = await request(app)
+        .get('/api/campaign/documents/text-search')
+        .query({ q: ' ferry ' })
+      expect(res.status).toBe(200)
+      expect(res.body).toMatchObject({
+        phrase: 'ferry',
+        totalMatches: 4,
+        totalDocuments: 1,
+      })
+      const [doc] = res.body.documents
+      expect(doc).toMatchObject({
+        path: 'ferry.md',
+        label: 'The Ferry',
+        type: 'location',
+        total: 4,
+        lines: 3,
+      })
+      expect(
+        doc.matches.map(({ line, preview, ranges }) => ({
+          line,
+          preview,
+          ranges,
+        })),
+      ).toEqual([
+        { line: 4, preview: '# The Ferry', ranges: [[6, 11]] },
+        {
+          line: 6,
+          preview: 'Old Iga runs the ferry. The ferry leaks.',
+          ranges: [
+            [17, 22],
+            [28, 33],
+          ],
+        },
+        { line: 10, preview: '- ask about the FERRY', ranges: [[16, 21]] },
+      ])
+      // The offset points at the first match in the whole file.
+      const text = fs.readFileSync(
+        path.join(service.folderFor('docs'), 'ferry.md'),
+        'utf8',
+      )
+      expect(text.slice(doc.matches[1].offset, doc.matches[1].offset + 5)).toBe(
+        'ferry',
+      )
+    })
+
+    test('the phrase is matched as typed, words together', async () => {
+      const res = await request(app)
+        .get('/api/campaign/documents/text-search')
+        .query({ q: 'ferry leaks' })
+      expect(res.body.documents[0].matches.map((m) => m.line)).toEqual([6])
+      const none = await request(app)
+        .get('/api/campaign/documents/text-search')
+        .query({ q: 'leaks ferry' })
+      expect(none.body.documents).toEqual([])
+    })
+
+    test('front matter is not searched, and an empty phrase finds nothing', async () => {
+      const res = await request(app)
+        .get('/api/campaign/documents/text-search')
+        .query({ q: 'location' })
+      expect(res.body.totalMatches).toBe(0)
+      const empty = await request(app).get(
+        '/api/campaign/documents/text-search',
+      )
+      expect(empty.body).toEqual({
+        phrase: '',
+        documents: [],
+        totalMatches: 0,
+        totalDocuments: 0,
+      })
+    })
+  })
 })

@@ -232,6 +232,7 @@ app.use(createBackupRouter({ status: () => backupStatus(config) }))
 app.use(
   createAnyTaleHostsRouter({
     hosts: anytaleHosts,
+    textEnabled: Boolean(config.textGeneration?.enabled),
     isBusy: () =>
       imageGenerationService
         .list()

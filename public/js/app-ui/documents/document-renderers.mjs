@@ -16,8 +16,45 @@ import { useLinkPreview } from '../cards/link-preview.mjs'
 import { ImageActionsImg } from '../images/image-actions.mjs'
 import { targetId } from '../workspace/workspace-state.mjs'
 import { resolveDocumentLink } from './document-links.mjs'
+import {
+  headingSlug,
+  headingText,
+  linkHeading,
+  requestHeading,
+} from './heading-links.mjs'
 
 const HEADINGS = { 1: H1, 2: H2, 3: H3 }
+
+/**
+ * The document a link names, from `resolveDocumentLink`. A link that names
+ * no document but starts with `docs/` (`./docs/setup.md`, as written for a
+ * repository) is read again from the campaign's `docs/` folder, where every
+ * document lives.
+ */
+function linkedDocument(href, fromPath, findDocument) {
+  const path = resolveDocumentLink(href, fromPath)
+  if (!path || findDocument(path)) return path
+  const rest = href.trim().replace(/^(\.\/)+/, '')
+  if (!/^docs\//i.test(rest)) return path
+  const fromRoot = resolveDocumentLink(`/${rest.slice('docs/'.length)}`)
+  return fromRoot && findDocument(fromRoot) ? fromRoot : path
+}
+
+/**
+ * A link to a heading in the same document (`#setup--installation`): a click
+ * scrolls the document to it.
+ */
+function HeadingLink({ path, slug, children }) {
+  return html`<a
+    href=${`#${encodeURIComponent(slug)}`}
+    data-heading-link=${slug}
+    onClick=${(event) => {
+      event.preventDefault()
+      requestHeading(path, slug)
+    }}
+    >${children}</a
+  >`
+}
 
 function safeSegment(segment) {
   try {
@@ -339,8 +376,22 @@ export function documentRenderers({
           >${content}<//
         >`
       }
-      const path = findDocument && resolveDocumentLink(token.href, fromPath)
+      const ownHeading =
+        fromPath && typeof token.href === 'string'
+          ? token.href.trim().startsWith('#') && linkHeading(token.href)
+          : null
+      if (ownHeading) {
+        return html`<${HeadingLink}
+          key=${token.key}
+          path=${fromPath}
+          slug=${ownHeading}
+          >${token.children ?? token.text}<//
+        >`
+      }
+      const path =
+        findDocument && linkedDocument(token.href, fromPath, findDocument)
       if (!path) return defaultRenderers.link(token)
+      const heading = linkHeading(token.href)
       const content = token.children ?? token.text
       const doc = findDocument(path)
       if (!doc) {
@@ -359,13 +410,26 @@ export function documentRenderers({
         after=${fromPath ? targetId({ kind: 'document', path: fromPath }) : undefined}
         title=${doc.label}
         links=${links}
+        afterView=${heading ? () => requestHeading(path, heading) : undefined}
+        data-document-heading=${heading ?? undefined}
         >${content}<//
       >`
     },
     heading: (token) => {
       const Tag = HEADINGS[token.depth]
-      if (!Tag) return defaultRenderers.heading(token)
-      return html`<${Tag} key=${token.key} style=${{ margin: '0.4em 0 0.2em' }}
+      // Each heading carries its slug, so a link can scroll to it.
+      const slug = headingSlug(headingText(token))
+      if (!Tag) {
+        // Deeper headings keep custom-ui's look; a plain block carries the
+        // slug (its margins collapse through it).
+        return html`<div key=${token.key} data-heading-slug=${slug}>
+          ${defaultRenderers.heading(token)}
+        </div>`
+      }
+      return html`<${Tag}
+        key=${token.key}
+        style=${{ margin: '0.4em 0 0.2em' }}
+        data-heading-slug=${slug}
         >${token.children ?? token.text}<//
       >`
     },

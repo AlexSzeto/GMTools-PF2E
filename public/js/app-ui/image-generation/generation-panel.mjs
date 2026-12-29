@@ -790,6 +790,10 @@ export function GenerationPanel({
           key=${editing.track.path}
           track=${editing.track}
           onSaved=${announceSoundLibraryChange}
+          onDeleted=${() => {
+            setEditing(null)
+            announceSoundLibraryChange()
+          }}
           onClose=${finishEditingTrack}
         />`
       }
@@ -802,6 +806,10 @@ export function GenerationPanel({
             .getLinkActions(imageTarget(editing.image.path))
             .filter((action) => action.id !== 'edit-details')}
           onSaved=${announceLibraryChange}
+          onDeleted=${() => {
+            setEditing(null)
+            announceLibraryChange()
+          }}
           onClose=${finishEditing}
         />`
       }

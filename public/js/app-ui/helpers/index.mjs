@@ -115,7 +115,11 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     // The name helpers above, the image and link helpers below.
     dividerBefore: true,
     run: ({ editor, registry: panelRegistry = registry }) =>
-      panelRegistry.openPanel('image-helper', { target: editor }),
+      panelRegistry.openPanel('image-helper', {
+        target: editor,
+        // Text selected in the editor starts the filter.
+        query: editorSelection(editor).trim(),
+      }),
   })
 
   registerHelper({
@@ -123,7 +127,10 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     label: 'Insert Audio…',
     icon: 'music',
     run: ({ editor, registry: panelRegistry = registry }) =>
-      panelRegistry.openPanel('audio-helper', { target: editor }),
+      panelRegistry.openPanel('audio-helper', {
+        target: editor,
+        query: editorSelection(editor).trim(),
+      }),
   })
 
   registerHelper({
@@ -147,7 +154,10 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
     label: 'Link to Document…',
     icon: 'link',
     run: ({ editor, registry: panelRegistry = registry }) =>
-      panelRegistry.openPanel('link-helper', { target: editor }),
+      panelRegistry.openPanel('link-helper', {
+        target: editor,
+        query: editorSelection(editor).trim(),
+      }),
   })
 
   registerShortcut({

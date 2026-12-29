@@ -19,7 +19,7 @@ import { MusicPreview } from './music-preview.mjs'
 import { audioUrl } from './sound-player.mjs'
 import {
   KIND_LABELS,
-  deleteTrackDetails,
+  deleteTrack,
   saveTrackDetails,
   trackTypeAndCategory,
 } from './sound-library.mjs'
@@ -81,12 +81,13 @@ function sameDetails(a, b) {
 /**
  * There is no Save button: a text field saves when it loses focus, the Type
  * and Category when one is picked, and any unsaved change when the modal
- * closes. Delete removes the track's details after a confirmation and leaves
- * the file. Key it by path so each track starts fresh.
+ * closes. Delete takes the track out of the library after a confirmation:
+ * its file moves to the campaign's `deleted/audio/` folder. Key it by path so
+ * each track starts fresh.
  *
  * @param {{ track: object, onSaved?: (entry: object) => void,
- *   onDeleted?: (entry: object) => void, onClose: (track: object) => void }} props
- *   `onDeleted` hears the track as it is after a delete; the modal closes
+ *   onDeleted?: (path: string) => void, onClose: (track: object) => void }} props
+ *   `onDeleted` hears the deleted track's path; the modal closes
  *   without calling `onClose`. `onClose` hears the track with its details as
  *   they stand on closing.
  */
@@ -131,14 +132,15 @@ export function TrackDetailsModal({
 
   const remove = async () => {
     const choice = await showDialog(
-      `Delete the details of ${track.label || track.path}? The audio file stays in the campaign folder.`,
-      'Delete Track Details',
+      `Delete ${track.label || track.path}? It leaves the library, and its file moves to the campaign's deleted/audio folder.`,
+      'Delete Track',
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return
     setDeleting(true)
     try {
-      onDeleted(await deleteTrackDetails(track.path))
+      await deleteTrack(track.path)
+      onDeleted(track.path)
     } catch (err) {
       setStatus({ error: err.message })
       setDeleting(false)

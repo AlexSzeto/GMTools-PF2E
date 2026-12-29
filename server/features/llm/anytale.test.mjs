@@ -128,6 +128,25 @@ describe('AnyTale language model client', () => {
     expect(state.listCalls).toBe(2)
   })
 
+  test('lists the models AnyTale serves', async () => {
+    const client = createAnyTaleLlmClient({ url })
+    expect(await client.listModels()).toEqual(state.models)
+    state.models = [{ id: 'by-id' }, { name: 'by-name' }, 7, null]
+    expect(await client.listModels()).toEqual(['by-id', 'by-name'])
+    state.ready = false
+    await expect(client.listModels()).rejects.toBeInstanceOf(
+      LlmUnavailableError,
+    )
+    const off = createAnyTaleLlmClient({ url: 'http://127.0.0.1:9' })
+    await expect(off.listModels()).rejects.toBeInstanceOf(LlmUnavailableError)
+  })
+
+  test('asks for the heretic build when no model is named', () => {
+    expect(createAnyTaleLlmClient({ url }).model).toBe(
+      'mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M',
+    )
+  })
+
   test('counts a computer that does not answer as unavailable', async () => {
     const client = createAnyTaleLlmClient({ url: 'http://127.0.0.1:9' })
     await expect(client.generate('a')).rejects.toBeInstanceOf(
@@ -147,7 +166,7 @@ describe('AnyTale language model client', () => {
   })
 
   test('lets a backup take over when AnyTale fails, but passes on a refusal', async () => {
-    const client = createAnyTaleLlmClient({ url })
+    const client = createAnyTaleLlmClient({ url, model: 'Qwen3-8B-Q4_K_M' })
     state.chatStatus = 500
     await expect(client.generate('a')).rejects.toBeInstanceOf(
       LlmUnavailableError,
@@ -158,7 +177,7 @@ describe('AnyTale language model client', () => {
 
   test('refuses an answer with no text', async () => {
     state.reply = { nothing: true }
-    const client = createAnyTaleLlmClient({ url })
+    const client = createAnyTaleLlmClient({ url, model: 'Qwen3-8B-Q4_K_M' })
     await expect(client.generate('a')).rejects.toBeInstanceOf(LlmResponseError)
   })
 })

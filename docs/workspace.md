@@ -53,7 +53,7 @@ The campaign's name, at the left, opens the **Campaigns** modal; its description
 - **Shortcuts**: a button that opens its modal.
 - **System**: Settings, Statistics.
 - **Assets**: Images, Audio.
-- **Reference**: Search, Rulebook, Card Grid (opens the Card Grid docked, or focuses it), New Document…, New Homebrew….
+- **Reference**: Search Documents, Search Rules, Rulebook, Card Grid (opens the Card Grid docked, or focuses it), New Document…, New Homebrew….
 - **Table**: Visuals (the player display), Mixer, Initiative, Party.
 
 A group is a button (`data-menu-group`) that opens its entries in the context menu under it; a group with none registered is left out. An entry `TOP_MENU` does not place is a button of its own after the groups. The DCs panel was removed with this menu (the Rulebook's GM Screen entry has the DC tables); a saved layout that still has it open skips it (`RETIRED_KINDS` in `session-store.mjs`).

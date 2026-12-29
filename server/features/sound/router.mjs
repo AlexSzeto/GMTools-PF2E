@@ -61,9 +61,9 @@ export function createSoundRouter({ service, appearance = {} }) {
     })
   })
 
-  router.delete('/api/campaign/audio/details', (req, res) => {
+  router.delete('/api/campaign/audio', (req, res) => {
     withTrackErrors(res, () => {
-      res.json(service.deleteDetails(req.query.path))
+      res.json(service.deleteTrack(req.query.path))
     })
   })
 
