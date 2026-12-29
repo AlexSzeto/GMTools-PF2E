@@ -12,6 +12,10 @@
  */
 import { LlmUnavailableError, LlmResponseError } from './ollama.mjs'
 
+/** The model DM Tools asks for when the config names none. */
+export const DEFAULT_TEXT_MODEL =
+  'mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M'
+
 /** Lower case letters and digits only. */
 const squash = (text) =>
   String(text ?? '')
@@ -69,7 +73,7 @@ function answerText(body) {
  */
 export function createAnyTaleLlmClient({
   url = 'http://localhost:3000',
-  model = 'mradermacher/Huihui-gemma-4-E4B-it-abliterated-GGUF:Q4_K_M',
+  model = DEFAULT_TEXT_MODEL,
   timeoutMs = 120000,
   connectTimeoutMs = 5000,
   modelCheckMs = 10 * 60 * 1000,
@@ -115,9 +119,11 @@ export function createAnyTaleLlmClient({
     return { status: res.status, detail: detail ? `: ${detail}` : '' }
   }
 
-  /** The AnyTale model name to use, checked against its list now and then. */
-  async function modelName() {
-    if (resolved && now() - resolvedAt < modelCheckMs) return resolved
+  /**
+   * The language models AnyTale lists, asked within `connectTimeoutMs`.
+   * @returns {Promise<string[]>}
+   */
+  async function listModels() {
     const res = await call('/api/llm/models', {}, connectTimeoutMs)
     if (!res.ok) {
       const problem = await notReady(res)
@@ -127,9 +133,17 @@ export function createAnyTaleLlmClient({
       )
     }
     const body = await res.json().catch(() => ({}))
-    const available = Array.isArray(body?.models)
-      ? body.models.map((m) => (typeof m === 'string' ? m : (m?.id ?? m?.name)))
+    return Array.isArray(body?.models)
+      ? body.models
+          .map((m) => (typeof m === 'string' ? m : (m?.id ?? m?.name)))
+          .filter((m) => typeof m === 'string' && m)
       : []
+  }
+
+  /** The AnyTale model name to use, checked against its list now and then. */
+  async function modelName() {
+    if (resolved && now() - resolvedAt < modelCheckMs) return resolved
+    const available = await listModels()
     const name = matchModel(model, available)
     if (!name) {
       throw new LlmUnavailableError(
@@ -198,6 +212,7 @@ export function createAnyTaleLlmClient({
 
   return {
     generate,
+    listModels,
     url: base,
     get model() {
       return resolved ?? model

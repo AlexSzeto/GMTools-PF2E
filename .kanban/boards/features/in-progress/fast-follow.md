@@ -27,6 +27,7 @@ Fixes and small changes found once Release 6 and the live Drakonis campaign are 
 - [ ] `delete-image-details-keeps-image.md` — Delete Image Details Keeps the Image
 - [ ] `delete-track-details-keeps-track.md` — Delete Track Details Keeps the Track
 - [ ] `image-details-preview-click-views.md` — Clicking the Image Details Preview Views It Full Size
+- [ ] `text-model-setting.md` — Text Model in Settings
 
 ## Notes
 
@@ -34,3 +35,4 @@ Fixes and small changes found once Release 6 and the live Drakonis campaign are 
 - The live campaign is The World of Drakonis on 3290. A review copy tests against a copy of it; deletes are never tried on 3290.
 - From Alex, on whether audio should work the same way: "Yes, same for audio"
 - From Alex: "Small polish: clicking on the the preview image in the image Edit Details modal should trigger its "View Full Size" action."
+- From Alex: "Both servers should have the model mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M. Allow the model to be selectable in the Settings section - once an AnyTale server is connected, there should be an endpoint for fetching the current server's text generation LLM list."

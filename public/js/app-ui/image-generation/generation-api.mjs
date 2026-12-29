@@ -63,6 +63,30 @@ export function chooseAnyTaleHost(name) {
   })
 }
 
+/**
+ * The language models the current AnyTale host serves and the one names are
+ * written by. `reachable` is false (with `message`) when the host does not
+ * answer.
+ * @returns {Promise<{ host: string, url: string, model: string, models: string[], enabled: boolean, reachable: boolean, message?: string }>}
+ */
+export function fetchTextModels() {
+  return send('/api/anytale/text-models', {
+    fallback: "Could not read AnyTale's language models",
+  })
+}
+
+/**
+ * Writes names with another of the current host's language models.
+ * @param {string} model
+ */
+export function chooseTextModel(model) {
+  return send('/api/anytale/text-model', {
+    method: 'PUT',
+    body: { model },
+    fallback: 'Could not choose the language model',
+  })
+}
+
 /** @returns {Promise<object[]>} AnyTale's image workflows */
 export function fetchWorkflows() {
   return send('/api/image-generation/workflows', {

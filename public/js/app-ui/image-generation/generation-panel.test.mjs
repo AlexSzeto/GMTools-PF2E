@@ -99,6 +99,15 @@ let reachable
 let jobs
 let push
 let host
+let textModel
+
+const HERETIC = 'mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M'
+const HUIHUI = 'mradermacher/Huihui-gemma-4-E4B-it-abliterated-GGUF:Q4_K_M'
+/** The language models each stand-in host lists. */
+const TEXT_MODELS = {
+  Vision: [HERETIC, 'bartowski/Rocinante-X-12B:IQ4_XS'],
+  Ultron: [HUIHUI],
+}
 
 function memoryStorage() {
   const data = new Map()
@@ -115,6 +124,7 @@ beforeEach(() => {
   jobs = []
   push = null
   host = 'Vision'
+  textModel = HUIHUI
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url, init = {}) => {
@@ -143,6 +153,30 @@ beforeEach(() => {
             { name: 'Ultron', url: 'http://ultron:3000' },
             { name: 'Vision', url: 'http://vision:3000' },
           ],
+        })
+      }
+      if (u.pathname === '/api/anytale/text-models' && !reachable)
+        return Response.json({
+          host,
+          url: 'http://vision:3000',
+          model: textModel,
+          models: [],
+          enabled: true,
+          reachable: false,
+          message: 'connect ECONNREFUSED',
+        })
+      if (
+        u.pathname === '/api/anytale/text-models' ||
+        u.pathname === '/api/anytale/text-model'
+      ) {
+        if (method === 'PUT') textModel = body.model
+        return Response.json({
+          host,
+          url: 'http://vision:3000',
+          model: textModel,
+          models: TEXT_MODELS[host],
+          enabled: true,
+          reachable: true,
         })
       }
       if (u.pathname === '/api/image-generation/workflows')
@@ -731,11 +765,59 @@ describe('Image generation settings', () => {
     )
   })
 
+  test('lists the host’s text models, marks a missing one, and picks another', async () => {
+    const settings = render(html`<${ImageGenerationSettings} />`)
+    const section = settings.container.querySelector(
+      '[data-image-generation-settings]',
+    )
+    // The saved model is not on Vision: it is marked, and names use the
+    // local model until one Vision has is picked.
+    await within(section).findByText(`${HUIHUI} (not on Vision)`)
+    expect(
+      section.querySelector('[data-text-model-note]').textContent,
+    ).toContain(`Vision doesn't have ${HUIHUI}`)
+    pick(section, 'settings-text-model', HERETIC)
+    await within(section).findByText(HERETIC)
+    expect(requests).toContainEqual({
+      method: 'PUT',
+      path: '/api/anytale/text-model',
+      body: { model: HERETIC },
+    })
+    await waitFor(() =>
+      expect(section.querySelector('[data-text-model-note]')).toBe(null),
+    )
+  })
+
+  test('switching hosts lists the new host’s text models', async () => {
+    textModel = HERETIC
+    const settings = render(html`<${ImageGenerationSettings} />`)
+    const section = settings.container.querySelector(
+      '[data-image-generation-settings]',
+    )
+    await within(section).findByText(HERETIC)
+    pick(section, 'settings-anytale-host', 'Ultron (http://ultron:3000)')
+    await within(section).findByText(`${HERETIC} (not on Ultron)`)
+    fireEvent.click(section.querySelector('#settings-text-model'))
+    const popover = document.querySelector('[data-select-popover]')
+    expect(
+      within(popover)
+        .getAllByRole('option')
+        .map((o) => o.textContent.trim()),
+    ).toEqual([`${HERETIC} (not on Ultron)`, HUIHUI])
+  })
+
   test('Reconnect checks again and says when AnyTale does not answer', async () => {
     reachable = false
     const settings = render(html`<${ImageGenerationSettings} />`)
     const alert = await settings.findByRole('alert')
     expect(alert.textContent).toContain("AnyTale isn't reachable")
+    // No model list to pick from, and a note saying why.
+    await waitFor(() =>
+      expect(
+        settings.container.querySelector('[data-text-model-note]').textContent,
+      ).toContain("Vision didn't list its language models"),
+    )
+    expect(settings.container.querySelector('#settings-text-model')).toBe(null)
     reachable = true
     fireEvent.click(settings.getByText('Reconnect'))
     await settings.findByText('AnyTale answers at http://vision:3000.')

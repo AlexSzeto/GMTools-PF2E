@@ -186,6 +186,7 @@ AnyTale can run on more than one computer. Name them in `anytale.hosts`, and `an
 - Image generation and AnyTale's language model both go to the chosen host, so its address replaces `imageGeneration.url` and `textGeneration.url`. Their other settings (model, time limits) still apply. With no `hosts`, those two addresses are used as before.
 - `server/features/anytale/hosts.mjs` holds one pair of clients per host and passes each call to the chosen one. `GET /api/anytale/hosts` lists them with the one in use; `PUT /api/anytale/host` `{ name }` switches, writes the choice back into `config.json` (only `anytale.host` changes) and lets the language model fallback try AnyTale again at once. A switch while an image is generating is refused (409), since that generation would be lost.
 - Settings has an **Image generation** section with the host select ("AnyTale host (images and names)") and Reconnect; switching reconnects the Image Generation column.
+- Under them, **Text generation model (names)** lists the language models the current host serves (`GET /api/anytale/text-models`, answering `{ host, url, enabled, model, reachable, models, message? }`, with `reachable: false` and no models when the host does not answer). Picking one sends `PUT /api/anytale/text-model` `{ model }`: it must be one the current host lists (400 otherwise, 503 when the host does not answer), every host's language model client is remade with it, `textGeneration.model` is written back into `config.json` (only that key changes), and the fallback tries AnyTale again at once. A saved model the current host does not have is still shown, marked "(not on <host>)", with a caption saying names come from the local model until one it has is picked. The list loads again after a host switch and Reconnect.
 
 ### AnyTale's language model first
 
@@ -195,7 +196,7 @@ With `textGeneration.enabled`, name helpers ask the bigger model that AnyTale se
 "textGeneration": {
   "enabled": true,
   "url": "http://192.168.0.69:3000",
-  "model": "mradermacher/Huihui-gemma-4-E4B-it-abliterated-GGUF:Q4_K_M",
+  "model": "mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M",
   "timeoutMs": 120000,
   "connectTimeoutMs": 5000
 }
@@ -203,6 +204,6 @@ With `textGeneration.enabled`, name helpers ask the bigger model that AnyTale se
 
 - `server/features/llm/anytale.mjs` checks AnyTale's `GET /api/llm/models` within `connectTimeoutMs` and picks the listed model that `model` names: an exact name, or the shortest one holding every word of it, so `owner/model-GGUF:Q4_K_M` also finds `model-Q4_K_M`. The matched name is reused for ten minutes. It then asks `POST /api/chat` (`stream: false`, `thinking: false`), allowing `timeoutMs` for the answer.
 - `server/features/llm/fallback.mjs` tries the clients in order. A client that cannot be reached, is still starting (`503 services-not-ready`), lacks the model or fails on its side (5xx) is skipped for a minute, so a switched-off computer costs one short wait, not one per request. A refused request (4xx) or an unreadable answer is passed on as an error.
-- It is off by default, so a DM Tools without AnyTale behaves as before.
+- It is off by default, so a DM Tools without AnyTale behaves as before. With no `model`, `mradermacher/gemma-4-E4B-it-heretic-GGUF:Q4_K_M` is asked for. The model can also be chosen in Settings (see AnyTale hosts, above).
 
 Tests use the stand-in server in `server/test/mocks/ollama.mjs`, which answers `/api/generate` from a script, and a small AnyTale stand-in in `server/features/llm/anytale.test.mjs`.
