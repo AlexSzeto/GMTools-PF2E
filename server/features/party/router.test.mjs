@@ -37,24 +37,23 @@ describe('party routes', () => {
 
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
-  test('an empty party at level 1 when the campaign has none', async () => {
+  test('an empty party when the campaign has none', async () => {
     const res = await request(app).get('/api/campaign/party')
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ level: 1, members: [] })
+    expect(res.body).toEqual({ members: [] })
   })
 
   test('saves the party and reads it back, keeping other data', async () => {
     const res = await request(app)
       .put('/api/campaign/party')
       .send({
-        level: '3',
         members: [
           { name: ' Grom ', class: 'Cleric', maxHp: '40', perception: '9' },
           { name: 'Typha', ac: '', will: -1, pet: 'Owl' },
         ],
       })
     expect(res.status).toBe(200)
-    expect(res.body.level).toBe(3)
+    expect(res.body).not.toHaveProperty('level')
     expect(res.body.members[0]).toEqual({
       id: 'm-grom',
       kind: 'pc',
@@ -108,7 +107,6 @@ describe('party routes', () => {
       JSON.stringify({ party: { level: 2, members: [{ name: 'Grom' }, 7] } }),
     )
     expect(service.get()).toEqual({
-      level: 2,
       members: [{ id: 'm-grom', name: 'Grom' }],
     })
   })

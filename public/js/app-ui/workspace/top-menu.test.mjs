@@ -9,6 +9,7 @@ import {
 import { html } from 'htm/preact'
 import { ContextMenuHost, contextMenu } from './context-menu.mjs'
 import { arrangeMenu, TOP_MENU } from './menu-layout.mjs'
+import { SettingsPanel, StatisticsPanel } from './builtins.mjs'
 import { TopMenu } from './top-menu.mjs'
 import { createWorkspaceState } from './workspace-state.mjs'
 import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
@@ -21,6 +22,7 @@ afterEach(() => {
 const ids = [
   'panel:shortcuts',
   'panel:settings',
+  'panel:statistics',
   'images',
   'sound',
   'rules',
@@ -50,19 +52,31 @@ function setup(extra = []) {
 }
 
 describe('the top menu', () => {
-  test('Shortcuts, Settings, then the Assets, Reference and Table groups', () => {
+  test('Shortcuts, then the System, Assets, Reference and Table groups', () => {
     const { view } = setup()
     const groups = [
       ...view.container.querySelectorAll('nav button[data-menu-group]'),
     ].map((b) => b.dataset.menuGroup)
-    expect(groups).toEqual(['assets', 'reference', 'table'])
+    expect(groups).toEqual(['system', 'assets', 'reference', 'table'])
     const all = [...view.container.querySelectorAll('nav button')]
     expect(all).toHaveLength(5)
     expect(all[0].textContent).toContain('label panel:shortcuts')
-    expect(all[1].textContent).toContain('label panel:settings')
+    expect(all[1].textContent).toContain('System')
     expect(all[2].textContent).toContain('Assets')
     expect(all[3].textContent).toContain('Reference')
     expect(all[4].textContent).toContain('Table')
+  })
+
+  test('System holds Settings and Statistics', async () => {
+    const { view, ran } = setup()
+    fireEvent.click(view.container.querySelector('[data-menu-group="system"]'))
+    const items = await within(document.body).findAllByRole('menuitem')
+    expect(items.map((i) => i.textContent)).toEqual([
+      expect.stringContaining('label panel:settings'),
+      expect.stringContaining('label panel:statistics'),
+    ])
+    fireEvent.click(items[1])
+    expect(ran).toEqual(['panel:statistics'])
   })
 
   test('a group opens its entries, named as the layout says; a pick runs one', async () => {
@@ -74,9 +88,9 @@ describe('the top menu', () => {
     expect(items.map((i) => i.textContent)).toEqual([
       expect.stringContaining('Search'),
       expect.stringContaining('label rulebook'),
-      expect.stringContaining('Card grid'),
-      expect.stringContaining('New document…'),
-      expect.stringContaining('New homebrew…'),
+      expect.stringContaining('Card Grid'),
+      expect.stringContaining('New Document…'),
+      expect.stringContaining('New Homebrew…'),
     ])
     fireEvent.click(items[2])
     await waitFor(() => expect(ran).toEqual(['card-grid']))
@@ -106,7 +120,7 @@ describe('arrangeMenu', () => {
   })
 })
 
-describe('Shortcuts and Settings', () => {
+describe('Shortcuts, Settings and Statistics', () => {
   test('each opens as a modal with its title', async () => {
     vi.stubGlobal(
       'fetch',
@@ -114,10 +128,18 @@ describe('Shortcuts and Settings', () => {
     )
     const app = createWorkspace()
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
-    for (const name of ['Shortcuts', 'Settings']) {
-      fireEvent.click(
-        view.getByRole('button', { name: new RegExp(`${name}$`) }),
-      )
+    for (const name of ['Shortcuts', 'Settings', 'Statistics']) {
+      if (name === 'Shortcuts') {
+        fireEvent.click(
+          view.getByRole('button', { name: new RegExp(`${name}$`) }),
+        )
+      } else {
+        fireEvent.click(
+          view.container.querySelector('[data-menu-group="system"]'),
+        )
+        const items = await within(document.body).findAllByRole('menuitem')
+        fireEvent.click(items.find((i) => i.textContent.endsWith(name)))
+      }
       const dialog = await waitFor(() => {
         const el = document.querySelector(
           `[data-modal-panel="${name.toLowerCase()}"]`,
@@ -130,6 +152,35 @@ describe('Shortcuts and Settings', () => {
         [name.toLowerCase(), 'modal'],
       ])
       app.registry.closePanel(app.registry.open.value[0].instanceId)
+      contextMenu.value = null
+    }
+    vi.unstubAllGlobals()
+  })
+
+  test('Settings holds only Image generation; Statistics the rest', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 200 })),
+    )
+    const headings = (el) =>
+      [...el.querySelectorAll('section > h2')].map((h) => h.textContent)
+    const settings = render(html`<${SettingsPanel} />`)
+    const settingsRoot = settings.container.querySelector('[data-settings]')
+    expect(headings(settingsRoot)).toEqual(['Image Generation'])
+    const statistics = render(html`<${StatisticsPanel} />`)
+    const statisticsRoot =
+      statistics.container.querySelector('[data-statistics]')
+    expect(headings(statisticsRoot)).toEqual([
+      'Campaign',
+      'Rules Library',
+      'Backups',
+    ])
+    // Every section ends with the same space below it.
+    expect(
+      getComputedStyle(settingsRoot.querySelector('section')).marginBottom,
+    ).toBe('16px')
+    for (const section of statisticsRoot.querySelectorAll('section')) {
+      expect(getComputedStyle(section).marginBottom).toBe('16px')
     }
     vi.unstubAllGlobals()
   })

@@ -206,14 +206,14 @@ describe('workspace links and built-in panels', () => {
     ])
   })
 
-  test('Edit details opens a modal with the Name and a Document type that sets the type', async () => {
+  test('Edit Details opens a modal with the Name and a Document type that sets the type', async () => {
     const { view } = await shell()
     fireEvent.click(view.getByText('The World'))
     fireEvent.contextMenu(view.getByText('Iga'))
     const menu = await view.findByRole('menu')
     expect(within(menu).queryByText('Preview')).toBe(null)
-    fireEvent.click(within(menu).getByText('Edit details'))
-    await view.findByText('Edit details: Iga')
+    fireEvent.click(within(menu).getByText('Edit Details'))
+    await view.findByText('Edit Details: Iga')
     const details = document.querySelector('[data-document-details]')
     expect(within(details).getByLabelText('Name').value).toBe('Iga')
     const type = within(details).getByLabelText('Document type')
@@ -228,13 +228,13 @@ describe('workspace links and built-in panels', () => {
     })
   })
 
-  test('Edit details deletes the document after a confirmation', async () => {
+  test('Edit Details deletes the document after a confirmation', async () => {
     const { state, view } = await shell()
     fireEvent.contextMenu(view.getByText('Iga'))
     fireEvent.click(
-      within(await view.findByRole('menu')).getByText('Edit details'),
+      within(await view.findByRole('menu')).getByText('Edit Details'),
     )
-    await view.findByText('Edit details: Iga')
+    await view.findByText('Edit Details: Iga')
     state.openColumn(
       { kind: 'document', path: 'npcs/iga.md' },
       { title: 'Iga' },
@@ -267,9 +267,10 @@ describe('workspace links and built-in panels', () => {
     )
   })
 
-  test('Escape closes the context menu but leaves the full-sized panel open', async () => {
+  test('Escape closes the context menu but leaves the Statistics modal open', async () => {
     const { view } = await shell()
-    fireEvent.click(view.getByText('Settings'))
+    fireEvent.click(view.getByText('System'))
+    fireEvent.click(await view.findByRole('menuitem', { name: /Statistics$/ }))
     await view.findByText('/data/campaigns/soa')
     fireEvent.contextMenu(view.getByText('Iga'))
     await view.findByRole('menu')

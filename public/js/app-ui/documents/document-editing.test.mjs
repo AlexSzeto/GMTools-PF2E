@@ -144,7 +144,7 @@ describe('snippet editing', () => {
 
   test('Ctrl+Enter also accepts a new paragraph', async () => {
     const { view } = await open()
-    fireEvent.click(view.getByRole('button', { name: 'Add a paragraph' }))
+    fireEvent.click(view.getByRole('button', { name: 'add a paragraph' }))
     const editor = view.getByLabelText('New paragraph markdown')
     fireEvent.input(editor, { target: { value: 'Owes the party a favor.' } })
     fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
@@ -291,14 +291,14 @@ describe('checkboxes', () => {
 describe('adding a paragraph', () => {
   test('the slot under the last snippet adds a paragraph at the end', async () => {
     const { view } = await open()
-    fireEvent.click(view.getByRole('button', { name: 'Add a paragraph' }))
+    fireEvent.click(view.getByRole('button', { name: 'add a paragraph' }))
     const editor = view.getByLabelText('New paragraph markdown')
     expect(editor.value).toBe('')
     fireEvent.input(editor, { target: { value: 'Owes the party a favor.' } })
     fireEvent.keyDown(editor, { key: 'Escape' })
     expect(view.queryByLabelText('New paragraph markdown')).toBe(null)
     view.getByText('Owes the party a favor.')
-    view.getByRole('button', { name: 'Add a paragraph' })
+    view.getByRole('button', { name: 'add a paragraph' })
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
     expect(puts[0].text).toBe(
       '# Iga\n\nA dwarf priest.\n\nLives in Uruzad.\n\nOwes the party a favor.\n',
@@ -307,7 +307,7 @@ describe('adding a paragraph', () => {
 
   test('leaving the new paragraph empty changes nothing', async () => {
     const { view } = await open()
-    fireEvent.click(view.getByRole('button', { name: 'Add a paragraph' }))
+    fireEvent.click(view.getByRole('button', { name: 'add a paragraph' }))
     const editor = view.getByLabelText('New paragraph markdown')
     fireEvent.keyDown(editor, { key: 'Escape' })
     expect(view.queryByLabelText('New paragraph markdown')).toBe(null)
@@ -323,7 +323,7 @@ describe('whole-document editing', () => {
     const editor = view.getByLabelText('Document markdown')
     expect(editor.value).toBe(DOC)
     fireEvent.input(editor, { target: { value: '# Iga\n\nRetired.\n' } })
-    await chooseAction(view, /Done editing$/)
+    await chooseAction(view, /Done Editing$/)
     await view.findByText('Retired.')
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 2500 })
     expect(files['iga.md']).toBe('# Iga\n\nRetired.\n')
@@ -455,9 +455,10 @@ describe('new document', () => {
         'old-ruk.md',
       ]),
     )
+    // A new document goes last, as the server orders it.
     expect(app.state.documents.value.map((d) => d.label)).toEqual([
-      'Old Ruk',
       'Zed',
+      'Old Ruk',
     ])
     expect(app.registry.open.value).toHaveLength(0)
   })
@@ -466,7 +467,7 @@ describe('new document', () => {
     const app = createWorkspace({ extensions: [documentsFor] })
     const view = render(html`<${WorkspaceShell} ...${app} load=${false} />`)
     act(() => app.registry.openPanel('new-document'))
-    const dialog = await view.findByRole('dialog', { name: 'New document' })
+    const dialog = await view.findByRole('dialog', { name: 'New Document' })
     expect(
       dialog.querySelector('[data-modal-panel="new-document"]'),
     ).toBeTruthy()
@@ -492,15 +493,18 @@ describe('new document', () => {
     expect(app.state.columns.value).toHaveLength(0)
   })
 
-  test('addDocument keeps the list sorted and replaces a duplicate', () => {
+  test('addDocument puts a new document last and replaces a duplicate in place', () => {
     const state = createWorkspaceState()
     state.documents.value = [{ path: 'b.md', label: 'B' }]
     addDocument(state, { path: 'a.md', label: 'A' })
     addDocument(state, { path: 'b.md', label: 'B2' })
     expect(state.documents.value).toEqual([
-      { path: 'a.md', label: 'A', type: null, aliases: [] },
       { path: 'b.md', label: 'B2', type: null, aliases: [] },
+      { path: 'a.md', label: 'A', type: null, aliases: [] },
     ])
+    // A changed type moves it last, into its new group's end.
+    addDocument(state, { path: 'b.md', label: 'B2', type: 'item' })
+    expect(state.documents.value.map((d) => d.path)).toEqual(['a.md', 'b.md'])
   })
 })
 

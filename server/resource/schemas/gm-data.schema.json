@@ -84,6 +84,20 @@
                     "type": "string"
                   }
                 }
+              },
+              "position": {
+                "description": "Where the floating panel was left, in px from the window's top left",
+                "type": "object",
+                "required": ["left", "top"],
+                "additionalProperties": false,
+                "properties": {
+                  "left": {
+                    "type": "number"
+                  },
+                  "top": {
+                    "type": "number"
+                  }
+                }
               }
             }
           }

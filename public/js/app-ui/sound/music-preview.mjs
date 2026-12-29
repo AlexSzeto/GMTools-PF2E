@@ -320,8 +320,8 @@ export class MusicPreview extends Component {
             size="tiny"
             color="secondary"
             icon=${playing ? 'stop' : 'play'}
-            aria-label=${`${playing ? 'Stop' : 'Play'}${what}`}
-            tooltip=${playing ? 'Stop' : 'Play'}
+            aria-label=${`${playing ? 'stop' : 'play'}${what}`}
+            tooltip=${playing ? 'stop' : 'play'}
             disabled=${!url}
             data-preview-play
             onClick=${(event) => {
@@ -334,9 +334,9 @@ export class MusicPreview extends Component {
             size="tiny"
             color=${loop ? 'primary' : 'secondary'}
             icon="repeat"
-            aria-label=${`Loop${what}`}
+            aria-label=${`loop${what}`}
             aria-pressed=${loop}
-            tooltip=${loop ? 'Looping' : 'Loop'}
+            tooltip=${loop ? 'looping' : 'loop'}
             data-preview-loop
             onClick=${(event) => {
               event.stopPropagation()

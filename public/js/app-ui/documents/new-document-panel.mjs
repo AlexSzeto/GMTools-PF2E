@@ -32,7 +32,7 @@ export async function createCampaignDocument({ title, type = '' }) {
   return body
 }
 
-/** Adds a document to the file browser list, keeping it sorted by label. */
+/** Adds a new document to the file browser list, last in its type, as the server orders it. */
 export function addDocument(state, doc) {
   state.upsertDocument(doc)
 }

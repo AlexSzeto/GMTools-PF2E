@@ -31,7 +31,7 @@ describe('collapsing the documents list', () => {
     const side = view.container.querySelector('[data-documents-list]')
     const button = side.querySelector('[data-collapse-documents]')
     expect(button.getAttribute('aria-label')).toBe(
-      'Collapse the documents list',
+      'collapse the documents list',
     )
     expect(view.getByText('Notes')).toBeTruthy()
 
@@ -40,7 +40,7 @@ describe('collapsing the documents list', () => {
     expect(side.querySelector('input')).toBeNull()
     expect(view.queryByText('Notes')).toBeNull()
     const expand = side.querySelector('[data-collapse-documents]')
-    expect(expand.getAttribute('aria-label')).toBe('Expand the documents list')
+    expect(expand.getAttribute('aria-label')).toBe('expand the documents list')
     expect(expand.getAttribute('aria-expanded')).toBe('false')
     expect(readDocumentsCollapsed(storage)).toBe(true)
 

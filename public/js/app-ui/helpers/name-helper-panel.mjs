@@ -258,7 +258,7 @@ export function NameHelperPanel({
           icon="sparkles"
           disabled=${!prompt.trim() || busy}
           loading=${busy}
-          tooltip="Generate (Ctrl+Enter)"
+          tooltip="generate (Ctrl+Enter)"
           >Generate<//
         >
       </div>
@@ -290,8 +290,8 @@ export function NameHelperPanel({
                     ? html`<button
                         type="button"
                         class="entry"
-                        aria-label=${`Insert ${n.name}`}
-                        ...${tooltipHandlers(tip, `Insert ${n.name}`)}
+                        aria-label=${`insert ${n.name}`}
+                        ...${tooltipHandlers(tip, `insert ${n.name}`)}
                         onClick=${() => insert(n.name)}
                       >
                         ${body}
@@ -308,7 +308,7 @@ export function NameHelperPanel({
                       color="secondary"
                       aria-label=${`Copy the description of ${n.name}`}
                       onClick=${() => copy(n)}
-                      >Copy description<//
+                      >Copy Description<//
                     ></span
                   >`
                 }

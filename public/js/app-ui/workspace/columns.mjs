@@ -24,7 +24,7 @@ import {
 } from './document-drag.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
-import { useStore } from './store.mjs'
+import { useLayoutLocked, useStore } from './store.mjs'
 import {
   defaultColumnWidth,
   MIN_COLUMN_WIDTH,
@@ -76,7 +76,21 @@ function frameClass(theme, flashing, dropping, dragging) {
   `
 }
 
+/**
+ * The height a column header has with its small icon buttons in it: one
+ * small control, the header's top and bottom padding, and its bottom border.
+ * A locked layout hides those buttons, so the header keeps this as its
+ * minimum height to stay the same size (43px in the default theme).
+ */
+export function headerMinHeight(theme) {
+  const { height } = theme.controlSize.small
+  const padding = theme.spacing.small.padding
+  return `calc(${height} + 2 * ${padding} + 1px)`
+}
+
 const Header = styled('header')`
+  box-sizing: border-box;
+  min-height: ${() => headerMinHeight(currentTheme.value)};
   display: flex;
   cursor: grab;
   align-items: center;
@@ -217,7 +231,7 @@ function SplitButton({ column, group, state }) {
     color="transparent"
     data-split-button
     aria-label="Split into two rows"
-    tooltip="Split into two rows"
+    tooltip="split into two rows"
     onClick=${() => state.splitColumn(column.id)}
   />`
 }
@@ -230,7 +244,7 @@ function FloatButton({ column, state }) {
     color="transparent"
     data-float-button
     aria-label="Float"
-    tooltip="Float"
+    tooltip="float"
     onClick=${() => state.floatColumn(column.id)}
   />`
 }
@@ -242,6 +256,7 @@ function FloatButton({ column, state }) {
  */
 function Column({ column, group, state, registry, links, rowStyle }) {
   const tip = useContext(TooltipContext)
+  const locked = useLayoutLocked(state)
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -281,15 +296,18 @@ function Column({ column, group, state, registry, links, rowStyle }) {
       onContextMenu=${(event) =>
         panelMenu(
           event,
-          () => state.closeColumn(column.id),
+          locked ? null : () => state.closeColumn(column.id),
           columnMenuItems(column, { state, registry }),
         )}
     >
       <${Header}
-        draggable="true"
+        draggable=${locked ? 'false' : 'true'}
+        style=${locked ? { cursor: 'default' } : undefined}
         ...${tooltipHandlers(
           tip,
-          'Click to scroll into view. Drag onto another column to swap, or between columns to move',
+          locked
+            ? 'click to scroll into view'
+            : 'click to scroll into view. drag onto another column to swap, or between columns to move',
         )}
         data-column-handle=${column.id}
         onClick=${(event) => {
@@ -302,6 +320,10 @@ function Column({ column, group, state, registry, links, rowStyle }) {
           })
         }}
         onDragStart=${(event) => {
+          if (locked) {
+            event.preventDefault()
+            return
+          }
           startColumnDrag(event, column)
           setColumnDragImage(event, ref.current, column, currentTheme.value)
           setDragging(true)
@@ -323,15 +345,19 @@ function Column({ column, group, state, registry, links, rowStyle }) {
         <${Title} ...${tooltipHandlers(tip, column.target.path)}
           >${column.title}<//
         >
-        <${FloatButton} column=${column} state=${state} />
-        <${SplitButton} column=${column} group=${group} state=${state} />
-        <${Button}
-          size="small"
-          icon="x"
-          color="transparent"
-          tooltip="Close"
-          onClick=${() => state.closeColumn(column.id)}
-        />
+        ${
+          !locked &&
+          html`<${FloatButton} column=${column} state=${state} />
+            <${SplitButton} column=${column} group=${group} state=${state} />
+            <${Button}
+              size="small"
+              icon="x"
+              color="transparent"
+              tooltip="close"
+              data-close-button
+              onClick=${() => state.closeColumn(column.id)}
+            />`
+        }
       <//>
       <${Body}
         ><${View}
@@ -351,6 +377,7 @@ function Column({ column, group, state, registry, links, rowStyle }) {
  */
 function EmptyRow({ group, state, rowStyle }) {
   const topId = group.top.id
+  const locked = useLayoutLocked(state)
   const drop = useDocumentDrop(
     (doc) =>
       state.openInRow(
@@ -370,16 +397,19 @@ function EmptyRow({ group, state, rowStyle }) {
       ...${drop.props}
     >
       <${Header} style=${{ cursor: 'default' }}>
-        <${Title}>Empty row<//>
-        <${Button}
-          size="small"
-          icon="x"
-          color="transparent"
-          tooltip="Close"
-          aria-label="Close empty row"
-          data-empty-row-close
-          onClick=${() => state.joinColumn(topId)}
-        />
+        <${Title}>Empty Row<//>
+        ${
+          !locked &&
+          html`<${Button}
+            size="small"
+            icon="x"
+            color="transparent"
+            tooltip="close"
+            aria-label="Close empty row"
+            data-empty-row-close
+            onClick=${() => state.joinColumn(topId)}
+          />`
+        }
       <//>
       <${EmptyRowText}>
         <${Caption}>The next panel you open goes here, or drag one in.<//>
@@ -391,7 +421,9 @@ function EmptyRow({ group, state, rowStyle }) {
 /** The bar between a split column's rows; dragging it sets the row heights. */
 function RowResizer({ group, state }) {
   const tip = useContext(TooltipContext)
+  const locked = useLayoutLocked(state)
   function start(event) {
+    if (locked) return
     event.preventDefault()
     const stack = event.currentTarget.parentElement
     const rect = stack?.getBoundingClientRect?.()
@@ -408,7 +440,8 @@ function RowResizer({ group, state }) {
   return html`<${RowDivider}
     role="separator"
     aria-orientation="horizontal"
-    ...${tooltipHandlers(tip, 'Drag to resize the rows')}
+    ...${tooltipHandlers(tip, locked ? null : 'drag to resize the rows')}
+    style=${locked ? { cursor: 'default' } : undefined}
     data-row-divider=${group.top.id}
     onPointerDown=${start}
   />`
@@ -466,6 +499,7 @@ function ColumnStack({ group, state, registry, links }) {
  */
 function ColumnDivider({ column, state, index }) {
   const tip = useContext(TooltipContext)
+  const locked = useLayoutLocked(state)
   const drop = useDocumentDrop(
     (doc) =>
       state.insertColumn(
@@ -475,6 +509,7 @@ function ColumnDivider({ column, state, index }) {
     (id) => state.moveColumn(id, index),
   )
   function start(event) {
+    if (locked) return
     event.preventDefault()
     const startX = event.clientX
     const startWidth = column.width
@@ -490,7 +525,11 @@ function ColumnDivider({ column, state, index }) {
   return html`<${Divider}
     role="separator"
     aria-orientation="vertical"
-    ...${tooltipHandlers(tip, `Drag to resize (at least ${MIN_COLUMN_WIDTH}px)`)}
+    ...${tooltipHandlers(
+      tip,
+      locked ? null : `drag to resize (at least ${MIN_COLUMN_WIDTH}px)`,
+    )}
+    style=${locked ? { cursor: 'default' } : undefined}
     onPointerDown=${start}
     data-drop-index=${index}
     data-drop-over=${drop.over ? '' : undefined}
@@ -528,6 +567,7 @@ function clampPosition({ left, top }) {
  */
 function FloatingColumn({ panel, index, state, registry, links }) {
   const tip = useContext(TooltipContext)
+  const locked = useLayoutLocked(state)
   const ref = useRef(null)
   const [position, setPosition] = useState(() => {
     if (panel.position) return clampPosition(panel.position)
@@ -559,16 +599,17 @@ function FloatingColumn({ panel, index, state, registry, links }) {
     const startY = event.clientY
     const from = position
     // A card dropped on the Card Grid docks there, in the slot under the
-    // pointer; the grid outlines that slot while it is over it.
-    const card = isGridKind(panel.target.kind)
+    // pointer; the grid outlines that slot while it is over it. In a locked
+    // layout it only moves.
+    const card = !locked && isGridKind(panel.target.kind)
     let hit = null
+    let to = from
     const move = (e) => {
-      setPosition(
-        clampPosition({
-          left: from.left + e.clientX - startX,
-          top: from.top + e.clientY - startY,
-        }),
-      )
+      to = clampPosition({
+        left: from.left + e.clientX - startX,
+        top: from.top + e.clientY - startY,
+      })
+      setPosition(to)
       if (card) {
         hit = gridDropAt(e.clientX, e.clientY, ref.current)
         gridPointerOver.value = hit
@@ -577,6 +618,8 @@ function FloatingColumn({ panel, index, state, registry, links }) {
     const stop = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', stop)
+      // The layout keeps where it was left.
+      if (to !== from) state.moveFloating?.(panel.id, to)
       if (!card) return
       gridPointerOver.value = null
       if (hit) dockIntoGrid(state, panel.target, panel.title, hit)
@@ -608,13 +651,13 @@ function FloatingColumn({ panel, index, state, registry, links }) {
       onContextMenu=${(event) =>
         panelMenu(
           event,
-          () => state.closeFloating(panel.id),
+          locked ? null : () => state.closeFloating(panel.id),
           columnMenuItems(column, { state, registry }),
         )}
     >
       <${Header}
         style=${{ cursor: 'move' }}
-        ...${tooltipHandlers(tip, 'Drag to move')}
+        ...${tooltipHandlers(tip, 'drag to move')}
         data-floating-handle=${panel.id}
         onPointerDown=${startMove}
       >
@@ -630,23 +673,26 @@ function FloatingColumn({ panel, index, state, registry, links }) {
         <${Title} ...${tooltipHandlers(tip, panel.target.path)}
           >${panel.title}<//
         >
-        <${Button}
-          size="small"
-          icon="dock-bottom-1"
-          color="transparent"
-          data-dock-button
-          aria-label="Dock"
-          tooltip="Dock"
-          onClick=${() => state.dockFloating(panel.id)}
-        />
-        <${Button}
-          size="small"
-          icon="x"
-          color="transparent"
-          tooltip="Close"
-          aria-label="Close"
-          onClick=${() => state.closeFloating(panel.id)}
-        />
+        ${
+          !locked &&
+          html`<${Button}
+              size="small"
+              icon="dock-bottom-1"
+              color="transparent"
+              data-dock-button
+              aria-label="Dock"
+              tooltip="dock"
+              onClick=${() => state.dockFloating(panel.id)}
+            />
+            <${Button}
+              size="small"
+              icon="x"
+              color="transparent"
+              tooltip="close"
+              aria-label="Close"
+              onClick=${() => state.closeFloating(panel.id)}
+            />`
+        }
       <//>
       <${Body}
         ><${View}
@@ -698,7 +744,7 @@ function openSpaceMenu(event, state) {
     items: [
       {
         id: 'close-all',
-        label: 'Close all',
+        label: 'Close All',
         icon: 'x',
         run: () => state.clearWorkspace(),
       },
@@ -757,7 +803,7 @@ export function Columns({
       <${OpenSpace}
         data-open-space
         data-drop-over=${openSpace.over ? '' : undefined}
-        ...${tooltipHandlers(tip, 'Right-click for workspace actions')}
+        ...${tooltipHandlers(tip, 'right-click for workspace actions')}
         onContextMenu=${(event) => openSpaceMenu(event, state)}
         ...${openSpace.props}
       />

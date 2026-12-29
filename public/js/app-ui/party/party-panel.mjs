@@ -1,4 +1,4 @@
-// The Party panel: the party level, then the PCs and the party's NPCs, each
+// The Party panel: the PCs and the party's NPCs, each
 // a condensed homebrew card (name, class and level, and the numbers the
 // table needs). A member joins by dragging a homebrew onto its list's blank
 // slot and reorders by dragging within its list. See docs/party.md.
@@ -7,18 +7,13 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
-import { Select } from '../../custom-ui/io/select.mjs'
 import { Icon } from '../../custom-ui/layout/icon.mjs'
 import { useTooltipHandlers } from '../../custom-ui/overlays/tooltip.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H3, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { log } from '../../custom-ui/logger.mjs'
-import {
-  MAX_PARTY_LEVEL,
-  memberFromCard,
-  sameMemberName,
-} from '../../shared/party-format.mjs'
+import { memberFromCard, sameMemberName } from '../../shared/party-format.mjs'
 import { sameCardName } from '../../shared/card-format.mjs'
 import { creatureType } from '../../shared/rules-format.mjs'
 import {
@@ -37,11 +32,6 @@ import { linkActions } from '../workspace/link-actions.mjs'
 import { PanelActions } from '../workspace/panel-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { fetchParty, saveParty } from './party-api.mjs'
-
-const LEVEL_OPTIONS = Array.from({ length: MAX_PARTY_LEVEL }, (_, i) => ({
-  label: String(i + 1),
-  value: String(i + 1),
-}))
 
 /** Data type a dragged party member carries: its id. */
 export const MEMBER_DRAG_TYPE = 'application/x-gmtools-party-member'
@@ -72,7 +62,7 @@ const hasType = (event, type) =>
   )
 
 /** A homebrew card for an old member with no homebrew, from its numbers. */
-export function cardFromMember(member, level) {
+export function cardFromMember(member) {
   const number = (value) => (Number.isFinite(value) ? value : undefined)
   const saves = {
     fort: number(member.fort),
@@ -82,7 +72,7 @@ export function cardFromMember(member, level) {
   return {
     name: member.name,
     class: member.class ?? '',
-    level,
+    level: Number.isInteger(member.level) ? member.level : 1,
     size: 'med',
     traits: [],
     hp: number(member.maxHp),
@@ -235,7 +225,7 @@ function PartyMember({
     }`}
     type=${html`<span data-member-type>${creatureType(member)}</span>
       <${Tool}
-        label=${`More for ${member.name}`}
+        label=${`more for ${member.name}`}
         icon="dots-horizontal"
         data-member-menu
         aria-haspopup="menu"
@@ -277,12 +267,11 @@ function PartyMember({
 
 /**
  * @param {{ links?: object, tools?: Function }} props - `tools` draws extra
- *   buttons (Pathbuilder import) from `{ level, members, save }`
+ *   buttons (Pathbuilder import) from `{ members, save }`
  */
 export function PartyPanel({ links = linkActions, tools }) {
   const theme = currentTheme.value
   const cardsChanged = useStore(cardChanges)
-  const [level, setLevel] = useState(1)
   const [members, setMembers] = useState(null)
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -298,9 +287,9 @@ export function PartyPanel({ links = linkActions, tools }) {
   // Where a drag would land: `{ list, id }` over a member, `{ list }` over
   // the list's slot.
   const [drop, setDrop] = useState(null)
-  // The latest members and level, for saves that run after a state change.
-  const latest = useRef({ level: 1, members: [] })
-  latest.current = { level, members: members ?? [] }
+  // The latest members, for saves that run after a state change.
+  const latest = useRef({ members: [] })
+  latest.current = { members: members ?? [] }
 
   // The party is read again whenever a homebrew changes: its numbers come
   // from the homebrews, and a deleted homebrew takes its members along.
@@ -311,24 +300,19 @@ export function PartyPanel({ links = linkActions, tools }) {
     fetchParty()
       .then((party) => {
         if (saves.current !== before) return
-        setLevel(party.level)
         setMembers(party.members)
       })
       .catch((err) => setError(err.message))
   }, [cardsChanged])
 
-  /** Saves the party with these members (and level), showing them at once. */
+  /** Saves the party with these members, showing them at once. */
   const save = async (next = {}) => {
     const current = { ...latest.current, ...next }
     setMembers(current.members)
-    if (next.level !== undefined) setLevel(next.level)
     setSaving(true)
     saves.current += 1
     try {
-      const saved = await saveParty({
-        level: current.level,
-        members: current.members,
-      })
+      const saved = await saveParty({ members: current.members })
       setMembers(saved.members)
       setError(null)
     } catch (err) {
@@ -350,7 +334,7 @@ export function PartyPanel({ links = linkActions, tools }) {
   /** An old member with no homebrew: save one from its numbers and tie it. */
   const makeCard = async (member) => {
     try {
-      const saved = await saveCard(cardFromMember(member, latest.current.level))
+      const saved = await saveCard(cardFromMember(member))
       await save({
         members: latest.current.members.map((m) =>
           m.id === member.id ? { ...m, card: saved.name } : m,
@@ -366,13 +350,13 @@ export function PartyPanel({ links = linkActions, tools }) {
     if (member.card && !member.cardMissing) {
       items.push({
         id: 'show',
-        label: 'Show the homebrew',
+        label: 'Show the Homebrew',
         icon: 'file-detail',
         run: () => showCard(member),
       })
       items.push({
         id: 'edit',
-        label: 'Edit homebrew',
+        label: 'Edit Homebrew',
         icon: 'edit',
         run: () => editCard(member),
       })
@@ -380,7 +364,7 @@ export function PartyPanel({ links = linkActions, tools }) {
     if (!member.card)
       items.push({
         id: 'make',
-        label: 'Make a homebrew',
+        label: 'Make a Homebrew',
         icon: 'plus',
         run: () => makeCard(member),
       })
@@ -393,7 +377,7 @@ export function PartyPanel({ links = linkActions, tools }) {
       })
     items.push({
       id: 'remove',
-      label: 'Remove from the party',
+      label: 'Remove from the Party',
       icon: 'trash',
       dividerBefore: true,
       run: () => setRemoving(member),
@@ -566,19 +550,10 @@ export function PartyPanel({ links = linkActions, tools }) {
 
   return html`<div class=${panelClass(theme)} data-party-panel>
     <${PanelActions} label="Party actions">
-      ${tools?.({ level, members, save })}
+      ${tools?.({ members, save })}
       ${saving && html`<${Caption} data-saving>Saving…<//>`}
     <//>
     <${ErrorPanel} error=${error} />
-    <${Select}
-      label="Party level"
-      id="party-level"
-      size="small"
-      widthScale="compact"
-      options=${LEVEL_OPTIONS}
-      value=${String(level)}
-      onChange=${(e) => save({ level: Number(e.target.value) })}
-    />
     ${LISTS.map(({ kind, title, slot, empty }) => {
       const list = members.filter((member) => kindOf(member) === kind)
       return html`<section class="list" key=${kind} data-party-list=${kind}>
@@ -665,7 +640,7 @@ export function PartyPanel({ links = linkActions, tools }) {
     <${Modal}
       isOpen=${removing !== null}
       onClose=${() => setRemoving(null)}
-      title="Remove from the party?"
+      title="Remove from the Party?"
       size="small"
       footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
         <${Button}

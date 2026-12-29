@@ -9,7 +9,7 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
 - **Workspace.** `public/js/app-ui/workspace/` holds the document-first shell: top menu, file browser, columns, footer, floating and full-sized panels, and the link model. See `docs/workspace.md`.
 - **Images.** `public/js/app-ui/images/` holds image links, the image preview modal and the Images panel. See `docs/images.md`.
 - **Image generation.** `public/js/app-ui/image-generation/` holds the Image Generation column and the Generate image writing helper's hand-off. See `docs/images.md`.
-- **Reference cards.** `public/js/app-ui/cards/` holds the card panel, `card:` links, the homebrew editor with Build from tables and Pathbuilder import; the server side is `server/features/cards/`. See `docs/cards.md`.
+- **Reference cards.** `public/js/app-ui/cards/` holds the card panel, `card:` links, the homebrew editor with Build from Tables and Pathbuilder import; the server side is `server/features/cards/`. See `docs/cards.md`.
 - **Party.** `public/js/app-ui/party/` holds the Party panel; the server side is `server/features/party/`. See `docs/party.md`.
 - **Rules library.** `scripts/rules-import.mjs` (`npm run rules:import`) turns the Foundry VTT pf2e data into one JSON file per entry under `rules.rulesRoot`; `server/features/rules/` loads, indexes and serves it; `public/js/app-ui/rules/` holds `rules:` links, the Search panel, the stat blocks shared with cards and the link helper. See `docs/rules.md`.
 - **Combat.** `public/js/app-ui/combat/` holds the Initiative panel; `public/js/shared/combat-format.mjs` holds the turn rules for both sides; the server side is `server/features/combat/`, with combat kept in GM data. See `docs/combat.md`.

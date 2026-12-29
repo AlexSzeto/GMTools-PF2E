@@ -19,6 +19,12 @@ export function defaultColumnWidth(kind) {
 }
 export const MAX_NOTIFICATIONS = 50
 
+/** What a refused change in a locked layout says. */
+export const LOCKED_MESSAGE =
+  'This layout is locked. Unlock it, or save it as a new layout, in the Layouts modal to change it.'
+/** The locked notice shows at most once in this many milliseconds. */
+export const LOCK_NOTICE_MS = 4000
+
 /** The Card Grid panel: the grid that cards open into. */
 export const CARD_GRID_TARGET = { kind: 'card-grid', path: 'cards' }
 export const CARD_GRID_TITLE = 'Card Grid'
@@ -194,6 +200,11 @@ function groupIndexOf(groups, id) {
  */
 export function createWorkspaceState({ now = () => new Date() } = {}) {
   const campaign = createStore(null)
+  // The current campaign session, `{ id, name }`.
+  const campaignSession = createStore(null)
+  // The session's open layout, `{ id, name, global, locked? }`. While it is
+  // locked, its panels keep their places (see `isLocked`).
+  const campaignLayout = createStore(null)
   const documents = createStore([])
   const favorites = createStore([])
   const columns = createStore([])
@@ -795,18 +806,35 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
    * Replaces the floating panels with saved ones (restoring a session).
    * A target already open in a column, or repeated, is skipped.
    *
-   * @param {{ target: { kind: string, path: string }, title?: string }[]} entries
+   * @param {{ target: { kind: string, path: string }, title?: string, position?: { left: number, top: number } }[]} entries
    */
   function restoreFloating(entries) {
     const seen = new Set(columns.value.map((column) => column.id))
     const list = []
-    for (const { target, title } of entries) {
+    for (const { target, title, position } of entries) {
       const id = targetId(target)
       if (seen.has(id)) continue
       seen.add(id)
-      list.push({ id, target, title: title ?? target.path })
+      list.push({
+        id,
+        target,
+        title: title ?? target.path,
+        ...(position && { position }),
+      })
     }
     floating.value = list
+  }
+
+  /**
+   * Records where the floating panel with `id` was left (`{ left, top }` in
+   * px), so the layout keeps it.
+   */
+  function moveFloating(id, position) {
+    floating.value = floating.value.map((panel) =>
+      panel.id === id
+        ? { ...panel, position: { left: position.left, top: position.top } }
+        : panel,
+    )
   }
 
   /**
@@ -1001,6 +1029,112 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     return entry
   }
 
+  // A locked layout is a preview and template: its docked panels keep their
+  // places, sizes and splits, its floating panels can move but not close or
+  // dock, and nothing new opens in it. `unlocked(fn)` lifts this while a
+  // layout is closed and another restored.
+  let unlockDepth = 0
+  let lastLockNotice = -Infinity
+
+  /** Whether the open layout is locked against changes right now. */
+  function isLocked() {
+    return campaignLayout.value?.locked === true && unlockDepth === 0
+  }
+
+  /** Runs `fn` with the lock lifted (restoring or clearing a layout). */
+  function unlocked(fn) {
+    unlockDepth += 1
+    try {
+      return fn()
+    } finally {
+      unlockDepth -= 1
+    }
+  }
+
+  /**
+   * True when the open layout is locked, after saying so (at most once every
+   * `LOCK_NOTICE_MS`, so a drag does not fill the log).
+   */
+  function refuseLocked() {
+    if (!isLocked()) return false
+    const at = Date.now()
+    if (at - lastLockNotice >= LOCK_NOTICE_MS) {
+      lastLockNotice = at
+      notify(LOCKED_MESSAGE, { level: 'warning' })
+    }
+    return true
+  }
+
+  /** `fn`, refused (answering `refused`) while the layout is locked. */
+  const whenUnlocked =
+    (fn, refused) =>
+    (...args) =>
+      refuseLocked() ? refused : fn(...args)
+
+  /** The open panel or card showing `target`, if any. */
+  function openPanelOf(target) {
+    const id = targetId(target)
+    return (
+      columns.value.find((column) => column.id === id) ??
+      floating.value.find((panel) => panel.id === id) ??
+      gridCards.value.find((card) => card.id === id) ??
+      null
+    )
+  }
+
+  /**
+   * `openColumn` in a locked layout: an open target is focused, and one
+   * that would have gone in the document column replaces what it shows.
+   * Anything else would add a panel, and is refused.
+   */
+  function openColumnLocked(target, options = {}) {
+    const open = openPanelOf(target)
+    if (open) {
+      raiseFloating(open.id)
+      focusColumn(open.id)
+      return open
+    }
+    const documentColumn = columns.value.find((c) => c.role === 'document')
+    if (
+      documentColumn &&
+      !isGridKind(target.kind) &&
+      (options.placement ?? 'document') === 'document' &&
+      !options.after
+    ) {
+      return replaceColumn(documentColumn.id, target, { title: options.title })
+    }
+    refuseLocked()
+    return null
+  }
+
+  /** An open target is focused while locked; a new one is refused. */
+  const focusOrRefuse =
+    (fn) =>
+    (target, ...rest) => {
+      if (!isLocked()) return fn(target, ...rest)
+      const open = openPanelOf(target)
+      if (open) {
+        raiseFloating(open.id)
+        focusColumn(open.id)
+        return open
+      }
+      refuseLocked()
+      return null
+    }
+
+  /** `replaceColumn`: while locked, a target open elsewhere is only focused. */
+  function replaceColumnGuarded(id, target, options) {
+    if (isLocked()) {
+      const open = openPanelOf(target)
+      if (open && open.id !== id) {
+        raiseFloating(open.id)
+        focusColumn(open.id)
+        return open
+      }
+    }
+    return replaceColumn(id, target, options)
+  }
+
   /** The newest notification, or null. */
   function latestNotification() {
     const list = notifications.value
@@ -1026,16 +1160,22 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
   }
 
   /**
-   * Adds a document to the list or replaces its entry, keeping the list
-   * sorted by label. Only `path`, `label`, `type` and `aliases` are kept.
+   * Adds a document to the list or replaces its entry. The list is in the
+   * GM's order, so a document keeps its place, and a new document or one
+   * whose type changed goes last, as the server puts it. Only `path`,
+   * `label`, `type` and `aliases` are kept.
    *
    * @param {{ path: string, label: string, type?: string|null, aliases?: string[] }} doc
    */
   function upsertDocument({ path, label, type = null, aliases = [] }) {
-    const rest = documents.value.filter((d) => d.path !== path)
-    documents.value = [...rest, { path, label, type, aliases }].sort((a, b) =>
-      a.label.localeCompare(b.label),
-    )
+    const entry = { path, label, type, aliases }
+    const list = documents.value
+    const at = list.findIndex((d) => d.path === path)
+    if (at === -1 || (list[at].type ?? null) !== type) {
+      documents.value = [...list.filter((d) => d.path !== path), entry]
+      return
+    }
+    documents.value = list.map((d, i) => (i === at ? entry : d))
   }
 
   /**
@@ -1077,6 +1217,8 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
 
   return {
     campaign,
+    campaignSession,
+    campaignLayout,
     documents,
     favorites,
     columns,
@@ -1087,34 +1229,42 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     wordCount,
     focusRequest,
     menuEntries,
-    openColumn,
-    replaceColumn,
-    insertColumn,
-    closeColumn,
-    moveColumn,
-    swapColumns,
+    // Changes a locked layout refuses are wrapped; see `isLocked`.
+    openColumn: (target, options) =>
+      isLocked()
+        ? openColumnLocked(target, options)
+        : openColumn(target, options),
+    replaceColumn: replaceColumnGuarded,
+    insertColumn: focusOrRefuse(insertColumn),
+    closeColumn: whenUnlocked(closeColumn),
+    moveColumn: whenUnlocked(moveColumn, false),
+    swapColumns: whenUnlocked(swapColumns, false),
     clearWorkspace,
-    splitColumn,
-    joinColumn,
-    setRowHeight,
-    moveToRow,
-    openInRow,
+    splitColumn: whenUnlocked(splitColumn, false),
+    joinColumn: whenUnlocked(joinColumn, false),
+    setRowHeight: whenUnlocked(setRowHeight, false),
+    moveToRow: whenUnlocked(moveToRow, false),
+    openInRow: whenUnlocked(openInRow, null),
     restoreColumns,
-    openFloating,
-    floatColumn,
-    dockFloating,
-    closeFloating,
+    openFloating: focusOrRefuse(openFloating),
+    floatColumn: whenUnlocked(floatColumn, false),
+    dockFloating: whenUnlocked(dockFloating, null),
+    closeFloating: whenUnlocked(closeFloating),
     replaceFloating,
     raiseFloating,
     restoreFloating,
-    openInGrid,
-    floatGridCard,
-    closeGridCard,
+    moveFloating,
+    openInGrid: focusOrRefuse(openInGrid),
+    floatGridCard: whenUnlocked(floatGridCard, false),
+    closeGridCard: whenUnlocked(closeGridCard),
     replaceGridCard,
-    moveGridCard,
+    moveGridCard: whenUnlocked(moveGridCard, false),
     restoreGrid,
     focusColumn,
-    setColumnWidth,
+    setColumnWidth: whenUnlocked(setColumnWidth),
+    isLocked,
+    unlocked,
+    refuseLocked,
     setColumnTitle,
     notify,
     latestNotification,

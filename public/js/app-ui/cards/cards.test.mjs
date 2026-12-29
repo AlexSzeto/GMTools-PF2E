@@ -199,12 +199,12 @@ describe('card links in documents', () => {
     const items = within(document.body)
       .getAllByRole('menuitem')
       .map((item) => item.textContent.trim())
-    expect(items.some((text) => text.endsWith('Edit homebrew'))).toBe(true)
+    expect(items.some((text) => text.endsWith('Edit Homebrew'))).toBe(true)
     expect(items.some((text) => text.endsWith('Open in the Card Grid'))).toBe(
       false,
     )
     expect(items.at(-2).endsWith('Float')).toBe(true)
-    expect(items.at(-1).endsWith('Close panel')).toBe(true)
+    expect(items.at(-1).endsWith('Close Panel')).toBe(true)
     fireEvent.click(
       await within(document.body).findByRole('menuitem', { name: /Float$/ }),
     )
@@ -242,7 +242,7 @@ describe('card links in documents', () => {
     fireEvent.contextMenu(view.getByText('priest'))
     const items = contextMenu.value.items
     expect(items.map((item) => item.label)).toEqual(
-      expect.arrayContaining(['Open in the Card Grid', 'Edit homebrew']),
+      expect.arrayContaining(['Open in the Card Grid', 'Edit Homebrew']),
     )
     items.find((item) => item.label === 'Open in the Card Grid').run()
     expect(state.gridCards.value.map((c) => c.id)).toContain('card:Dagon')
@@ -368,7 +368,7 @@ describe('monster adjustments', () => {
     expect(dagon.textContent).not.toContain('Elite')
   })
 
-  test('Edit homebrew on an elite view edits the card itself', async () => {
+  test('Edit Homebrew on an elite view edits the card itself', async () => {
     const { state } = open()
     state.openFloating(
       { kind: 'card', path: 'Abyssal Hound?adjustment=elite' },
@@ -380,7 +380,7 @@ describe('monster adjustments', () => {
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
-        name: /Edit homebrew$/,
+        name: /Edit Homebrew$/,
       }),
     )
     await waitFor(() =>

@@ -67,7 +67,7 @@ describe('link known names helper', () => {
       { title: 'One', placement: 'document' },
     )
     await chooseAction(view, /Edit$/)
-    await chooseAction(view, /Link names$/)
+    await chooseAction(view, /Link Names$/)
 
     const list = await view.findByRole('list', { name: 'Link suggestions' })
     expect(list.querySelectorAll('li')).toHaveLength(3)
@@ -103,7 +103,7 @@ describe('link known names helper', () => {
       { kind: 'document', path: 'sessions/one.md' },
       { title: 'One', placement: 'document' },
     )
-    await chooseAction(view, /Link names$/)
+    await chooseAction(view, /Link Names$/)
     const dialog = await view.findByRole('dialog')
     const linkAll = await view.findByRole('button', { name: /Link all Brisa$/ })
     expect(linkAll.disabled).toBe(true)
@@ -140,6 +140,6 @@ describe('link known names helper', () => {
     })
     const labels = contextMenu.value.items.map((item) => item.label)
     expect(labels).not.toContain('Link known names…')
-    expect(labels).toContain('Link to document…')
+    expect(labels).toContain('Link to Document…')
   })
 })

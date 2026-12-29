@@ -53,6 +53,12 @@ function panelClass(theme) {
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
     width: 100%;
+    /* The background's label sits closer to its image than the panel's gap. */
+    & .background-frame {
+      display: flex;
+      flex-direction: column;
+      gap: ${theme.spacing.tiny.gap};
+    }
     & .screen {
       position: relative;
       width: 100%;
@@ -153,7 +159,7 @@ function panelClass(theme) {
       position: absolute;
       left: 0;
       right: 0;
-      bottom: calc(100% + ${theme.spacing.medium.gap});
+      bottom: calc(100% + ${theme.spacing.tiny.gap});
     }
     & .slot-header p {
       flex: 1;
@@ -249,7 +255,7 @@ export function PlayerDisplayPanel({
       items: [
         {
           id: 'select-image',
-          label: 'Select image',
+          label: 'Select Image',
           icon: 'image',
           run: () => onSelect(slot),
         },
@@ -258,13 +264,13 @@ export function PlayerDisplayPanel({
               display?.cover
                 ? {
                     id: 'fit-screen',
-                    label: 'Fit the screen',
+                    label: 'Fit the Screen',
                     icon: 'collapse-right',
                     run: toggleCover,
                   }
                 : {
                     id: 'cover-screen',
-                    label: 'Cover the screen',
+                    label: 'Cover the Screen',
                     icon: 'expand-right',
                     run: toggleCover,
                   },
@@ -309,7 +315,7 @@ export function PlayerDisplayPanel({
         size="tiny"
         icon="x"
         color="transparent"
-        tooltip=${`Clear the ${name}`}
+        tooltip=${`clear the ${name}`}
         aria-label=${`Clear the ${name}`}
         disabled=${!path}
         onClick=${() => change({ [slot]: '' })}
@@ -354,7 +360,7 @@ export function PlayerDisplayPanel({
         size="small"
         color="primary"
         icon="arrow-out-up-right-square"
-        tooltip="Open the player display in its own window"
+        tooltip="open the player display in its own window"
         onClick=${() => openWindow('/player', PLAYER_WINDOW)}
         >Open<//
       >
@@ -363,21 +369,23 @@ export function PlayerDisplayPanel({
         icon="trash"
         disabled=${!anything}
         onClick=${() => change({ background: '', left: '', right: '' })}
-        >Clear all<//
+        >Clear All<//
       >
     <//>
     <${ErrorPanel} error=${error} />
-    ${slotHeader('background')}
-    <div class="screen" data-screen-preview>
-      ${slotView('background')}
-      ${
-        encounter &&
-        html`<div class="overlay" data-overlay></div>
-          <${TurnOrder} order=${order} />`
-      }
-      <div class="halves">
-        <div class="half">${portraitView('left')}</div>
-        <div class="half">${portraitView('right')}</div>
+    <div class="background-frame">
+      ${slotHeader('background')}
+      <div class="screen" data-screen-preview>
+        ${slotView('background')}
+        ${
+          encounter &&
+          html`<div class="overlay" data-overlay></div>
+            <${TurnOrder} order=${order} />`
+        }
+        <div class="halves">
+          <div class="half">${portraitView('left')}</div>
+          <div class="half">${portraitView('right')}</div>
+        </div>
       </div>
     </div>
     <${Caption} style=${{ margin: 0 }}

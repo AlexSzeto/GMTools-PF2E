@@ -1,5 +1,5 @@
 // Fetch helpers for the campaign endpoints.
-import { fetchFavorites } from './favorites.mjs'
+import { fetchFavorites, fetchSession } from './favorites.mjs'
 
 async function failure(res) {
   let message = `${res.status} ${res.statusText}`
@@ -18,14 +18,38 @@ async function getJson(url) {
   return res.json()
 }
 
+/**
+ * The layouts the current session can see and the open one:
+ * `{ layouts: [{ id, name, global }], current }`.
+ */
+export function fetchLayouts() {
+  return getJson('/api/campaign/layouts')
+}
+
 /** `{ id, name, description }` of the loaded campaign. */
 export function fetchCampaign() {
   return getJson('/api/campaign')
 }
 
-/** Every campaign document as `{ path, label, type, aliases }`, sorted by label. */
+/** Every campaign document as `{ path, label, type, aliases }`, in the GM's order. */
 export function fetchDocuments() {
   return getJson('/api/campaign/documents')
+}
+
+/**
+ * Stores the GM's order of the documents.
+ *
+ * @param {string[]} paths - Every document path, first to last
+ * @returns {Promise<object[]>} The documents in their new order
+ */
+export async function saveDocumentOrder(paths) {
+  const res = await fetch('/api/campaign/documents/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paths }),
+  })
+  if (!res.ok) throw await failure(res)
+  return res.json()
 }
 
 /** The raw markdown of one document. */
@@ -67,8 +91,20 @@ export async function loadCampaign(state) {
     const [info, docs] = await Promise.all([fetchCampaign(), fetchDocuments()])
     state.campaign.value = info
     state.documents.value = docs
-    // Favorites are a convenience: the campaign still loads without them.
-    state.favorites.value = await fetchFavorites().catch(() => [])
+    // Favorites and the session's name are a convenience: the campaign
+    // still loads without them.
+    const [favorites, session, layouts] = await Promise.all([
+      fetchFavorites().catch(() => []),
+      fetchSession().catch(() => null),
+      fetchLayouts().catch(() => null),
+    ])
+    state.favorites.value = favorites
+    state.campaignSession.value = session && {
+      id: session.id,
+      name: session.name,
+    }
+    state.campaignLayout.value =
+      layouts?.layouts.find((l) => l.id === layouts.current) ?? null
     return true
   } catch (error) {
     state.notify(`Could not load the campaign: ${error.message}`, {

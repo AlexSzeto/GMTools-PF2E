@@ -25,6 +25,8 @@ import { createCombatService } from './features/combat/service.mjs'
 import { createCombatRouter } from './features/combat/router.mjs'
 import { createCampaignService } from './features/campaign/service.mjs'
 import { createCampaignRouter } from './features/campaign/router.mjs'
+import { createCampaignList } from './features/campaign/campaigns.mjs'
+import { createCampaignsRouter } from './features/campaign/campaigns-router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
 import { createSoundLibraryService } from './features/sound/service.mjs'
@@ -37,6 +39,8 @@ import { createPartyService } from './features/party/service.mjs'
 import { createPartyRouter } from './features/party/router.mjs'
 import { createSessionService } from './features/sessions/service.mjs'
 import { createSessionsRouter } from './features/sessions/router.mjs'
+import { createLayoutService } from './features/layouts/service.mjs'
+import { createLayoutsRouter } from './features/layouts/router.mjs'
 import { createOllamaClient } from './features/llm/ollama.mjs'
 import { createFallbackLlm } from './features/llm/fallback.mjs'
 import { createNameService } from './features/names/service.mjs'
@@ -96,9 +100,23 @@ try {
   process.exit(1)
 }
 
+const campaignList = createCampaignList({
+  campaignsRoot: resolveCampaignsRoot(config),
+  gmData: gmDataService,
+  campaign: campaignService,
+})
+
+// A deleted session takes its own layouts with it.
 const sessionService = createSessionService({
   campaign: campaignService,
   gmData: gmDataService,
+  onRemoved: (id) => layoutService.sessionRemoved(id),
+})
+
+const layoutService = createLayoutService({
+  campaign: campaignService,
+  gmData: gmDataService,
+  sessions: sessionService,
 })
 
 const playerDisplayService = createPlayerDisplayService({
@@ -193,11 +211,13 @@ app.use(createGmDataRouter({ service: gmDataService }))
 app.use(createPlayerDisplayRouter({ service: playerDisplayService }))
 app.use(createCombatRouter({ service: combatService }))
 app.use(createCampaignRouter({ service: campaignService }))
+app.use(createCampaignsRouter({ campaigns: campaignList }))
 app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(
   createSoundRouter({ service: soundLibraryService, appearance: config.audio }),
 )
 app.use(createSessionsRouter({ service: sessionService }))
+app.use(createLayoutsRouter({ service: layoutService }))
 app.use(createCardRouter({ service: cardLibraryService }))
 app.use(
   createRulesRouter({

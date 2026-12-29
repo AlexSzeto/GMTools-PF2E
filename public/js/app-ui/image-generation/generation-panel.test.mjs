@@ -584,7 +584,7 @@ describe('Image Generation panel', () => {
     const play = vi
       .spyOn(globalAudioPlayer, 'toggle')
       .mockImplementation(() => {})
-    fireEvent.click(view.getByRole('button', { name: 'Play Tense Duel' }))
+    fireEvent.click(view.getByRole('button', { name: 'play Tense Duel' }))
     expect(play.mock.calls[0][0]).toBe(
       '/api/image-generation/jobs/job-music/audio',
     )
@@ -653,8 +653,8 @@ describe('Image Generation panel', () => {
     )
     fireEvent.contextMenu(await view.findByAltText('a misty tower'))
     expect(contextMenu.value.items.map((i) => i.label)).toEqual([
-      'View full size',
-      'Keep in library',
+      'View Full Size',
+      'Keep in Library',
       'Discard',
     ])
     act(() => contextMenu.value.items[0].run())

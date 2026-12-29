@@ -249,7 +249,7 @@ export function SoundPanel({
       !onPick &&
       html`<${PanelActions} label="Audio library actions">
         <${PanelMenuButton}
-          label="Audio library actions"
+          label="audio library actions"
           items=${menuItems}
           loading=${uploading}
           data-sound-menu

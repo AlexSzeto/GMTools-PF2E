@@ -222,7 +222,7 @@ export function ConditionPicker({
         widthScale="full"
         size="small"
         prefix="search"
-        placeholder="Frightened, or Marked by the ranger"
+        placeholder="frightened, or marked by the ranger"
         value=${filter}
         autoFocus
         onInput=${(e) => setFilter(e.target.value)}
@@ -257,7 +257,7 @@ export function ConditionPicker({
             !exact &&
             html`<${ResultItem}
               key="free-text"
-              tooltip="Track this text as your own condition, starting at 0"
+              tooltip="track this text as your own condition, starting at 0"
               data-pick-text
               onClick=${() => pickText(typed)}
             >

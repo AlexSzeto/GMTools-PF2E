@@ -1,5 +1,7 @@
 # Workspace Shell
 
+> **Context (2026-12-28):** part of what this summary describes was replaced in Release 6; see [README.md](README.md#replaced-implementations).
+
 Completed 2026-12-11 · branch `workspace-shell`
 
 ## Goal

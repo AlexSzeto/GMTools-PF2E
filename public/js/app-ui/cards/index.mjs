@@ -82,7 +82,7 @@ export function cardsFor({
           state=${state}
           links=${links}
         />`,
-      { title: 'Homebrew editor' },
+      { title: 'Homebrew Editor' },
     )
   }
   // The retired Cards panel's kind: a saved layout that still has it open
@@ -95,7 +95,7 @@ export function cardsFor({
 
   state.registerMenuEntry({
     id: 'new-homebrew',
-    label: 'New homebrew',
+    label: 'New Homebrew',
     icon: 'plus',
     onClick: () => openVisualCardEditor(state),
   })
@@ -117,7 +117,7 @@ export function cardsFor({
 
   links.registerLinkAction('card', {
     id: 'edit',
-    label: 'Edit homebrew',
+    label: 'Edit Homebrew',
     icon: 'edit',
     // An Elite or Weak view edits the card itself.
     run: (target) =>

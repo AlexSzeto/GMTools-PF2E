@@ -46,7 +46,7 @@ A **brew** is one looping ambient sound (rain, a crackling fire, a crowd) that p
 A link in a document to a campaign audio file is a music link (see [documents.md](documents.md)). Clicking it plays the track: on Channel 2 when the library lists the file as a brew (an ambience), else on Channel 1. So `[the rain](rain.ogg)` is a brew link because `rain.ogg` is a brew, and making a track a brew changes what its links do. The track is labelled with the link text; a link that shows only its path takes the library's label, else one made from the file name without `bgm`, `music` or `ost`. Right-clicking it lists:
 
 - **Play in Channel 1**, **Play in Channel 2**, **Play in Channel 3**: one per channel of the player (`CHANNELS`), so a new channel gets its own.
-- **Edit details**: opens the Sound column with the track's details modal (`trackSelection` in `public/js/app-ui/sound/index.mjs`).
+- **Edit Details**: opens the Sound column with the track's details modal (`trackSelection` in `public/js/app-ui/sound/index.mjs`).
 
 ### Audio links
 

@@ -165,7 +165,7 @@ describe('Images panel', () => {
     const generate = vi.fn()
     const view = render(html`<${ImagesPanel} onGenerate=${generate} />`)
     await view.findByText('Zekie')
-    fireEvent.click(view.getByRole('button', { name: 'Image library actions' }))
+    fireEvent.click(view.getByRole('button', { name: 'image library actions' }))
     expect(contextMenu.value.items.map((item) => item.label)).toEqual([
       'Upload',
       'Generate',
@@ -384,13 +384,13 @@ describe('Images panel', () => {
     const shownTo = []
     links.registerLinkAction('image', {
       id: 'edit-details',
-      label: 'Edit details',
+      label: 'Edit Details',
       icon: 'edit',
       run: () => {},
     })
     links.registerLinkAction('image', {
       id: 'show-left',
-      label: 'Show on the left',
+      label: 'Show on the Left',
       icon: 'user',
       run: (target) => shownTo.push(target.path),
     })
@@ -403,22 +403,22 @@ describe('Images panel', () => {
       return el
     })
     // The modal has no action buttons, only the menu on its image.
-    expect(within(form).queryByText('Show on the left')).toBe(null)
+    expect(within(form).queryByText('Show on the Left')).toBe(null)
     fireEvent.contextMenu(form.querySelector('img'), {
       clientX: 10,
       clientY: 20,
     })
     expect(contextMenu.value).toMatchObject({ x: 10, y: 20 })
     expect(contextMenu.value.items.map((i) => i.label)).toEqual([
-      'Show on the left',
+      'Show on the Left',
     ])
     contextMenu.value.items[0].run()
     expect(shownTo).toEqual(['portrait-zekie.png'])
 
     fireEvent.contextMenu(view.getByText('Keep').closest('button'))
     expect(contextMenu.value.items.map((i) => i.label)).toEqual([
-      'Edit details',
-      'Show on the left',
+      'Edit Details',
+      'Show on the Left',
     ])
     contextMenu.value.items[1].run()
     expect(shownTo).toEqual(['portrait-zekie.png', 'maps/keep.png'])
@@ -431,7 +431,7 @@ describe('Images panel', () => {
     expect(input.hidden).toBe(true)
     const opened = vi.fn()
     input.click = opened
-    fireEvent.click(view.getByRole('button', { name: 'Image library actions' }))
+    fireEvent.click(view.getByRole('button', { name: 'image library actions' }))
     contextMenu.value.items.find((item) => item.label === 'Upload').run()
     expect(opened).toHaveBeenCalled()
     // No upload form.

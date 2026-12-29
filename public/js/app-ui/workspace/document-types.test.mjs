@@ -9,8 +9,10 @@ import {
 import { html } from 'htm/preact'
 import { hideContextMenu } from './context-menu.mjs'
 import {
+  documentDrop,
   groupDocuments,
   knownTypes,
+  movePath,
   typeInfo,
   typeOptions,
 } from './document-types.mjs'
@@ -37,10 +39,16 @@ const DOCS = [
 
 let puts
 let failPut
+let orderPuts
+let contentPuts
+let listed
 
 beforeEach(() => {
   puts = []
   failPut = false
+  orderPuts = []
+  contentPuts = []
+  listed = DOCS
   vi.stubGlobal('requestAnimationFrame', (fn) => setTimeout(fn, 0))
   vi.stubGlobal(
     'fetch',
@@ -55,6 +63,28 @@ beforeEach(() => {
         puts.push(JSON.parse(init.body))
         return new Response(init.body, { status: 200 })
       }
+      if (
+        u.pathname === '/api/campaign/documents/order' &&
+        init.method === 'PUT'
+      ) {
+        const { paths } = JSON.parse(init.body)
+        orderPuts.push(paths)
+        return Response.json(paths.map((p) => DOCS.find((d) => d.path === p)))
+      }
+      if (u.pathname === '/api/campaign/documents/content') {
+        const path = u.searchParams.get('path')
+        if (init.method === 'PUT') {
+          contentPuts.push({ path, text: init.body })
+          return Response.json({
+            path,
+            label: 'Notes',
+            type: 'location',
+            version: 'v2',
+          })
+        }
+        return new Response('# Notes\n', { headers: { ETag: '"v1"' } })
+      }
+      if (u.pathname === '/api/campaign/documents') return Response.json(listed)
       return Response.json({}, { status: 404 })
     }),
   )
@@ -81,9 +111,14 @@ describe('document types', () => {
     ])
   })
 
-  test('within a group, favorites come before the other documents', () => {
+  test("a type's group keeps the document list's order, favorites or not", () => {
     const groups = groupDocuments(DOCS, ['npcs/iga.md'])
-    expect(labels(groups)[1]).toEqual(['Characters', ['Iga', 'Brisa']])
+    expect(labels(groups)[1]).toEqual(['Characters', ['Brisa', 'Iga']])
+  })
+
+  test('Favorites are in the order of the favorites list', () => {
+    const groups = groupDocuments(DOCS, ['keep.md', 'brisa.md', 'gone.md'])
+    expect(labels(groups)[0]).toEqual(['Favorites', ['Keep', 'Brisa']])
   })
 
   test('leaves out empty groups', () => {
@@ -102,6 +137,12 @@ describe('document types', () => {
       label: 'Session',
       plural: 'Sessions',
     })
+    // Lore is the catch-all, shown with the globe.
+    expect(typeInfo('lore')).toMatchObject({
+      label: 'Lore',
+      plural: 'Lore',
+      icon: 'globe',
+    })
   })
 
   test('type options list None, the suggested types and a custom current type', () => {
@@ -113,12 +154,13 @@ describe('document types', () => {
       'session',
       'world',
       'item',
+      'lore',
     ])
     expect(typeOptions('religion').at(-1)).toEqual({
       label: 'Religion',
       value: 'religion',
     })
-    expect(typeOptions('character')).toHaveLength(7)
+    expect(typeOptions('character')).toHaveLength(8)
   })
 })
 
@@ -142,6 +184,129 @@ const groupNames = (view) => {
     .concat(list.queryAllByRole('button', { expanded: false }))
     .map((b) => b.textContent)
 }
+
+describe('rearranging documents', () => {
+  const groups = groupDocuments(DOCS, ['keep.md'])
+  const group = (label) => groups.find((g) => g.label === label)
+  const drop = (dragged, label, before, favorites = ['keep.md']) =>
+    documentDrop({
+      documents: DOCS,
+      favorites,
+      dragged: DOCS.find((d) => d.path === dragged),
+      group: group(label),
+      before,
+    })
+
+  test('movePath puts a path before another, or last', () => {
+    expect(movePath(['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b'])
+    expect(movePath(['a', 'b', 'c'], 'a', null)).toEqual(['b', 'c', 'a'])
+    expect(movePath(['a', 'b'], 'x', 'b')).toEqual(['a', 'x', 'b'])
+  })
+
+  test('inside its own type, a document moves before the row it is dropped on', () => {
+    expect(drop('npcs/iga.md', 'Characters', 'brisa.md')).toEqual({
+      order: [
+        'npcs/iga.md',
+        'brisa.md',
+        'deities.md',
+        'keep.md',
+        'notes.md',
+        'beasts.md',
+      ],
+    })
+  })
+
+  test("on its own type's header, it goes last; already last changes nothing", () => {
+    expect(drop('brisa.md', 'Characters', null).order.at(-1)).toBe('brisa.md')
+    expect(drop('beasts.md', 'Bestiary', null)).toBeNull()
+    expect(drop('brisa.md', 'Characters', 'brisa.md')).toBeNull()
+  })
+
+  test('onto another type, it takes that type; Uncategorized is no type', () => {
+    expect(drop('notes.md', 'Locations', 'keep.md')).toEqual({
+      type: 'location',
+    })
+    expect(drop('keep.md', 'Uncategorized', null)).toEqual({ type: '' })
+  })
+
+  test('into Favorites, it becomes a favorite there, or moves among them', () => {
+    expect(drop('brisa.md', 'Favorites', 'keep.md')).toEqual({
+      favorites: ['brisa.md', 'keep.md'],
+    })
+    expect(drop('brisa.md', 'Favorites', null)).toEqual({
+      favorites: ['keep.md', 'brisa.md'],
+    })
+    expect(
+      drop('brisa.md', 'Favorites', 'keep.md', ['keep.md', 'brisa.md']),
+    ).toEqual({ favorites: ['brisa.md', 'keep.md'] })
+  })
+})
+
+describe('dragging in the documents list', () => {
+  const row = (view, list, name) =>
+    within(view.getByRole('list', { name: list })).getByRole('button', {
+      name,
+    })
+
+  test('a row under the drag is outlined, then the drop saves the order', async () => {
+    const { state, view } = browse()
+    const iga = row(view, 'Characters', 'Iga')
+    const brisa = row(view, 'Characters', 'Brisa')
+    fireEvent.dragStart(iga)
+    fireEvent.dragOver(brisa)
+    await waitFor(() => expect(brisa.hasAttribute('data-drop-over')).toBe(true))
+    expect(iga.hasAttribute('data-drop-over')).toBe(false)
+    fireEvent.drop(brisa)
+    await waitFor(() => expect(orderPuts).toHaveLength(1))
+    expect(orderPuts[0].slice(0, 2)).toEqual(['npcs/iga.md', 'brisa.md'])
+    await waitFor(() =>
+      expect(
+        within(view.getByRole('list', { name: 'Characters' }))
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(['Iga', 'Brisa']),
+    )
+    expect(state.documents.value[0].path).toBe('npcs/iga.md')
+    expect(brisa.hasAttribute('data-drop-over')).toBe(false)
+  })
+
+  test("a drop on another type changes the document's type", async () => {
+    listed = DOCS.map((d) =>
+      d.path === 'notes.md' ? { ...d, type: 'location' } : d,
+    )
+    const { view } = browse()
+    fireEvent.dragStart(row(view, 'Uncategorized', 'Notes'))
+    const header = view.getByRole('button', { name: /Locations/ })
+    fireEvent.dragOver(header)
+    fireEvent.drop(header)
+    await waitFor(() => expect(contentPuts).toHaveLength(1))
+    expect(contentPuts[0]).toEqual({
+      path: 'notes.md',
+      text: '---\ntype: location\n---\n# Notes\n',
+    })
+    await waitFor(() =>
+      within(view.getByRole('list', { name: 'Locations' })).getByText('Notes'),
+    )
+  })
+
+  test('a drop into Favorites adds the favorite there', async () => {
+    const { view } = browse(['keep.md'])
+    fireEvent.dragStart(row(view, 'Characters', 'Brisa'))
+    const keep = row(view, 'Favorites', 'Keep')
+    fireEvent.dragOver(keep)
+    fireEvent.drop(keep)
+    await waitFor(() => expect(puts).toEqual([['brisa.md', 'keep.md']]))
+  })
+
+  test('other drags are not taken', () => {
+    const { view } = browse()
+    const brisa = row(view, 'Characters', 'Brisa')
+    fireEvent.dragOver(brisa)
+    expect(brisa.hasAttribute('data-drop-over')).toBe(false)
+    fireEvent.drop(brisa)
+    expect(orderPuts).toEqual([])
+  })
+})
 
 describe('file browser groups', () => {
   test('lists each group with its documents', () => {
@@ -234,7 +399,7 @@ describe('favorites', () => {
     const { links, view } = browse()
     const target = { kind: 'document', path: 'npcs/iga.md' }
     const action = links.getLinkActions(target).find((a) => a.id === 'favorite')
-    expect(action.label).toBe('Add to favorites')
+    expect(action.label).toBe('Add to Favorites')
     await action.run()
     expect(puts).toEqual([['npcs/iga.md']])
     await waitFor(() =>
@@ -242,7 +407,7 @@ describe('favorites', () => {
     )
     expect(
       links.getLinkActions(target).find((a) => a.id === 'favorite').label,
-    ).toBe('Remove from favorites')
+    ).toBe('Remove from Favorites')
   })
 
   test('removing a favorite saves the shorter list', async () => {
@@ -280,6 +445,7 @@ describe('knownTypes', () => {
       'session',
       'world',
       'item',
+      'lore',
       'ancestry',
       'deity',
     ])

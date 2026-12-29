@@ -1,5 +1,5 @@
-// Built-in panels and link actions: Shortcuts, Settings, document Edit details,
-// Open and the favorite toggle.
+// Built-in panels and link actions: Shortcuts, Settings, Statistics, document
+// Edit details, Open and the favorite toggle.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
@@ -16,6 +16,9 @@ import { ImageGenerationSettings } from '../image-generation/generation-settings
 import { RulesSettings } from '../rules/rules-settings.mjs'
 import { BackupSettings } from './backup-settings.mjs'
 import { DocumentDetailsModal } from '../documents/document-details.mjs'
+import { CampaignsPanel } from './campaigns-panel.mjs'
+import { SessionsPanel } from './sessions-panel.mjs'
+import { LayoutsPanel } from './layouts-panel.mjs'
 
 const Facts = styled('dl')`
   display: grid;
@@ -79,13 +82,33 @@ export function ShortcutsPanel() {
   />`
 }
 
-/** A modal: where the campaign lives and how to change it, and the other settings. */
+// Each section of Settings and Statistics ends with the same space below it.
+const Sections = styled('div')`
+  & > section {
+    margin-bottom: ${() => currentTheme.value.spacing.large.gap};
+  }
+`
+Sections.className = 'sections'
+
+/** A modal: the settings to change, today the image generation host. */
 export function SettingsPanel() {
+  return html`<${Sections} data-settings>
+    <section aria-labelledby="settings-image-generation">
+      <${H2} id="settings-image-generation" style=${{ marginTop: 0 }}
+        >Image Generation<//
+      >
+      <${ImageGenerationSettings} />
+    </section>
+  <//>`
+}
+
+/** A modal: where the campaign lives, the rules library and the backups. */
+export function StatisticsPanel() {
   const { data, error } = useJson('/api/campaign/location')
   const session = useJson('/api/campaign/session')
-  return html`
-    <section aria-labelledby="settings-campaign">
-      <${H2} id="settings-campaign" style=${{ marginTop: 0 }}>Campaign<//>
+  return html`<${Sections} data-statistics>
+    <section aria-labelledby="statistics-campaign">
+      <${H2} id="statistics-campaign" style=${{ marginTop: 0 }}>Campaign<//>
       ${error && html`<${ErrorPanel} error=${error} />`}
       ${!error && !data && html`<${Caption}>Loading…<//>`}
       ${
@@ -102,26 +125,22 @@ export function SettingsPanel() {
             ]}
           />
           <${Caption} style=${{ marginTop: '16px' }}>
-            To load another campaign, change <code>campaign</code> in
-            <code>server/database/gm-data.json</code>. To keep campaigns
-            elsewhere, set <code>campaignsRoot</code> in
+            To load another campaign, click the campaign's name in the top menu;
+            to change session, click the session's name in the footer. To keep
+            campaigns elsewhere, set <code>campaignsRoot</code> in
             <code>server/config.json</code> and restart the server.
           <//>`
       }
     </section>
-    <section aria-labelledby="settings-image-generation">
-      <${H2} id="settings-image-generation">Image generation<//>
-      <${ImageGenerationSettings} />
-    </section>
-    <section aria-labelledby="settings-rules">
-      <${H2} id="settings-rules">Rules library<//>
+    <section aria-labelledby="statistics-rules">
+      <${H2} id="statistics-rules">Rules Library<//>
       <${RulesSettings} />
     </section>
-    <section aria-labelledby="settings-backups">
-      <${H2} id="settings-backups">Backups<//>
+    <section aria-labelledby="statistics-backups">
+      <${H2} id="statistics-backups">Backups<//>
       <${BackupSettings} />
     </section>
-  `
+  <//>`
 }
 
 /**
@@ -136,7 +155,7 @@ export function builtinsFor({
 } = {}) {
   registry.registerPanel({
     id: 'document-details',
-    title: 'Edit details',
+    title: 'Edit Details',
     kind: 'modal',
     icon: 'edit',
     width: '480px',
@@ -152,14 +171,52 @@ export function builtinsFor({
     menu: true,
     component: ShortcutsPanel,
   })
+  // Opened by the campaign name in the top menu.
+  registry.registerPanel({
+    id: 'campaigns',
+    title: 'Campaigns',
+    kind: 'modal',
+    width: '640px',
+    icon: 'book',
+    component: CampaignsPanel,
+  })
+  // Opened by the session's name in the footer.
+  registry.registerPanel({
+    id: 'sessions',
+    title: 'Sessions',
+    kind: 'modal',
+    width: '560px',
+    icon: 'calendar',
+    component: SessionsPanel,
+  })
+  // Opened by the layout's name in the footer. A modal, because it changes
+  // the layout around it.
+  registry.registerPanel({
+    id: 'layouts',
+    title: 'Layouts',
+    kind: 'modal',
+    width: '600px',
+    icon: 'layers',
+    component: (props) =>
+      html`<${LayoutsPanel} state=${state} registry=${registry} ...${props} />`,
+  })
   registry.registerPanel({
     id: 'settings',
     title: 'Settings',
     kind: 'modal',
     size: 'large',
-    icon: 'cog',
+    icon: 'slider',
     menu: true,
     component: SettingsPanel,
+  })
+  registry.registerPanel({
+    id: 'statistics',
+    title: 'Statistics',
+    kind: 'modal',
+    size: 'large',
+    icon: 'info-circle',
+    menu: true,
+    component: StatisticsPanel,
   })
 
   links.registerLinkAction('document', {
@@ -174,14 +231,14 @@ export function builtinsFor({
   })
   links.registerLinkAction('document', {
     id: 'details',
-    label: 'Edit details',
+    label: 'Edit Details',
     icon: 'edit',
     run: (target) =>
       registry.openPanel(
         'document-details',
         {
           path: target.path,
-          title: `Edit details: ${state.documentTitle(target.path)}`,
+          title: `Edit Details: ${state.documentTitle(target.path)}`,
         },
         { key: target.path },
       ),
@@ -191,8 +248,8 @@ export function builtinsFor({
     id: 'favorite',
     label: (target) =>
       isFavorite(state, target.path)
-        ? 'Remove from favorites'
-        : 'Add to favorites',
+        ? 'Remove from Favorites'
+        : 'Add to Favorites',
     icon: 'heart',
     run: (target) => toggleFavorite(state, target.path),
   })

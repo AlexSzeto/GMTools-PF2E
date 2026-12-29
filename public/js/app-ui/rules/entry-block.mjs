@@ -897,7 +897,7 @@ export function EntryBlock({
                   value: String(r),
                   label: `Rank ${r}`,
                 }))}
-                tooltip="Click to pick another rank"
+                tooltip="click to pick another rank"
                 data-rank-pick=${shownRank}
                 onSelect=${(next) => onRank(Number(next))}
                 >${entryType(entry, { rank: shownRank, value })}<//

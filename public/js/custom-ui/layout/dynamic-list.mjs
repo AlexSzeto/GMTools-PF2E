@@ -903,6 +903,8 @@ export function DynamicList({
       size="small"
       icon="plus"
       color="secondary"
+      aria-label=${addLabel}
+      tooltip=${addLabel}
       onClick=${onAdd ?? handleAdd}
     >
     </${Button}>

@@ -61,20 +61,19 @@ describe('workspace shell', () => {
     view.getByText('1 column open')
   })
 
-  test('closing a column and clicking the campaign name empty the workspace', async () => {
+  test('clicking the campaign name opens the Campaigns modal and leaves the columns', async () => {
     const app = createWorkspace()
-    const { state } = app
     const view = render(html`<${WorkspaceShell} ...${app} />`)
     fireEvent.click(await view.findByText('Iga'))
     await view.findByText(/A guard\./)
-    state.openColumn(
-      { kind: 'document', path: 'getting-started.md' },
-      { placement: 'beside', title: 'Getting Started' },
-    )
-    await waitFor(() => view.getByText('2 columns open'))
     fireEvent.click(view.getByText('Shadow of Ashes'))
-    await waitFor(() => view.getByText('0 columns open'))
-    view.getByText('Open a document from the list on the left.')
+    await waitFor(() =>
+      expect(app.registry.open.value.map((panel) => panel.id)).toEqual([
+        'campaigns',
+      ]),
+    )
+    view.getByRole('dialog', { name: 'Campaigns' })
+    view.getByText('1 column open')
   })
 
   test('opening an open document flashes its column', async () => {
@@ -357,7 +356,7 @@ describe('dragging columns by their title bar', () => {
     const space = document.querySelector('[data-open-space]')
     fireEvent.contextMenu(space)
     const items = contextMenu.value.items
-    expect(items.map((item) => item.label)).toEqual(['Close all'])
+    expect(items.map((item) => item.label)).toEqual(['Close All'])
     items[0].run()
     contextMenu.value = null
     await waitFor(() => expect(app.state.columns.value).toEqual([]))
@@ -368,7 +367,7 @@ describe('dragging columns by their title bar', () => {
     const { app } = await setup()
     fireEvent.contextMenu(handle('document:npcs/iga.md'))
     const items = contextMenu.value.items
-    expect(items.map((item) => item.label)).toEqual(['Close panel'])
+    expect(items.map((item) => item.label)).toEqual(['Close Panel'])
     items[0].run()
     contextMenu.value = null
     await waitFor(() => expect(ids(app)).not.toContain('document:npcs/iga.md'))
@@ -500,7 +499,7 @@ describe('split rows', () => {
       return el
     })
     const header = empty.querySelector('header')
-    expect(header.textContent).toContain('Empty row')
+    expect(header.textContent).toContain('Empty Row')
     fireEvent.click(header.querySelector('[data-empty-row-close]'))
     await waitFor(() =>
       expect(document.querySelector('[data-empty-row]')).toBeNull(),
@@ -687,6 +686,11 @@ describe('split rows', () => {
     window.dispatchEvent(new Event('pointerup'))
     await waitFor(() => expect(parseFloat(floating.style.left)).toBe(left + 60))
     expect(parseFloat(floating.style.top)).toBe(top + 40)
+    // The state keeps where it was left, so the layout saves it.
+    expect(app.state.floating.value[0].position).toEqual({
+      left: left + 60,
+      top: top + 40,
+    })
     fireEvent.click(floating.querySelector('button[aria-label="Close"]'))
     await waitFor(() =>
       expect(document.querySelector('[data-floating-column]')).toBeNull(),

@@ -215,7 +215,7 @@ export function RulesSearch({
       widthScale="full"
       size="small"
       prefix="search"
-      placeholder="Name or words in it"
+      placeholder="name or words in it"
       value=${query}
       autoFocus
       onInput=${(e) => setQuery(e.target.value)}
@@ -225,7 +225,7 @@ export function RulesSearch({
         <${MultiSelect}
           label="Kind"
           size="small"
-          placeholder="Everything"
+          placeholder="everything"
           options=${KIND_OPTIONS}
           value=${kinds}
           onChange=${setKinds}
@@ -252,7 +252,7 @@ export function RulesSearch({
           (card) =>
             html`<${ResultItem}
               key=${`homebrew:${card.name}`}
-              tooltip=${`${card.name}\nRight-click for more`}
+              tooltip=${`${card.name}\nright-click for more`}
               detail=${homebrewDetail(card)}
               data-homebrew-result=${card.name}
               draggable="true"

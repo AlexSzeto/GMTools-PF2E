@@ -148,7 +148,7 @@ describe('versioned saves', () => {
     expect(files['iga.md']).toBe('# Iga\n\nChanged on the laptop.\n')
   })
 
-  test('Keep the saved version shows the server text and saves nothing', async () => {
+  test('Keep the Saved Version shows the server text and saves nothing', async () => {
     const { session } = sessionWithColumn()
     await session.load('iga.md')
     serverWrite('iga.md', 'Server text')
@@ -166,7 +166,7 @@ describe('versioned saves', () => {
     expect(files['iga.md']).toBe('Server text, edited')
   })
 
-  test('Overwrite with mine forces the save', async () => {
+  test('Overwrite with Mine forces the save', async () => {
     const { session } = sessionWithColumn()
     await session.load('iga.md')
     serverWrite('iga.md', 'Server text')
@@ -178,7 +178,7 @@ describe('versioned saves', () => {
     expect(session.conflicts.value).toEqual([])
   })
 
-  test('Save mine as a copy posts my text and shows the server text', async () => {
+  test('Save Mine as a Copy posts my text and shows the server text', async () => {
     const { state, session } = sessionWithColumn()
     await session.load('iga.md')
     serverWrite('iga.md', 'Server text')
@@ -224,7 +224,7 @@ describe('conflict modal', () => {
 
   test('opens on a refused save and keeps the saved version', async () => {
     const { view, session } = await openConflict()
-    fireEvent.click(view.getByText('Keep the saved version'))
+    fireEvent.click(view.getByText('Keep the Saved Version'))
     await view.findByText('Changed on the laptop.')
     expect(session.conflicts.value).toEqual([])
     await waitFor(() =>
@@ -232,20 +232,20 @@ describe('conflict modal', () => {
     )
   })
 
-  test('Overwrite with mine writes my text', async () => {
+  test('Overwrite with Mine writes my text', async () => {
     const { view } = await openConflict()
     expect(
-      view.getByText('Overwrite with mine').closest('[data-modal-actions]')
+      view.getByText('Overwrite with Mine').closest('[data-modal-actions]')
         .style.marginTop,
     ).toBe('16px')
-    fireEvent.click(view.getByText('Overwrite with mine'))
+    fireEvent.click(view.getByText('Overwrite with Mine'))
     await waitFor(() => expect(files['iga.md']).toBe('# Iga\n\nMy edit.\n'))
     expect(puts().at(-1).force).toBe('1')
   })
 
-  test('Save mine as a copy opens the copy beside the document', async () => {
+  test('Save Mine as a Copy opens the copy beside the document', async () => {
     const { view, state } = await openConflict()
-    fireEvent.click(view.getByText('Save mine as a copy'))
+    fireEvent.click(view.getByText('Save Mine as a Copy'))
     await waitFor(() =>
       expect(state.columns.value.map((c) => c.target.path)).toEqual([
         'iga.md',

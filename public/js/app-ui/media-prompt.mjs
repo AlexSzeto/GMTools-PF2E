@@ -74,7 +74,7 @@ export function PromptSection({ prompt = '', clipboard }) {
         icon="copy"
         color="secondary"
         aria-label="Copy prompt"
-        tooltip=${copied ? 'Copied' : 'Copy prompt'}
+        tooltip=${copied ? 'copied' : 'copy prompt'}
         disabled=${!text}
         onClick=${copy}
       />

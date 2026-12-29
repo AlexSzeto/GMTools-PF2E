@@ -143,10 +143,10 @@ describe('document history', () => {
       ).toBe('# Iga\n\nLast week.\n'),
     )
     expect(
-      view.getByText('Restore this version').closest('[data-modal-actions]')
+      view.getByText('Restore This Version').closest('[data-modal-actions]')
         .style.marginTop,
     ).toBe('16px')
-    fireEvent.click(view.getByText('Restore this version'))
+    fireEvent.click(view.getByText('Restore This Version'))
     await view.findByText('Last week.')
     expect(restores).toEqual([
       { path: 'iga.md', id: '2026-12-14T09-30-00-000Z--earlier' },
@@ -154,7 +154,7 @@ describe('document history', () => {
     const session = documentSessionFor(state)
     expect(session.statusFor('iga.md').value.status).toBe('saved')
     // Undo restore brings the replaced text back.
-    fireEvent.click(await view.findByText('Undo restore'))
+    fireEvent.click(await view.findByText('Undo Restore'))
     await waitFor(() => expect(restores).toHaveLength(2))
     expect(restores[1].id).toMatch(/--before-restore$/)
     await waitFor(() =>
@@ -170,10 +170,10 @@ describe('document history', () => {
     fireEvent.click(list.querySelectorAll('button')[0])
     await waitFor(() =>
       expect(
-        view.getByText('Restore this version').closest('button').disabled,
+        view.getByText('Restore This Version').closest('button').disabled,
       ).toBe(false),
     )
-    fireEvent.click(view.getByText('Restore this version'))
+    fireEvent.click(view.getByText('Restore This Version'))
     await waitFor(() => expect(restores).toHaveLength(1))
     // The typed text reached the server first, so the restore kept it.
     expect(history[0].text).toBe('# Iga\n\nTyped just now.\n')

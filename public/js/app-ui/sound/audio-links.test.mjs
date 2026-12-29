@@ -118,7 +118,7 @@ describe('audio links in documents', () => {
     expect(link.dataset.audioLink).toBe('weather/rain.ogg')
     const preview = link.querySelector('[data-music-preview]')
     await waitFor(() => expect(preview.textContent).toContain('Ambience'))
-    expect(view.getByRole('button', { name: 'Play Outside rain' })).toBeTruthy()
+    expect(view.getByRole('button', { name: 'play Outside rain' })).toBeTruthy()
     // A wider padding than the grid's, and taller to keep the same room.
     const look = getComputedStyle(preview)
     expect(look.padding).toBe('8px')
@@ -145,7 +145,7 @@ describe('audio links in documents', () => {
       'Play in Channel 1',
       'Play in Channel 2',
       'Play in Channel 3',
-      'Edit details',
+      'Edit Details',
     ])
     items[2].run()
     await waitFor(() =>
@@ -176,7 +176,7 @@ describe('audio links in documents', () => {
       label: 'Outside rain',
     })
     data.clear()
-    const play = view.getByRole('button', { name: 'Play Outside rain' })
+    const play = view.getByRole('button', { name: 'play Outside rain' })
     expect(dragStart(play).defaultPrevented).toBe(true)
     expect(data.size).toBe(0)
   })
@@ -193,10 +193,10 @@ describe('audio links in documents', () => {
     const items = [...document.querySelectorAll('[role="menuitem"]')].map(
       (item) => item.textContent,
     )
-    const image = items.findIndex((text) => /Insert image…$/.test(text))
-    expect(items[image + 1]).toMatch(/Insert audio…$/)
+    const image = items.findIndex((text) => /Insert Image…$/.test(text))
+    expect(items[image + 1]).toMatch(/Insert Audio…$/)
     fireEvent.click(
-      await view.findByRole('menuitem', { name: /Insert audio…$/ }),
+      await view.findByRole('menuitem', { name: /Insert Audio…$/ }),
     )
     fireEvent.click(await view.findByText('Market Day'))
     await waitFor(() => expect(registry.open.value).toHaveLength(0))

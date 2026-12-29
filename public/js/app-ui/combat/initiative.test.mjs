@@ -303,11 +303,11 @@ describe('Initiative panel: empty', () => {
     // The menu offers adding, and no Start while nobody is here.
     fireEvent.click(menu(panel))
     await within(document.body).findByRole('menuitem', {
-      name: /Add a creature…$/,
+      name: /Add a Creature…$/,
     })
     expect(
       within(document.body).queryByRole('menuitem', {
-        name: /Start encounter$/,
+        name: /Start Encounter$/,
       }),
     ).toBe(null)
   })
@@ -325,7 +325,15 @@ describe('Initiative panel: empty', () => {
     combat = { active: false, turn: 0, entries: [] }
     const { panel } = await openInitiative('[data-entry="Typha"]')
     const typha = row(panel, 'Typha')
-    expect(initiativeText(panel, 'Typha')).toBe('—')
+    // Before the encounter a blank value is a faded dashed box holding the
+    // field's name, as in the homebrew editor.
+    expect(initiativeText(panel, 'Typha')).toBe('init')
+    for (const blank of [
+      typha.querySelector('[data-initiative-label]'),
+      typha.querySelector('[data-hp]'),
+      typha.querySelector('[data-notes]'),
+    ])
+      expect(getComputedStyle(blank).borderTopStyle).toBe('dashed')
     const init = await editField(
       panel,
       'Typha',
@@ -333,13 +341,13 @@ describe('Initiative panel: empty', () => {
       '[data-initiative]',
     )
     expect(init.value).toBe('')
-    expect(init.placeholder).toBe('Init')
+    expect(init.placeholder).toBe('init')
     fireEvent.keyDown(init, { key: 'Escape' })
-    await waitFor(() => expect(initiativeText(panel, 'Typha')).toBe('—'))
-    expect(hpText(panel, 'Typha')).toBe('—')
+    await waitFor(() => expect(initiativeText(panel, 'Typha')).toBe('init'))
+    expect(hpText(panel, 'Typha')).toBe('hp')
     // The second line is always there, with the notes as a label.
     expect(typha.querySelector('[data-second]')).toBeTruthy()
-    expect(typha.querySelector('[data-notes]').textContent.trim()).toBe('Notes')
+    expect(typha.querySelector('[data-notes]').textContent.trim()).toBe('notes')
     expect(typha.querySelector('[data-notes]').className).toContain('blank')
     // A PC follows the party, so it has no remove button.
     expect(typha.querySelector('[data-remove]')).toBe(null)
@@ -417,6 +425,42 @@ describe('Initiative panel: before the encounter', () => {
     await waitFor(() => expect(initiativeText(panel, 'Grom')).toBe('9'))
   })
 
+  test('initiative typed on one copy of a creature sets it on every copy', async () => {
+    combat = {
+      ...combat,
+      entries: [
+        ...combat.entries,
+        entry({
+          id: 'h2',
+          name: 'Abyssal Hound',
+          card: 'Abyssal Hound',
+          initiative: 4,
+        }),
+        entry({ id: 'b1', name: 'Bandit', initiative: 3 }),
+      ],
+    }
+    const { panel } = await openInitiative()
+    const hound = panel.querySelectorAll('[data-entry="Abyssal Hound"]')[1]
+    fireEvent.click(hound.querySelector('[data-initiative-label]'))
+    const field = await waitFor(() => {
+      const el = hound.querySelector('[data-initiative]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    fireEvent.input(field, { target: { value: '17' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(puts).toHaveLength(1))
+    const by = (id) => puts[0].entries.find((e) => e.id === id)
+    expect(
+      puts[0].entries
+        .filter((e) => e.card === 'Abyssal Hound')
+        .map((e) => e.initiative),
+    ).toEqual([17, 17])
+    // Another creature and the party keep theirs.
+    expect(by('b1').initiative).toBe(3)
+    expect(puts[0].entries.find((e) => e.name === 'Grom').initiative).toBe(12)
+  })
+
   test("an NPC's name edits in place from Rename; a PC's name comes from the party", async () => {
     const { panel } = await openInitiative()
     expect(row(panel, 'Grom').querySelector('[data-name] button')).toBe(null)
@@ -484,7 +528,7 @@ describe('Initiative panel: before the encounter', () => {
     }
   })
 
-  test('Start encounter sorts, hides Init and marks the first turn', async () => {
+  test('Start Encounter sorts, hides Init and marks the first turn', async () => {
     const { panel } = await openInitiative()
     fireEvent.click(panel.querySelector('[data-start]'))
     await waitFor(() => expect(puts).toHaveLength(1))
@@ -505,9 +549,9 @@ describe('Initiative panel: before the encounter', () => {
     expect(panel.querySelector('[data-next]')).toBeTruthy()
   })
 
-  test('Start encounter is in the menu too', async () => {
+  test('Start Encounter is in the menu too', async () => {
     const { panel } = await openInitiative()
-    await pick(menu(panel), 'Start encounter')
+    await pick(menu(panel), 'Start Encounter')
     await waitFor(() => expect(puts.at(-1)?.active).toBe(true))
   })
 
@@ -561,7 +605,7 @@ describe('Initiative panel: before the encounter', () => {
   test('the empty row at the end takes a dropped row, and a click adds a creature', async () => {
     const { panel } = await openInitiative()
     const end = panel.querySelector('[data-row-end]')
-    expect(end.textContent.trim()).toBe('Add a creature…')
+    expect(end.textContent.trim()).toBe('add a creature…')
     // It starts in the name column, past the labels' padding and border, so
     // its edge lines up with the names' text.
     const style = getComputedStyle(end)
@@ -606,7 +650,22 @@ describe('Initiative panel: during the encounter', () => {
     await waitFor(() => expect(hpText(panel, 'Abyssal Hound')).toBe('5'))
   })
 
-  test('Next turn wraps; a click on a row jumps the turn there', async () => {
+  test('during the encounter a blank value is a dash, not a dashed box', async () => {
+    combat = {
+      ...combat,
+      entries: [...combat.entries, entry({ id: 'b1', name: 'Bandit' })],
+    }
+    const { panel } = await openInitiative()
+    const hp = row(panel, 'Bandit').querySelector('[data-hp]')
+    expect(hp.textContent.trim()).toBe('—')
+    expect(getComputedStyle(hp).borderTopStyle).not.toBe('dashed')
+    expect(
+      getComputedStyle(row(panel, 'Bandit').querySelector('[data-notes]'))
+        .borderTopStyle,
+    ).not.toBe('dashed')
+  })
+
+  test('Next Turn wraps; a click on a row jumps the turn there', async () => {
     const { panel } = await openInitiative()
     fireEvent.click(panel.querySelector('[data-next]'))
     await waitFor(() =>
@@ -627,7 +686,7 @@ describe('Initiative panel: during the encounter', () => {
     const count = puts.length
     fireEvent.click(row(panel, 'Grom').querySelector('[data-row-menu]'))
     await within(document.body).findByRole('menuitem', {
-      name: /Add a condition…$/,
+      name: /Add a Condition…$/,
     })
     expect(puts).toHaveLength(count)
   })
@@ -755,7 +814,7 @@ describe('Initiative panel: during the encounter', () => {
     // Set the number…: the prompt is a third layer.
     fireEvent.contextMenu(potion())
     const set = await within(document.body).findByRole('menuitem', {
-      name: /Set the number…$/,
+      name: /Set the Number…$/,
     })
     fireEvent.mouseDown(set)
     fireEvent.click(set)
@@ -852,7 +911,7 @@ describe('Initiative panel: during the encounter', () => {
     // The row menu no longer carries condition actions.
     fireEvent.click(rowMenu(panel, 'Abyssal Hound'))
     await within(document.body).findByRole('menuitem', {
-      name: /Add a condition…$/,
+      name: /Add a Condition…$/,
     })
     expect(
       within(document.body).queryByRole('menuitem', { name: /Frightened/ }),
@@ -908,7 +967,7 @@ describe('Initiative panel: during the encounter', () => {
       panel,
       'Abyssal Hound',
       'condition/frightened',
-      'Set the number…',
+      'Set the Number…',
     )
     const input = await waitFor(() => {
       const el = document.querySelector('[data-number-prompt] input')
@@ -965,7 +1024,7 @@ describe('Initiative panel: during the encounter', () => {
 
   test('the condition search adds from the library or takes the text typed, at 0', async () => {
     const { panel } = await openInitiative()
-    await pick(rowMenu(panel, 'Grom'), 'Add a condition…')
+    await pick(rowMenu(panel, 'Grom'), 'Add a Condition…')
     const picker = await waitFor(() => {
       const el = document.querySelector('[data-condition-picker]')
       expect(
@@ -1001,7 +1060,7 @@ describe('Initiative panel: during the encounter', () => {
     )
 
     // Text that matches no condition: an action takes it as typed.
-    await pick(rowMenu(panel, 'Grom'), 'Add a condition…')
+    await pick(rowMenu(panel, 'Grom'), 'Add a Condition…')
     const filter = await waitFor(() =>
       document.querySelector('#condition-picker-filter'),
     )
@@ -1043,7 +1102,7 @@ describe('Initiative panel: during the encounter', () => {
     )
 
     // Enter on a library name picks it; other text is taken as typed.
-    await pick(rowMenu(panel, 'Grom'), 'Add a condition…')
+    await pick(rowMenu(panel, 'Grom'), 'Add a Condition…')
     const again = await waitFor(() =>
       document.querySelector('#condition-picker-filter'),
     )
@@ -1055,7 +1114,7 @@ describe('Initiative panel: during the encounter', () => {
         value: null,
       }),
     )
-    await pick(rowMenu(panel, 'Grom'), 'Add a condition…')
+    await pick(rowMenu(panel, 'Grom'), 'Add a Condition…')
     const third = await waitFor(() =>
       document.querySelector('#condition-picker-filter'),
     )
@@ -1072,12 +1131,12 @@ describe('Initiative panel: during the encounter', () => {
   test('notes: always on the second line as a label; a click edits, a click outside or Enter keeps, Escape puts back', async () => {
     const { panel } = await openInitiative()
     const label = () => row(panel, 'Grom').querySelector('[data-notes]')
-    expect(label().textContent.trim()).toBe('Notes')
+    expect(label().textContent.trim()).toBe('notes')
     expect(row(panel, 'Grom').querySelector('[data-notes-field]')).toBe(null)
     // The row menu has no notes item: the label is always there.
     fireEvent.click(rowMenu(panel, 'Grom'))
     await within(document.body).findByRole('menuitem', {
-      name: /Add a condition…$/,
+      name: /Add a Condition…$/,
     })
     expect(
       within(document.body).queryByRole('menuitem', { name: /notes/i }),
@@ -1197,7 +1256,7 @@ describe('Initiative panel: during the encounter', () => {
 
   test('the row menu floats the card', async () => {
     const { panel, state } = await openInitiative()
-    await pick(rowMenu(panel, 'Abyssal Hound'), 'Show the homebrew')
+    await pick(rowMenu(panel, 'Abyssal Hound'), 'Show the Homebrew')
     await waitFor(() =>
       expect(state.floating.value.map((p) => p.id)).toContain(
         'card:Abyssal Hound',
@@ -1215,7 +1274,7 @@ describe('Initiative panel: during the encounter', () => {
       ),
     }
     const { panel, state } = await openInitiative()
-    await pick(rowMenu(panel, 'Elite Abyssal Hound'), 'Show the homebrew')
+    await pick(rowMenu(panel, 'Elite Abyssal Hound'), 'Show the Homebrew')
     await waitFor(() =>
       expect(state.floating.value).toContainEqual(
         expect.objectContaining({
@@ -1226,7 +1285,7 @@ describe('Initiative panel: during the encounter', () => {
     )
   })
 
-  test('a creature added from the menu joins in initiative order', async () => {
+  test('a creature added from the menu joins at the end, with no initiative asked', async () => {
     combat = {
       ...combat,
       entries: [
@@ -1236,42 +1295,41 @@ describe('Initiative panel: during the encounter', () => {
       turn: 1,
     }
     const { panel } = await openInitiative()
-    await pick(menu(panel), 'Add a creature…')
+    await pick(menu(panel), 'Add a Creature…')
     const form = await waitFor(() => {
       const el = document.querySelector('[data-add-form]')
       expect(el).toBeTruthy()
       return el
     })
+    expect(form.querySelector('#combat-add-initiative')).toBe(null)
     // A name is needed.
     fireEvent.click(document.querySelector('[data-confirm="add"]'))
     await within(form).findByText('Give the creature a name.')
     fireEvent.input(form.querySelector('#combat-add-name'), {
       target: { value: 'Goblin' },
     })
-    fireEvent.input(form.querySelector('#combat-add-initiative'), {
-      target: { value: '15' },
-    })
     fireEvent.input(form.querySelector('#combat-add-hp'), {
       target: { value: '6' },
     })
     fireEvent.keyDown(form.querySelector('#combat-add-hp'), { key: 'Enter' })
     await waitFor(() =>
-      expect(names(panel)).toEqual(['Abyssal Hound', 'Goblin', 'Grom']),
+      expect(names(panel)).toEqual(['Abyssal Hound', 'Grom', 'Goblin']),
     )
-    expect(puts.at(-1).entries[1]).toMatchObject({
+    expect(puts.at(-1).entries[2]).toMatchObject({
       name: 'Goblin',
       kind: 'npc',
-      initiative: 15,
+      initiative: null,
       hp: 6,
       maxHp: 6,
+      notes: '',
     })
     // Grom's turn stays Grom's.
     expect(row(panel, 'Grom').hasAttribute('data-current')).toBe(true)
   })
 
-  test('Count adds that many numbered copies; the old hint is gone', async () => {
+  test('Count adds copies under one name, each with a token number', async () => {
     const { panel } = await openInitiative()
-    await pick(menu(panel), 'Add a creature…')
+    await pick(menu(panel), 'Add a Creature…')
     const form = await waitFor(() => {
       const el = document.querySelector('[data-add-form]')
       expect(el).toBeTruthy()
@@ -1281,9 +1339,6 @@ describe('Initiative panel: during the encounter', () => {
     expect(form.querySelector('#combat-add-count').value).toBe('1')
     fireEvent.input(form.querySelector('#combat-add-name'), {
       target: { value: 'Goblin' },
-    })
-    fireEvent.input(form.querySelector('#combat-add-initiative'), {
-      target: { value: '15' },
     })
     fireEvent.input(form.querySelector('#combat-add-hp'), {
       target: { value: '6' },
@@ -1301,26 +1356,24 @@ describe('Initiative panel: during the encounter', () => {
     })
     fireEvent.click(document.querySelector('[data-confirm="add"]'))
     await waitFor(() =>
-      expect(names(panel)).toEqual(
-        expect.arrayContaining(['Goblin', 'Goblin 2', 'Goblin 3']),
-      ),
+      expect(names(panel).filter((n) => n === 'Goblin')).toHaveLength(3),
     )
     const goblins = puts
       .at(-1)
-      .entries.filter((entry) => entry.name.startsWith('Goblin'))
-    expect(goblins.map((entry) => entry.name)).toEqual([
-      'Goblin',
-      'Goblin 2',
-      'Goblin 3',
+      .entries.filter((entry) => entry.name === 'Goblin')
+    expect(goblins.map((entry) => entry.notes)).toEqual([
+      'Token 1',
+      'Token 2',
+      'Token 3',
     ])
     expect(new Set(goblins.map((entry) => entry.id)).size).toBe(3)
     for (const goblin of goblins)
-      expect(goblin).toMatchObject({ initiative: 15, hp: 6, maxHp: 6 })
+      expect(goblin).toMatchObject({ initiative: null, hp: 6, maxHp: 6 })
   })
 
-  test('End encounter asks first, then keeps the party only', async () => {
+  test('End Encounter asks first, then keeps the party only', async () => {
     const { panel } = await openInitiative()
-    await pick(menu(panel), 'End encounter…')
+    await pick(menu(panel), 'End Encounter…')
     fireEvent.click(
       await waitFor(() => document.querySelector('[data-confirm="end"]')),
     )
@@ -1357,7 +1410,7 @@ describe('Initiative panel: the party', () => {
     fireEvent.click(rex.querySelector('[data-row-menu]'))
     const items = await within(document.body).findAllByRole('menuitem')
     const labels = items.map((item) => item.textContent)
-    expect(labels.some((label) => /Add a condition…$/.test(label))).toBe(true)
+    expect(labels.some((label) => /Add a Condition…$/.test(label))).toBe(true)
     expect(labels.some((label) => /Rename$|Remove Rex$/.test(label))).toBe(
       false,
     )

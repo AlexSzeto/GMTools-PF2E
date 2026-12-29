@@ -34,7 +34,7 @@ export function documentsFor({
   soundFor({ state, registry, links })
   registry.registerPanel({
     id: 'new-document',
-    title: 'New document',
+    title: 'New Document',
     kind: 'modal',
     width: '400px',
     icon: 'file-plus',
@@ -63,7 +63,7 @@ export function documentsFor({
   })
   registry.registerPanel({
     id: 'save-conflict',
-    title: 'Changed somewhere else',
+    title: 'Changed Somewhere Else',
     kind: 'modal',
     icon: 'save',
     width: '520px',
@@ -79,7 +79,7 @@ export function documentsFor({
   session.onConflict((path) =>
     registry.openPanel(
       'save-conflict',
-      { path, title: `${state.documentTitle(path)} changed somewhere else` },
+      { path, title: `${state.documentTitle(path)} Changed Somewhere Else` },
       { key: path },
     ),
   )

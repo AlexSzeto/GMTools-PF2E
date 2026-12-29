@@ -101,7 +101,7 @@ export function UsesButtons({ entry, open = null, onOpen }) {
         aria-haspopup="dialog"
         aria-expanded=${open === kind ? 'true' : 'false'}
         data-uses-button=${kind}
-        ...${tooltipHandlers(tip, `Show ${entry.name}'s ${USE_KINDS[kind].toLowerCase()}`)}
+        ...${tooltipHandlers(tip, `show ${entry.name}'s ${USE_KINDS[kind].toLowerCase()}`)}
         onClick=${(e) => onOpen(kind, e.currentTarget)}
       >
         ${USE_KINDS[kind]} (${left.length})

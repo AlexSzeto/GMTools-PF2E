@@ -79,21 +79,21 @@ describe('name helper', () => {
       'Tavern name…',
       'Faction name…',
       'Item name…',
-      'Insert image…',
-      'Insert audio…',
-      'Generate image…',
-      'Link to document…',
+      'Insert Image…',
+      'Insert Audio…',
+      'Generate Image…',
+      'Link to Document…',
       'Cut',
       'Copy',
       'Paste',
-      'Select all',
+      'Select All',
     ]
     expect(items).toHaveLength(labels.length)
     items.forEach((item, i) =>
       expect(item.textContent.trim().endsWith(labels[i])).toBe(true),
     )
     // A rule between the name helpers and Insert image.
-    const insertImage = items[labels.indexOf('Insert image…')].closest('li')
+    const insertImage = items[labels.indexOf('Insert Image…')].closest('li')
     expect(insertImage.previousElementSibling.getAttribute('role')).toBe(
       'separator',
     )
@@ -125,11 +125,11 @@ describe('name helper', () => {
     view.getByText('the old one')
     view.getByRole('heading', { name: 'Generate Results' })
     // The meaning sits under the name, inside the insert button.
-    const entry = view.getByLabelText('Insert Old Ruk')
+    const entry = view.getByLabelText('insert Old Ruk')
     expect(entry.textContent).toContain('the old one')
     expect(entry.textContent).toContain('A gruff smith.')
 
-    fireEvent.click(view.getByLabelText('Insert Old Ruk'))
+    fireEvent.click(view.getByLabelText('insert Old Ruk'))
     await waitFor(() => expect(registry.open.value).toHaveLength(0))
     await waitFor(() =>
       expect(view.getByLabelText('Snippet markdown').value).toBe(
@@ -151,7 +151,7 @@ describe('name helper', () => {
       await view.findByRole('menuitem', { name: /Tavern name…$/ }),
     )
     const dialog = await view.findByRole('dialog')
-    expect(dialog.textContent).toContain('Tavern names')
+    expect(dialog.textContent).toContain('Tavern Names')
     // No kind choice: the menu already picked it.
     expect(view.queryAllByRole('radio')).toHaveLength(0)
     const prompt = view.getByLabelText('Description')
@@ -215,7 +215,7 @@ describe('name helper', () => {
     await view.findByText('Old Ruk')
     const title = view.getByRole('heading', { name: 'Generate Results' })
     expect(title.tagName).toBe('H2')
-    const insert = view.getByLabelText('Insert Old Ruk')
+    const insert = view.getByLabelText('insert Old Ruk')
     const row = insert.closest('li')
     expect(row.classList.contains('insertable')).toBe(true)
     expect(
@@ -242,7 +242,7 @@ describe('name helper', () => {
     await view.findByText('Grenna')
     expect(view.queryByLabelText('Insert Grenna')).toBe(null)
     const copy = view.getByLabelText('Copy the description of Grenna')
-    expect(copy.textContent).toContain('Copy description')
+    expect(copy.textContent).toContain('Copy Description')
     fireEvent.click(copy)
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('Keeps the bellows.'),

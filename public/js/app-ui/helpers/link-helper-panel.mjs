@@ -115,7 +115,7 @@ export function LinkHelperPanel({ target, close, delay = SEARCH_DELAY_MS }) {
         widthScale="full"
         size="small"
         prefix="search"
-        placeholder="Name, alias or words in it"
+        placeholder="name, alias or words in it"
         value=${query}
         autoFocus
         onInput=${(e) => setQuery(e.target.value)}

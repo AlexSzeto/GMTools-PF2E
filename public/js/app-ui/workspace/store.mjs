@@ -41,3 +41,15 @@ export function useStore(store) {
   useEffect(() => store.subscribe(() => setTick((tick) => tick + 1)), [store])
   return store.value
 }
+
+const NO_LAYOUT = createStore(null)
+
+/**
+ * Whether the workspace's open layout is locked: its panels keep their
+ * places (see `isLocked` in workspace-state.mjs). Re-renders when it changes.
+ *
+ * @param {{ campaignLayout?: object }} state - Workspace state
+ */
+export function useLayoutLocked(state) {
+  return useStore(state.campaignLayout ?? NO_LAYOUT)?.locked === true
+}

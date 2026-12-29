@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url, options = {}) => {
-      if (url !== '/api/gm-data/layout') throw new Error(`unexpected ${url}`)
+      if (url !== '/api/campaign/layout') throw new Error(`unexpected ${url}`)
       if (options.method === 'PUT') {
         puts.push(JSON.parse(options.body))
         saved = JSON.parse(options.body)
@@ -341,6 +341,31 @@ describe('session store with split rows', () => {
     ])
     expect(next.state.latestNotification().message).toContain('gone.md')
     expect(snapshotLayout(next.state, next.registry).floating).toHaveLength(2)
+  })
+
+  test('a moved floating panel keeps its place in the layout', async () => {
+    vi.useFakeTimers()
+    const { state, session } = setup()
+    session.start()
+    state.openFloating({ kind: 'images', path: 'images' }, { title: 'Images' })
+    state.moveFloating('images:images', { left: 310, top: 42 })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(puts.at(-1).floating).toEqual([
+      {
+        target: { kind: 'images', path: 'images' },
+        position: { left: 310, top: 42 },
+      },
+    ])
+    session.stop()
+    vi.useRealTimers()
+
+    saved = { ...puts.at(-1) }
+    const next = setup()
+    await next.session.restore()
+    expect(next.state.floating.value[0].position).toEqual({
+      left: 310,
+      top: 42,
+    })
   })
 
   test('the Card Grid is saved and reopens with its cards in order', async () => {

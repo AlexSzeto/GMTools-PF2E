@@ -20,7 +20,7 @@ export function FavoriteButton({ state, path, name, size = 'tiny', ...rest }) {
     color=${favorite ? 'primary' : 'secondary'}
     aria-pressed=${favorite}
     aria-label=${`Favorite ${name}`}
-    tooltip=${favorite ? 'Remove from favorites' : 'Add to favorites'}
+    tooltip=${favorite ? 'remove from favorites' : 'add to favorites'}
     data-favorite-button
     onClick=${(event) => {
       event.stopPropagation()

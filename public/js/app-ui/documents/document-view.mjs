@@ -340,8 +340,8 @@ export function FormattedDocument({
           class=${addSlotClass(theme)}
           data-add-snippet
           data-drop-over=${dropAt === 'end' ? '' : undefined}
-          aria-label="Add a paragraph"
-          ...${tooltipHandlers(tip, 'Add a paragraph')}
+          aria-label="add a paragraph"
+          ...${tooltipHandlers(tip, 'add a paragraph')}
           onClick=${startNew}
         ></button>`
 
@@ -413,9 +413,9 @@ export function FormattedDocument({
 export function documentMenuItems({ editing, toggleEdit, linkNames, history }) {
   return [
     editing
-      ? { id: 'edit', label: 'Done editing', icon: 'check', run: toggleEdit }
+      ? { id: 'edit', label: 'Done Editing', icon: 'check', run: toggleEdit }
       : { id: 'edit', label: 'Edit', icon: 'edit', run: toggleEdit },
-    { id: 'link-names', label: 'Link names', icon: 'link', run: linkNames },
+    { id: 'link-names', label: 'Link Names', icon: 'link', run: linkNames },
     { id: 'history', label: 'History…', icon: 'time', run: history },
   ]
 }
@@ -435,7 +435,7 @@ export function DocumentView({ column, state, registry, links }) {
   const linkNames = () =>
     registry.openPanel(
       'name-linking',
-      { path, title: `Link known names in ${state.documentTitle(path)}` },
+      { path, title: `Link Known Names in ${state.documentTitle(path)}` },
       { key: path },
     )
   const openMenu = (event) => {
@@ -467,7 +467,7 @@ export function DocumentView({ column, state, registry, links }) {
           color=${favorite ? 'primary' : 'secondary'}
           aria-pressed=${favorite}
           aria-label="Favorite"
-          tooltip=${favorite ? 'Remove from favorites' : 'Add to favorites'}
+          tooltip=${favorite ? 'remove from favorites' : 'add to favorites'}
           onClick=${() => toggleFavorite(state, path)}
         />
         <${Button}
@@ -476,7 +476,7 @@ export function DocumentView({ column, state, registry, links }) {
           color="secondary"
           aria-label="Document actions"
           aria-haspopup="menu"
-          tooltip="Document actions"
+          tooltip="document actions"
           data-document-menu
           onClick=${openMenu}
         />

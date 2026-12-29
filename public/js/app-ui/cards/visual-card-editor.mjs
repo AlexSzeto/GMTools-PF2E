@@ -35,7 +35,7 @@ import {
   statBlockClass,
 } from '../rules/entry-block.mjs'
 import { findByName } from '../rules/rules-api.mjs'
-import { PanelActions } from '../workspace/panel-actions.mjs'
+import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -91,7 +91,7 @@ export function visualEditorTarget(name = '') {
 
 /** The card editor's title for a card. */
 export function visualEditorTitle(name) {
-  return name ? `Edit ${name}` : 'New homebrew'
+  return name ? `Edit ${name}` : 'New Homebrew'
 }
 
 /**
@@ -440,7 +440,7 @@ function StrikeModal({ entry, level, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-strike-name')
   return html`<${EntryModal}
-    heading=${entry.name ? `Strike: ${entry.name}` : 'New strike'}
+    heading=${entry.name ? `Strike: ${entry.name}` : 'New Strike'}
     isNew=${!entry.name}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -518,7 +518,7 @@ function AbilityModal({ entry, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-ability-name')
   return html`<${EntryModal}
-    heading=${entry.name ? `Ability: ${entry.name}` : 'New ability'}
+    heading=${entry.name ? `Ability: ${entry.name}` : 'New Ability'}
     isNew=${!entry.name}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -568,7 +568,7 @@ function SpellcastingModal({ entry, level, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-spells-name')
   return html`<${EntryModal}
-    heading=${entry.base ? `Spellcasting: ${entry.name}` : 'New spellcasting'}
+    heading=${entry.base ? `Spellcasting: ${entry.name}` : 'New Spellcasting'}
     isNew=${!entry.base}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -577,7 +577,7 @@ function SpellcastingModal({ entry, level, onApply, onRemove, onClose }) {
     <${TextField}
       id="visual-spells-name"
       label="Name"
-      hint="Divine Innate Spells"
+      hint="divine innate spells"
       value=${row.name}
       onInput=${(name) => set({ name })}
     />
@@ -641,7 +641,7 @@ function SkillModal({ entry, level, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-skill-name')
   return html`<${EntryModal}
-    heading=${entry.name ? `Skill: ${entry.name}` : 'New skill'}
+    heading=${entry.name ? `Skill: ${entry.name}` : 'New Skill'}
     isNew=${!entry.name}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -650,7 +650,7 @@ function SkillModal({ entry, level, onApply, onRemove, onClose }) {
     <${TextField}
       id="visual-skill-name"
       label="Skill"
-      hint="Athletics"
+      hint="athletics"
       value=${row.name}
       onInput=${(name) => set({ name })}
     />
@@ -671,7 +671,7 @@ function AmountModal({ what, hint, entry, level, onApply, onRemove, onClose }) {
   const set = (fields) => setRow({ ...row, ...fields })
   useFocusOnOpen('visual-amount-type')
   return html`<${EntryModal}
-    heading=${entry.type ? `${what}: ${entry.type}` : `New ${what.toLowerCase()}`}
+    heading=${entry.type ? `${what}: ${entry.type}` : `New ${what}`}
     isNew=${!entry.type}
     onApply=${() => onApply(row)}
     onRemove=${onRemove}
@@ -1158,13 +1158,13 @@ export function VisualCardEditor({
   const illustrationItems = [
     {
       id: 'change-illustration',
-      label: 'Change illustration',
+      label: 'Change Illustration',
       icon: 'image',
       run: () => setPicking(true),
     },
     {
       id: 'remove-illustration',
-      label: 'Remove illustration',
+      label: 'Remove Illustration',
       icon: 'trash',
       run: () => patch({ illustration: '' }),
     },
@@ -1235,9 +1235,9 @@ export function VisualCardEditor({
     aria-label=${draft.name || 'New homebrew'}
   >
     <div class="heading">
-      <span>${textSlot('name', 'Name', 'Name')}</span>
+      <span>${textSlot('name', 'Name', 'name')}</span>
       <span>
-        ${textSlot('class', 'Class', 'for characters: Cleric')}${' '}
+        ${textSlot('class', 'Class', 'for characters: cleric')}${' '}
         <${Slot}
           empty=${!Number.isFinite(draft.level)}
           hint=${setPrompt('Level')}
@@ -1297,12 +1297,12 @@ export function VisualCardEditor({
       ${label('Perception')}
       ${coreSlot('perception', 'Perception', 'perception', true)}${'; '}
       ${stringList('senses', 'Sense', 'darkvision')}${'; '}
-      ${textSlot('perceptionNote', 'Perception note', 'Perception note')}
+      ${textSlot('perceptionNote', 'Perception note', 'perception note')}
     </p>
     <p class="line" data-stat="Languages">
       ${label('Languages')}
       ${stringList('languages', 'Language', 'Common')}${'; '}
-      ${textSlot('languageNote', 'Language note', 'Language note')}
+      ${textSlot('languageNote', 'Language note', 'language note')}
     </p>
     <p class="line" data-stat="Skills">
       ${label('Skills')}
@@ -1323,7 +1323,7 @@ export function VisualCardEditor({
     <hr />
     <p class="line" data-stat="Defenses">
       ${label('AC')}
-      ${coreSlot('ac', 'AC', 'ac', false)}${' ('}${textSlot('acNote', 'AC note', 'AC note')}${'); '}
+      ${coreSlot('ac', 'AC', 'ac', false)}${' ('}${textSlot('acNote', 'AC note', 'ac note')}${'); '}
       ${joined(
         Object.entries(SAVES).map(([key, name]) => [
           label(name),
@@ -1347,7 +1347,7 @@ export function VisualCardEditor({
     <hr />
     <p class="line" data-stat="Speed">
       ${label('Speed')} ${stringList('speeds', 'Speed', '25 feet')}${'; '}
-      ${textSlot('speedNote', 'Speed note', 'Speed note')}
+      ${textSlot('speedNote', 'Speed note', 'speed note')}
     </p>
     ${strikes.entries.map((entry) => html`<p class="line">${entry}</p>`)}
     <p class="line">${strikes.add}</p>
@@ -1394,33 +1394,30 @@ export function VisualCardEditor({
     data-visual-card-editor=${originalName}
   >
     <${PanelActions} label="Homebrew editor actions">
-      <${Button}
-        type="button"
-        size="small"
-        color="secondary"
-        icon="dice-5"
-        data-build-tables
-        onClick=${() => setBuilding(true)}
-        >Build from tables<//
-      >
-      <${Button}
-        type="button"
-        size="small"
-        color="secondary"
-        icon="refresh"
-        data-reroll-all
-        onClick=${() => update((d) => rerollAll(d))}
-        >Reroll<//
-      >
-      <${Button}
-        type="button"
-        size="small"
-        color="secondary"
-        icon="user"
-        data-import-pathbuilder
-        onClick=${() => setImporting(true)}
-        >Import from Pathbuilder<//
-      >
+      <${PanelMenuButton}
+        label="homebrew editor actions"
+        items=${[
+          {
+            id: 'build-tables',
+            label: 'Build from Tables',
+            icon: 'dice-5',
+            run: () => setBuilding(true),
+          },
+          {
+            id: 'reroll-all',
+            label: 'Reroll',
+            icon: 'refresh',
+            run: () => update((d) => rerollAll(d)),
+          },
+          {
+            id: 'import-pathbuilder',
+            label: 'Import from Pathbuilder',
+            icon: 'user',
+            run: () => setImporting(true),
+          },
+        ]}
+        data-editor-menu
+      />
     <//>
     ${card}
     <${ErrorPanel} error=${error} />
@@ -1483,7 +1480,7 @@ export function VisualCardEditor({
     ${
       picking &&
       html`<${ImagePickerModal}
-        title="Set illustration"
+        title="Set Illustration"
         state=${state}
         onClose=${() => setPicking(false)}
         onPick=${(image) => {
@@ -1508,14 +1505,14 @@ export function VisualCardEditor({
             size="small"
             color="secondary"
             onClick=${() => setAsking(null)}
-            >Keep editing<//
+            >Keep Editing<//
           >
           <${Button}
             type="button"
             size="small"
             data-confirm=${asking}
             onClick=${remove}
-            >Delete homebrew<//
+            >Delete Homebrew<//
           >
         <//>`}
       >

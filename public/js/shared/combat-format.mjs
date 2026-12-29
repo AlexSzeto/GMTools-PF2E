@@ -175,7 +175,8 @@ export function uniqueEntryName(combat, name) {
 }
 
 /**
- * A combat entry for a reference card. An Elite or Weak card (from
+ * A combat entry for a reference card, under the card's own name: copies of
+ * a card share it and are told apart by their token (`addCopies`). An Elite or Weak card (from
  * `adjustCard`) joins under its adjusted name and HP, and the entry keeps the
  * card's own name and the adjustment, so Show the homebrew opens it the same
  * way. A library creature (made a card with `cardFromEntry`) passes its
@@ -189,7 +190,7 @@ export function entryFromCard(combat, card, { rules = '' } = {}) {
   const hp = cardHp(card)
   const adjustment = isAdjustment(card.adjustment) ? card.adjustment : ''
   return newEntry({
-    name: uniqueEntryName(combat, card.name),
+    name: String(card.name ?? '').trim(),
     kind: 'npc',
     hp,
     maxHp: hp,
@@ -348,6 +349,90 @@ export function insertEntry(combat, entry) {
   const entries = combat.entries.slice()
   entries.splice(at, 0, entry)
   return withTurnOn(combat, entries, current)
+}
+
+/**
+ * What makes rows copies of one creature: the same homebrew or library
+ * creature with the same Elite/Weak adjustment, or, for a typed creature,
+ * the same name (case ignored). Null for a party row, which is never a copy.
+ */
+export function creatureKey(entry) {
+  if (!entry || isPartyEntry(entry)) return null
+  const adjustment = entry.adjustment ?? ''
+  if (entry.card) return `card:${entry.card.trim().toLowerCase()}:${adjustment}`
+  if (entry.rules) return `rules:${entry.rules}:${adjustment}`
+  return `name:${String(entry.name ?? '')
+    .trim()
+    .toLowerCase()}`
+}
+
+const TOKEN = /^Token (\d+)\b/
+
+/** The token number at the start of an entry's notes, or null. */
+export function tokenNumber(entry) {
+  const match = TOKEN.exec(entry?.notes ?? '')
+  return match ? Number(match[1]) : null
+}
+
+/**
+ * Adds `count` copies of one creature, each `newEntry(fields)` placed by
+ * `insertEntry`, all under the same name. When the creature then has more
+ * than one row, every row of it carries `Token n` in its notes: numbers
+ * continue from the highest already there, and an earlier row with blank
+ * notes and no token is numbered first, in list order. One copy alone gets
+ * no token.
+ *
+ * @param {object} combat
+ * @param {object} fields - The entry's fields, without an id
+ * @param {number} count
+ */
+export function addCopies(combat, fields, count) {
+  // Each copy gets its own id.
+  const { id: _id, ...shared } = fields
+  fields = shared
+  const key = creatureKey(newEntry(fields))
+  const same = key
+    ? combat.entries.filter((entry) => creatureKey(entry) === key)
+    : []
+  const tokens = count + same.length > 1
+  let next = combat
+  let highest = Math.max(0, ...same.map((entry) => tokenNumber(entry) ?? 0))
+  if (tokens) {
+    for (const entry of same) {
+      if (tokenNumber(entry) !== null || entry.notes) continue
+      highest += 1
+      next = updateEntry(next, entry.id, { notes: `Token ${highest}` })
+    }
+  }
+  for (let copy = 0; copy < count; copy += 1) {
+    const notes = tokens ? `Token ${(highest += 1)}` : (fields.notes ?? '')
+    next = insertEntry(next, newEntry({ ...fields, notes }))
+  }
+  return next
+}
+
+/**
+ * Sets an entry's initiative, and the same on every other row of its
+ * creature (`creatureKey`): copies act together, as in the old DM tools.
+ * Returns `combat` itself when nothing changes.
+ */
+export function shareInitiative(combat, id, initiative) {
+  const entry = combat.entries.find((e) => e.id === id)
+  if (!entry) return combat
+  const key = creatureKey(entry)
+  const changes = combat.entries.filter(
+    (e) =>
+      (e.id === id || (key !== null && creatureKey(e) === key)) &&
+      e.initiative !== initiative,
+  )
+  if (changes.length === 0) return combat
+  const ids = new Set(changes.map((e) => e.id))
+  return {
+    ...combat,
+    entries: combat.entries.map((e) =>
+      ids.has(e.id) ? { ...e, initiative } : e,
+    ),
+  }
 }
 
 /**

@@ -1,6 +1,6 @@
 /**
  * Party sanitizer: validates the party a request saves and brings it to one
- * shape (integer level, trimmed names, numbers as integers or null), keeping
+ * shape (trimmed names, numbers as integers or null), keeping
  * any member field the schema does not know.
  */
 import fs from 'fs'
@@ -34,15 +34,12 @@ export class PartyError extends Error {
  * Validate and normalize a party.
  *
  * @param {*} body
- * @returns {{ level: number, members: object[] }}
+ * @returns {{ members: object[] }}
  * @throws {PartyError}
  */
 export function sanitizeParty(body) {
   const party = JSON.parse(JSON.stringify(body ?? {}))
   // Numbers typed into a form arrive as strings; blanks mean "not set".
-  if (typeof party.level === 'string' && memberNumber(party.level) !== null) {
-    party.level = memberNumber(party.level)
-  }
   if (Array.isArray(party.members)) {
     for (const member of party.members) {
       if (!member || typeof member !== 'object') continue
@@ -99,5 +96,5 @@ export function sanitizeParty(body) {
       )
     }
   })
-  return { ...party, level: party.level, members: party.members }
+  return { ...party, members: party.members }
 }

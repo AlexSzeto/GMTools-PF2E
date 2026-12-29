@@ -146,7 +146,7 @@ describe('document name and type in the edit form', () => {
     )
     // The type sits beside the name.
     expect(within(row).getByLabelText('Document type').value).toBe('location')
-    await chooseAction(view, /Done editing$/)
+    await chooseAction(view, /Done Editing$/)
     await waitFor(() => expect(view.queryByLabelText('Name')).toBeNull())
   })
 
@@ -257,12 +257,12 @@ describe('favorite button', () => {
     const { state, view } = await open('iga.md', 'Iga')
     const favorite = view.getByRole('button', { name: /Favorite$/ })
     expect(favorite.getAttribute('aria-pressed')).toBe('false')
-    await expectTooltip(favorite, 'Add to favorites')
+    await expectTooltip(favorite, 'add to favorites')
     fireEvent.click(favorite)
     await waitFor(() => expect(favoritePuts).toEqual([['iga.md']]))
     const pressed = view.getByRole('button', { name: /Favorite$/ })
     expect(pressed.getAttribute('aria-pressed')).toBe('true')
-    await expectTooltip(pressed, 'Remove from favorites')
+    await expectTooltip(pressed, 'remove from favorites')
     within(view.getByRole('list', { name: 'Favorites' })).getByText('Iga')
     fireEvent.click(pressed)
     await waitFor(() => expect(favoritePuts).toHaveLength(2))

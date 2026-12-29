@@ -4,18 +4,13 @@ import { registerColumnView } from '../workspace/column-views.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { panels } from '../workspace/panel-registry.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
-import { entryFromCard, insertEntry } from '../../shared/combat-format.mjs'
 import { fetchCard, parseCardPath } from '../cards/card-api.mjs'
 import { adjustCard } from '../../shared/monster-adjustment.mjs'
-import { cardFromEntry } from '../../shared/card-format.mjs'
+import { cardFromEntry, sameCardName } from '../../shared/card-format.mjs'
+import { fetchParty, partyStore } from '../party/party-api.mjs'
 import { parseRulesHref } from '../../shared/rules-format.mjs'
 import { fetchRulesEntry, RULES_KIND } from '../rules/rules-api.mjs'
-import {
-  addRequest,
-  changeCombat,
-  combatProblem,
-  fetchCombat,
-} from './combat-api.mjs'
+import { addRequest, combatProblem } from './combat-api.mjs'
 import { InitiativePanel } from './initiative-panel.mjs'
 
 /** The Initiative panel's target: one combat, so one panel. */
@@ -30,12 +25,13 @@ export function openInitiativePanel(state) {
 }
 
 /**
- * Adds a reference card to the encounter as an NPC (a second copy gets a
- * number) and opens the Initiative panel. Before the encounter starts it
- * joins at the end; once it has started, the panel asks for its initiative
- * and places it in order. A problem shows in the panel. An Elite or Weak
- * card (`?adjustment=` on its path) joins adjusted: "Elite Gannandorf", with
- * the adjusted HP.
+ * Adds a reference card to the encounter as an NPC: the Initiative panel
+ * opens with its add form, which asks how many (and their HP, filled from
+ * the card). Copies share the card's name and get a token number in their
+ * notes. A card a party member links to adds nothing: the party's row is
+ * already there. A problem shows in the panel. An Elite or Weak card
+ * (`?adjustment=` on its path) joins adjusted: "Elite Gannandorf", with the
+ * adjusted HP.
  *
  * @param {object} state - The workspace
  * @param {string} path - The card's target path: its name, with any
@@ -69,21 +65,37 @@ export async function addRulesCreatureToCombat(state, href) {
 }
 
 /**
- * Joins what `make` returns (`{ card, rules? }`): straight in before the
- * encounter, through the panel's add form once it has started.
+ * Adds a dropped card target (`{ kind, path }`, a Card Grid card or a Rules
+ * and Homebrews result): a homebrew or a library creature joins as from its
+ * Join encounter; anything else says it cannot.
+ *
+ * @param {object} state - The workspace
+ * @param {{ kind: string, path: string } | null} target
+ */
+export async function addDroppedToCombat(state, target) {
+  if (target?.kind === 'card') return addCardToCombat(state, target.path)
+  if (target?.kind === RULES_KIND && target.path.startsWith('creature/'))
+    return addRulesCreatureToCombat(state, target.path)
+  combatProblem.value = 'Only a creature or a homebrew joins the encounter.'
+}
+
+/** Whether a card (not a library creature) is one a party member links to. */
+async function isPartyCard({ card, rules }) {
+  if (rules || card.adjustment) return false
+  const party = await fetchParty().catch(() => partyStore.value)
+  return (party?.members ?? []).some(
+    (member) => member.card && sameCardName(member.card, card.name),
+  )
+}
+
+/**
+ * Joins what `make` returns (`{ card, rules? }`) through the panel's add
+ * form, which asks how many; a party member's card adds nothing.
  */
 async function join(state, make) {
   try {
     const request = await make()
-    const combat = await fetchCombat()
-    if (combat.active) addRequest.value = request
-    else
-      await changeCombat((latest) =>
-        insertEntry(
-          latest,
-          entryFromCard(latest, request.card, { rules: request.rules }),
-        ),
-      )
+    if (!(await isPartyCard(request))) addRequest.value = request
     combatProblem.value = null
   } catch (err) {
     combatProblem.value = err.message
@@ -103,7 +115,11 @@ export function combatFor({
 } = {}) {
   registerColumnView(
     'initiative',
-    () => html`<${InitiativePanel} links=${links} />`,
+    () =>
+      html`<${InitiativePanel}
+        links=${links}
+        onDropTarget=${(target) => addDroppedToCombat(state, target)}
+      />`,
     { title: 'Initiative' },
   )
 
@@ -116,14 +132,14 @@ export function combatFor({
 
   links.registerLinkAction('card', {
     id: 'add-to-combat',
-    label: 'Join encounter',
+    label: 'Join Encounter',
     icon: 'flag',
     run: (target) => addCardToCombat(state, target.path),
   })
 
   links.registerLinkAction(RULES_KIND, {
     id: 'add-to-combat',
-    label: 'Join encounter',
+    label: 'Join Encounter',
     icon: 'flag',
     when: (target) => target.path.startsWith('creature/'),
     run: (target) => addRulesCreatureToCombat(state, target.path),

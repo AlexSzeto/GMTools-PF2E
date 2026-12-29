@@ -391,6 +391,92 @@ describe('campaign router', () => {
     expect(fs.existsSync(path.join(root, 'escape.md'))).toBe(false)
   })
 
+  describe('document order', () => {
+    const paths = async () =>
+      (await request(app).get('/api/campaign/documents')).body.map(
+        (d) => d.path,
+      )
+    const dataJson = () =>
+      JSON.parse(
+        fs.readFileSync(path.join(service.getFolder(), 'data.json'), 'utf8'),
+      )
+
+    test('lists by label until the GM orders them, then in that order', async () => {
+      expect(await paths()).toEqual([
+        'overview.md',
+        'getting-started.md',
+        'npcs/iga.md',
+        'session-history.md',
+      ])
+      const res = await request(app)
+        .put('/api/campaign/documents/order')
+        .send({ paths: ['session-history.md', 'npcs/iga.md'] })
+      expect(res.status).toBe(200)
+      // Documents the order does not name follow, by label.
+      expect(res.body.map((d) => d.path)).toEqual([
+        'session-history.md',
+        'npcs/iga.md',
+        'overview.md',
+        'getting-started.md',
+      ])
+      expect(dataJson().documentOrder).toEqual([
+        'session-history.md',
+        'npcs/iga.md',
+      ])
+      expect(dataJson().name).toBe('Shadow Of Ashes')
+    })
+
+    test('refuses an order that is not a list of paths', async () => {
+      const bad = await request(app)
+        .put('/api/campaign/documents/order')
+        .send({ paths: ['a.md', 3] })
+      expect(bad.status).toBe(400)
+      expect(bad.body.error).toMatch(/Invalid document order/)
+      expect(
+        (await request(app).put('/api/campaign/documents/order').send({}))
+          .status,
+      ).toBe(400)
+    })
+
+    test('a new document goes last', async () => {
+      await request(app)
+        .post('/api/campaign/documents')
+        .send({ title: 'Aaron', type: 'character' })
+      expect((await paths()).at(-1)).toBe('aaron.md')
+    })
+
+    test('a save that changes the type puts the document last; others keep its place', async () => {
+      await request(app)
+        .put('/api/campaign/documents/order')
+        .send({
+          paths: [
+            'npcs/iga.md',
+            'overview.md',
+            'getting-started.md',
+            'session-history.md',
+          ],
+        })
+      const save = async (docPath, text) => {
+        const { version } = service.readDocumentWithVersion(docPath)
+        await service.writeDocument(docPath, text, { expectedVersion: version })
+      }
+      await save('npcs/iga.md', '---\ntype: character\n---\n# Iga\n\nMore\n')
+      expect((await paths())[0]).toBe('npcs/iga.md')
+      await save('npcs/iga.md', '---\ntype: location\n---\n# Iga\n')
+      expect((await paths()).at(-1)).toBe('npcs/iga.md')
+    })
+
+    test('a deleted document leaves the order', async () => {
+      await request(app)
+        .put('/api/campaign/documents/order')
+        .send({ paths: ['overview.md', 'session-history.md'] })
+      await request(app)
+        .delete('/api/campaign/documents')
+        .query({ path: 'overview.md' })
+      expect(dataJson().documentOrder).toEqual(['session-history.md'])
+    })
+  })
+
   describe('document search', () => {
     beforeEach(() => {
       const docs = service.folderFor('docs')

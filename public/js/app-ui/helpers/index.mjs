@@ -39,7 +39,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
 
   registry.registerPanel({
     id: 'image-helper',
-    title: 'Insert image',
+    title: 'Insert Image',
     kind: 'modal',
     icon: 'image',
     width: '640px',
@@ -57,7 +57,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
 
   registry.registerPanel({
     id: 'audio-helper',
-    title: 'Insert audio',
+    title: 'Insert Audio',
     kind: 'modal',
     icon: 'music',
     width: '640px',
@@ -75,7 +75,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
 
   registry.registerPanel({
     id: 'link-helper',
-    title: 'Link to document',
+    title: 'Link to Document',
     kind: 'modal',
     icon: 'link',
     width: '480px',
@@ -84,7 +84,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
 
   registry.registerPanel({
     id: 'name-linking',
-    title: 'Link known names',
+    title: 'Link Known Names',
     kind: 'modal',
     icon: 'link',
     width: '560px',
@@ -100,7 +100,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
       run: ({ editor, registry: panelRegistry = registry }) =>
         panelRegistry.openPanel('name-helper', {
           kind: kind.id,
-          title: `${kind.label} names`,
+          title: `${kind.label} Names`,
           target: editor,
           // Text selected in the editor becomes the description.
           prompt: editorSelection(editor).trim(),
@@ -110,7 +110,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
 
   registerHelper({
     id: 'insert-image',
-    label: 'Insert image…',
+    label: 'Insert Image…',
     icon: 'image',
     // The name helpers above, the image and link helpers below.
     dividerBefore: true,
@@ -120,7 +120,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
 
   registerHelper({
     id: 'insert-audio',
-    label: 'Insert audio…',
+    label: 'Insert Audio…',
     icon: 'music',
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('audio-helper', { target: editor }),
@@ -128,7 +128,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
 
   registerHelper({
     id: 'generate-image',
-    label: 'Generate image…',
+    label: 'Generate Image…',
     icon: 'sparkles',
     run: ({ editor }) => {
       const path = editorPath(editor)
@@ -144,7 +144,7 @@ export function helpersFor({ state = workspace, registry = panels } = {}) {
 
   registerHelper({
     id: 'link-document',
-    label: 'Link to document…',
+    label: 'Link to Document…',
     icon: 'link',
     run: ({ editor, registry: panelRegistry = registry }) =>
       panelRegistry.openPanel('link-helper', { target: editor }),

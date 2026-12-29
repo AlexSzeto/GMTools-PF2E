@@ -24,13 +24,12 @@ import {
   adjustHp,
   changeUseCount,
   endCombat,
+  addCopies,
   entryFromCard,
-  insertEntry,
   conditionHref,
   conditionKey,
   lowerCondition,
   moveEntryTo,
-  newEntry,
   nextTurn,
   raiseCondition,
   removeCondition,
@@ -42,6 +41,7 @@ import {
   isPartyEntry,
   syncParty,
   turnTo,
+  shareInitiative,
   uniqueEntryName,
   updateEntry,
 } from '../../shared/combat-format.mjs'
@@ -58,6 +58,12 @@ import {
 } from './conditions.mjs'
 import { UsesButtons, UsesPanel } from './uses-panel.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { InlineEdit } from '../inline-edit.mjs'
+import {
+  droppedCardTarget,
+  isAnyCardDrag,
+  isRulebookDrag,
+} from '../workspace/card-grid.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import {
   DROP_AREA_BORDER_WIDTH,
@@ -261,6 +267,17 @@ function panelClass(theme) {
     & .label.blank {
       color: ${quiet};
     }
+    /* Before the encounter a value not filled in yet is the homebrew
+       editor's blank slot: a faded dashed box holding the field's name. */
+    &[data-pre-encounter] .label.blank {
+      border: 2px dashed ${theme.colors.border.secondary};
+      opacity: 0.55;
+    }
+    &[data-pre-encounter] .label.blank:hover,
+    &[data-pre-encounter] .label.blank:focus-visible {
+      opacity: 1;
+      background: ${theme.colors.background.hover};
+    }
     & .name .field {
       font-weight: inherit;
     }
@@ -368,57 +385,8 @@ function Tool({ label, icon, onClick, ...rest }) {
   </button>`
 }
 
-/**
- * A value being edited in place: focused and selected as it opens. Enter or
- * a click outside (anything that takes the focus away) keeps the text,
- * Escape drops it. The text is its own, so an update from another window
- * does not overwrite what is being typed.
- *
- * `onfocusout` is written in lower case on purpose: the Preact the browser
- * loads (public/lib) never fires `onFocusOut` in Chrome.
- */
-export function InlineEdit({
-  value,
-  label,
-  placeholder,
-  className = '',
-  inputMode,
-  onCommit,
-  onCancel,
-  ...rest
-}) {
-  const ref = useRef(null)
-  const [text, setText] = useState(value)
-  // Escape closes the field; the blur that follows must not save it.
-  const cancelled = useRef(false)
-  useLayoutEffect(() => {
-    ref.current?.focus()
-    ref.current?.select()
-  }, [])
-  return html`<input
-    ref=${ref}
-    class=${`field ${className}`}
-    aria-label=${label}
-    placeholder=${placeholder}
-    inputmode=${inputMode}
-    autocomplete="off"
-    value=${text}
-    onInput=${(e) => setText(e.target.value)}
-    onfocusout=${(e) => !cancelled.current && onCommit(e.target.value)}
-    onKeyDown=${(e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        e.target.blur()
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        cancelled.current = true
-        onCancel()
-      }
-    }}
-    ...${rest}
-  />`
-}
+// The in-place field is shared with the other lists (docs/list-conventions.md).
+export { InlineEdit }
 
 /** A value shown as a label; a click edits it. */
 function EditLabel({
@@ -447,15 +415,15 @@ function EditLabel({
 const MAX_ADD_COUNT = 20
 
 /**
- * The form for a creature joining: from the menu (name, initiative and HP
- * typed in) or from a card once the encounter has started (name and HP from
- * the card, initiative to type). Count adds that many copies.
+ * The form for a creature joining: from the menu (name and HP typed in) or
+ * from a card (HP from the card). Count adds that many copies. There is no
+ * initiative: a new row goes to the end, and Start encounter sorts it once
+ * its initiative is typed.
  */
 
 function AddForm({ isOpen, card, onAdd, onClose }) {
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
-  const [initiative, setInitiative] = useState('')
   const [count, setCount] = useState('1')
   const [problem, setProblem] = useState(null)
   const form = useRef(null)
@@ -465,7 +433,6 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
     if (!isOpen) return
     setName(card?.name ?? '')
     setHp(numberText(card ? cardHp(card) : null))
-    setInitiative('')
     setCount('1')
     setProblem(null)
   }, [isOpen, card])
@@ -478,13 +445,8 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
   const submit = () => {
     const typedName = field('combat-add-name', name)
     const typedHp = parseNumber(field('combat-add-hp', hp), true)
-    const typedInit = parseNumber(
-      field('combat-add-initiative', initiative),
-      false,
-    )
     if (!card && !typedName.trim())
       return setProblem('Give the creature a name.')
-    if (typedInit === undefined) return setProblem('Initiative is a number.')
     if (typedHp === undefined || (typedHp !== null && typedHp < 0))
       return setProblem('HP is a whole number.')
     const typedCount = parseNumber(field('combat-add-count', count), true)
@@ -498,7 +460,6 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
     onAdd({
       name: typedName.trim(),
       hp: typedHp,
-      initiative: typedInit,
       count: typedCount,
     })
   }
@@ -506,7 +467,7 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
   return html`<${Modal}
     isOpen=${isOpen}
     onClose=${onClose}
-    title=${card ? `Add ${card.name}` : 'Add a creature'}
+    title=${card ? `Add ${card.name}` : 'Add a Creature'}
     size="small"
     footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
       <${Button} type="button" size="small" color="secondary" onClick=${onClose}
@@ -551,16 +512,6 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
           />`
         }
         <${Input}
-          label="Initiative"
-          id="combat-add-initiative"
-          size="small"
-          widthScale="compact"
-          inputMode="decimal"
-          value=${initiative}
-          autoFocus=${Boolean(card)}
-          onInput=${(e) => setInitiative(e.target.value)}
-        />
-        <${Input}
           label="HP"
           id="combat-add-hp"
           size="small"
@@ -575,6 +526,7 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
           size="small"
           widthScale="compact"
           inputMode="numeric"
+          autoFocus=${Boolean(card)}
           value=${count}
           onInput=${(e) => setCount(e.target.value)}
         />
@@ -585,9 +537,11 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
 }
 
 /**
- * @param {{ links?: object }} props
+ * @param {{ links?: object, onDropTarget?: (target: object|null) => void }} props
+ *   `onDropTarget` takes a card dropped on the "Add a creature…" row: a Card
+ *   Grid card or a Rules and Homebrews result, as `{ kind, path }`
  */
-export function InitiativePanel({ links = linkActions }) {
+export function InitiativePanel({ links = linkActions, onDropTarget }) {
   const theme = currentTheme.value
   const [combat, setCombat] = useState(null)
   const party = useStore(partyStore)
@@ -670,9 +624,8 @@ export function InitiativePanel({ links = linkActions }) {
     if (field === 'initiative') {
       const value = parseNumber(text, false)
       if (value === undefined) return
-      changeEntry(entry.id, (current) =>
-        value === current.initiative ? current : { initiative: value },
-      )
+      // Every copy of the creature takes the same initiative.
+      apply((state) => shareInitiative(state, entry.id, value))
     } else if (field === 'name') {
       const name = text.trim()
       if (!name) return
@@ -730,7 +683,7 @@ export function InitiativePanel({ links = linkActions }) {
       align: 'right',
       signed: !blank,
       label: blank ? 'Set HP' : 'Apply Damage',
-      placeholder: blank ? 'HP' : 'Damage',
+      placeholder: blank ? 'hp' : 'damage',
       onSubmit: (value) =>
         changeEntry(entry.id, (current) =>
           blank
@@ -783,7 +736,7 @@ export function InitiativePanel({ links = linkActions }) {
       })
     items.push({
       id: 'set',
-      label: 'Set the number…',
+      label: 'Set the Number…',
       icon: 'edit',
       run: () =>
         showNumberPrompt({
@@ -830,7 +783,7 @@ export function InitiativePanel({ links = linkActions }) {
       })
     items.push({
       id: 'set',
-      label: 'Set the number…',
+      label: 'Set the Number…',
       icon: 'edit',
       run: () =>
         showNumberPrompt({
@@ -859,20 +812,20 @@ export function InitiativePanel({ links = linkActions }) {
     if (entry.card)
       items.push({
         id: 'card',
-        label: 'Show the homebrew',
+        label: 'Show the Homebrew',
         icon: 'file-detail',
         run: () => openCard(entry),
       })
     if (entry.rules)
       items.push({
         id: 'rules',
-        label: 'Show the stat block',
+        label: 'Show the Stat Block',
         icon: 'file-detail',
         run: () => openRules(entry),
       })
     items.push({
       id: 'add-condition',
-      label: 'Add a condition…',
+      label: 'Add a Condition…',
       icon: 'plus',
       run: () => setPicking(entry.id),
     })
@@ -905,7 +858,7 @@ export function InitiativePanel({ links = linkActions }) {
     const items = [
       {
         id: 'add',
-        label: 'Add a creature…',
+        label: 'Add a Creature…',
         icon: 'plus',
         run: () => setAdding(true),
       },
@@ -913,7 +866,7 @@ export function InitiativePanel({ links = linkActions }) {
     if (state?.active)
       items.push({
         id: 'end',
-        label: 'End encounter…',
+        label: 'End Encounter…',
         icon: 'stop',
         dividerBefore: true,
         run: () => setEnding(true),
@@ -921,7 +874,7 @@ export function InitiativePanel({ links = linkActions }) {
     else if (state?.entries.length)
       items.push({
         id: 'start',
-        label: 'Start encounter',
+        label: 'Start Encounter',
         icon: 'play',
         dividerBefore: true,
         run: () => apply(startCombat),
@@ -944,7 +897,10 @@ export function InitiativePanel({ links = linkActions }) {
       return moveEntryTo(state, dragged, at > from ? at + 1 : at)
     })
 
-  /** The empty row after the last: a drop moves a row last; a click adds. */
+  /**
+   * The empty row after the last: a dropped row moves last; a dropped
+   * creature or homebrew joins (asking how many); a click adds a creature.
+   */
   const endRow = html`<button
     type="button"
     class="row-end"
@@ -952,9 +908,10 @@ export function InitiativePanel({ links = linkActions }) {
     data-drop=${drop?.id === END ? 'over' : undefined}
     onClick=${() => setAdding(true)}
     onDragOver=${(e) => {
-      if (!isRowDrag(e)) return
+      const row = isRowDrag(e)
+      if (!row && !isJoinDrag(e)) return
       e.preventDefault()
-      e.dataTransfer.dropEffect = 'move'
+      e.dataTransfer.dropEffect = row ? 'move' : 'copy'
       if (drop?.id !== END) setDrop({ id: END })
     }}
     onDragLeave=${(e) => {
@@ -962,16 +919,26 @@ export function InitiativePanel({ links = linkActions }) {
         setDrop((d) => (d?.id === END ? null : d))
     }}
     onDrop=${(e) => {
-      if (!isRowDrag(e)) return
-      e.preventDefault()
-      const id = e.dataTransfer.getData(ROW_DRAG_TYPE)
-      setDrop(null)
-      setDragging(null)
-      dropRow(id, null)
+      if (isRowDrag(e)) {
+        e.preventDefault()
+        const id = e.dataTransfer.getData(ROW_DRAG_TYPE)
+        setDrop(null)
+        setDragging(null)
+        dropRow(id, null)
+      } else if (isJoinDrag(e)) {
+        e.preventDefault()
+        setDrop(null)
+        onDropTarget?.(droppedCardTarget(e))
+      }
     }}
   >
-    Add a creature…
+    add a creature…
   </button>`
+
+  // A card from the Card Grid or a Rules and Homebrews result; a Rule
+  // result goes to the Rulebook.
+  const isJoinDrag = (event) =>
+    Boolean(onDropTarget) && isAnyCardDrag(event) && !isRulebookDrag(event)
 
   const isRowDrag = (event) =>
     [...(event.dataTransfer?.types ?? [])].includes(ROW_DRAG_TYPE)
@@ -1089,7 +1056,7 @@ export function InitiativePanel({ links = linkActions }) {
               ? inlineEdit(entry, 'initiative', {
                   value: numberText(entry.initiative),
                   label: `Initiative for ${entry.name}`,
-                  placeholder: 'Init',
+                  placeholder: 'init',
                   className: 'number',
                   inputMode: 'decimal',
                   'data-initiative': true,
@@ -1097,8 +1064,8 @@ export function InitiativePanel({ links = linkActions }) {
               : html`<${EditLabel}
                   className="number"
                   text=${numberText(entry.initiative)}
-                  blank="—"
-                  label=${`Initiative for ${entry.name}`}
+                  blank="init"
+                  label=${`initiative for ${entry.name}`}
                   data-initiative-label
                   onEdit=${() => edit(entry, 'initiative')}
                 />`
@@ -1125,7 +1092,7 @@ export function InitiativePanel({ links = linkActions }) {
               ? inlineEdit(entry, 'name', {
                   value: entry.name,
                   label: `Name of ${entry.name}`,
-                  placeholder: 'Name',
+                  placeholder: 'name',
                   'data-name-field': true,
                 })
               : html`<${EditLabel}
@@ -1141,18 +1108,18 @@ export function InitiativePanel({ links = linkActions }) {
       <span class="hp" role="cell">
         <button
           type="button"
-          class="label number"
+          class=${`label number${Number.isInteger(entry.hp) ? '' : ' blank'}`}
           data-hp
           aria-label=${`HP of ${entry.name}: apply damage`}
           aria-haspopup="dialog"
           onClick=${(e) => askHp(entry, e)}
         >
-          ${Number.isInteger(entry.hp) ? entry.hp : '—'}
+          ${Number.isInteger(entry.hp) ? entry.hp : active ? '—' : 'hp'}
         </button>
       </span>
       <span role="cell">
         <${Tool}
-          label=${`More for ${entry.name}`}
+          label=${`more for ${entry.name}`}
           icon="dots-horizontal"
           data-row-menu
           aria-haspopup="menu"
@@ -1166,7 +1133,7 @@ export function InitiativePanel({ links = linkActions }) {
         ${
           !isPartyEntry(entry) &&
           html`<${Tool}
-            label=${`Remove ${entry.name}`}
+            label=${`remove ${entry.name}`}
             icon="trash"
             data-remove
             onClick=${() => apply((state) => removeEntry(state, entry.id))}
@@ -1189,15 +1156,15 @@ export function InitiativePanel({ links = linkActions }) {
             ? inlineEdit(entry, 'notes', {
                 value: entry.notes,
                 label: `Notes for ${entry.name}`,
-                placeholder: 'Notes',
+                placeholder: 'notes',
                 className: 'notes-field',
                 'data-notes-field': true,
               })
             : html`<${EditLabel}
                 className="notes"
                 text=${entry.notes}
-                blank="Notes"
-                label=${`Edit notes for ${entry.name}`}
+                blank="notes"
+                label=${`edit notes for ${entry.name}`}
                 data-notes
                 onEdit=${() => edit(entry, 'notes')}
               />`
@@ -1206,7 +1173,11 @@ export function InitiativePanel({ links = linkActions }) {
     </div>`
   }
 
-  return html`<div class=${panelClass(theme)} data-initiative-panel>
+  return html`<div
+    class=${panelClass(theme)}
+    data-initiative-panel
+    data-pre-encounter=${!active || undefined}
+  >
     <${PanelActions} label="Encounter actions">
       ${
         active
@@ -1217,7 +1188,7 @@ export function InitiativePanel({ links = linkActions }) {
               icon="chevron-right"
               data-next
               onClick=${() => apply(nextTurn)}
-              >Next turn<//
+              >Next Turn<//
             >`
           : html`<${Button}
               type="button"
@@ -1227,11 +1198,11 @@ export function InitiativePanel({ links = linkActions }) {
               data-start
               disabled=${entries.length === 0}
               onClick=${() => apply(startCombat)}
-              >Start encounter<//
+              >Start Encounter<//
             >`
       }
       <${PanelMenuButton}
-        label="Encounter menu"
+        label="encounter menu"
         items=${encounterMenu}
         data-encounter-menu
       />
@@ -1241,8 +1212,8 @@ export function InitiativePanel({ links = linkActions }) {
       entries.length === 0
         ? html`<${Caption} data-empty
               >Nobody is here yet. Party members join from the Party panel. Add
-              a creature from the menu, or a creature or homebrew with Join
-              encounter in its menu.<//
+              a creature from the menu, drop a creature or homebrew below, or
+              use Join encounter in its menu.<//
             >
             ${endRow}`
         : html`<div
@@ -1286,29 +1257,30 @@ export function InitiativePanel({ links = linkActions }) {
         setAdding(false)
         addRequest.value = null
       }}
-      onAdd=${({ name, hp, initiative, count }) => {
+      onAdd=${({ name, hp, count }) => {
         const card = addingCard
         const rules = request?.rules ?? ''
         setAdding(false)
         addRequest.value = null
-        apply((state) => {
-          // Each copy is its own entry; uniqueEntryName numbers the second
-          // and later ones ("Goblin 2").
-          let next = state
-          for (let copy = 0; copy < count; copy += 1) {
-            const base = card
-              ? entryFromCard(next, card, { rules })
-              : newEntry({ name: uniqueEntryName(next, name) })
-            next = insertEntry(next, { ...base, hp, maxHp: hp, initiative })
-          }
-          return next
-        })
+        // Copies share the name and are told apart by a token in their
+        // notes. With no initiative they go to the end of the list.
+        apply((state) =>
+          addCopies(
+            state,
+            {
+              ...(card ? entryFromCard(state, card, { rules }) : { name }),
+              hp,
+              maxHp: hp,
+            },
+            count,
+          ),
+        )
       }}
     />
     <${Modal}
       isOpen=${ending}
       onClose=${() => setEnding(false)}
-      title="End the encounter?"
+      title="End the Encounter?"
       size="small"
       footer=${html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
         <${Button}
@@ -1316,7 +1288,7 @@ export function InitiativePanel({ links = linkActions }) {
           size="small"
           color="secondary"
           onClick=${() => setEnding(false)}
-          >Keep going<//
+          >Keep Going<//
         >
         <${Button}
           type="button"
@@ -1327,7 +1299,7 @@ export function InitiativePanel({ links = linkActions }) {
             setEnding(false)
             apply(endCombat)
           }}
-          >End encounter<//
+          >End Encounter<//
         >
       <//>`}
     >

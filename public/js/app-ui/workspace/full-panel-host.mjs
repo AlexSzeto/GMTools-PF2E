@@ -73,7 +73,7 @@ export function FullPanelHost({ registry = panels }) {
           size="small"
           icon="x"
           color="transparent"
-          tooltip="Close (Escape)"
+          tooltip="close (Escape)"
           onClick=${close}
         />
       <//>

@@ -87,13 +87,15 @@ export function WorkspaceShell({
   }, [])
   return html`
     <${Grid}>
-      <${TopMenu} state=${state} />
+      <${TopMenu} state=${state} registry=${registry} />
       <${FileBrowser} state=${state} links=${links} />
       <${Columns} state=${state} registry=${registry} links=${links} />
       <${FullPanelHost} registry=${registry} />
-      <${Footer} state=${state}><${PanelTray} registry=${registry} /><//>
+      <${Footer} state=${state} registry=${registry}
+        ><${PanelTray} registry=${registry}
+      /><//>
       <${FloatingColumns} state=${state} registry=${registry} links=${links} />
-      <${FloatingPanelHost} registry=${registry} />
+      <${FloatingPanelHost} registry=${registry} state=${state} />
       <${ModalPanelHost} registry=${registry} />
       <${ContextMenuHost} />
       <${NumberPromptHost} />

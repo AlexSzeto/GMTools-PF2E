@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Campaign entry",
+  "description": "The body of POST /api/campaigns and PUT /api/campaigns/:id: a campaign's name and description, kept in its data.json.",
+  "type": "object",
+  "required": ["name"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "description": { "type": "string", "maxLength": 4000 }
+  },
+  "additionalProperties": false
+}

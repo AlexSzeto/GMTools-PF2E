@@ -120,7 +120,7 @@ export function CoreNumberField({
         size="small"
         color="secondary"
         icon="dice-5"
-        tooltip="Roll the table again"
+        tooltip="roll the table again"
         aria-label=${`Reroll ${label}`}
         data-reroll=${id}
         disabled=${!Number.isInteger(current.tier)}

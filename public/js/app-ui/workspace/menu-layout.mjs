@@ -6,7 +6,12 @@
 /** The top menu, left to right. */
 export const TOP_MENU = Object.freeze([
   { entry: 'panel:shortcuts' },
-  { entry: 'panel:settings' },
+  {
+    id: 'system',
+    label: 'System',
+    icon: 'cog',
+    items: [{ entry: 'panel:settings' }, { entry: 'panel:statistics' }],
+  },
   {
     id: 'assets',
     label: 'Assets',
@@ -20,9 +25,9 @@ export const TOP_MENU = Object.freeze([
     items: [
       { entry: 'rules', label: 'Search' },
       { entry: 'rulebook' },
-      { entry: 'card-grid', label: 'Card grid' },
-      { entry: 'panel:new-document', label: 'New document…' },
-      { entry: 'new-homebrew', label: 'New homebrew…' },
+      { entry: 'card-grid', label: 'Card Grid' },
+      { entry: 'panel:new-document', label: 'New Document…' },
+      { entry: 'new-homebrew', label: 'New Homebrew…' },
     ],
   },
   {

@@ -103,7 +103,7 @@ describe('link to document helper', () => {
     editor.setSelectionRange(22, 22) // end of "A dwarf priest."
     fireEvent.contextMenu(editor, { clientX: 5, clientY: 5 })
     fireEvent.click(
-      await view.findByRole('menuitem', { name: /Link to document…$/ }),
+      await view.findByRole('menuitem', { name: /Link to Document…$/ }),
     )
 
     fireEvent.input(await view.findByLabelText('Find a document'), {
@@ -123,7 +123,7 @@ describe('link to document helper', () => {
         '# Iga\n\nA dwarf priest.[The Ferry](../places/ferry.md)\n',
       ),
     )
-    await chooseAction(view, /Done editing$/)
+    await chooseAction(view, /Done Editing$/)
     const link = await waitFor(() => {
       const found = view.container.querySelector(
         '[data-snippet] [data-target="document:places/ferry.md"]',
