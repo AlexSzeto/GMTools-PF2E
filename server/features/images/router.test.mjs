@@ -159,17 +159,32 @@ describe('image library routes', () => {
     expect(data.images[3].label).toBe('Gone')
   })
 
-  test('deleting details removes only that entry and keeps the file', async () => {
+  test('deleting an image takes it out of the library and moves its file', async () => {
     const res = await request(app)
-      .delete('/api/campaign/images/details')
+      .delete('/api/campaign/images')
       .query({ path: 'portrait-zekie.png' })
     expect(res.status).toBe(200)
-    // The file stays, so the image is listed with a name from its file.
-    expect(res.body).toMatchObject({
+    expect(res.body).toEqual({
       path: 'portrait-zekie.png',
-      label: 'Portrait Zekie',
-      tags: [],
+      movedTo: 'deleted/images/portrait-zekie.png',
     })
+    // The library lists files, so the image is gone only once the file is.
+    const list = await request(app).get('/api/campaign/images')
+    expect(list.body.map((image) => image.path)).not.toContain(
+      'portrait-zekie.png',
+    )
+    expect(fs.existsSync(path.join(images, 'portrait-zekie.png'))).toBe(false)
+    expect(
+      fs.existsSync(
+        path.join(
+          campaign.getFolder(),
+          'deleted',
+          'images',
+          'portrait-zekie.png',
+        ),
+      ),
+    ).toBe(true)
+    // Its entry goes; the other entries and data.json's other lists stay.
     const data = readData()
     expect(data.images.map((entry) => entry.label)).toEqual([
       'NPC merchant',
@@ -177,14 +192,39 @@ describe('image library routes', () => {
       'Gone',
     ])
     expect(data.cards).toEqual([{ name: 'Dagon' }])
-    expect(fs.existsSync(path.join(images, 'portrait-zekie.png'))).toBe(true)
   })
 
-  test('deleting details of a missing image is a 404', async () => {
+  test('an image deleted twice under one name keeps both files', async () => {
+    await request(app)
+      .delete('/api/campaign/images')
+      .query({ path: 'portrait-zekie.png' })
+    fs.writeFileSync(path.join(images, 'portrait-zekie.png'), 'second')
     const res = await request(app)
-      .delete('/api/campaign/images/details')
+      .delete('/api/campaign/images')
+      .query({ path: 'portrait-zekie.png' })
+    expect(res.body.movedTo).toBe('deleted/images/portrait-zekie-2.png')
+    const deleted = path.join(campaign.getFolder(), 'deleted', 'images')
+    expect(fs.readdirSync(deleted).sort()).toEqual([
+      'portrait-zekie-2.png',
+      'portrait-zekie.png',
+    ])
+  })
+
+  test('deleting a missing image is a 404', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/images')
       .query({ path: 'nowhere.png' })
     expect(res.status).toBe(404)
+  })
+
+  test('a path outside images/ cannot be deleted', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/images')
+      .query({ path: '../data.json' })
+    expect(res.status).toBeGreaterThanOrEqual(400)
+    expect(fs.existsSync(path.join(campaign.getFolder(), 'data.json'))).toBe(
+      true,
+    )
   })
 
   test('saving details keeps the stored prompt', async () => {

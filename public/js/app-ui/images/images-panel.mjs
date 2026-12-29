@@ -27,7 +27,7 @@ import {
   IMAGE_SUBTYPES,
   SUBTYPE_LABELS,
   announceLibraryChange,
-  deleteImageDetails,
+  deleteImage,
   fetchImageLibrary,
   filterLibrary,
   imageFavoriteKey,
@@ -261,15 +261,16 @@ function sameDetails(a, b) {
  * An image's properties, in a modal: the Images column's editor, and the
  * step after Keep in Generate Media. There is no Save button: a text field
  * saves when it loses focus, the category when one is picked, and any
- * unsaved change when the modal closes. Delete removes the image's details
- * from the library after a confirmation, and leaves the file. Right-clicking
+ * unsaved change when the modal closes. Delete takes the image out of the
+ * library after a confirmation: its file moves to the campaign's
+ * `deleted/images/` folder. Right-clicking
  * the image lists its actions. Key it by path so each image starts fresh.
  *
  * @param {{ image: object, actions?: object[], onSaved?: (entry: object) => void,
- *   onDeleted?: (entry: object) => void, onClose: (entry: object) => void }} props
+ *   onDeleted?: (path: string) => void, onClose: (entry: object) => void }} props
  *   `onClose` hears the image with the details as they stand at closing,
- *   which may still be saving. `onDeleted` hears the image as it is after a
- *   delete; the modal closes without calling `onClose`.
+ *   which may still be saving. `onDeleted` hears the deleted image's path;
+ *   the host closes the modal, and `onClose` is not called.
  */
 export function ImageDetailsModal({
   image,
@@ -314,14 +315,15 @@ export function ImageDetailsModal({
   const [deleting, setDeleting] = useState(false)
   const remove = async () => {
     const choice = await showDialog(
-      `Delete the details of ${image.label || image.path}? The image file stays in the campaign folder.`,
-      'Delete Image Details',
+      `Delete ${image.label || image.path}? It leaves the library, and its file moves to the campaign's deleted/images folder.`,
+      'Delete Image',
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return
     setDeleting(true)
     try {
-      onDeleted(await deleteImageDetails(image.path))
+      await deleteImage(image.path)
+      onDeleted(image.path)
     } catch (err) {
       setStatus({ error: err.message })
       setDeleting(false)
@@ -468,9 +470,9 @@ export function ImagesPanel({
     }
   }
 
-  const deleted = (entry) => {
+  const deleted = (path) => {
     setSelected(null)
-    if (entry) saved(entry)
+    setImages((list) => list.filter((image) => image.path !== path))
     announceLibraryChange()
   }
 

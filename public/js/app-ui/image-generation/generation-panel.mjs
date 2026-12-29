@@ -802,6 +802,10 @@ export function GenerationPanel({
             .getLinkActions(imageTarget(editing.image.path))
             .filter((action) => action.id !== 'edit-details')}
           onSaved=${announceLibraryChange}
+          onDeleted=${() => {
+            setEditing(null)
+            announceLibraryChange()
+          }}
           onClose=${finishEditing}
         />`
       }

@@ -53,9 +53,11 @@ export function createImagesRouter({ service }) {
     })
   })
 
-  router.delete('/api/campaign/images/details', (req, res) => {
+  // Delete takes the image out of the library; the file moves to the
+  // campaign's deleted/images/ folder.
+  router.delete('/api/campaign/images', (req, res) => {
     withImageErrors(res, () => {
-      res.json(service.deleteDetails(req.query.path))
+      res.json(service.deleteImage(req.query.path))
     })
   })
 
