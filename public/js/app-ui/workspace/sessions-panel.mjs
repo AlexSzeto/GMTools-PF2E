@@ -1,20 +1,14 @@
-// The Sessions modal: the current campaign's sessions in play order, each
-// a Name form (Save, Revert, Delete), dragged to reorder, a new one added
-// with Add session, and a switch to any other, which loads the page again
-// on it. Opened by the session's name in the footer.
+// The Sessions modal: the current campaign's sessions in play order, as a
+// table (docs/list-conventions.md). A click on a row switches to it, which
+// loads the page again; the name edits in place; rows drag to reorder; the
+// last row adds one; the trash deletes any but the current one and the
+// last. Opened by the session's name in the footer.
 import { html } from 'htm/preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
-import { Button } from '../../custom-ui/io/button.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
-import { DynamicList } from '../../custom-ui/layout/dynamic-list.mjs'
+import { useEffect, useState } from 'preact/hooks'
 import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
-import {
-  Caption,
-  HorizontalLayout,
-  VerticalLayout,
-} from '../../custom-ui/themed-base.mjs'
+import { Caption, VerticalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
-import { formButtonStates, useFormRecord } from '../forms.mjs'
+import { ItemTable, moveBetween } from './item-table.mjs'
 import { switchAndReload } from './leave-workspace.mjs'
 import { workspace } from './workspace-state.mjs'
 
@@ -53,109 +47,6 @@ export const deleteSession = (id) => call(sessionUrl(id), 'DELETE')
 export const selectSession = (id) =>
   call('/api/campaign/session', 'PUT', { id })
 
-const savedIds = (items) => items.filter((s) => s.id).map((s) => s.id)
-
-/**
- * The saved sessions' ids in the order of `items` when a drag moved them:
- * the same sessions as `stored`, in a different order. Null otherwise (an
- * add, a delete, or no change).
- *
- * @param {string[]} stored - The order last stored
- * @param {{ id?: string }[]} items - The rows, unsaved ones included
- * @returns {string[]|null}
- */
-export function reorderedIds(stored, items) {
-  const ids = savedIds(items)
-  const sameSessions =
-    ids.length === stored.length && ids.every((id) => stored.includes(id))
-  const sameOrder = ids.every((id, i) => id === stored[i])
-  return sameSessions && !sameOrder ? ids : null
-}
-
-/** One session's form (pattern B: Save, Revert, Delete). */
-function SessionForm({ item, onSaved, onDelete }) {
-  const form = useFormRecord({ name: item.name ?? '' })
-  const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const recorded = Boolean(item.id)
-  const { saveEnabled, revertEnabled, deleteEnabled } = formButtonStates(
-    recorded,
-    form.dirty,
-  )
-  const key = item.id ?? item._localId
-
-  const save = async () => {
-    setBusy(true)
-    try {
-      const saved = await saveSession(item, form.data.name)
-      form.markSaved({ name: saved.name })
-      setError(null)
-      await onSaved(item, saved)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const revert = async () => {
-    const choice = await showDialog(
-      'Revert this session to its saved name?',
-      'Revert',
-      ['Revert', 'Cancel'],
-    )
-    if (choice === 'Revert') form.revert()
-  }
-
-  const remove = async () => {
-    setBusy(true)
-    try {
-      await onDelete(item)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return html`<${VerticalLayout} gap="small" data-session-form=${key}>
-    <${Input}
-      id=${`session-name-${key}`}
-      label="Name"
-      size="small"
-      widthScale="full"
-      value=${form.data.name}
-      onInput=${(e) => form.set({ name: e.target.value })}
-    />
-    <${ErrorPanel} error=${error} />
-    <${HorizontalLayout} gap="small" justifyContent="flex-end">
-      <${Button}
-        size="small"
-        color="primary"
-        icon="save"
-        disabled=${!saveEnabled || busy}
-        onClick=${save}
-        >${recorded ? 'Save' : 'Create'}<//
-      >
-      <${Button}
-        size="small"
-        icon="undo"
-        disabled=${!revertEnabled || busy}
-        onClick=${revert}
-        >Revert<//
-      >
-      <${Button}
-        size="small"
-        color="danger"
-        icon="trash"
-        disabled=${!deleteEnabled || busy}
-        onClick=${remove}
-        >Delete<//
-      >
-    <//>
-  <//>`
-}
-
 /**
  * @param {{ state?: object, switchTo?: (id: string) => Promise<void>, leaveWith?: (change: () => Promise<unknown>) => Promise<void> }} props
  *   `leaveWith` saves the workspace, runs a change that moves the current
@@ -167,79 +58,72 @@ export function SessionsPanel({
   leaveWith = (change) => switchAndReload(change, { state }),
   switchTo = (id) => leaveWith(() => selectSession(id)),
 }) {
-  const [items, setItems] = useState(null)
+  const [sessions, setSessions] = useState(null)
   const [current, setCurrent] = useState(null)
   const [error, setError] = useState(null)
-  // The order last stored, to tell a reorder from other list changes.
-  const stored = useRef([])
 
-  const take = ({ sessions, current }) => {
-    stored.current = sessions.map((s) => s.id)
-    setCurrent(current)
-    return sessions
+  const take = (list) => {
+    setSessions(list.sessions)
+    setCurrent(list.current)
   }
 
   useEffect(() => {
     fetchSessions()
-      .then((list) => setItems(take(list)))
+      .then(take)
       .catch((err) => setError(err.message))
   }, [])
 
-  /** Stores the order of the saved rows when a drag changed it. */
-  const keepOrder = async (list) => {
-    const ids = reorderedIds(stored.current, list)
-    if (!ids) return
+  const rename = async (item, _key, name) => {
     try {
-      take(await orderSessions(ids))
+      const saved = await saveSession(item, name)
+      setSessions((list) => list.map((s) => (s.id === saved.id ? saved : s)))
+      if (saved.id === current)
+        state.campaignSession.value = { id: saved.id, name: saved.name }
+      setError(null)
+    } catch (err) {
+      setError(`Could not rename ${item.name}: ${err.message}`)
+    }
+  }
+
+  const add = async (name) => {
+    try {
+      const saved = await saveSession({}, name)
+      setSessions((list) => [...list, saved])
+      setError(null)
+    } catch (err) {
+      setError(`Could not add ${name}: ${err.message}`)
+      throw err
+    }
+  }
+
+  const move = async (where) => {
+    const next = moveBetween({ items: sessions }, where).items
+    setSessions(next)
+    try {
+      take(await orderSessions(next.map((s) => s.id)))
       setError(null)
     } catch (err) {
       setError(`Could not reorder the sessions: ${err.message}`)
-    }
-  }
-
-  const onChange = (next) => {
-    setItems(next)
-    keepOrder(next)
-  }
-
-  const onSaved = async (item, saved) => {
-    const next = items.map((s) => (s === item ? saved : s))
-    setItems(next)
-    if (!item.id) {
-      // A new session goes last on the server; keep it where its row is.
-      stored.current = [...stored.current, saved.id]
-      await keepOrder(next)
-    }
-    if (saved.id === current) {
-      state.campaignSession.value = { id: saved.id, name: saved.name }
+      fetchSessions().then(take, () => {})
     }
   }
 
   const remove = async (item) => {
-    if (!item.id) {
-      setItems((list) => list.filter((s) => s !== item))
-      return
-    }
     const choice = await showDialog(
-      `Delete ${item.name}? Its favorites and the layouts kept for it go with it.${
-        item.id === current
-          ? ' It is the current session, so the page loads again on the next one.'
-          : ''
-      }`,
+      `Delete ${item.name}? Its favorites and the layouts kept for it go with it.`,
       'Delete session',
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return
-    if (item.id === current) {
-      await leaveWith(() => deleteSession(item.id))
-      return
+    try {
+      take(await deleteSession(item.id))
+      setError(null)
+    } catch (err) {
+      setError(`Could not delete ${item.name}: ${err.message}`)
     }
-    const list = take(await deleteSession(item.id))
-    setItems((rows) => [...list, ...rows.filter((s) => !s.id)])
   }
 
   const switchSession = async (item) => {
-    if (!item.id || item.id === current) return
     setError(null)
     try {
       await switchTo(item.id)
@@ -248,39 +132,28 @@ export function SessionsPanel({
     }
   }
 
-  if (items === null) {
+  if (sessions === null) {
     return html`<${VerticalLayout} gap="small">
       <${ErrorPanel} error=${error} />
       ${!error && html`<${Caption}>Loading the sessions…<//>`}
     <//>`
   }
-  return html`<${VerticalLayout} gap="medium" data-sessions-panel>
-    <${Caption}
-      >Sessions are in play order: drag one to move it. Each session keeps its
-      own favorites. Switching loads the page again on the chosen session.<//
-    >
+  return html`<${VerticalLayout} gap="small" data-sessions-panel>
     <${ErrorPanel} error=${error} />
-    <${DynamicList}
-      items=${items}
-      getTitle=${(item) =>
-        `${item.name || 'New session'}${item.id && item.id === current ? ' (current)' : ''}`}
-      renderItem=${(item) =>
-        html`<${SessionForm}
-          item=${item}
-          onSaved=${onSaved}
-          onDelete=${remove}
-        />`}
-      createItem=${() => ({ _localId: String(Date.now()), name: '' })}
-      onChange=${onChange}
-      addLabel="Add session"
+    <${ItemTable}
+      label="Sessions"
+      items=${sessions}
+      current=${current}
+      fields=${[{ key: 'name', heading: 'Session', required: true }]}
+      onActivate=${switchSession}
+      activateLabel=${(item) => `Switch to ${item.name}`}
+      onEdit=${rename}
+      onAdd=${add}
+      addHint="New session"
+      canDelete=${(item) => item.id !== current && sessions.length > 1}
       onDelete=${remove}
-      headerActions=${[
-        {
-          icon: 'arrow-right',
-          title: 'Switch to this session',
-          onClick: (item) => switchSession(item),
-        },
-      ]}
+      group="sessions"
+      onMove=${move}
     />
   <//>`
 }

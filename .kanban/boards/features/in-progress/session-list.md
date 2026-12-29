@@ -34,6 +34,11 @@ The GM adds, renames, reorders, removes and switches between the sessions of the
   - `public/js/app-ui/workspace/footer.mjs`: a footer button with the current session's name (icon `calendar`) opens the Sessions modal; `loadCampaign` in `campaign-api.mjs` also fetches the current session into `state.session`
   - Test `public/js/app-ui/workspace/sessions-panel.test.mjs`: the footer shows the session name and opens the list; a new row POSTs; Delete confirms then DELETEs; a reorder PUTs the ids in the new order
   - `docs/workspace.md`: a Sessions section
+- [x] Rebuild the Sessions modal as a table (docs/list-conventions.md)
+  - New `public/js/app-ui/workspace/item-table.mjs` (`ItemTable`): a header row, one row per item, the current one marked with a chevron, a click on a row (not its controls) makes it current, names are labels edited in place (Enter or a click outside keeps, Escape drops), rows drag to reorder with the dashed drop outline, an empty last row in the blank-slot style adds by typing a name and pressing Enter, and a small trash icon at the far right deletes
+  - `public/js/app-ui/workspace/sessions-panel.mjs`: `SessionsPanel` uses `ItemTable`: a row click switches (reloading the page), the name edits in place (`PUT /api/campaign/sessions/:id`), a drag stores the order (`PUT /api/campaign/sessions/order`), "New session" adds at the end, and the trash asks first and is not shown on the current session or the last one; `DynamicList`, the session forms and `reorderedIds` go
+  - `public/js/app-ui/workspace/sessions-panel.test.mjs` rewritten for the table: the chevron on the current row, switching by a row click (not the current one), rename in place, adding by Enter, delete with its question, no trash on the current or last session, drag to reorder
+  - New `docs/list-conventions.md` records the list rules from the initiative tracker
 
 ## Implementation Details
 

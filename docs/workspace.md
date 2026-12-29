@@ -70,13 +70,13 @@ Routes: `GET /api/campaigns`, `POST /api/campaigns`, `PUT /api/campaigns/:id`, `
 
 ## Sessions
 
-A campaign is played as sessions, in play order, kept in its `data.json` under `sessions` (`{ id, name, favorites }`); gm-data's `session` names the current one. The footer starts with the current session's name (`data-session-button`, `state.campaignSession`, loaded with the campaign); a click opens the **Sessions** modal (`sessions-panel.mjs`, registry panel `sessions`), a `DynamicList` of the sessions, the current one marked "(current)":
+A campaign is played as sessions, in play order, kept in its `data.json` under `sessions` (`{ id, name, favorites }`); gm-data's `session` names the current one. The footer starts with the current session's name (`data-session-button`, `state.campaignSession`, loaded with the campaign); a click opens the **Sessions** modal (`sessions-panel.mjs`, registry panel `sessions`), a table of the sessions built with `ItemTable` (see [list-conventions.md](list-conventions.md)), the current one marked with a chevron:
 
-- Each row is a pattern B form: Name; Save, Revert, Delete. Renaming the current session renames it in the footer too.
-- **Drag** a row by its handle to move it; the new order saves at once (`PUT /api/campaign/sessions/order`).
-- **Add session** (+) adds a blank row; its **Create** adds the session where the row is (the server adds it last, then the order is saved when the row is elsewhere).
-- **Delete** asks first. A session's favorites, and the layouts kept for it, go with it; the last session cannot be deleted. Deleting the current session saves the workspace and loads the page again on the next session (else the one before).
-- **Switch to this session** (→ on a row's header) saves the open documents and layout and loads the page again on that session (`switchAndReload`).
+- **A click on a row** (not on its name) switches to that session: it saves the open documents and layout and loads the page again on it (`switchAndReload`). The current row does nothing.
+- **The name** is a label: a click edits it in place, Enter or a click outside keeps it, Escape drops it. Renaming the current session renames it in the footer too.
+- **Drag** a row onto another to move it there; the new order saves at once (`PUT /api/campaign/sessions/order`).
+- **The last row**, a faded dashed field reading "New session", adds a session at the end when a name is typed and Enter pressed.
+- **The trash** at the far right asks first. A session's favorites, and the layouts kept for it, go with it. The current session and the last one left have no trash.
 
 The first session of a campaign is named "Session 1", made on first use from the favorites gm-data held before sessions. Routes: [server.md](server.md).
 

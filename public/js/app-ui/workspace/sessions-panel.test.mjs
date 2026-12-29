@@ -7,7 +7,8 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
-import { reorderedIds, SessionsPanel } from './sessions-panel.mjs'
+import { rowDragType } from './item-table.mjs'
+import { SessionsPanel } from './sessions-panel.mjs'
 import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
 import { createWorkspaceState } from './workspace-state.mjs'
 
@@ -21,6 +22,7 @@ beforeEach(() => {
   sessions = [
     { id: 's1', name: 'Ash on the Water' },
     { id: 's2', name: 'The Kiln Below' },
+    { id: 's4', name: 'Death on the Horizon' },
   ]
   vi.stubGlobal(
     'fetch',
@@ -61,27 +63,30 @@ afterEach(() => {
 const dialogButton = (view, name) =>
   view.getAllByRole('button', { name }).at(-1)
 
-const leaves = () =>
-  [...document.querySelectorAll('[data-sessions-panel] *')]
-    .filter((el) => el.children.length === 0)
-    .map((el) => el.textContent)
+const row = (name) => document.querySelector(`[data-item="${name}"]`)
+const names = () =>
+  [...document.querySelectorAll('[data-item]')].map((el) => el.dataset.item)
 
-/** Opens a row by its header. */
-async function openRow(view, name) {
-  fireEvent.click(await view.findByText(name))
+/** Renders the panel and waits for its rows. */
+async function open(props = {}) {
+  const view = render(html`<${SessionsPanel} ...${props} />`)
+  await waitFor(() => expect(names()).toHaveLength(sessions.length))
+  return view
 }
 
-describe('reorderedIds', () => {
-  test('is the new order only when a drag moved the same sessions', () => {
-    const rows = (ids) => ids.map((id) => ({ id }))
-    expect(reorderedIds(['a', 'b'], rows(['b', 'a']))).toEqual(['b', 'a'])
-    expect(reorderedIds(['a', 'b'], rows(['a', 'b']))).toBeNull()
-    expect(reorderedIds(['a', 'b'], rows(['a']))).toBeNull()
-    expect(
-      reorderedIds(['a', 'b'], [{ id: 'b' }, { _localId: 'x' }, { id: 'a' }]),
-    ).toEqual(['b', 'a'])
-  })
-})
+/** A row drag's data, as ItemTable's rows carry it. */
+function dragOf(id) {
+  const data = {
+    [rowDragType('sessions')]: JSON.stringify({ id, list: 'items' }),
+  }
+  return {
+    types: Object.keys(data),
+    getData: (type) => data[type] ?? '',
+    setData: () => {},
+    dropEffect: 'move',
+    effectAllowed: 'move',
+  }
+}
 
 describe('Sessions modal', () => {
   test('the footer shows the session and opens the modal', async () => {
@@ -96,110 +101,168 @@ describe('Sessions modal', () => {
     view.getByRole('dialog', { name: 'Sessions' })
   })
 
-  test('lists the sessions in play order, the current one marked', async () => {
-    render(html`<${SessionsPanel} />`)
-    await waitFor(() =>
-      expect(leaves()).toContain('Ash on the Water (current)'),
-    )
-    const names = leaves().filter((t) => /Water|Kiln/.test(t))
-    expect(names).toEqual(['Ash on the Water (current)', 'The Kiln Below'])
+  test('a table of the sessions in play order, the current one marked with the chevron', async () => {
+    await open()
+    expect(names()).toEqual([
+      'Ash on the Water',
+      'The Kiln Below',
+      'Death on the Horizon',
+    ])
+    const table = document.querySelector('[role="table"]')
+    expect(
+      [...table.querySelectorAll('[role="columnheader"]')].map((h) =>
+        h.textContent.trim(),
+      ),
+    ).toContain('Session')
+    expect(row('Ash on the Water').getAttribute('aria-current')).toBe('true')
+    // The chevron is in the current row's first cell only.
+    expect(
+      row('Ash on the Water').querySelector('.marker').children.length,
+    ).toBeGreaterThan(0)
+    expect(
+      row('The Kiln Below').querySelector('.marker').children,
+    ).toHaveLength(0)
+    expect(row('The Kiln Below').hasAttribute('aria-current')).toBe(false)
+    // No badges, forms or switch buttons.
+    expect(document.body.textContent).not.toMatch(/\(current\)|Save|Revert/)
+    expect(
+      [...document.querySelectorAll('button')].filter((b) =>
+        /^Switch to/.test(b.getAttribute('aria-label') ?? ''),
+      ),
+    ).toEqual([])
   })
 
-  test('a new session is created by its Create, then a rename of the current one shows in the footer', async () => {
+  test('a click on a row switches to it; the current row does nothing', async () => {
+    const switchTo = vi.fn(async () => {})
+    await open({ switchTo })
+    fireEvent.click(row('Ash on the Water'))
+    expect(switchTo).not.toHaveBeenCalled()
+    fireEvent.click(row('The Kiln Below'))
+    await waitFor(() => expect(switchTo).toHaveBeenCalledWith('s2'))
+    // A click on a row's controls does not switch.
+    fireEvent.click(
+      row('Death on the Horizon').querySelector('[data-field="name"]'),
+    )
+    expect(switchTo).toHaveBeenCalledTimes(1)
+  })
+
+  test('a failed switch says so', async () => {
+    await open({
+      switchTo: async () => {
+        throw new Error('Save first')
+      },
+    })
+    fireEvent.click(row('The Kiln Below'))
+    await screenFind(/Could not switch to The Kiln Below: Save first/)
+  })
+
+  test('a name edits in place: Enter keeps it, Escape drops it; the current one shows in the footer', async () => {
     const state = createWorkspaceState()
     state.campaignSession.value = { id: 's1', name: 'Ash on the Water' }
-    const view = render(html`<${SessionsPanel} state=${state} />`)
-    fireEvent.click(await view.findByRole('button', { name: 'Add session' }))
-    const form = await waitFor(() => {
-      const forms = document.querySelectorAll('[data-session-form]')
-      expect(forms).toHaveLength(3)
-      return forms[2]
+    await open({ state })
+    fireEvent.click(
+      row('Ash on the Water').querySelector('[data-field="name"]'),
+    )
+    const field = await waitFor(() => {
+      const el = document.querySelector('[data-field-input="name"]')
+      expect(el).toBeTruthy()
+      return el
     })
-    fireEvent.input(within(form).getByLabelText('Name'), {
-      target: { value: 'Masks at the Fair' },
-    })
-    fireEvent.click(
-      await waitFor(() =>
-        within(form).getByRole('button', { name: /Create$/ }),
-      ),
-    )
-    await waitFor(() =>
-      expect(requests).toContainEqual({
-        url: '/api/campaign/sessions',
-        method: 'POST',
-        body: { name: 'Masks at the Fair' },
-      }),
-    )
-    // Already last: no reorder needed.
-    expect(requests.some((r) => r.url.endsWith('/order'))).toBe(false)
-
-    await openRow(view, 'Ash on the Water (current)')
-    const first = document.querySelector('[data-session-form="s1"]')
-    fireEvent.input(within(first).getByLabelText('Name'), {
-      target: { value: 'Ash and Water' },
-    })
-    fireEvent.click(
-      await waitFor(() => within(first).getByRole('button', { name: /Save$/ })),
-    )
-    await waitFor(() =>
-      expect(state.campaignSession.value).toEqual({
-        id: 's1',
-        name: 'Ash and Water',
-      }),
-    )
-  })
-
-  test('Delete asks first, then deletes a session that is not current', async () => {
-    const view = render(html`<${SessionsPanel} />`)
-    await openRow(view, 'The Kiln Below')
-    const form = document.querySelector('[data-session-form="s2"]')
-    fireEvent.click(
-      await waitFor(() =>
-        within(form).getByRole('button', { name: /Delete$/ }),
-      ),
-    )
-    const text = await view.findByText(/favorites and the layouts/)
-    expect(text.textContent).not.toMatch(/loads again/)
-    fireEvent.click(dialogButton(view, 'Delete'))
-    await waitFor(() =>
-      expect(requests.at(-1)).toMatchObject({
-        url: '/api/campaign/sessions/s2',
-        method: 'DELETE',
-      }),
-    )
-    await waitFor(() => expect(leaves()).not.toContain('The Kiln Below'))
-  })
-
-  test('deleting the current session leaves the page through leaveWith', async () => {
-    const leaveWith = vi.fn(async (change) => change())
-    const view = render(html`<${SessionsPanel} leaveWith=${leaveWith} />`)
-    await openRow(view, 'Ash on the Water (current)')
-    const form = document.querySelector('[data-session-form="s1"]')
-    fireEvent.click(
-      await waitFor(() =>
-        within(form).getByRole('button', { name: /Delete$/ }),
-      ),
-    )
-    const text = await view.findByText(/favorites and the layouts/)
-    expect(text.textContent).toMatch(/loads again/)
-    fireEvent.click(dialogButton(view, 'Delete'))
-    await waitFor(() => expect(leaveWith).toHaveBeenCalledTimes(1))
+    expect(document.activeElement).toBe(field)
+    fireEvent.input(field, { target: { value: 'Ash and Cinders' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.focusOut(field)
+    await waitFor(() => expect(names()[0]).toBe('Ash and Cinders'))
     expect(requests.at(-1)).toMatchObject({
       url: '/api/campaign/sessions/s1',
+      method: 'PUT',
+      body: { name: 'Ash and Cinders' },
+    })
+    expect(state.campaignSession.value.name).toBe('Ash and Cinders')
+    const puts = requests.length
+    fireEvent.click(row('The Kiln Below').querySelector('[data-field="name"]'))
+    const second = await waitFor(() =>
+      document.querySelector('[data-field-input="name"]'),
+    )
+    fireEvent.input(second, { target: { value: 'Nope' } })
+    fireEvent.keyDown(second, { key: 'Escape' })
+    await waitFor(() =>
+      expect(document.querySelector('[data-field-input="name"]')).toBe(null),
+    )
+    expect(names()[1]).toBe('The Kiln Below')
+    expect(requests).toHaveLength(puts)
+  })
+
+  test('typing a name in the last row and pressing Enter adds it at the end', async () => {
+    await open()
+    const field = document.querySelector('[data-add-field]')
+    expect(field.placeholder).toBe('New session')
+    fireEvent.input(field, { target: { value: 'Into the Caldera' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(names().at(-1)).toBe('Into the Caldera'))
+    expect(requests.at(-1)).toMatchObject({
+      url: '/api/campaign/sessions',
+      method: 'POST',
+      body: { name: 'Into the Caldera' },
+    })
+    await waitFor(() => expect(field.value).toBe(''))
+    // There is no add button.
+    expect(
+      document.querySelector('[data-sessions-panel] button[aria-label*="Add"]'),
+    ).toBe(null)
+  })
+
+  test('the trash asks first; the current session has none', async () => {
+    const view = await open()
+    expect(row('Ash on the Water').querySelector('[data-delete]')).toBe(null)
+    fireEvent.click(row('The Kiln Below').querySelector('[data-delete]'))
+    fireEvent.click(dialogButton(view, 'Cancel'))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(names()).toContain('The Kiln Below')
+    fireEvent.click(row('The Kiln Below').querySelector('[data-delete]'))
+    await view.findByText(
+      /Its favorites and the layouts kept for it go with it/,
+    )
+    fireEvent.click(dialogButton(view, 'Delete'))
+    await waitFor(() => expect(names()).not.toContain('The Kiln Below'))
+    expect(requests.at(-1)).toMatchObject({
+      url: '/api/campaign/sessions/s2',
       method: 'DELETE',
     })
   })
 
-  test('switch goes to another session, never the current one', async () => {
-    const switchTo = vi.fn(async () => {})
-    const view = render(html`<${SessionsPanel} switchTo=${switchTo} />`)
-    await view.findByText('The Kiln Below')
-    const buttons = view.getAllByRole('button', {
-      name: 'Switch to this session',
+  test('the last session left has no trash', async () => {
+    sessions = [{ id: 's1', name: 'Ash on the Water' }]
+    await open()
+    expect(document.querySelector('[data-delete]')).toBe(null)
+  })
+
+  test('dragging a row onto another takes its slot and stores the order', async () => {
+    await open()
+    const drag = dragOf('s1')
+    fireEvent.dragOver(row('Death on the Horizon'), { dataTransfer: drag })
+    await waitFor(() =>
+      expect(row('Death on the Horizon').dataset.drop).toBe('over'),
+    )
+    fireEvent.drop(row('Death on the Horizon'), { dataTransfer: drag })
+    await waitFor(() =>
+      expect(names()).toEqual([
+        'The Kiln Below',
+        'Death on the Horizon',
+        'Ash on the Water',
+      ]),
+    )
+    expect(requests.at(-1)).toMatchObject({
+      url: '/api/campaign/sessions/order',
+      method: 'PUT',
+      body: { ids: ['s2', 's4', 's1'] },
     })
-    fireEvent.click(buttons[0])
-    fireEvent.click(buttons[1])
-    await waitFor(() => expect(switchTo).toHaveBeenCalledTimes(1))
-    expect(switchTo).toHaveBeenCalledWith('s2')
+    // Back up to the top by the first row.
+    fireEvent.drop(row('The Kiln Below'), { dataTransfer: dragOf('s1') })
+    await waitFor(() => expect(names()[0]).toBe('Ash on the Water'))
   })
 })
+
+/** Waits for text anywhere on the page. */
+const screenFind = (text) =>
+  waitFor(() => expect(document.body.textContent).toMatch(text))

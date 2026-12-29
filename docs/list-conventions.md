@@ -1,0 +1,19 @@
+# List conventions
+
+How a list of things the GM manages looks and behaves: initiative entries, sessions, campaigns, layouts. The Initiative panel (`public/js/app-ui/combat/initiative-panel.mjs`, described in [combat.md](combat.md)) set these rules. `ItemTable` (`public/js/app-ui/workspace/item-table.mjs`) builds them for the Sessions, Campaigns and Layouts modals. A new list follows them, and uses `ItemTable` where it fits.
+
+## The rules
+
+- **A table, one row per item.** A header row names the columns. Every column is left aligned, and rows have no borders between them. Each item is one line unless a second line carries something the GM needs at a glance, as the Initiative panel's conditions and notes do.
+- **Values are labels.** A name or field that has one true value is shown as text. A click on it edits it in place: only that field turns into an input. Enter or a click outside (anything that takes the focus away) keeps the change, and Escape drops it. A value that does not fit leaves the old one.
+- **A click on a row makes it current.** A click on the row, not on one of its controls, switches the session or campaign, loads the layout or jumps the turn. A chevron in the first column marks the current one. There is no "current" badge and no switch button.
+- **Drag to reorder.** Where order matters, rows drag. The row under the pointer shows the shared dashed drop outline (`dropAreaBorder`); a row dropped there takes its slot. There are no up and down buttons. Where a list is split by a setting (a layout is global or this session's own), each part is its own list, and dragging a row between them changes the setting.
+- **Add by typing in the last row.** The last row is an empty field in the homebrew editor's blank-slot look: a faded dashed box holding a hint ("New session"). Typing a name and pressing Enter adds the item at the end. There is no + button.
+- **Destructive actions are a small icon at the far right** of the row, such as the trash. It asks first. A row that cannot go (the current session, the last one left) has no icon.
+- **Rare actions go behind the menu button.** A panel shows at most its one constant action (Start encounter, Next turn) and a menu button (`PanelMenuButton`) for the rest. A modal's header holds only its title and close.
+- **Inputs show their label as the hint.** A blank value is shown by its name in the blank-slot look ("Init", "HP", "Notes"), and a field's placeholder is its label.
+- **Compact over bulky.** Build these from small app-ui parts and theme tokens. Do not reach for custom-ui's card-style list (`DynamicList`) with a form, Save, Revert and Delete per item for a list like these: it hides each item's values behind a header, and it takes a button row to do what a click on a label does.
+
+## Where the old style still fits
+
+A record with many fields, edited as a whole and saved on purpose, such as a homebrew card, a party member or a settings page, still uses a form with Save, Revert and Delete (`useFormRecord`, `formButtonStates` in `app-ui/forms.mjs`). The rules above are for lists whose items are a name and a few values.
