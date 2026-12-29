@@ -2,16 +2,16 @@
 version: 1
 id: 'menu-shortcuts'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-29T19:01:44Z'
-modified: '2026-12-29T19:01:44Z'
+modified: '2026-12-29T23:24:00.001Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'h1'
+order: 'a0'
 metadata:
   feature: 'shortcuts-fast-follow'
 ---

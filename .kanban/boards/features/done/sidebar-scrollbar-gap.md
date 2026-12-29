@@ -2,16 +2,16 @@
 version: 1
 id: 'sidebar-scrollbar-gap'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'low'
 assignee: null
 dueDate: null
 created: '2026-12-29T23:20:00Z'
-modified: '2026-12-29T23:20:00Z'
+modified: '2026-12-29T23:24:00.126Z'
 completedAt: null
 labels: ['polish']
 attachments: []
-order: 'h5'
+order: 'a0VVV'
 metadata:
   feature: 'shortcuts-fast-follow'
 ---

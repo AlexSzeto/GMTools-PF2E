@@ -2,16 +2,16 @@
 version: 1
 id: 'tooltip-outlives-anchor'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'medium'
 assignee: null
 dueDate: null
 created: '2026-12-29T20:40:00Z'
-modified: '2026-12-29T20:40:00Z'
+modified: '2026-12-29T23:24:00.163Z'
 completedAt: null
 labels: ['defect']
 attachments: []
-order: 'h4'
+order: 'a0VVVV'
 metadata:
   feature: 'shortcuts-fast-follow'
 ---

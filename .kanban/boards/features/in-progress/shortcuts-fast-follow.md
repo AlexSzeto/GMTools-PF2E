@@ -22,14 +22,14 @@ Keyboard shortcuts for the things a GM reaches for mid-session, starting with a 
 
 ## Stories
 
-- [ ] `menu-shortcuts.md` — Menu Shortcuts
-- [ ] `panel-open-focus.md` — Panel Open Focus
-- [ ] `sidebar-document-delete.md` — Sidebar Document Delete
-- [ ] `sidebar-scrollbar-gap.md` — Sidebar Scrollbar Gap
+- [x] `menu-shortcuts.md` — Menu Shortcuts
+- [x] `panel-open-focus.md` — Panel Open Focus
+- [x] `sidebar-document-delete.md` — Sidebar Document Delete
+- [x] `sidebar-scrollbar-gap.md` — Sidebar Scrollbar Gap
 
 ## Tickets
 
-- [ ] `tooltip-outlives-anchor.md` — Tooltip Outlives Its Anchor
+- [x] `tooltip-outlives-anchor.md` — Tooltip Outlives Its Anchor
 
 ## Notes
 

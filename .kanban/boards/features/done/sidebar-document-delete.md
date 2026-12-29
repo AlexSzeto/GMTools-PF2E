@@ -2,16 +2,16 @@
 version: 1
 id: 'sidebar-document-delete'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'medium'
 assignee: null
 dueDate: null
 created: '2026-12-29T20:24:25Z'
-modified: '2026-12-29T20:24:25Z'
+modified: '2026-12-29T23:24:00.091Z'
 completedAt: null
 labels: ['polish']
 attachments: []
-order: 'h3'
+order: 'a0VV'
 metadata:
   feature: 'shortcuts-fast-follow'
 ---

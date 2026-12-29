@@ -2,16 +2,16 @@
 version: 1
 id: 'panel-open-focus'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'high'
 assignee: null
 dueDate: null
 created: '2026-12-29T19:45:16Z'
-modified: '2026-12-29T19:45:16Z'
+modified: '2026-12-29T23:24:00.057Z'
 completedAt: null
 labels: ['polish']
 attachments: []
-order: 'h2'
+order: 'a0V'
 metadata:
   feature: 'shortcuts-fast-follow'
 ---
