@@ -25,6 +25,7 @@ Keyboard shortcuts for the things a GM reaches for mid-session, starting with a 
 - [ ] `menu-shortcuts.md` — Menu Shortcuts
 - [ ] `panel-open-focus.md` — Panel Open Focus
 - [ ] `sidebar-document-delete.md` — Sidebar Document Delete
+- [ ] `sidebar-scrollbar-gap.md` — Sidebar Scrollbar Gap
 
 ## Tickets
 

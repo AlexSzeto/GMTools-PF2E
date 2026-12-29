@@ -83,3 +83,56 @@ describe('collapsing the documents list', () => {
     ).toBe(true)
   })
 })
+
+describe('the gap beside the scrollbar', () => {
+  // jsdom lays nothing out, so the list's heights are set by hand.
+  function sized(scrollHeight, clientHeight) {
+    const proto = HTMLElement.prototype
+    const saved = {
+      scrollHeight: Object.getOwnPropertyDescriptor(proto, 'scrollHeight'),
+      clientHeight: Object.getOwnPropertyDescriptor(proto, 'clientHeight'),
+    }
+    Object.defineProperty(proto, 'scrollHeight', {
+      configurable: true,
+      get() {
+        return this.hasAttribute('data-documents-scroll') ? scrollHeight : 0
+      },
+    })
+    Object.defineProperty(proto, 'clientHeight', {
+      configurable: true,
+      get() {
+        return this.hasAttribute('data-documents-scroll') ? clientHeight : 0
+      },
+    })
+    return () => {
+      for (const [key, descriptor] of Object.entries(saved)) {
+        if (descriptor) Object.defineProperty(proto, key, descriptor)
+        else delete proto[key]
+      }
+    }
+  }
+
+  test('a list taller than the sidebar gets 4px of right padding', () => {
+    const restore = sized(900, 300)
+    try {
+      const view = setup(memoryStorage())
+      const area = view.container.querySelector('[data-documents-scroll]')
+      expect(area.hasAttribute('data-scrolls')).toBe(true)
+      expect(getComputedStyle(area).paddingRight).toBe('4px')
+    } finally {
+      restore()
+    }
+  })
+
+  test('a list that fits gets no padding', () => {
+    const restore = sized(300, 300)
+    try {
+      const view = setup(memoryStorage())
+      const area = view.container.querySelector('[data-documents-scroll]')
+      expect(area.hasAttribute('data-scrolls')).toBe(false)
+      expect(getComputedStyle(area).paddingRight).not.toBe('4px')
+    } finally {
+      restore()
+    }
+  })
+})

@@ -348,7 +348,10 @@ describe('file browser groups', () => {
     const filter = view.getByRole('textbox', { name: 'Filter documents' })
     const box = filter.closest('[data-filter-box]')
     expect(box).not.toBeNull()
-    expect(box.nextElementSibling).toBe(
+    // The list scrolls inside its own area, which comes straight after.
+    const area = box.nextElementSibling
+    expect(area.hasAttribute('data-documents-scroll')).toBe(true)
+    expect(area.firstElementChild).toBe(
       view.getByRole('list', { name: 'Documents' }),
     )
   })
