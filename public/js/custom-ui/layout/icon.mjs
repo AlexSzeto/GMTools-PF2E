@@ -162,6 +162,7 @@ export const ICON_MAP = {
   user: 'person',
   location: 'location_on',
   map: 'map',
+  globe: 'globe',
 
   // Miscellaneous
   fire: 'mode_heat',

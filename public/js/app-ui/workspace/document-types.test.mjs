@@ -137,6 +137,12 @@ describe('document types', () => {
       label: 'Session',
       plural: 'Sessions',
     })
+    // Lore is the catch-all, shown with the globe.
+    expect(typeInfo('lore')).toMatchObject({
+      label: 'Lore',
+      plural: 'Lore',
+      icon: 'globe',
+    })
   })
 
   test('type options list None, the suggested types and a custom current type', () => {
@@ -148,12 +154,13 @@ describe('document types', () => {
       'session',
       'world',
       'item',
+      'lore',
     ])
     expect(typeOptions('religion').at(-1)).toEqual({
       label: 'Religion',
       value: 'religion',
     })
-    expect(typeOptions('character')).toHaveLength(7)
+    expect(typeOptions('character')).toHaveLength(8)
   })
 })
 
@@ -438,6 +445,7 @@ describe('knownTypes', () => {
       'session',
       'world',
       'item',
+      'lore',
       'ancestry',
       'deity',
     ])

@@ -6,7 +6,7 @@ Campaign documents are the markdown files under the campaign's `docs/` folder. T
 
 A document may open with a front matter block between two `---` lines. Two fields are read:
 
-- `type`: what the document is about, such as `character`, `location`, `faction`, `session`, `world` or `item`. It is case-insensitive and groups the document in the file browser.
+- `type`: what the document is about, such as `character`, `location`, `faction`, `session`, `world`, `item` or `lore` (the catch-all, with the globe icon). It is case-insensitive and groups the document in the file browser.
 - `aliases`: other names for the subject, as a single value or a list. Link suggestions use them.
 
 ```markdown

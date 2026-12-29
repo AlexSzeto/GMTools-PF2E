@@ -39,6 +39,8 @@ export const DOCUMENT_TYPES = [
     icon: 'archive-alt',
     fields: ['owner', 'level'],
   },
+  // The catch-all for documents that fit no other type.
+  { value: 'lore', label: 'Lore', plural: 'Lore', icon: 'globe', fields: [] },
 ]
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1)

@@ -57,7 +57,28 @@ Small changes folded into the release: the party panel has no party level, since
   - Tests: `top-menu.test.mjs` (the System group sits second and opens Settings and Statistics; each opens its modal), `links-and-builtins.test.mjs` (the campaign folder shows in Statistics), and a check that Settings holds only Image generation and each section has the bottom margin
   - Docs: `docs/workspace.md` (top menu and the panel table), `docs/rules.md`, `docs/backups.md`, `docs/images.md`, `docs/server.md` where they name the Settings section that moved
 
+### Phase 5 — Lore document type
+
+- [x] Complete initial implementation
+  - `public/js/app-ui/workspace/document-types.mjs` `DOCUMENT_TYPES`: a new suggested type `{ value: 'lore', label: 'Lore', plural: 'Lore', icon: 'globe', fields: [] }`, last, as the catch-all for documents that fit no other type
+  - `public/js/custom-ui/layout/icon.mjs` `ICON_MAP`: add `globe: 'globe'` (additive): Boxicons' `bx-globe` and the Material Symbol `globe`
+  - Tests: `document-types.test.mjs` lists Lore among the suggested types with the globe icon, and the Document type select offers it
+  - `docs/documents.md` names `lore` among the types
+
+### Phase 6 — Title Case titles, lowercase hints and tooltips
+
+- [ ] Complete initial implementation
+  - Across `public/js/app-ui/` and the pages' entry files: every **title** has every word capitalized: panel, modal and column titles (`registerPanel` `title`, `title=` props of panels), the top menu's groups and entries (`menu-layout.mjs` labels and registered menu entry labels), section headings (`H1`/`H2`/`H3`), table column headings and dialog titles (`showDialog`'s title)
+  - Every **input hint** (`placeholder`, ItemTable `hint`/`addHint`, the blank-slot hints) is all lowercase, e.g. "add a creature…", "new session", "filter documents"
+  - Every **instructional tooltip on a button** (`tooltip=`, `tooltip:` in `buttonProps`, `Tool`/`useTooltipHandlers` labels on icon buttons) is all lowercase apart from names the user typed, e.g. "homebrew actions", "delete Session 2"
+  - Not changed: button text and menu items that are actions (Start encounter, Join encounter, Edit details), body text, captions, user data
+  - A source-scan test (`public/js/ui-text-case.test.mjs`) fails on a literal `placeholder`, `addHint`, `hint` or button `tooltip` with a capital letter, and on a `registerPanel` title or `menu-layout.mjs` label with a lowercase word
+  - Tests that matched the old wording are updated to the new
+  - `docs/list-conventions.md` gains a "Text case" section with the three rules, and `.claude/rules/client.md`'s GM Tools editor rules point to it
+
 ## Implementation Details
+
+- From Alex (Phases 5 and 6): "Add the Lore catch all document type, mapped to the globe icon (both box icon and material icon uses globe). Update all titles so every word is capitalized (i.e. "New Document", "Card Grid") and every input hint is all lower case (i.e. "add a creature"). Instructional tooltips for buttons should be all lowercase (i.e. "homebrew actions")."
 
 - From Alex (Phase 4): "Split the content into Settings and Statistics and put them under the top tier menu topic System. Only the image generation section goes into the Settings modal, and the rest goes to statistics. Add a margin at the bottom of each section."
 

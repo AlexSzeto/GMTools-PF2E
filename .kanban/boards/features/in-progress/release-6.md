@@ -27,6 +27,7 @@ The GM can keep several campaigns in DM Tools and switch between them, run a cam
 - [ ] `saved-layouts.md` — Saved Layouts
 - [ ] `release-6-tweaks.md` — Release 6 Tweaks
 - [ ] `initiative-adding.md` — Initiative Adding
+- [ ] `layout-lock.md` — Layout Lock
 
 ## Tickets
 
