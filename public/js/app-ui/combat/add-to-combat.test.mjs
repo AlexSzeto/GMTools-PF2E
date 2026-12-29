@@ -17,6 +17,11 @@ import { rulesFor } from '../rules/index.mjs'
 import { rulesTarget } from '../rules/rules-api.mjs'
 import { combatProblem } from './combat-api.mjs'
 import {
+  CARD_DRAG_TYPE,
+  CARD_TARGET_DRAG_TYPE,
+  RULEBOOK_DRAG_TYPE,
+} from '../workspace/card-grid.mjs'
+import {
   addCardToCombat,
   addRulesCreatureToCombat,
   combatFor,
@@ -376,5 +381,86 @@ describe('Join encounter', () => {
       hp: 18,
       card: 'Abyssal Hound',
     })
+  })
+})
+
+describe('Dropping on Add a creature…', () => {
+  /** A drag carrying `data` (type → value). */
+  const transfer = (data) => ({
+    types: Object.keys(data),
+    getData: (type) => data[type] ?? '',
+    setData: () => {},
+    dropEffect: 'none',
+    effectAllowed: 'copyMove',
+  })
+
+  async function openPanel() {
+    const app = open()
+    app.state.menuEntries.value.find((e) => e.id === 'initiative').onClick()
+    const el = await panel()
+    await waitFor(() => expect(names(el)).toEqual(['Grom', 'Typha']))
+    return { app, el, end: el.querySelector('[data-row-end]') }
+  }
+
+  test('a homebrew result shows the drop outline and joins asking how many', async () => {
+    const { el, end } = await openPanel()
+    const data = transfer({
+      [CARD_TARGET_DRAG_TYPE]: JSON.stringify({
+        kind: 'card',
+        path: 'Abyssal Hound',
+        title: 'Abyssal Hound',
+      }),
+    })
+    fireEvent.dragOver(end, { dataTransfer: data })
+    await waitFor(() => expect(end.dataset.drop).toBe('over'))
+    fireEvent.drop(end, { dataTransfer: data })
+    await confirmCount('2')
+    await waitFor(() =>
+      expect(names(el)).toEqual([
+        'Grom',
+        'Typha',
+        'Abyssal Hound',
+        'Abyssal Hound',
+      ]),
+    )
+    expect(end.dataset.drop).toBe(undefined)
+  })
+
+  test('a library creature on the Card Grid joins from its card', async () => {
+    const { el, end } = await openPanel()
+    const data = transfer({
+      [CARD_DRAG_TYPE]: 'rules:creature/goblin-warrior',
+    })
+    fireEvent.dragOver(end, { dataTransfer: data })
+    fireEvent.drop(end, { dataTransfer: data })
+    await confirmCount()
+    await waitFor(() => expect(names(el)).toContain('Goblin Warrior'))
+    expect(creatures()[0]).toMatchObject({ rules: 'creature/goblin-warrior' })
+  })
+
+  test('anything else says it cannot join; a Rule result is not taken', async () => {
+    const { el, end } = await openPanel()
+    const rule = transfer({
+      [CARD_TARGET_DRAG_TYPE]: JSON.stringify({
+        kind: 'rules',
+        path: 'rule/x',
+      }),
+      [RULEBOOK_DRAG_TYPE]: '1',
+    })
+    fireEvent.dragOver(end, { dataTransfer: rule })
+    expect(end.dataset.drop).toBe(undefined)
+    const spell = transfer({
+      [CARD_TARGET_DRAG_TYPE]: JSON.stringify({
+        kind: 'rules',
+        path: 'spell/fireball',
+      }),
+    })
+    fireEvent.dragOver(end, { dataTransfer: spell })
+    fireEvent.drop(end, { dataTransfer: spell })
+    await within(el).findByText(
+      'Only a creature or a homebrew joins the encounter.',
+    )
+    expect(document.querySelector('#combat-add-count')).toBe(null)
+    expect(creatures()).toEqual([])
   })
 })

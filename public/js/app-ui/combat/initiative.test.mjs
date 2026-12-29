@@ -325,7 +325,15 @@ describe('Initiative panel: empty', () => {
     combat = { active: false, turn: 0, entries: [] }
     const { panel } = await openInitiative('[data-entry="Typha"]')
     const typha = row(panel, 'Typha')
-    expect(initiativeText(panel, 'Typha')).toBe('—')
+    // Before the encounter a blank value is a faded dashed box holding the
+    // field's name, as in the homebrew editor.
+    expect(initiativeText(panel, 'Typha')).toBe('Init')
+    for (const blank of [
+      typha.querySelector('[data-initiative-label]'),
+      typha.querySelector('[data-hp]'),
+      typha.querySelector('[data-notes]'),
+    ])
+      expect(getComputedStyle(blank).borderTopStyle).toBe('dashed')
     const init = await editField(
       panel,
       'Typha',
@@ -335,8 +343,8 @@ describe('Initiative panel: empty', () => {
     expect(init.value).toBe('')
     expect(init.placeholder).toBe('Init')
     fireEvent.keyDown(init, { key: 'Escape' })
-    await waitFor(() => expect(initiativeText(panel, 'Typha')).toBe('—'))
-    expect(hpText(panel, 'Typha')).toBe('—')
+    await waitFor(() => expect(initiativeText(panel, 'Typha')).toBe('Init'))
+    expect(hpText(panel, 'Typha')).toBe('HP')
     // The second line is always there, with the notes as a label.
     expect(typha.querySelector('[data-second]')).toBeTruthy()
     expect(typha.querySelector('[data-notes]').textContent.trim()).toBe('Notes')
@@ -640,6 +648,21 @@ describe('Initiative panel: during the encounter', () => {
       entries: [combat.entries[0], { ...combat.entries[1], hp: 5 }],
     })
     await waitFor(() => expect(hpText(panel, 'Abyssal Hound')).toBe('5'))
+  })
+
+  test('during the encounter a blank value is a dash, not a dashed box', async () => {
+    combat = {
+      ...combat,
+      entries: [...combat.entries, entry({ id: 'b1', name: 'Bandit' })],
+    }
+    const { panel } = await openInitiative()
+    const hp = row(panel, 'Bandit').querySelector('[data-hp]')
+    expect(hp.textContent.trim()).toBe('—')
+    expect(getComputedStyle(hp).borderTopStyle).not.toBe('dashed')
+    expect(
+      getComputedStyle(row(panel, 'Bandit').querySelector('[data-notes]'))
+        .borderTopStyle,
+    ).not.toBe('dashed')
   })
 
   test('Next turn wraps; a click on a row jumps the turn there', async () => {

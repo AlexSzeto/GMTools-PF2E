@@ -58,6 +58,11 @@ import {
 } from './conditions.mjs'
 import { UsesButtons, UsesPanel } from './uses-panel.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import {
+  droppedCardTarget,
+  isAnyCardDrag,
+  isRulebookDrag,
+} from '../workspace/card-grid.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import {
   DROP_AREA_BORDER_WIDTH,
@@ -260,6 +265,17 @@ function panelClass(theme) {
     }
     & .label.blank {
       color: ${quiet};
+    }
+    /* Before the encounter a value not filled in yet is the homebrew
+       editor's blank slot: a faded dashed box holding the field's name. */
+    &[data-pre-encounter] .label.blank {
+      border: 2px dashed ${theme.colors.border.secondary};
+      opacity: 0.55;
+    }
+    &[data-pre-encounter] .label.blank:hover,
+    &[data-pre-encounter] .label.blank:focus-visible {
+      opacity: 1;
+      background: ${theme.colors.background.hover};
     }
     & .name .field {
       font-weight: inherit;
@@ -569,9 +585,11 @@ function AddForm({ isOpen, card, onAdd, onClose }) {
 }
 
 /**
- * @param {{ links?: object }} props
+ * @param {{ links?: object, onDropTarget?: (target: object|null) => void }} props
+ *   `onDropTarget` takes a card dropped on the "Add a creature…" row: a Card
+ *   Grid card or a Rules and Homebrews result, as `{ kind, path }`
  */
-export function InitiativePanel({ links = linkActions }) {
+export function InitiativePanel({ links = linkActions, onDropTarget }) {
   const theme = currentTheme.value
   const [combat, setCombat] = useState(null)
   const party = useStore(partyStore)
@@ -927,7 +945,10 @@ export function InitiativePanel({ links = linkActions }) {
       return moveEntryTo(state, dragged, at > from ? at + 1 : at)
     })
 
-  /** The empty row after the last: a drop moves a row last; a click adds. */
+  /**
+   * The empty row after the last: a dropped row moves last; a dropped
+   * creature or homebrew joins (asking how many); a click adds a creature.
+   */
   const endRow = html`<button
     type="button"
     class="row-end"
@@ -935,9 +956,10 @@ export function InitiativePanel({ links = linkActions }) {
     data-drop=${drop?.id === END ? 'over' : undefined}
     onClick=${() => setAdding(true)}
     onDragOver=${(e) => {
-      if (!isRowDrag(e)) return
+      const row = isRowDrag(e)
+      if (!row && !isJoinDrag(e)) return
       e.preventDefault()
-      e.dataTransfer.dropEffect = 'move'
+      e.dataTransfer.dropEffect = row ? 'move' : 'copy'
       if (drop?.id !== END) setDrop({ id: END })
     }}
     onDragLeave=${(e) => {
@@ -945,16 +967,26 @@ export function InitiativePanel({ links = linkActions }) {
         setDrop((d) => (d?.id === END ? null : d))
     }}
     onDrop=${(e) => {
-      if (!isRowDrag(e)) return
-      e.preventDefault()
-      const id = e.dataTransfer.getData(ROW_DRAG_TYPE)
-      setDrop(null)
-      setDragging(null)
-      dropRow(id, null)
+      if (isRowDrag(e)) {
+        e.preventDefault()
+        const id = e.dataTransfer.getData(ROW_DRAG_TYPE)
+        setDrop(null)
+        setDragging(null)
+        dropRow(id, null)
+      } else if (isJoinDrag(e)) {
+        e.preventDefault()
+        setDrop(null)
+        onDropTarget?.(droppedCardTarget(e))
+      }
     }}
   >
     Add a creature…
   </button>`
+
+  // A card from the Card Grid or a Rules and Homebrews result; a Rule
+  // result goes to the Rulebook.
+  const isJoinDrag = (event) =>
+    Boolean(onDropTarget) && isAnyCardDrag(event) && !isRulebookDrag(event)
 
   const isRowDrag = (event) =>
     [...(event.dataTransfer?.types ?? [])].includes(ROW_DRAG_TYPE)
@@ -1080,7 +1112,7 @@ export function InitiativePanel({ links = linkActions }) {
               : html`<${EditLabel}
                   className="number"
                   text=${numberText(entry.initiative)}
-                  blank="—"
+                  blank="Init"
                   label=${`Initiative for ${entry.name}`}
                   data-initiative-label
                   onEdit=${() => edit(entry, 'initiative')}
@@ -1124,13 +1156,13 @@ export function InitiativePanel({ links = linkActions }) {
       <span class="hp" role="cell">
         <button
           type="button"
-          class="label number"
+          class=${`label number${Number.isInteger(entry.hp) ? '' : ' blank'}`}
           data-hp
           aria-label=${`HP of ${entry.name}: apply damage`}
           aria-haspopup="dialog"
           onClick=${(e) => askHp(entry, e)}
         >
-          ${Number.isInteger(entry.hp) ? entry.hp : '—'}
+          ${Number.isInteger(entry.hp) ? entry.hp : active ? '—' : 'HP'}
         </button>
       </span>
       <span role="cell">
@@ -1189,7 +1221,11 @@ export function InitiativePanel({ links = linkActions }) {
     </div>`
   }
 
-  return html`<div class=${panelClass(theme)} data-initiative-panel>
+  return html`<div
+    class=${panelClass(theme)}
+    data-initiative-panel
+    data-pre-encounter=${!active || undefined}
+  >
     <${PanelActions} label="Encounter actions">
       ${
         active
@@ -1224,8 +1260,8 @@ export function InitiativePanel({ links = linkActions }) {
       entries.length === 0
         ? html`<${Caption} data-empty
               >Nobody is here yet. Party members join from the Party panel. Add
-              a creature from the menu, or a creature or homebrew with Join
-              encounter in its menu.<//
+              a creature from the menu, drop a creature or homebrew below, or
+              use Join encounter in its menu.<//
             >
             ${endRow}`
         : html`<div

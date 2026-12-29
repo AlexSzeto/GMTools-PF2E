@@ -36,7 +36,7 @@ Adding creatures to the Initiative panel is quicker: a creature or homebrew drop
 
 ### Phase 2 — Drop to add, blank-slot look
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `initiative-panel.mjs` end row (`data-row-end`) takes a dragged Card Grid card or Rules and Homebrews result (`isAnyCardDrag` / `droppedCardTarget` from `workspace/card-grid.mjs`) with the drop outline; a homebrew (`kind: 'card'`) or a library creature (`creature/…`) joins through `onDropTarget`, anything else shows a problem
   - `index.mjs` passes `onDropTarget` to `InitiativePanel`, calling `addCardToCombat` or `addRulesCreatureToCombat`
   - Before the encounter, a blank Init, HP or Notes shows its label (`Init`, `HP`, `Notes`) in a faded dashed box, the homebrew editor's blank slot; during the encounter they look as before
