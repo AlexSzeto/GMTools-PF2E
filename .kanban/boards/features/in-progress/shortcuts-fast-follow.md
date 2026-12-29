@@ -23,6 +23,7 @@ Keyboard shortcuts for the things a GM reaches for mid-session, starting with a 
 ## Stories
 
 - [ ] `menu-shortcuts.md` — Menu Shortcuts
+- [ ] `panel-open-focus.md` — Panel Open Focus
 
 ## Tickets
 

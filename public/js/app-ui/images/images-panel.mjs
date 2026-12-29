@@ -538,6 +538,7 @@ export function ImagesPanel({
         placeholder="name, category, path or tag"
         value=${text}
         autoFocus=${autoFocus}
+        data-panel-focus
         onInput=${(e) => setText(e.target.value)}
       />
       <${ErrorPanel} error=${error} />

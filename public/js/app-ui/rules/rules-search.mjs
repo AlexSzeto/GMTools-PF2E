@@ -220,6 +220,7 @@ export function RulesSearch({
       placeholder="name or words in it"
       value=${query}
       autoFocus
+      data-panel-focus
       onInput=${(e) => setQuery(e.target.value)}
     />
     <${HorizontalLayout} gap="medium" style=${{ alignItems: 'flex-end' }}>

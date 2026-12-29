@@ -67,6 +67,12 @@ A key combination can open any top menu entry. The combinations are set in Setti
 - In Settings (`shortcut-settings.mjs`), every menu entry is listed in menu order with the label the menu gives it (`menuEntriesInOrder`, `menu-layout.mjs`). **Set** records the next combination pressed and saves it at once; Escape, or **Cancel**, stops recording; **Clear** removes it. While recording, the keys go to Settings only. A combination without Ctrl or Alt, one Chrome keeps for itself (Ctrl+N, Ctrl+T, Ctrl+W, their Shift forms, Ctrl+Tab) and one another entry already has are refused, with the reason in an error panel; a taken combination names the entry that has it, and is freed by clearing it there.
 - The Shortcuts modal lists the bound entries after the registered shortcuts.
 
+## Where the keyboard goes
+
+A panel that opens, or is asked for again while open (from the menu, a shortcut, a link or Edit Details), sends the keyboard to the field you type in next (`panel-focus.mjs`): Search Documents' "Find in documents", Search Rules' search field, and the Images and Audio filters, each marked `data-panel-focus`. `Column` and `FloatingColumn` (`columns.mjs`) do it when `state.focusRequest` names them; a newly opened floating panel sends a `quiet` request, which moves the keyboard without the scroll and flash. The field keeps its text and the caret goes to the end. Each request is used once, so a panel that remounts later does not take focus back, and nothing moves while you type elsewhere unless you open something.
+
+Every modal (`ModalPanelHost`) focuses its marked field, else its first text field (not a checkbox, radio, slider or file input), when it opens or is opened again, unless its content already focused one of its own or focus moved elsewhere meanwhile; a field its content loads later is focused when it appears (for up to two seconds). A modal with only selects, like Settings, focuses nothing.
+
 ## Campaigns
 
 The **Campaigns** modal (`campaigns-panel.mjs`, registry panel `campaigns`, opened by the campaign name in the top menu) lists every folder in the campaigns folder (`campaignsRoot` in `server/config.json`) as a campaign, in a table built with `ItemTable` (see [list-conventions.md](list-conventions.md)): its name and description, the loaded one marked with a chevron.

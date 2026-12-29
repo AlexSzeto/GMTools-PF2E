@@ -400,7 +400,7 @@ function GridCard({ card, state, registry, links }) {
   )
 
   useEffect(() => {
-    if (!request || request.id !== card.id) return
+    if (!request || request.id !== card.id || request.quiet) return
     ref.current?.scrollIntoView?.({
       behavior: 'smooth',
       block: 'nearest',
