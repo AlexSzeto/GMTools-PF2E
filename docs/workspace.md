@@ -84,12 +84,14 @@ The first session of a campaign is named "Session 1", made on first use from the
 
 A layout is everything open in the workspace and where: the columns (order, widths, split rows and row heights), the floating panels and where each was left, the Card Grid's cards and the pinned panels, plus the last width of every panel ever opened (what `snapshotLayout` saves). Layouts are kept by name in the campaign's `data.json` under `layouts` (`{ id, name, session, layout }`): a **global** layout (`session` null) is offered in every session, the others only in the session they belong to. Each session remembers the layout it has open (`layout` on its entry in `sessions`), and the workspace saves into it as it changes (see Session restore). The first use turns the layout gm-data kept before into a global layout named "Default".
 
-The footer shows the open layout's name after the session's (`data-layout-button`, `state.campaignLayout`); a click opens the **Layouts** modal (`layouts-panel.mjs`, registry panel `layouts`). It is a modal because it changes the layout around it:
+The footer shows the open layout's name after the session's (`data-layout-button`, `state.campaignLayout`); a click opens the **Layouts** modal (`layouts-panel.mjs`, registry panel `layouts`). It is a modal because it changes the layout around it. It holds two tables built with `ItemTable` (see [list-conventions.md](list-conventions.md)): **Global**, the layouts offered in every session, and **This session**, the ones kept to this session, the open one marked with a chevron:
 
-- At the top, **"<name>: this session only"** switches the open layout between global and this session's own, and **Close every panel** (the action the campaign name used to have) closes every column, floating panel and pinned panel.
-- The list holds the layouts this session can see, the open one marked "(current)" and session-only ones "· this session". Each row is a pattern B form: Name and a "This session only" switch; Save, Revert, Delete (with a confirmation; the session's last layout cannot go, and deleting the open one loads the next).
-- **Load this layout** (→ on a row's header) saves the open layout, then swaps the workspace for the chosen one in place, without loading the page again (`loadLayout`: the session store stops, the workspace is emptied, the chosen layout restored, and saving starts again).
-- **Save what is open as a new layout** (+) adds a blank row; its **Create** saves what is open now under that name and opens it.
+- **A click on a row** (not on its name) loads that layout: the open layout is saved, then the workspace is swapped for the chosen one in place, without loading the page again (`loadLayout`: the session store stops, the workspace is emptied, the chosen layout restored, and saving starts again).
+- **Drag** a row within a list to reorder it, or to the other list to change its scope; both lists save at once (`PUT /api/campaign/layouts/order`).
+- **The name** is a label: a click edits it in place, Enter or a click outside keeps it, Escape drops it.
+- **Each list's last row**, a faded dashed field reading "New layout from what is open", saves what is open now under the name typed, in that list, and opens it.
+- **The trash** at the far right asks first; deleting the open layout loads the next. The session's last layout has no trash.
+- **The menu button** at the top holds **Close every panel**, which closes every column, floating panel and pinned panel.
 
 Routes: [server.md](server.md). Switching campaign or session loads that session's open layout.
 

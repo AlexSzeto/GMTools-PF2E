@@ -43,6 +43,10 @@ A layout is the state of all open panels: which are open, where (columns, rows, 
   - `public/js/app-ui/workspace/footer.mjs`: a footer button with the current layout's name (icon `layout`, falling back to an ICON_MAP key that exists) opens the Layouts modal
   - Test `public/js/app-ui/workspace/layouts-panel.test.mjs`: footer button opens the modal; Load swaps the open columns for the loaded layout's; the toggle PUTs `global`; a new row POSTs the open layout
   - `docs/workspace.md`: a Layouts section
+- [x] Rebuild the Layouts modal as two tables (docs/list-conventions.md)
+  - Server: `PUT /api/campaign/layouts/order` with `{ global: [ids], session: [ids] }`, every layout the session can see once, which sets each one's scope by its list and their order (`arrange` in `server/features/layouts/service.mjs`, `layout-order.schema.json`, `layoutOrderProblems` in its sanitizer); router and service tests
+  - `public/js/app-ui/workspace/layouts-panel.mjs`: `LayoutsPanel` shows two `ItemTable`s, Global and This session; dragging a layout within a list reorders it and between them changes its scope (`arrangeLayouts`); a row click loads it, the open one has the chevron, names edit in place, each list's last row saves what is open as a new layout there; the trash asks first and is not shown while only one layout is left; Close every panel moves to the menu button at the top; the open layout's "this session only" switch and `DynamicList` go
+  - `public/js/app-ui/workspace/layouts-panel.test.mjs` rewritten for the two lists: loading by a row click, rename, adding into each list, a drag between lists calling the order route, Close every panel from the menu, deleting the open layout
 
 ## Implementation Details
 

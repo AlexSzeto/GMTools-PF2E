@@ -13,6 +13,7 @@ const readSchema = (name) =>
 
 export const newLayoutSchema = readSchema('new-layout.schema.json')
 export const layoutEntrySchema = readSchema('layout-entry.schema.json')
+export const layoutOrderSchema = readSchema('layout-order.schema.json')
 
 /** A layout request that cannot be done: `status` is its HTTP status. */
 export class LayoutError extends Error {
@@ -59,4 +60,9 @@ export function newLayoutProblems(body) {
 /** The problems with a layout's `{ name?, global? }`, or null. */
 export function layoutEntryProblems(body) {
   return problemsWith(layoutEntrySchema, body, 'layout')
+}
+
+/** The problems with a layout order `{ global: [ids], session: [ids] }`, or null. */
+export function layoutOrderProblems(body) {
+  return problemsWith(layoutOrderSchema, body, 'layout order')
 }

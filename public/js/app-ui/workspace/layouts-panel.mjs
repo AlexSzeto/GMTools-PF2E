@@ -1,25 +1,19 @@
-// The Layouts modal: the saved layouts the current session can see, each a
-// Name and "This session only" form (Save, Revert, Delete), loaded with one
-// click, and a new one saved from what is open. Above them, Close every
-// panel and the open layout's own "This session only" switch. Opened by the
-// layout's name in the footer. It is a modal because it changes the layout
-// around it.
+// The Layouts modal: the saved layouts the current session can see, as two
+// tables (docs/list-conventions.md): Global, offered in every session, and
+// This session. A click on a row loads that layout in place, the open one
+// has the chevron, names edit in place, a drag reorders a list or moves a
+// layout to the other one (changing its scope), each list's last row saves
+// what is open as a new layout there, and the trash deletes. Close every
+// panel is in the menu button. Opened by the layout's name in the footer.
+// It is a modal because it changes the layout around it.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
-import { Button } from '../../custom-ui/io/button.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
-import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
-import { DynamicList } from '../../custom-ui/layout/dynamic-list.mjs'
 import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
-import {
-  Caption,
-  HorizontalEdgesLayout,
-  HorizontalLayout,
-  VerticalLayout,
-} from '../../custom-ui/themed-base.mjs'
+import { Caption, VerticalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
-import { formButtonStates, useFormRecord } from '../forms.mjs'
 import { fetchLayouts } from './campaign-api.mjs'
+import { ItemTable, moveBetween } from './item-table.mjs'
+import { PanelActions, PanelMenuButton } from './panel-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { sessionStore, snapshotLayout } from './session-store.mjs'
 import { useStore } from './store.mjs'
@@ -44,14 +38,20 @@ async function call(url, method, body) {
 
 const layoutUrl = (id) => `/api/campaign/layouts/${encodeURIComponent(id)}`
 
-/** Saves a layout's name and scope; a new one holds `layout` and opens. */
+/**
+ * Saves a layout's name and/or scope (a field left out stays); a new one
+ * holds `layout` and opens.
+ */
 export const saveLayout = (item, { name, global }, layout) =>
   item.id
     ? call(layoutUrl(item.id), 'PUT', { name, global })
     : call('/api/campaign/layouts', 'POST', { name, global, layout })
-/** Makes a layout global or this session's own. */
-export const setLayoutScope = (id, global) =>
-  call(layoutUrl(id), 'PUT', { global })
+/**
+ * Puts the layouts in two lists, each in order: `global` ones are offered
+ * in every session, `session` ones only in this one.
+ */
+export const arrangeLayouts = (global, session) =>
+  call('/api/campaign/layouts/order', 'PUT', { global, session })
 /** Deletes a layout. */
 export const deleteLayout = (id) => call(layoutUrl(id), 'DELETE')
 
@@ -85,108 +85,6 @@ export async function loadLayout(id, { state, registry, session }) {
   }
 }
 
-/** One layout's form (pattern B: Save, Revert, Delete). */
-function LayoutForm({ item, onSaved, onDelete, snapshot }) {
-  const form = useFormRecord({
-    name: item.name ?? '',
-    global: item.global ?? true,
-  })
-  const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const recorded = Boolean(item.id)
-  const { saveEnabled, revertEnabled, deleteEnabled } = formButtonStates(
-    recorded,
-    form.dirty,
-  )
-  const key = item.id ?? item._localId
-
-  const save = async () => {
-    setBusy(true)
-    try {
-      const saved = await saveLayout(
-        item,
-        form.data,
-        recorded ? undefined : snapshot(),
-      )
-      form.markSaved({ name: saved.name, global: saved.global })
-      setError(null)
-      onSaved(item, saved)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const revert = async () => {
-    const choice = await showDialog(
-      'Revert this layout to its saved name and scope?',
-      'Revert',
-      ['Revert', 'Cancel'],
-    )
-    if (choice === 'Revert') form.revert()
-  }
-
-  const remove = async () => {
-    setBusy(true)
-    try {
-      await onDelete(item)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return html`<${VerticalLayout} gap="small" data-layout-form=${key}>
-    <${Input}
-      id=${`layout-name-${key}`}
-      label="Name"
-      size="small"
-      widthScale="full"
-      value=${form.data.name}
-      onInput=${(e) => form.set({ name: e.target.value })}
-    />
-    <${ToggleSwitch}
-      id=${`layout-session-${key}`}
-      size="small"
-      label="This session only"
-      checked=${!form.data.global}
-      onChange=${(e) => form.set({ global: !e.target.checked })}
-    />
-    ${
-      !recorded &&
-      html`<${Caption}>Create saves what is open now and opens it.<//>`
-    }
-    <${ErrorPanel} error=${error} />
-    <${HorizontalLayout} gap="small" justifyContent="flex-end">
-      <${Button}
-        size="small"
-        color="primary"
-        icon="save"
-        disabled=${!saveEnabled || busy}
-        onClick=${save}
-        >${recorded ? 'Save' : 'Create'}<//
-      >
-      <${Button}
-        size="small"
-        icon="undo"
-        disabled=${!revertEnabled || busy}
-        onClick=${revert}
-        >Revert<//
-      >
-      <${Button}
-        size="small"
-        color="danger"
-        icon="trash"
-        disabled=${!deleteEnabled || busy}
-        onClick=${remove}
-        >Delete<//
-      >
-    <//>
-  <//>`
-}
-
 /**
  * @param {{ state?: object, registry?: object, session?: object }} props
  *   The workspace, panel registry and session store (default to the app's)
@@ -204,26 +102,71 @@ export function LayoutsPanel({
 
   const take = ({ layouts, current }) => {
     state.campaignLayout.value = layouts.find((l) => l.id === current) ?? null
-    return layouts
+    setItems(layouts)
   }
 
   useEffect(() => {
     fetchLayouts()
-      .then((list) => setItems(take(list)))
+      .then(take)
       .catch((err) => setError(err.message))
   }, [])
 
-  const onSaved = (item, saved) => {
-    setItems((list) => list.map((l) => (l === item ? saved : l)))
-    // A new layout opens; a saved one may be the open one.
-    if (!item.id || saved.id === current) state.campaignLayout.value = saved
+  const lists = items && {
+    global: items.filter((l) => l.global),
+    session: items.filter((l) => !l.global),
+  }
+
+  const replace = (saved) => {
+    setItems((list) => list.map((l) => (l.id === saved.id ? saved : l)))
+    if (saved.id === current) state.campaignLayout.value = saved
+  }
+
+  const rename = async (item, _key, name) => {
+    try {
+      replace(await saveLayout(item, { name }))
+      setError(null)
+    } catch (err) {
+      setError(`Could not rename ${item.name}: ${err.message}`)
+    }
+  }
+
+  /** Saves what is open as a new layout in one list; it opens. */
+  const add = (global) => async (name) => {
+    try {
+      const saved = await saveLayout(
+        {},
+        { name, global },
+        snapshotLayout(state, registry),
+      )
+      setItems((list) => [...list, saved])
+      state.campaignLayout.value = saved
+      setError(null)
+    } catch (err) {
+      setError(`Could not save ${name}: ${err.message}`)
+      throw err
+    }
+  }
+
+  const move = async (where) => {
+    const next = moveBetween(lists, where)
+    const global = next.global.map((l) => ({ ...l, global: true }))
+    const own = next.session.map((l) => ({ ...l, global: false }))
+    setItems([...global, ...own])
+    try {
+      take(
+        await arrangeLayouts(
+          global.map((l) => l.id),
+          own.map((l) => l.id),
+        ),
+      )
+      setError(null)
+    } catch (err) {
+      setError(`Could not move the layout: ${err.message}`)
+      fetchLayouts().then(take, () => {})
+    }
   }
 
   const remove = async (item) => {
-    if (!item.id) {
-      setItems((list) => list.filter((l) => l !== item))
-      return
-    }
     const choice = await showDialog(
       `Delete the layout ${item.name}?${
         item.id === current ? ' It is open, so the next layout loads.' : ''
@@ -239,20 +182,22 @@ export function LayoutsPanel({
       session.stop()
     }
     try {
-      const list = take(await deleteLayout(item.id))
-      setItems((rows) => [...list, ...rows.filter((l) => !l.id)])
+      take(await deleteLayout(item.id))
       if (wasOpen) {
         closeEverything(state, registry)
         await new Promise((resolve) => setTimeout(resolve, 0))
         await session.restore()
       }
+      setError(null)
+    } catch (err) {
+      setError(`Could not delete ${item.name}: ${err.message}`)
     } finally {
       if (wasOpen) session.start()
     }
   }
 
   const load = async (item) => {
-    if (!item.id || item.id === current) return
+    if (busy) return
     setError(null)
     setBusy(true)
     try {
@@ -265,16 +210,14 @@ export function LayoutsPanel({
     }
   }
 
-  const setOpenScope = async (sessionOnly) => {
-    if (!open) return
-    try {
-      const saved = await setLayoutScope(open.id, !sessionOnly)
-      state.campaignLayout.value = saved
-      setItems((list) => list.map((l) => (l.id === saved.id ? saved : l)))
-    } catch (err) {
-      setError(err.message)
-    }
-  }
+  const menu = () => [
+    {
+      id: 'close-everything',
+      label: 'Close every panel',
+      icon: 'x',
+      run: () => closeEverything(state, registry),
+    },
+  ]
 
   if (items === null) {
     return html`<${VerticalLayout} gap="small">
@@ -282,59 +225,33 @@ export function LayoutsPanel({
       ${!error && html`<${Caption}>Loading the layouts…<//>`}
     <//>`
   }
-  return html`<${VerticalLayout} gap="medium" data-layouts-panel>
-    <${HorizontalEdgesLayout}>
-      <${ToggleSwitch}
-        id="open-layout-session-only"
-        size="small"
-        label=${`${open?.name ?? 'The open layout'}: this session only`}
-        checked=${open ? !open.global : false}
-        disabled=${!open}
-        onChange=${(e) => setOpenScope(e.target.checked)}
-      />
-      <${Button}
-        size="small"
-        color="danger"
-        icon="x"
-        data-close-everything
-        onClick=${() => closeEverything(state, registry)}
-        >Close every panel<//
-      >
-    <//>
-    <${Caption}
-      >The open layout saves as you work. A layout for this session only is not
-      offered in other sessions.<//
-    >
-    <${ErrorPanel} error=${error} />
-    <${DynamicList}
-      items=${items}
-      getTitle=${(item) =>
-        `${item.name || 'New layout'}${item.id && item.id === current ? ' (current)' : ''}${
-          item.id && !item.global ? ' · this session' : ''
-        }`}
-      renderItem=${(item) =>
-        html`<${LayoutForm}
-          item=${item}
-          onSaved=${onSaved}
-          onDelete=${remove}
-          snapshot=${() => snapshotLayout(state, registry)}
-        />`}
-      createItem=${() => ({
-        _localId: String(Date.now()),
-        name: '',
-        global: true,
-      })}
-      onChange=${setItems}
-      addLabel="Save what is open as a new layout"
-      showDragButton=${false}
+  const table = (list, heading, label) =>
+    html`<${ItemTable}
+      label=${label}
+      items=${lists[list]}
+      current=${current}
+      fields=${[{ key: 'name', heading, required: true }]}
+      onActivate=${load}
+      activateLabel=${(item) => `Load ${item.name}`}
+      onEdit=${rename}
+      onAdd=${add(list === 'global')}
+      addHint="New layout from what is open"
+      canDelete=${() => items.length > 1}
       onDelete=${remove}
-      headerActions=${[
-        {
-          icon: 'arrow-right',
-          title: 'Load this layout',
-          onClick: (item) => !busy && load(item),
-        },
-      ]}
-    />
+      group="layouts"
+      list=${list}
+      onMove=${move}
+    />`
+  return html`<${VerticalLayout} gap="small" data-layouts-panel>
+    <${PanelActions} label="Layout actions">
+      <${PanelMenuButton}
+        label="Layouts menu"
+        items=${menu}
+        data-layouts-menu
+      />
+    <//>
+    <${ErrorPanel} error=${error} />
+    ${table('global', 'Global', 'Global layouts')}
+    ${table('session', 'This session', "This session's layouts")}
   <//>`
 }

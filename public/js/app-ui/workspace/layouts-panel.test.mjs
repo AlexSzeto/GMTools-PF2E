@@ -7,6 +7,8 @@ import {
   within,
 } from '@testing-library/preact'
 import { html } from 'htm/preact'
+import { ContextMenuHost, hideContextMenu } from './context-menu.mjs'
+import { rowDragType } from './item-table.mjs'
 import { LayoutsPanel } from './layouts-panel.mjs'
 import { createSessionStore } from './session-store.mjs'
 import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
@@ -38,6 +40,7 @@ beforeEach(() => {
   layouts = [
     { id: 'l1', name: 'Default', global: true },
     { id: 'l2', name: 'Combat', global: false },
+    { id: 'l4', name: 'Prep', global: true },
   ]
   vi.stubGlobal(
     'fetch',
@@ -61,6 +64,14 @@ beforeEach(() => {
       if (url === '/api/campaign/layout') {
         return Response.json(method === 'PUT' ? body : CONTENTS[current])
       }
+      if (url === '/api/campaign/layouts/order') {
+        const find = (id) => layouts.find((l) => l.id === id)
+        layouts = [
+          ...body.global.map((id) => ({ ...find(id), global: true })),
+          ...body.session.map((id) => ({ ...find(id), global: false })),
+        ]
+        return list()
+      }
       const one = url.match(/^\/api\/campaign\/layouts\/(.+)$/)
       if (one && method === 'PUT') {
         const old = layouts.find((l) => l.id === one[1])
@@ -79,6 +90,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  hideContextMenu()
   cleanup()
   document.body.innerHTML = ''
   vi.unstubAllGlobals()
@@ -92,18 +104,37 @@ function setup() {
   app.state.campaignLayout.value = layouts[0]
   const view = render(
     html`<${LayoutsPanel}
-      state=${app.state}
-      registry=${app.registry}
-      session=${session}
-    />`,
+        state=${app.state}
+        registry=${app.registry}
+        session=${session}
+      /><${ContextMenuHost} />`,
   )
   return { ...app, session, view }
 }
 
-const leaves = () =>
-  [...document.querySelectorAll('[data-layouts-panel] *')]
-    .filter((el) => el.children.length === 0)
-    .map((el) => el.textContent)
+/** The layout names in one list: `global` or `session`. */
+const names = (list) =>
+  [...document.querySelectorAll(`[data-item-table="${list}"] [data-item]`)].map(
+    (el) => el.dataset.item,
+  )
+const row = (list, name) =>
+  document.querySelector(`[data-item-table="${list}"] [data-item="${name}"]`)
+
+async function ready() {
+  await waitFor(() => expect(names('global')).toEqual(['Default', 'Prep']))
+}
+
+/** A layout row's drag, as ItemTable's rows carry it. */
+function dragOf(id, list) {
+  const data = { [rowDragType('layouts')]: JSON.stringify({ id, list }) }
+  return {
+    types: Object.keys(data),
+    getData: (type) => data[type] ?? '',
+    setData: () => {},
+    dropEffect: 'move',
+    effectAllowed: 'move',
+  }
+}
 
 describe('Layouts modal', () => {
   test('the footer shows the open layout and opens the modal', async () => {
@@ -117,18 +148,28 @@ describe('Layouts modal', () => {
     view.getByRole('dialog', { name: 'Layouts' })
   })
 
-  test('lists the layouts, marking the open one and those for this session only', async () => {
+  test('two lists, Global and This session, the open layout with the chevron', async () => {
     setup()
-    await waitFor(() => expect(leaves()).toContain('Default (current)'))
-    expect(leaves()).toContain('Combat · this session')
+    await ready()
+    expect(names('session')).toEqual(['Combat'])
+    const headers = [...document.querySelectorAll('[role="columnheader"]')].map(
+      (h) => h.textContent.trim(),
+    )
+    expect(headers).toEqual(expect.arrayContaining(['Global', 'This session']))
+    expect(row('global', 'Default').getAttribute('aria-current')).toBe('true')
+    expect(row('session', 'Combat').hasAttribute('aria-current')).toBe(false)
+    // No switches, forms or badges.
+    expect(
+      document.querySelector('[role="switch"], input[type="checkbox"]'),
+    ).toBe(null)
+    expect(document.body.textContent).not.toMatch(/\(current\)|Save|Revert/)
   })
 
-  test('Load swaps the open panels for the layout without reloading', async () => {
-    const { state, view } = setup()
-    await view.findByText('Combat · this session')
-    const buttons = view.getAllByRole('button', { name: 'Load this layout' })
-    fireEvent.click(buttons[0])
-    fireEvent.click(buttons[1])
+  test('a click on a row loads it in place without reloading', async () => {
+    const { state } = setup()
+    await ready()
+    fireEvent.click(row('global', 'Default'))
+    fireEvent.click(row('session', 'Combat'))
     await waitFor(() =>
       expect(state.columns.value.map((c) => c.id)).toEqual([
         'document:npcs/iga.md',
@@ -152,66 +193,99 @@ describe('Layouts modal', () => {
     ).toBe(false)
   })
 
-  test('the switch at the top ties the open layout to this session', async () => {
-    const { state, view } = setup()
-    await view.findByText('Default (current)')
-    fireEvent.click(view.getByLabelText('Default: this session only'))
+  test('dragging a layout to the other list changes its scope; within a list it reorders', async () => {
+    const { state } = setup()
+    await ready()
+    // The open layout to This session, before Combat.
+    fireEvent.dragOver(row('session', 'Combat'), {
+      dataTransfer: dragOf('l1', 'global'),
+    })
     await waitFor(() =>
-      expect(requests.at(-1)).toEqual({
-        url: '/api/campaign/layouts/l1',
-        method: 'PUT',
-        body: { global: false },
-      }),
+      expect(row('session', 'Combat').dataset.drop).toBe('over'),
     )
-    await waitFor(() => expect(state.campaignLayout.value.global).toBe(false))
+    fireEvent.drop(row('session', 'Combat'), {
+      dataTransfer: dragOf('l1', 'global'),
+    })
+    await waitFor(() => expect(names('session')).toEqual(['Default', 'Combat']))
+    expect(names('global')).toEqual(['Prep'])
+    expect(requests.at(-1)).toEqual({
+      url: '/api/campaign/layouts/order',
+      method: 'PUT',
+      body: { global: ['l4'], session: ['l1', 'l2'] },
+    })
+    expect(state.campaignLayout.value).toMatchObject({
+      id: 'l1',
+      global: false,
+    })
+    // Combat to the end of Global, by its last row.
+    const end = document
+      .querySelector('[data-item-table="global"] [data-add-field]')
+      .closest('[role="row"]')
+    fireEvent.drop(end, { dataTransfer: dragOf('l2', 'session') })
+    await waitFor(() => expect(names('global')).toEqual(['Prep', 'Combat']))
+    // Within This session: nothing left to reorder but Default.
+    expect(names('session')).toEqual(['Default'])
   })
 
-  test('a new layout saves what is open and becomes current', async () => {
-    const { state, view } = setup()
+  test('a name edits in place', async () => {
+    const { state } = setup()
+    await ready()
     fireEvent.click(
-      await view.findByRole('button', {
-        name: 'Save what is open as a new layout',
-      }),
+      row('global', 'Default').querySelector('[data-field="name"]'),
     )
-    const form = await waitFor(() => {
-      const forms = document.querySelectorAll('[data-layout-form]')
-      expect(forms).toHaveLength(3)
-      return forms[2]
+    const field = await waitFor(() => {
+      const el = document.querySelector('[data-field-input="name"]')
+      expect(el).toBeTruthy()
+      return el
     })
-    fireEvent.input(within(form).getByLabelText('Name'), {
-      target: { value: 'Prep' },
+    fireEvent.input(field, { target: { value: 'Exploring' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.focusOut(field)
+    await waitFor(() => expect(names('global')).toContain('Exploring'))
+    expect(requests.at(-1)).toEqual({
+      url: '/api/campaign/layouts/l1',
+      method: 'PUT',
+      body: { name: 'Exploring' },
     })
-    fireEvent.click(
-      await waitFor(() =>
-        within(form).getByRole('button', { name: /Create$/ }),
-      ),
+    expect(state.campaignLayout.value.name).toBe('Exploring')
+  })
+
+  test("a list's last row saves what is open as a new layout there, and it opens", async () => {
+    const { state } = setup()
+    await ready()
+    const field = document.querySelector(
+      '[data-item-table="session"] [data-add-field]',
     )
+    fireEvent.input(field, { target: { value: 'Ambush' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() => expect(state.campaignLayout.value?.id).toBe('l3'))
     const post = requests.find((r) => r.method === 'POST')
-    expect(post.body.name).toBe('Prep')
-    expect(post.body.global).toBe(true)
+    expect(post.body).toMatchObject({ name: 'Ambush', global: false })
     expect(post.body.layout.columns.map((c) => c.target.path)).toEqual([
       'world.md',
     ])
+    await waitFor(() => expect(names('session')).toEqual(['Combat', 'Ambush']))
   })
 
-  test('Close every panel empties the workspace', async () => {
+  test('Close every panel is in the menu, and empties the workspace', async () => {
     const { state, view } = setup()
+    await ready()
+    expect(view.queryByRole('button', { name: /Close every panel$/ })).toBe(
+      null,
+    )
+    fireEvent.click(document.querySelector('[data-layouts-menu]'))
     fireEvent.click(
-      await view.findByRole('button', { name: /Close every panel$/ }),
+      await within(document.body).findByRole('menuitem', {
+        name: /Close every panel$/,
+      }),
     )
     expect(state.columns.value).toEqual([])
   })
 
   test('deleting the open layout asks, then loads the next', async () => {
     const { state, view } = setup()
-    fireEvent.click(await view.findByText('Default (current)'))
-    const form = document.querySelector('[data-layout-form="l1"]')
-    fireEvent.click(
-      await waitFor(() =>
-        within(form).getByRole('button', { name: /Delete$/ }),
-      ),
-    )
+    await ready()
+    fireEvent.click(row('global', 'Default').querySelector('[data-delete]'))
     await view.findByText(/It is open, so the next layout loads/)
     fireEvent.click(view.getAllByRole('button', { name: 'Delete' }).at(-1))
     await waitFor(() =>
@@ -220,5 +294,12 @@ describe('Layouts modal', () => {
       ]),
     )
     expect(state.campaignLayout.value.id).toBe('l2')
+  })
+
+  test('the last layout left has no trash', async () => {
+    layouts = [{ id: 'l1', name: 'Default', global: true }]
+    setup()
+    await waitFor(() => expect(names('global')).toEqual(['Default']))
+    expect(document.querySelector('[data-delete]')).toBe(null)
   })
 })

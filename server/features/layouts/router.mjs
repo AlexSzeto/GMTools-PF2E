@@ -8,6 +8,7 @@ import { selectIdProblems } from '../campaign/sanitizer.mjs'
 import {
   LayoutError,
   layoutEntryProblems,
+  layoutOrderProblems,
   newLayoutProblems,
 } from './sanitizer.mjs'
 
@@ -55,7 +56,12 @@ export function createLayoutsRouter({ service }) {
     answer(res, () => res.status(201).json(service.create(req.body)))
   })
 
-  // Before `/:id`, so `current` is not read as a layout id.
+  // Before `/:id`, so `order` and `current` are not read as layout ids.
+  router.put('/api/campaign/layouts/order', (req, res) => {
+    if (refuse(res, layoutOrderProblems(req.body))) return
+    answer(res, () => res.json(service.arrange(req.body)))
+  })
+
   router.put('/api/campaign/layouts/current', (req, res) => {
     if (refuse(res, selectIdProblems(req.body))) return
     answer(res, () => res.json(service.switchTo(req.body.id)))

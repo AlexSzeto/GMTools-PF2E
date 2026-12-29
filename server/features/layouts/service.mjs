@@ -185,6 +185,39 @@ export function createLayoutService({
   }
 
   /**
+   * Puts the layouts the current session can see in two lists, in order:
+   * `global` ones are offered in every session, `session` ones only in this
+   * one. Every visible layout is named exactly once. Layouts of other
+   * sessions keep their places.
+   */
+  function arrange({ global, session }) {
+    const opened = open()
+    const all = layoutsOf(opened.data)
+    const visible = all.filter(visibleIn(opened.sessionId))
+    const named = [...global, ...session]
+    const ids = new Set(visible.map((l) => l.id))
+    if (
+      named.length !== visible.length ||
+      new Set(named).size !== named.length ||
+      !named.every((id) => ids.has(id))
+    ) {
+      throw new LayoutError(
+        'Name every layout this session can see exactly once',
+        400,
+      )
+    }
+    const byId = new Map(visible.map((l) => [l.id, l]))
+    for (const id of global) byId.get(id).session = null
+    for (const id of session) byId.get(id).session = opened.sessionId
+    // The visible layouts take the slots they held, in the new order.
+    const ordered = named.map((id) => byId.get(id))
+    let next = 0
+    opened.data.layouts = all.map((l) => (ids.has(l.id) ? ordered[next++] : l))
+    close(opened, true)
+    return list()
+  }
+
+  /**
    * Deletes a layout. The last one the session can see cannot go; when it
    * was open, the next one (else the one before) opens.
    */
@@ -229,6 +262,7 @@ export function createLayoutService({
     list,
     create,
     update,
+    arrange,
     remove,
     switchTo,
     sessionRemoved,

@@ -183,4 +183,48 @@ describe('layout routes', () => {
     await request(app).delete('/api/campaign/sessions/s2')
     expect(stored().layouts.map((l) => l.name)).toEqual(['Default'])
   })
+
+  test('order puts every visible layout in a list, setting its scope and order', async () => {
+    await request(app).post('/api/campaign/layouts').send({ name: 'Prep' })
+    await request(app)
+      .post('/api/campaign/layouts')
+      .send({ name: 'Fight', global: false })
+    // A second session's own layout keeps its place, unseen.
+    await request(app).post('/api/campaign/sessions').send({ name: 'Two' })
+    await request(app).put('/api/campaign/session').send({ id: 's2' })
+    await request(app)
+      .post('/api/campaign/layouts')
+      .send({ name: 'Theirs', global: false })
+    await request(app).put('/api/campaign/session').send({ id: 's1' })
+    const res = await request(app)
+      .put('/api/campaign/layouts/order')
+      .send({ global: ['l3', 'l1'], session: ['l2'] })
+    expect(res.status).toBe(200)
+    expect(res.body.layouts).toEqual([
+      { id: 'l3', name: 'Fight', global: true },
+      { id: 'l1', name: 'Default', global: true },
+      { id: 'l2', name: 'Prep', global: false },
+    ])
+    expect(stored().layouts.map((l) => [l.id, l.session])).toEqual([
+      ['l3', null],
+      ['l1', null],
+      ['l2', 's1'],
+      ['l4', 's2'],
+    ])
+    // Each visible layout exactly once, and only those.
+    for (const body of [
+      { global: ['l1', 'l2'], session: [] },
+      { global: ['l1', 'l2', 'l3'], session: ['l3'] },
+      { global: ['l1', 'l2', 'l3', 'l4'], session: [] },
+    ]) {
+      const refused = await request(app)
+        .put('/api/campaign/layouts/order')
+        .send(body)
+      expect(refused.status).toBe(400)
+    }
+    const bad = await request(app)
+      .put('/api/campaign/layouts/order')
+      .send({ global: 'l1' })
+    expect(bad.status).toBe(400)
+  })
 })
