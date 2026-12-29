@@ -9,6 +9,7 @@ import { isFavorite, toggleFavorite } from './favorites.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { menuEntriesInOrder } from './menu-layout.mjs'
+import { Keys, ShortcutSettings } from './shortcut-settings.mjs'
 import { menuShortcuts, registerShortcut, shortcuts } from './shortcuts.mjs'
 import { useStore } from './store.mjs'
 import { workspace } from './workspace-state.mjs'
@@ -32,14 +33,6 @@ const Facts = styled('dl')`
   dd {
     word-break: break-all;
   }
-`
-
-const Keys = styled('kbd')`
-  font-family: ${() => currentTheme.value.monotype.fontFamily};
-  padding: 0 ${() => currentTheme.value.spacing.small.padding};
-  border: 1px solid ${() => currentTheme.value.colors.border.secondary};
-  border-radius: ${() => currentTheme.value.border.radius.small};
-  white-space: nowrap;
 `
 
 /** Fetches JSON once; `{ data, error }` while loading both are null. */
@@ -102,14 +95,23 @@ const Sections = styled('div')`
 `
 Sections.className = 'sections'
 
-/** A modal: the settings to change, today the image generation host. */
-export function SettingsPanel() {
+/**
+ * A modal: the settings to change: the image generation host and the
+ * keyboard shortcuts that open menu entries.
+ *
+ * @param {{ state?: object }} props
+ */
+export function SettingsPanel({ state = workspace }) {
   return html`<${Sections} data-settings>
     <section aria-labelledby="settings-image-generation">
       <${H2} id="settings-image-generation" style=${{ marginTop: 0 }}
         >Image Generation<//
       >
       <${ImageGenerationSettings} />
+    </section>
+    <section aria-labelledby="settings-shortcuts">
+      <${H2} id="settings-shortcuts">Keyboard Shortcuts<//>
+      <${ShortcutSettings} state=${state} />
     </section>
   <//>`
 }
@@ -220,7 +222,7 @@ export function builtinsFor({
     size: 'large',
     icon: 'slider',
     menu: true,
-    component: SettingsPanel,
+    component: (props) => html`<${SettingsPanel} state=${state} ...${props} />`,
   })
   registry.registerPanel({
     id: 'statistics',

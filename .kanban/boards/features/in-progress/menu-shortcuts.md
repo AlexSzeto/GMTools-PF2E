@@ -41,7 +41,7 @@ A key combination set in Settings opens one of the top menu's entries, and the m
 
 ### Phase 3 — Settings section
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/workspace/shortcut-settings.mjs`: a Keyboard Shortcuts section in Settings (`SettingsPanel`, `builtins.mjs`) listing every menu entry in menu order with its combination, a **Set** button that records the next combination pressed (Escape cancels) and a **Clear** button. Saving is immediate, as the text model is. A refused combination shows the server's reason in an `ErrorPanel`.
   - Tests in `shortcut-settings.test.mjs`: recording saves and shows the combination; a taken combination shows which entry has it and changes nothing; Clear removes it.
   - `docs/workspace.md` describes the shortcuts, where they are saved and the refusals.

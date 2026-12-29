@@ -157,7 +157,7 @@ describe('Shortcuts, Settings and Statistics', () => {
     vi.unstubAllGlobals()
   })
 
-  test('Settings holds only Image generation; Statistics the rest', async () => {
+  test('Settings holds Image generation and Keyboard Shortcuts; Statistics the rest', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('{}', { status: 200 })),
@@ -166,7 +166,10 @@ describe('Shortcuts, Settings and Statistics', () => {
       [...el.querySelectorAll('section > h2')].map((h) => h.textContent)
     const settings = render(html`<${SettingsPanel} />`)
     const settingsRoot = settings.container.querySelector('[data-settings]')
-    expect(headings(settingsRoot)).toEqual(['Image Generation'])
+    expect(headings(settingsRoot)).toEqual([
+      'Image Generation',
+      'Keyboard Shortcuts',
+    ])
     const statistics = render(html`<${StatisticsPanel} />`)
     const statisticsRoot =
       statistics.container.querySelector('[data-statistics]')
@@ -176,9 +179,9 @@ describe('Shortcuts, Settings and Statistics', () => {
       'Backups',
     ])
     // Every section ends with the same space below it.
-    expect(
-      getComputedStyle(settingsRoot.querySelector('section')).marginBottom,
-    ).toBe('16px')
+    for (const section of settingsRoot.querySelectorAll('section')) {
+      expect(getComputedStyle(section).marginBottom).toBe('16px')
+    }
     for (const section of statisticsRoot.querySelectorAll('section')) {
       expect(getComputedStyle(section).marginBottom).toBe('16px')
     }

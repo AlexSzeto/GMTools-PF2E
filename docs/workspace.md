@@ -56,7 +56,16 @@ The campaign's name, at the left, opens the **Campaigns** modal; its description
 - **Reference**: Search Documents, Search Rules, Rulebook, Card Grid (opens the Card Grid docked, or focuses it), New Document…, New Homebrew….
 - **Table**: Visuals (the player display), Mixer, Initiative, Party.
 
-A group is a button (`data-menu-group`) that opens its entries in the context menu under it; a group with none registered is left out. An entry `TOP_MENU` does not place is a button of its own after the groups. The DCs panel was removed with this menu (the Rulebook's GM Screen entry has the DC tables); a saved layout that still has it open skips it (`RETIRED_KINDS` in `session-store.mjs`).
+A group is a button (`data-menu-group`) that opens its entries in the context menu under it, each with the key combination that opens it at its right edge, if it has one (a top-level button shows its combination as its tooltip); a group with none registered is left out. An entry `TOP_MENU` does not place is a button of its own after the groups. The DCs panel was removed with this menu (the Rulebook's GM Screen entry has the DC tables); a saved layout that still has it open skips it (`RETIRED_KINDS` in `session-store.mjs`).
+
+## Menu shortcuts
+
+A key combination can open any top menu entry. The combinations are set in Settings' **Keyboard Shortcuts** section and saved in the server's `config.json` (`shortcuts.menu`, entry id → combination; see [server.md](server.md)'s Keyboard shortcuts), so every browser has the same ones. The default is Search Documents on **Ctrl+Shift+F**: Chrome on Windows and Linux binds nothing to it, and Firefox only inside its developer tools.
+
+- `shortcuts.mjs` holds the bindings (`menuShortcuts`, loaded by `WorkspaceShell` from `GET /api/shortcuts`) and `runMenuShortcut`, which `WorkspaceShell` calls on every keydown: the entry bound to the pressed combination runs, wherever focus is, and the browser's own action for the keys is prevented. A held key's repeats and keys something else already handled are left alone.
+- A combination is spelled one way, modifiers in the order Ctrl, Alt, Shift and then the key, the letter from `event.code` so Shift and the keyboard layout don't change it (`public/js/shared/key-combo.mjs`). The Command key on a Mac is not used. Keys are written as they are on the keys, in the menu and in tooltips too (`docs/list-conventions.md`'s Text case).
+- In Settings (`shortcut-settings.mjs`), every menu entry is listed in menu order with the label the menu gives it (`menuEntriesInOrder`, `menu-layout.mjs`). **Set** records the next combination pressed and saves it at once; Escape, or **Cancel**, stops recording; **Clear** removes it. While recording, the keys go to Settings only. A combination without Ctrl or Alt, one Chrome keeps for itself (Ctrl+N, Ctrl+T, Ctrl+W, their Shift forms, Ctrl+Tab) and one another entry already has are refused, with the reason in an error panel; a taken combination names the entry that has it, and is freed by clearing it there.
+- The Shortcuts modal lists the bound entries after the registered shortcuts.
 
 ## Campaigns
 
@@ -203,8 +212,8 @@ Favorites belong to a campaign session, kept in the campaign's `data.json` under
 | Open                                     | document action | Opens the document in a new resource column                                                                                                                                                                    |
 | Edit Details                             | document action | Modal (`documents/document-details.mjs`): **Name** renames the document, **Document type** sets its type (both also in the whole-document edit form), **Delete** removes it (see [documents.md](documents.md)) |
 | Add to favorites / Remove from favorites | document action | Toggles the document in Favorites                                                                                                                                                                              |
-| Shortcuts                                | modal, in menu  | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`)                                                                                                                                       |
-| Settings                                 | modal, in menu  | Image generation: the AnyTale host and Reconnect                                                                                                                                                               |
+| Shortcuts                                | modal, in menu  | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`), then the menu shortcuts set in Settings                                                                                              |
+| Settings                                 | modal, in menu  | Image generation: the AnyTale host and Reconnect; Keyboard Shortcuts: the combinations that open menu entries (see Menu shortcuts)                                                                             |
 | Statistics                               | modal, in menu  | Campaign: the campaign id, its session, its folder and the campaigns root. Rules library: its counts, import and credit. Backups: where they go and the last one                                               |
 
 `createWorkspace()` in `workspace-shell.mjs` builds a separate state, registry and link model with the built-ins, for tests.
