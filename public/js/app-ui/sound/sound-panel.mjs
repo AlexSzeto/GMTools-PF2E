@@ -177,9 +177,9 @@ export function SoundPanel({
     if (before && before.kind !== entry.kind) announceSoundLibraryChange()
   }
 
-  const deleted = (entry) => {
+  const deleted = (path) => {
     setSelected(null)
-    if (entry) saved(entry)
+    setTracks((list) => list.filter((track) => track.path !== path))
     announceSoundLibraryChange()
   }
 

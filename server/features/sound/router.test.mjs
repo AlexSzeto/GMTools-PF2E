@@ -13,6 +13,7 @@ describe('sound library routes', () => {
   let app
   let audio
   let dataPath
+  let campaignFolder
 
   const writeData = (data, indent = 2) =>
     fs.writeFileSync(dataPath, JSON.stringify(data, null, indent) + '\n')
@@ -26,7 +27,8 @@ describe('sound library routes', () => {
     })
     campaign.ensureFolder()
     audio = campaign.folderFor('audio')
-    dataPath = path.join(campaign.getFolder(), 'data.json')
+    campaignFolder = campaign.getFolder()
+    dataPath = path.join(campaignFolder, 'data.json')
     for (const file of [
       'bgm-engarde-or-die.mp3',
       'verzog_catacombs-bgm.ogg',
@@ -84,13 +86,23 @@ describe('sound library routes', () => {
     expect(res.body).toEqual(appearance)
   })
 
-  test('deleting details removes the entry and keeps the file', async () => {
+  test('deleting a track takes it out of the library and moves its file', async () => {
     const res = await request(app)
-      .delete('/api/campaign/audio/details')
+      .delete('/api/campaign/audio')
       .query({ path: 'rain.ogg' })
     expect(res.status).toBe(200)
-    // Out of the ambiences, so it lists as music named from its file.
-    expect(res.body).toMatchObject({ path: 'rain.ogg', kind: 'music' })
+    expect(res.body).toEqual({
+      path: 'rain.ogg',
+      movedTo: 'deleted/audio/rain.ogg',
+    })
+    // The library lists files, so the track is gone only once the file is.
+    const list = await request(app).get('/api/campaign/audio')
+    expect(list.body.map((track) => track.path)).not.toContain('rain.ogg')
+    expect(fs.existsSync(path.join(audio, 'rain.ogg'))).toBe(false)
+    expect(
+      fs.existsSync(path.join(campaignFolder, 'deleted', 'audio', 'rain.ogg')),
+    ).toBe(true)
+    // Its entry goes; the other entries and data.json's other lists stay.
     const data = readData()
     expect(data.ambiences).toEqual([])
     expect(data.bgms.map((entry) => entry.label)).toEqual([
@@ -100,14 +112,43 @@ describe('sound library routes', () => {
     expect(data.images).toEqual([
       { label: 'Zekie', path: 'portrait-zekie.png' },
     ])
-    expect(fs.existsSync(path.join(audio, 'rain.ogg'))).toBe(true)
   })
 
-  test('deleting details of a missing track is a 404', async () => {
+  test('a deleted music track keeps its sub-folder under deleted/audio', async () => {
     const res = await request(app)
-      .delete('/api/campaign/audio/details')
+      .delete('/api/campaign/audio')
+      .query({ path: 'night/boss-dagon.ogg' })
+    expect(res.body.movedTo).toBe('deleted/audio/night/boss-dagon.ogg')
+    const list = await request(app).get('/api/campaign/audio')
+    expect(list.body.map((track) => track.path)).not.toContain(
+      'night/boss-dagon.ogg',
+    )
+  })
+
+  test('a track deleted twice under one name keeps both files', async () => {
+    await request(app).delete('/api/campaign/audio').query({ path: 'rain.ogg' })
+    fs.writeFileSync(path.join(audio, 'rain.ogg'), 'second')
+    const res = await request(app)
+      .delete('/api/campaign/audio')
+      .query({ path: 'rain.ogg' })
+    expect(res.body.movedTo).toBe('deleted/audio/rain-2.ogg')
+    const deleted = path.join(campaignFolder, 'deleted', 'audio')
+    expect(fs.readdirSync(deleted).sort()).toEqual(['rain-2.ogg', 'rain.ogg'])
+  })
+
+  test('deleting a missing track is a 404', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/audio')
       .query({ path: 'nowhere.ogg' })
     expect(res.status).toBe(404)
+  })
+
+  test('a path outside audio/ cannot be deleted', async () => {
+    const res = await request(app)
+      .delete('/api/campaign/audio')
+      .query({ path: '../data.json' })
+    expect(res.status).toBeGreaterThanOrEqual(400)
+    expect(fs.existsSync(dataPath)).toBe(true)
   })
 
   test('lists audio files with their label, kind and music type', async () => {

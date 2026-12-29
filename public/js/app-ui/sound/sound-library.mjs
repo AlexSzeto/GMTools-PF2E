@@ -72,16 +72,17 @@ export async function saveTrackDetails(path, details) {
 }
 
 /**
- * Remove a track's details from the library, leaving its file.
+ * Take a track out of the library: the server moves its file to the
+ * campaign's `deleted/audio/` folder and drops its details.
  * @param {string} path - Path under `audio/`
- * @returns {Promise<object>} The track's entry as it is now
+ * @returns {Promise<{ path: string, movedTo: string }>}
  */
-export async function deleteTrackDetails(path) {
+export async function deleteTrack(path) {
   const res = await fetch(
-    `/api/campaign/audio/details?path=${encodeURIComponent(path)}`,
+    `/api/campaign/audio?path=${encodeURIComponent(path)}`,
     { method: 'DELETE' },
   )
-  if (!res.ok) throw await errorFrom(res, 'Could not delete the track details')
+  if (!res.ok) throw await errorFrom(res, 'Could not delete the track')
   return res.json()
 }
 

@@ -40,4 +40,4 @@ Confirming Delete in an image's properties takes the image out of the Images lib
   1. **Move it to the campaign's `deleted/images/` folder (recommended).** Gone from the app, recoverable by hand, nothing lost from real campaign data. Documents that show it lose the picture either way.
   2. **Delete the file.** Simplest; recovery only from the nightly restic backup.
   3. **Hide it** with a `hidden: true` flag in data.json and leave the file in place. Reversible in the app, but the file stays in `images/`.
-- **Audio has the same design.** Delete Track Details (`track-details-modal.mjs`) also removes only the entry and leaves the track listed. The same fix likely applies there; Alex has not decided, so it is left alone.
+- **Audio has the same design.** Delete Track Details (`track-details-modal.mjs`) also removes only the entry and leaves the track listed. Alex later said "Yes, same for audio": see [Delete Track Details Keeps the Track](delete-track-details-keeps-track.md).

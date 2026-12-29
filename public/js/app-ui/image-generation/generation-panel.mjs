@@ -790,6 +790,10 @@ export function GenerationPanel({
           key=${editing.track.path}
           track=${editing.track}
           onSaved=${announceSoundLibraryChange}
+          onDeleted=${() => {
+            setEditing(null)
+            announceSoundLibraryChange()
+          }}
           onClose=${finishEditingTrack}
         />`
       }

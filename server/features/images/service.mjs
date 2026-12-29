@@ -22,22 +22,9 @@ import {
 } from '../../../public/js/shared/image-subtypes.mjs'
 import { cleanTags, sanitizeImageDetails } from './sanitizer.mjs'
 import { createCampaignDataFile } from '../campaign/data-file.mjs'
+import { moveToDeleted } from '../campaign/deleted.mjs'
 
 /** Largest image the upload route takes. */
-/** Where deleted images go, inside the campaign folder. */
-export const DELETED_FOLDER = path.join('deleted', 'images')
-
-/** `file`, or `name-2.ext`, `name-3.ext`… when it is taken. */
-function freeName(file) {
-  if (!fs.existsSync(file)) return file
-  const ext = path.extname(file)
-  const stem = file.slice(0, file.length - ext.length)
-  for (let n = 2; ; n++) {
-    const next = `${stem}-${n}${ext}`
-    if (!fs.existsSync(next)) return next
-  }
-}
-
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 /**
@@ -210,12 +197,10 @@ export function createImageLibraryService({ campaign }) {
   function deleteImage(imagePath) {
     const file = campaign.mediaFile(imagePath)
     const key = normalizeEntryPath(imagePath)
-    const target = freeName(
-      path.join(campaign.getFolder(), DELETED_FOLDER, ...key.split('/')),
-    )
-    fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.renameSync(file, target)
+    // Read first, so a data.json that cannot be read stops the delete
+    // before the file moves.
     const data = readData({ forWrite: true })
+    const movedTo = moveToDeleted(campaign.getFolder(), 'images', file, key)
     if (Array.isArray(data.data.images)) {
       const before = data.data.images.length
       data.data.images = data.data.images.filter(
@@ -226,10 +211,6 @@ export function createImageLibraryService({ campaign }) {
       )
       if (data.data.images.length !== before) writeData(data)
     }
-    const movedTo = path
-      .relative(campaign.getFolder(), target)
-      .split(path.sep)
-      .join('/')
     log('images', 'info', `Deleted ${key}: moved to ${movedTo}`)
     return { path: key, movedTo }
   }
