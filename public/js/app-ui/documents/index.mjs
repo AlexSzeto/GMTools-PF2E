@@ -14,6 +14,7 @@ import { NewDocumentPanel } from './new-document-panel.mjs'
 import { SaveConflictPanel } from './save-conflict-panel.mjs'
 import { SaveStatus } from './save-status.mjs'
 import { HistoryPanel } from './history-panel.mjs'
+import { confirmDeleteDocument } from './document-details.mjs'
 import {
   DOCUMENT_SEARCH_TARGET,
   DOCUMENT_SEARCH_TITLE,
@@ -43,6 +44,21 @@ export function documentsFor({
     () => html`<${DocumentSearchPanel} state=${state} links=${links} />`,
     { title: DOCUMENT_SEARCH_TITLE },
   )
+  // Delete, from the documents sidebar only: links inside documents share
+  // this menu, and there it would be one slip away from following the link.
+  links.registerLinkAction('document', {
+    id: 'delete',
+    label: 'Delete',
+    icon: 'trash',
+    dividerBefore: true,
+    when: (_target, { place }) => place === 'sidebar',
+    run: (target) =>
+      confirmDeleteDocument(state, target.path).catch((error) =>
+        state.notify(`Could not delete it: ${error.message}`, {
+          level: 'error',
+        }),
+      ),
+  })
   state.registerMenuEntry({
     id: 'document-search',
     label: DOCUMENT_SEARCH_TITLE,

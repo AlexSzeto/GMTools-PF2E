@@ -235,6 +235,7 @@ export function DocumentSearchPanel({
         placeholder="a word or a phrase"
         value=${phrase}
         autoFocus
+        data-panel-focus
         onInput=${(e) => setPhrase(e.target.value)}
       />
       <${ErrorPanel} error=${error} />

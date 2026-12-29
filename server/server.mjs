@@ -49,6 +49,8 @@ import { createImageGenerationService } from './features/image-generation/servic
 import { createImageGenerationRouter } from './features/image-generation/router.mjs'
 import { createAnyTaleHosts } from './features/anytale/hosts.mjs'
 import { createAnyTaleHostsRouter } from './features/anytale/router.mjs'
+import { createShortcutService } from './features/shortcuts/service.mjs'
+import { createShortcutsRouter } from './features/shortcuts/router.mjs'
 import { backupStatus } from './features/backup/service.mjs'
 import { createBackupRouter } from './features/backup/router.mjs'
 
@@ -227,6 +229,11 @@ app.use(
 )
 app.use(createPartyRouter({ service: partyService }))
 app.use(createNamesRouter({ service: nameService }))
+app.use(
+  createShortcutsRouter({
+    service: createShortcutService({ shortcuts: config.shortcuts }),
+  }),
+)
 app.use(createImageGenerationRouter({ service: imageGenerationService }))
 app.use(createBackupRouter({ status: () => backupStatus(config) }))
 app.use(

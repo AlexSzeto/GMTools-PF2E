@@ -19,6 +19,12 @@
  * also dismisses any open or pending tooltip, while mouse/pen `pointerover`
  * restores tooltips immediately on hybrid devices.
  *
+ * A tooltip closes by itself when its source element is removed or hidden
+ * (`display: none`, `hidden`) while it is open or pending, since no
+ * `mouseleave` fires then: a panel closed by its own close button, say. The
+ * source is `show()`'s 4th argument, or else the element the pointer last
+ * entered.
+ *
  * Usage:
  *   Wrap your app in <TooltipProvider>. Consume via useTooltip() hook or
  *   read TooltipContext directly (e.g. in class components via contextType).
@@ -89,6 +95,19 @@ const TooltipBox = styled('div')`
 `
 TooltipBox.className = 'tooltip-box'
 
+/**
+ * Whether a tooltip's source element is still on the page and drawn.
+ * `checkVisibility()` catches `display: none` on the element or any ancestor
+ * (and `hidden`); where a browser lacks it, only removal is detected.
+ *
+ * @param {Element | null} el
+ * @returns {boolean}
+ */
+function sourceShown(el) {
+  if (!el?.isConnected) return false
+  return typeof el.checkVisibility === 'function' ? el.checkVisibility() : true
+}
+
 // ============================================================================
 // Context
 // ============================================================================
@@ -122,6 +141,9 @@ export function TooltipProvider({ children }) {
   const rafRef = useRef(null)
   // Pointer type of the most recent pointer event; 'touch' suppresses show().
   const lastPointerTypeRef = useRef('mouse')
+  // Deepest element the pointer last entered: the source for a show() that
+  // names none, so its tooltip still closes when that element goes away.
+  const lastPointerTargetRef = useRef(null)
   const theme = currentTheme.value
 
   const cancelMeasure = useCallback(() => {
@@ -154,6 +176,7 @@ export function TooltipProvider({ children }) {
   useEffect(() => {
     const onPointerOver = (e) => {
       if (e.pointerType) lastPointerTypeRef.current = e.pointerType
+      if (e.target instanceof Element) lastPointerTargetRef.current = e.target
     }
     const onPointerDown = (e) => {
       if (e.pointerType) lastPointerTypeRef.current = e.pointerType
@@ -174,8 +197,30 @@ export function TooltipProvider({ children }) {
       if (timerRef.current) clearTimeout(timerRef.current)
       cancelMeasure()
       stopWatchingSource()
-      sourceElRef.current = sourceEl || null
+      const source = sourceEl || lastPointerTargetRef.current
+      sourceElRef.current = source?.isConnected ? source : null
+      // If the hover source is removed or hidden (a panel closing under its
+      // own close button, a content swap) before the cursor leaves it, no
+      // mouseleave fires. Watch from now, so a source that goes during the
+      // delay cancels the pending tooltip, and self-dismiss instead of
+      // leaving the tooltip stuck.
+      if (sourceElRef.current) {
+        observerRef.current = new MutationObserver(() => {
+          if (!sourceShown(sourceElRef.current)) hide()
+        })
+        observerRef.current.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['style', 'class', 'hidden'],
+        })
+      }
       timerRef.current = setTimeout(() => {
+        timerRef.current = null
+        if (sourceElRef.current && !sourceShown(sourceElRef.current)) {
+          hide()
+          return
+        }
         // `measured: false` forces a fresh hidden measure pass even when a
         // tooltip is already on screen, so new content gets its own flip.
         setTooltip({
@@ -188,19 +233,6 @@ export function TooltipProvider({ children }) {
           width: null,
           measured: false,
         })
-        timerRef.current = null
-        // If the hover source is removed from the DOM (e.g. content swap)
-        // before the cursor leaves it, no mouseleave event fires. Watch for
-        // that and self-dismiss instead of leaving the tooltip stuck.
-        if (sourceElRef.current) {
-          observerRef.current = new MutationObserver(() => {
-            if (!sourceElRef.current?.isConnected) hide()
-          })
-          observerRef.current.observe(document.body, {
-            childList: true,
-            subtree: true,
-          })
-        }
       }, 600)
     },
     [hide, stopWatchingSource, cancelMeasure],
@@ -287,7 +319,8 @@ export function TooltipProvider({ children }) {
  * // onMouseEnter=${(e) => tooltip.show('Hello!', e.clientX, e.clientY, e.currentTarget)}
  * // onMouseLeave=${() => tooltip.hide()}
  * // Pass the hover source element (4th arg) so the tooltip can self-dismiss
- * // if that element is removed from the DOM before the cursor leaves it.
+ * // if that element is removed or hidden before the cursor leaves it. With
+ * // none, the element the pointer last entered stands in for it.
  */
 export function useTooltip() {
   const ctx = useContext(TooltipContext)

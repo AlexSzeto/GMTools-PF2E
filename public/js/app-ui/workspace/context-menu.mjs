@@ -9,8 +9,9 @@ import { createStore, useStore } from './store.mjs'
 import { pushPopupLayer } from './popup-layers.mjs'
 
 /**
- * `{ x, y, items: [{ id, label, icon, run, dividerBefore? }], keepFocus?, align? }`
- * or null. An item with `dividerBefore` has a horizontal rule above it.
+ * `{ x, y, items: [{ id, label, icon, run, dividerBefore?, shortcut? }], keepFocus?, align? }`
+ * or null. An item with `dividerBefore` has a horizontal rule above it; one
+ * with `shortcut` shows its key combination at its right edge.
  * `align: 'right'` makes `x` the menu's right edge, so it opens to the left.
  */
 export const contextMenu = createStore(null)
@@ -84,6 +85,8 @@ const Item = styled('button')`
   background: transparent;
   cursor: pointer;
   text-align: left;
+  /* One line per item: the menu widens for a label and its shortcut. */
+  white-space: nowrap;
   font-family: inherit;
   font-size: ${() => currentTheme.value.typography.fontSize.medium};
   color: ${() => currentTheme.value.colors.text.primary};
@@ -97,6 +100,16 @@ const Item = styled('button')`
     outline: none;
   }
 `
+
+// The key combination at an item's right edge, kept as written ("Ctrl+Shift+F").
+const Shortcut = styled('span')`
+  margin-left: auto;
+  padding-left: ${() => currentTheme.value.spacing.large.gap};
+  font-size: ${() => currentTheme.value.typography.fontSize.small};
+  color: ${() => currentTheme.value.colors.text.secondary};
+  white-space: nowrap;
+`
+Shortcut.className = 'context-menu-shortcut'
 
 /**
  * The item index after a navigation key, wrapping at both ends. Returns null
@@ -244,6 +257,10 @@ export function ContextMenuHost() {
             >
               ${item.icon && html`<${Icon} name=${item.icon} size="18px" />`}
               ${item.label}
+              ${
+                item.shortcut &&
+                html`<${Shortcut} data-shortcut>${item.shortcut}<//>`
+              }
             <//>
           </li>
         `,

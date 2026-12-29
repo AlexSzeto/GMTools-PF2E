@@ -36,6 +36,7 @@ import {
 import { dockIntoGrid, gridDropAt, gridPointerOver } from './card-grid.mjs'
 import { DROP_AREA_BORDER_WIDTH, dropAreaBorder } from './drop-area.mjs'
 import { placeNear } from './click-point.mjs'
+import { focusRequestedField } from './panel-focus.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
@@ -275,6 +276,8 @@ function Column({ column, group, state, registry, links, rowStyle }) {
 
   useEffect(() => {
     if (!request || request.id !== column.id) return
+    focusRequestedField(request, ref.current)
+    if (request.quiet) return
     ref.current?.scrollIntoView?.({ behavior: 'smooth', inline: 'nearest' })
     setFlashing(true)
     const timer = setTimeout(() => setFlashing(false), FLASH_MS)
@@ -587,6 +590,8 @@ function FloatingColumn({ panel, index, state, registry, links }) {
 
   useEffect(() => {
     if (!request || request.id !== panel.id) return
+    focusRequestedField(request, ref.current)
+    if (request.quiet) return
     setFlashing(true)
     const timer = setTimeout(() => setFlashing(false), FLASH_MS)
     return () => clearTimeout(timer)

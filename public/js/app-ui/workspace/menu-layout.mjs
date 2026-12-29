@@ -77,3 +77,17 @@ export function arrangeMenu(entries, layout = TOP_MENU) {
   }
   return menu
 }
+
+/**
+ * Every menu entry in the order the menu shows them, each with the label the
+ * menu gives it: the groups' entries in place, then the buttons'.
+ *
+ * @param {{ id: string, label: string }[]} entries - The registered entries
+ * @param {readonly object[]} [layout]
+ * @returns {{ id: string, label: string, group?: string }[]}
+ */
+export function menuEntriesInOrder(entries, layout = TOP_MENU) {
+  return arrangeMenu(entries, layout).flatMap(({ entry, group, items }) =>
+    entry ? [entry] : items.map((item) => ({ ...item, group: group.label })),
+  )
+}

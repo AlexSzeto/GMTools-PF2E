@@ -266,6 +266,7 @@ export function SoundPanel({
       placeholder="name, type, category, path or tag"
       value=${text}
       autoFocus=${autoFocus}
+      data-panel-focus
       onInput=${(e) => setText(e.target.value)}
     />
     <${ErrorPanel} error=${error} />

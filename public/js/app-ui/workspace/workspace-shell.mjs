@@ -15,6 +15,7 @@ import { NumberPromptHost } from './number-prompt.mjs'
 import { createLinkActions, linkActions } from './link-actions.mjs'
 import { PanelTray } from './panel-tray.mjs'
 import { createSessionStore, sessionStore } from './session-store.mjs'
+import { loadMenuShortcuts, runMenuShortcut } from './shortcuts.mjs'
 import { createPanelRegistry, panels } from './panel-registry.mjs'
 import { TopMenu } from './top-menu.mjs'
 import { createWorkspaceState, workspace } from './workspace-state.mjs'
@@ -85,6 +86,13 @@ export function WorkspaceShell({
       window.removeEventListener('beforeunload', flush)
     }
   }, [])
+  // The shortcuts set in Settings open their menu entries from anywhere.
+  useEffect(() => {
+    if (load) loadMenuShortcuts()
+    const onKeyDown = (event) => runMenuShortcut(event, state)
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [state])
   return html`
     <${Grid}>
       <${TopMenu} state=${state} registry=${registry} />

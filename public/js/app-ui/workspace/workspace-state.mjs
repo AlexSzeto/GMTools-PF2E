@@ -247,10 +247,17 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     )
   }
 
-  /** Asks the column with `id` to scroll into view and flash. */
-  function focusColumn(id) {
+  /**
+   * Asks the column with `id` to scroll into view and flash, and to send the
+   * keyboard to its field (see panel-focus.mjs). A `quiet` request, for a
+   * panel that has just opened, only moves the keyboard.
+   *
+   * @param {string} id
+   * @param {{ quiet?: boolean }} [options]
+   */
+  function focusColumn(id, { quiet = false } = {}) {
     focusNonce += 1
-    focusRequest.value = { id, nonce: focusNonce }
+    focusRequest.value = { id, nonce: focusNonce, ...(quiet && { quiet }) }
   }
 
   /** Takes the panel with `id` out of the floating panels, if it is there. */
@@ -582,6 +589,7 @@ export function createWorkspaceState({ now = () => new Date() } = {}) {
     }
     const panel = { id, target, title: title ?? target.path, ...(at && { at }) }
     floating.value = [...floating.value, panel]
+    focusColumn(id, { quiet: true })
     return panel
   }
 

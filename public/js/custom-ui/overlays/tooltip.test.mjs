@@ -7,7 +7,8 @@
  * tooltip. Mouse and pen hover still show tooltips.
  */
 import { describe, test, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, act } from '@testing-library/preact'
+import { render, cleanup, act, fireEvent } from '@testing-library/preact'
+import { useState } from 'preact/hooks'
 import { html } from 'htm/preact'
 import {
   TooltipProvider,
@@ -214,5 +215,80 @@ describe('TooltipProvider rich content', () => {
     expect(['', '0px']).not.toContain(style.paddingTop)
     expect(style.borderTopStyle).toBe('solid')
     expect(style.maxWidth).toBe('300px')
+  })
+})
+
+describe('a tooltip whose source goes away', () => {
+  // Hovering an element: the provider records it from pointerover.
+  function hover(el) {
+    const event = new Event('pointerover', { bubbles: true })
+    Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+    act(() => {
+      el.dispatchEvent(event)
+    })
+  }
+
+  function host() {
+    const el = document.createElement('span')
+    document.body.appendChild(el)
+    return el
+  }
+
+  test('closes when the hovered element is removed, with no source passed', async () => {
+    const el = host()
+    hover(el)
+    showHi()
+    advance(700)
+    expect(box()).not.toBeNull()
+    el.remove()
+    await act(async () => {})
+    expect(box()).toBeNull()
+  })
+
+  test('never shows when its source is removed during the delay', async () => {
+    const el = host()
+    act(() => {
+      api.show('Hi', 10, 10, el)
+    })
+    el.remove()
+    await act(async () => {})
+    advance(700)
+    expect(box()).toBeNull()
+  })
+
+  test('closes when its source is hidden', async () => {
+    const el = host()
+    let shown = true
+    el.checkVisibility = () => shown
+    act(() => {
+      api.show('Hi', 10, 10, el)
+    })
+    advance(700)
+    expect(box()).not.toBeNull()
+    shown = false
+    el.style.display = 'none'
+    await act(async () => {})
+    expect(box()).toBeNull()
+    el.remove()
+  })
+
+  test("a Button's tooltip closes when the Button unmounts", async () => {
+    cleanup()
+    let setOpen
+    function Panel() {
+      const [open, set] = useState(true)
+      setOpen = set
+      return open ? html`<${Button} icon="x" tooltip="close" />` : null
+    }
+    const { container } = render(
+      html`<${TooltipProvider}><${Panel} /></${TooltipProvider}>`,
+    )
+    const button = container.querySelector('button')
+    fireEvent.mouseEnter(button)
+    advance(700)
+    expect(box()?.textContent).toBe('close')
+    act(() => setOpen(false))
+    await act(async () => {})
+    expect(box()).toBeNull()
   })
 })

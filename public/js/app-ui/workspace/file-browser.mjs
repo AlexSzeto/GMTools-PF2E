@@ -3,8 +3,8 @@
 // its type's group it moves, onto another type's group it takes that type
 // and goes last, and into Favorites it becomes a favorite there.
 import { html } from 'htm/preact'
-import { useRef, useState } from 'preact/hooks'
-import { styled } from '../../custom-ui/goober-setup.mjs'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { css, styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -74,12 +74,57 @@ export function writeDocumentsCollapsed(
   }
 }
 
-const List = styled('ul')`
-  list-style: none;
+// The documents list scrolls inside a plain element (a class, not a styled
+// component) so a ref reaches its DOM node and can tell when it scrolls. While
+// it does, a small right padding keeps the counts off the scrollbar; when it
+// fits, nothing is added and the layout stays as it was.
+const listScroll = () => css`
   overflow-y: auto;
   flex: 1;
   min-height: 0;
+  &[data-scrolls] {
+    padding-right: ${currentTheme.value.spacing.small.padding};
+  }
 `
+
+const List = styled('ul')`
+  list-style: none;
+`
+
+/**
+ * Whether the element in `ref` has more content than fits, so it shows a
+ * scrollbar. Measured whenever the element or its content changes size; where
+ * `ResizeObserver` is missing, after each render.
+ *
+ * @param {{ current: HTMLElement | null }} ref
+ * @returns {boolean}
+ */
+function useScrolls(ref) {
+  const [scrolls, setScrolls] = useState(false)
+  // The element being watched and its observer, replaced when the element is
+  // (the list unmounts while the sidebar is collapsed).
+  const watched = useRef({ el: null, observer: null })
+  useEffect(() => {
+    const el = ref.current
+    const measure = () =>
+      setScrolls(Boolean(el) && el.scrollHeight > el.clientHeight)
+    if (watched.current.el !== el) {
+      watched.current.observer?.disconnect()
+      watched.current = { el, observer: null }
+      if (el && typeof ResizeObserver === 'function') {
+        const observer = new ResizeObserver(measure)
+        observer.observe(el)
+        if (el.firstElementChild) observer.observe(el.firstElementChild)
+        watched.current.observer = observer
+      }
+    }
+    // A render can change the list (filtering, a document added) without a
+    // resize being reported yet, so measure after each one too.
+    measure()
+  })
+  useEffect(() => () => watched.current.observer?.disconnect(), [])
+  return scrolls
+}
 
 // Document rows sit under their group header: normal weight, secondary
 // color, indented past the header's chevron. Every row starts with a slot the
@@ -227,6 +272,7 @@ function Group({ group, open, onToggle, openIds, starred, links, drag }) {
                   links=${links}
                   target=${{ kind: 'document', path: doc.path }}
                   placement="beside"
+                  place="sidebar"
                   title=${doc.label}
                   data-open=${isOpen}
                   data-favorite=${favorite ? '' : undefined}
@@ -346,6 +392,8 @@ export function FileBrowser({
   // The document being dragged from this list, and where it would land.
   const dragged = useRef(null)
   const [over, setOver] = useState(null)
+  const scrollArea = useRef(null)
+  const scrolls = useScrolls(scrollArea)
   const rearrange = useDocumentRearrange(state)
   const drag = {
     over,
@@ -402,21 +450,28 @@ export function FileBrowser({
       <//>
       ${
         !folded &&
-        html`<${List} aria-label="Documents">
-          ${groups.map(
-            (group) =>
-              html`<${Group}
-                key=${group.id}
-                group=${group}
-                open=${filtering || !collapsed.has(group.id)}
-                onToggle=${() => toggle(group.id)}
-                openIds=${openIds}
-                starred=${starred}
-                links=${links}
-                drag=${drag}
-              />`,
-          )}
-        <//>`
+        html`<div
+          ref=${scrollArea}
+          class=${listScroll()}
+          data-documents-scroll
+          data-scrolls=${scrolls ? '' : undefined}
+        >
+          <${List} aria-label="Documents">
+            ${groups.map(
+              (group) =>
+                html`<${Group}
+                  key=${group.id}
+                  group=${group}
+                  open=${filtering || !collapsed.has(group.id)}
+                  onToggle=${() => toggle(group.id)}
+                  openIds=${openIds}
+                  starred=${starred}
+                  links=${links}
+                  drag=${drag}
+                />`,
+            )}
+          <//>
+        </div>`
       }
       ${
         !folded &&
