@@ -36,6 +36,9 @@ The GM switches between the campaigns in the campaigns folder, creates new ones,
   - `public/js/app-ui/workspace/top-menu.mjs`: the campaign name opens the Campaigns modal (tooltip "Campaigns") instead of closing every column
   - Test `public/js/app-ui/workspace/campaigns-panel.test.mjs`: the name opens the modal listing the campaigns; saving a new row POSTs it; switch PUTs `current` and reloads
   - `docs/workspace.md`: a Campaigns section
+- [x] Rebuild the Campaigns modal as a table (docs/list-conventions.md)
+  - `public/js/app-ui/workspace/campaigns-panel.mjs`: `CampaignsPanel` uses `ItemTable` with Name and Description columns, both labels edited in place (`PUT /api/campaigns/:id`); the current campaign has the chevron, a row click switches, "New campaign" in the last row adds one; no reorder and no delete; `DynamicList` and the campaign forms go
+  - `public/js/app-ui/workspace/campaigns-panel.test.mjs` rewritten for the table: the chevron, switching by a row click, editing a name and a description in place, adding by Enter
 
 ## Implementation Details
 

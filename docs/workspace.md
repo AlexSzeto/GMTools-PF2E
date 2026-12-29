@@ -59,12 +59,12 @@ A group is a button (`data-menu-group`) that opens its entries in the context me
 
 ## Campaigns
 
-The **Campaigns** modal (`campaigns-panel.mjs`, registry panel `campaigns`, opened by the campaign name in the top menu) lists every folder in the campaigns folder (`campaignsRoot` in `server/config.json`) as a campaign, by name, the loaded one marked "(current)". It is a `DynamicList` whose rows are a pattern B form (Name, Description; Save, Revert), with the Save/Revert state from `useFormRecord` and `formButtonStates` (`public/js/app-ui/forms.mjs`).
+The **Campaigns** modal (`campaigns-panel.mjs`, registry panel `campaigns`, opened by the campaign name in the top menu) lists every folder in the campaigns folder (`campaignsRoot` in `server/config.json`) as a campaign, in a table built with `ItemTable` (see [list-conventions.md](list-conventions.md)): its name and description, the loaded one marked with a chevron.
 
-- **Add campaign** (the list's + button) adds a blank row; its **Create** makes a new folder named after the campaign (`kingmaker`, then `kingmaker-2` when taken) with the usual sub-folders, `data.json` and a welcome document. Making one does not switch to it.
-- **Save** writes the name and description into that campaign's `data.json`, keeping everything else in it.
-- **Switch to this campaign** (the → button on a row's header) saves the open documents and the layout, stops the layout saving, sets `campaign` in gm-data, and loads the page again on the new campaign (`switchAndReload` in `leave-workspace.mjs`). Nothing from the old campaign is written into the new one as the page unloads.
-- DM Tools does not delete campaigns: a row's delete button on a saved campaign says to remove its folder by hand. On an unsaved row it discards the row.
+- **A click on a row** (not on its labels) switches to that campaign: it saves the open documents and the layout, stops the layout saving, sets `campaign` in gm-data, and loads the page again on the new campaign (`switchAndReload` in `leave-workspace.mjs`). Nothing from the old campaign is written into the new one as the page unloads.
+- **The name and the description** are labels: a click edits one in place, Enter or a click outside keeps it, Escape drops it. It is written into that campaign's `data.json`, keeping everything else in it. Renaming the loaded campaign renames it in the top menu.
+- **The last row**, a faded dashed field reading "New campaign", makes a new folder named after the campaign typed (`kingmaker`, then `kingmaker-2` when taken) with the usual sub-folders, `data.json` and a welcome document, when Enter is pressed. Making one does not switch to it.
+- Campaigns are not reordered or deleted here: to remove one, delete its folder by hand.
 
 Routes: `GET /api/campaigns`, `POST /api/campaigns`, `PUT /api/campaigns/:id`, `PUT /api/campaigns/current` ([server.md](server.md)). The combat, the player display and gm-data's other settings stay as they are across a switch.
 

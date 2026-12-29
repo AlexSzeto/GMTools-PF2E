@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  waitFor,
-  within,
-} from '@testing-library/preact'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { CampaignsPanel } from './campaigns-panel.mjs'
 import { switchAndReload } from './leave-workspace.mjs'
@@ -46,34 +40,55 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const titles = () =>
-  [...document.querySelectorAll('[data-campaigns-panel] *')]
-    .filter((el) => el.children.length === 0)
-    .map((el) => el.textContent)
+const row = (name) => document.querySelector(`[data-item="${name}"]`)
+const names = () =>
+  [...document.querySelectorAll('[data-item]')].map((el) => el.dataset.item)
+
+async function open(props = {}) {
+  const view = render(html`<${CampaignsPanel} ...${props} />`)
+  await waitFor(() => expect(names()).toHaveLength(2))
+  return view
+}
+
+/** Clicks a row's label for `key`, types `text` and presses Enter. */
+async function editInPlace(name, key, text) {
+  fireEvent.click(row(name).querySelector(`[data-field="${key}"]`))
+  const field = await waitFor(() => {
+    const el = document.querySelector(`[data-field-input="${key}"]`)
+    expect(el).toBeTruthy()
+    return el
+  })
+  fireEvent.input(field, { target: { value: text } })
+  fireEvent.keyDown(field, { key: 'Enter' })
+  fireEvent.focusOut(field)
+}
 
 describe('Campaigns modal', () => {
-  test('lists the campaigns, the current one marked', async () => {
-    render(html`<${CampaignsPanel} />`)
-    await waitFor(() => expect(titles()).toContain('Shadow of Ashes (current)'))
-    expect(titles()).toContain('Abomination Vaults')
+  test('a table of the campaigns, the current one with the chevron', async () => {
+    await open()
+    expect(names()).toEqual(['Abomination Vaults', 'Shadow of Ashes'])
+    expect(row('Shadow of Ashes').getAttribute('aria-current')).toBe('true')
+    expect(
+      row('Shadow of Ashes').querySelector('.marker').children.length,
+    ).toBeGreaterThan(0)
+    expect(row('Abomination Vaults').hasAttribute('aria-current')).toBe(false)
+    // A blank description shows its name, as the homebrew editor does.
+    const blank = row('Abomination Vaults').querySelector(
+      '[data-field="description"]',
+    )
+    expect(blank.textContent.trim()).toBe('Description')
+    expect(blank.className).toContain('blank')
+    // No delete, no reorder, no forms.
+    expect(document.querySelector('[data-delete]')).toBe(null)
+    expect(document.body.textContent).not.toMatch(/\(current\)|Save|Revert/)
   })
 
-  test('a new campaign is created by its Save', async () => {
-    const view = render(html`<${CampaignsPanel} />`)
-    fireEvent.click(await view.findByRole('button', { name: 'Add campaign' }))
-    const form = await waitFor(() => {
-      const forms = document.querySelectorAll('[data-campaign-form]')
-      expect(forms).toHaveLength(3)
-      return forms[2]
-    })
-    const create = await waitFor(() =>
-      within(form).getByRole('button', { name: /Create$/ }),
-    )
-    expect(create.disabled).toBe(true)
-    fireEvent.input(within(form).getByLabelText('Name'), {
-      target: { value: 'Kingmaker' },
-    })
-    fireEvent.click(create)
+  test('typing a name in the last row and pressing Enter makes a campaign', async () => {
+    await open()
+    const field = document.querySelector('[data-add-field]')
+    expect(field.placeholder).toBe('New campaign')
+    fireEvent.input(field, { target: { value: 'Kingmaker' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() =>
       expect(requests.at(-1)).toEqual({
         url: '/api/campaigns',
@@ -81,25 +96,14 @@ describe('Campaigns modal', () => {
         body: { name: 'Kingmaker', description: '' },
       }),
     )
-    await waitFor(() => expect(titles()).toContain('Kingmaker'))
+    await waitFor(() => expect(names()).toContain('Kingmaker'))
   })
 
-  test('an edit saves with PUT and enables Revert until saved', async () => {
-    const view = render(html`<${CampaignsPanel} />`)
-    // A row opens by its header.
-    fireEvent.click(await view.findByText('Abomination Vaults'))
-    const form = document.querySelector(
-      '[data-campaign-form="abomination-vaults"]',
-    )
-    const revert = await waitFor(() =>
-      within(form).getByRole('button', { name: /Revert$/ }),
-    )
-    expect(revert.disabled).toBe(true)
-    fireEvent.input(within(form).getByLabelText('Description'), {
-      target: { value: 'Levels 1 to 10' },
-    })
-    expect(revert.disabled).toBe(false)
-    fireEvent.click(within(form).getByRole('button', { name: /Save$/ }))
+  test('the name and description edit in place; the open one renames the top menu', async () => {
+    const state = createWorkspaceState()
+    state.campaign.value = { name: 'Shadow of Ashes', description: 'Ash' }
+    await open({ state })
+    await editInPlace('Abomination Vaults', 'description', 'Levels 1 to 10')
     await waitFor(() =>
       expect(requests.at(-1)).toEqual({
         url: '/api/campaigns/abomination-vaults',
@@ -107,18 +111,16 @@ describe('Campaigns modal', () => {
         body: { name: 'Abomination Vaults', description: 'Levels 1 to 10' },
       }),
     )
-    await waitFor(() => expect(revert.disabled).toBe(true))
+    await editInPlace('Shadow of Ashes', 'name', 'Ashes of Cinderford')
+    await waitFor(() => expect(names()).toContain('Ashes of Cinderford'))
+    expect(state.campaign.value.name).toBe('Ashes of Cinderford')
   })
 
-  test('switch goes to another campaign, never the current one', async () => {
+  test('a click on a row switches to it, never to the current one', async () => {
     const switchTo = vi.fn(async () => {})
-    const view = render(html`<${CampaignsPanel} switchTo=${switchTo} />`)
-    await view.findByText('Abomination Vaults')
-    const buttons = view.getAllByRole('button', {
-      name: 'Switch to this campaign',
-    })
-    fireEvent.click(buttons[1])
-    fireEvent.click(buttons[0])
+    await open({ switchTo })
+    fireEvent.click(row('Shadow of Ashes'))
+    fireEvent.click(row('Abomination Vaults'))
     await waitFor(() => expect(switchTo).toHaveBeenCalledTimes(1))
     expect(switchTo).toHaveBeenCalledWith('abomination-vaults')
   })
