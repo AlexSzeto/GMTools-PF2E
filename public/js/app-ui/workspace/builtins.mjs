@@ -1,5 +1,5 @@
-// Built-in panels and link actions: Shortcuts, Settings, document Edit details,
-// Open and the favorite toggle.
+// Built-in panels and link actions: Shortcuts, Settings, Statistics, document
+// Edit details, Open and the favorite toggle.
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { styled } from '../../custom-ui/goober-setup.mjs'
@@ -82,13 +82,33 @@ export function ShortcutsPanel() {
   />`
 }
 
-/** A modal: where the campaign lives and how to change it, and the other settings. */
+// Each section of Settings and Statistics ends with the same space below it.
+const Sections = styled('div')`
+  & > section {
+    margin-bottom: ${() => currentTheme.value.spacing.large.gap};
+  }
+`
+Sections.className = 'sections'
+
+/** A modal: the settings to change, today the image generation host. */
 export function SettingsPanel() {
+  return html`<${Sections} data-settings>
+    <section aria-labelledby="settings-image-generation">
+      <${H2} id="settings-image-generation" style=${{ marginTop: 0 }}
+        >Image generation<//
+      >
+      <${ImageGenerationSettings} />
+    </section>
+  <//>`
+}
+
+/** A modal: where the campaign lives, the rules library and the backups. */
+export function StatisticsPanel() {
   const { data, error } = useJson('/api/campaign/location')
   const session = useJson('/api/campaign/session')
-  return html`
-    <section aria-labelledby="settings-campaign">
-      <${H2} id="settings-campaign" style=${{ marginTop: 0 }}>Campaign<//>
+  return html`<${Sections} data-statistics>
+    <section aria-labelledby="statistics-campaign">
+      <${H2} id="statistics-campaign" style=${{ marginTop: 0 }}>Campaign<//>
       ${error && html`<${ErrorPanel} error=${error} />`}
       ${!error && !data && html`<${Caption}>Loading…<//>`}
       ${
@@ -112,19 +132,15 @@ export function SettingsPanel() {
           <//>`
       }
     </section>
-    <section aria-labelledby="settings-image-generation">
-      <${H2} id="settings-image-generation">Image generation<//>
-      <${ImageGenerationSettings} />
-    </section>
-    <section aria-labelledby="settings-rules">
-      <${H2} id="settings-rules">Rules library<//>
+    <section aria-labelledby="statistics-rules">
+      <${H2} id="statistics-rules">Rules library<//>
       <${RulesSettings} />
     </section>
-    <section aria-labelledby="settings-backups">
-      <${H2} id="settings-backups">Backups<//>
+    <section aria-labelledby="statistics-backups">
+      <${H2} id="statistics-backups">Backups<//>
       <${BackupSettings} />
     </section>
-  `
+  <//>`
 }
 
 /**
@@ -189,9 +205,18 @@ export function builtinsFor({
     title: 'Settings',
     kind: 'modal',
     size: 'large',
-    icon: 'cog',
+    icon: 'slider',
     menu: true,
     component: SettingsPanel,
+  })
+  registry.registerPanel({
+    id: 'statistics',
+    title: 'Statistics',
+    kind: 'modal',
+    size: 'large',
+    icon: 'info-circle',
+    menu: true,
+    component: StatisticsPanel,
   })
 
   links.registerLinkAction('document', {

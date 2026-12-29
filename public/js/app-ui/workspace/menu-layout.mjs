@@ -6,7 +6,12 @@
 /** The top menu, left to right. */
 export const TOP_MENU = Object.freeze([
   { entry: 'panel:shortcuts' },
-  { entry: 'panel:settings' },
+  {
+    id: 'system',
+    label: 'System',
+    icon: 'cog',
+    items: [{ entry: 'panel:settings' }, { entry: 'panel:statistics' }],
+  },
   {
     id: 'assets',
     label: 'Assets',

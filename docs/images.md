@@ -82,7 +82,7 @@ Picking an image always uses the Images panel in pick mode: `ImagePickerModal` (
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `generation-api.mjs`      | Calls to `/api/image-generation/*`, the events stream, `workflowForSubtype`, `defaultInputs` and the remembered choices         |
 | `generation-panel.mjs`    | The column body: the form, the results list and Keep                                                                            |
-| `generation-settings.mjs` | The Image generation section of Settings: the AnyTale host select, Reconnect and `requestAnyTaleReconnect`                      |
+| `generation-settings.mjs` | The Image generation section of Settings (System menu): the AnyTale host select, Reconnect and `requestAnyTaleReconnect`        |
 | `index.mjs`               | `imageGenerationFor`, `openGenerationColumn`, the `generationRequest` store, and `afterKeep` / `placeKeptImage` for kept images |
 
 - **When AnyTale is down:** the column says AnyTale isn't reachable (with the address and the error) and points to Settings, whose **Image generation** section has the AnyTale host select and **Reconnect**; both make the column connect again. Nothing else in DM Tools depends on AnyTale.

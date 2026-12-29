@@ -50,7 +50,8 @@ A **target** is `{ kind, path }`; a column's id is `<kind>:<path>`.
 
 The campaign's name, at the left, opens the **Campaigns** modal; its description follows it. The top menu's order and names are one list, `TOP_MENU` in `public/js/app-ui/workspace/menu-layout.mjs`, so renaming a group or an item is one edit. Features still register their entries (`registerMenuEntry`, or `menu: true` on a panel); `arrangeMenu` places them by id, left to right:
 
-- **Shortcuts** and **Settings**: buttons that open their modals.
+- **Shortcuts**: a button that opens its modal.
+- **System**: Settings, Statistics.
 - **Assets**: Images, Audio.
 - **Reference**: Search, Rulebook, Card grid (opens the Card Grid docked, or focuses it), New document…, New homebrew….
 - **Table**: Visuals (the player display), Mixer, Initiative, Party.
@@ -115,7 +116,7 @@ panels.registerPanel({
 panels.openPanel('document-details', { path }, { key: path })
 ```
 
-- New registry panels are **modals** (Alex's rule from the Release 3 review); no registry panel floats or is full-sized any more: New document, Shortcuts and Settings became modals on 2026-12-28 (Shortcuts at 480px, Settings `size: 'large'`). The floating and full-sized kinds are still supported. Column views float over the columns in their own way (see Floating panels).
+- New registry panels are **modals** (Alex's rule from the Release 3 review); no registry panel floats or is full-sized any more: New document, Shortcuts and Settings became modals on 2026-12-28 (Shortcuts at 480px, Settings `size: 'large'`). On 2026-12-29 Settings split in two under the System group: Settings kept Image generation and Statistics (`size: 'large'`) took the rest; every section in both ends with `theme.spacing.large.gap` of space below it. The floating and full-sized kinds are still supported. Column views float over the columns in their own way (see Floating panels).
 - **Floating** panels render through custom-ui `FloatingPanel` (`floating-panel-host.mjs`). A mousedown outside every floating panel closes the unpinned ones; elements marked `data-keep-panels` (the context menu, the footer tray) do not count as outside. The pin action keeps a panel open and adds minimize; minimized panels stay mounted and show as chips in the footer tray (`panel-tray.mjs`).
 - **Full-sized** panels cover the columns area (`full-panel-host.mjs`), one at a time; Escape or the close button returns to the columns.
 - **Modal** panels open as a custom-ui `Modal` dialog over the whole page (`modal-panel-host.mjs`), titled with the `title` open prop or the definition's title, at the definition's `width` (or its `size`: small, medium, large or full). The content sits in a `data-modal-panel` element named after the panel id. An outside mousedown does not close them; Escape, the overlay or the close button does. The writing helpers' panels, Link names and the image preview are modals.
@@ -188,7 +189,7 @@ The button at the right of the filter box (`data-collapse-documents`, `chevrons-
 
 Empty groups are left out. Every group but Favorites keeps the document list's order, which is the GM's (see [documents.md](documents.md#rearranging-the-documents-list) for dragging documents to rearrange them). Each group header collapses its list. Headers are larger and bolder than the document rows under them, and every row starts with a heart-wide slot that shows a heart for a favorite, so names line up. Favorites use the heart icon everywhere (the Favorites group, the Favorite button, the favorite link action). The filter box keeps its own height, so the list starts right under it. The filter matches labels, paths and aliases, and while it has text every group with a match is open.
 
-Favorites belong to a campaign session, kept in the campaign's `data.json` under `sessions` (`{ id, name, favorites }`); gm-data's `session` names the current one, shown in Settings as Campaign Session. `favorites.mjs` reads and writes `/api/campaign/session/favorites`. `toggleFavorite(state, path, name?)` changes `state.favorites` at once and puts it back, with a notification, if the save fails.
+Favorites belong to a campaign session, kept in the campaign's `data.json` under `sessions` (`{ id, name, favorites }`); gm-data's `session` names the current one, shown in Statistics as Campaign Session. `favorites.mjs` reads and writes `/api/campaign/session/favorites`. `toggleFavorite(state, path, name?)` changes `state.favorites` at once and puts it back, with a notification, if the save fails.
 
 ## Built-ins
 
@@ -200,7 +201,8 @@ Favorites belong to a campaign session, kept in the campaign's `data.json` under
 | Edit details                             | document action | Modal (`documents/document-details.mjs`): **Name** renames the document, **Document type** sets its type (both also in the whole-document edit form), **Delete** removes it (see [documents.md](documents.md)) |
 | Add to favorites / Remove from favorites | document action | Toggles the document in Favorites                                                                                                                                                                              |
 | Shortcuts                                | modal, in menu  | Lists the shortcuts registered with `registerShortcut` (`shortcuts.mjs`)                                                                                                                                       |
-| Settings                                 | modal, in menu  | Campaign: the campaign id, its folder and the campaigns root. Image generation: the AnyTale host and Reconnect                                                                                                 |
+| Settings                                 | modal, in menu  | Image generation: the AnyTale host and Reconnect                                                                                                                                                               |
+| Statistics                               | modal, in menu  | Campaign: the campaign id, its session, its folder and the campaigns root. Rules library: its counts, import and credit. Backups: where they go and the last one                                               |
 
 `createWorkspace()` in `workspace-shell.mjs` builds a separate state, registry and link model with the built-ins, for tests.
 

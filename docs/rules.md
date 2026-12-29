@@ -106,7 +106,7 @@ On the client, `itemLinkFor(name)` (`public/js/app-ui/rules/item-links.mjs`) ask
 - **Make a homebrew** (creatures): opens the new-card editor filled from the creature, with `basedOn` naming it. Nothing is saved before **Save**.
 - **Join encounter** (creatures): adds the creature to the encounter as it is, with no homebrew made (see [combat.md](combat.md)).
 - **Elite and Weak** (creatures): the creature's name in its stat block has a dotted underline; a click picks **Normal**, **Elite** or **Weak**, as on a homebrew ([cards.md](cards.md#monster-adjustments)). The adjustment is part of the link, `creature/goblin-warrior?adjustment=elite` (`parseRulesHref` reads it, `rulesHref` writes it), so the panel stays where it is, is titled "Elite Goblin Warrior", and a document can link to the adjusted creature. The clickable text is `PickText` (`public/js/app-ui/rules/pick-text.mjs`), shared with homebrews.
-- **Settings → Rules library:** how many entries of each kind, the Foundry commit and date of the import, how to import or update, and the credit below.
+- **System → Statistics → Rules library:** how many entries of each kind, the Foundry commit and date of the import, how to import or update, and the credit below.
 
 **Action icons.** Action costs draw with the PF2E Actions font from the old DM tools (`public/fonts/pf2e-actions/`, declared in `public/css/fonts.css`): `a` one action, `d` two, `t` three, `f` free, `r` reaction (`ACTIONS` in `rules-format.mjs`). Rules text keeps the symbols ◆, ◆◆, ◆◆◆, ◇ and ⟲, which stay readable in a hand-edited file; `EntryText` draws them as icons (`splitActionSymbols`). Each icon is named for screen readers.
 
@@ -131,4 +131,4 @@ Keywords match whatever their case, with hyphens read as spaces. The table is in
 
 ## Credit
 
-Rules text comes from the Foundry VTT pf2e system (Apache 2.0) and is Paizo's, used under the ORC License and the Open Game License. This tool uses trademarks and copyrights owned by Paizo Inc. under Paizo's Community Use Policy. It is not published, endorsed, or specifically approved by Paizo. Settings shows this credit.
+Rules text comes from the Foundry VTT pf2e system (Apache 2.0) and is Paizo's, used under the ORC License and the Open Game License. This tool uses trademarks and copyrights owned by Paizo Inc. under Paizo's Community Use Policy. It is not published, endorsed, or specifically approved by Paizo. Statistics shows this credit.

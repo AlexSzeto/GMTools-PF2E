@@ -267,9 +267,10 @@ describe('workspace links and built-in panels', () => {
     )
   })
 
-  test('Escape closes the context menu but leaves the full-sized panel open', async () => {
+  test('Escape closes the context menu but leaves the Statistics modal open', async () => {
     const { view } = await shell()
-    fireEvent.click(view.getByText('Settings'))
+    fireEvent.click(view.getByText('System'))
+    fireEvent.click(await view.findByRole('menuitem', { name: /Statistics$/ }))
     await view.findByText('/data/campaigns/soa')
     fireEvent.contextMenu(view.getByText('Iga'))
     await view.findByRole('menu')

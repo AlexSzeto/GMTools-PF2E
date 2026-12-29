@@ -38,7 +38,7 @@ restic's cache and temporary files go in the backup folder too, so nothing is wr
 
 **Keep a copy of the password file somewhere else** (a password manager, say). Without it the repository cannot be read, and a backup folder on the same disk as the data does not help if the disk fails, so copy the folder elsewhere now and then too.
 
-Settings has a **Backups** section showing the folder and when the last backup ran, or why it failed. Restoring is done on the command line, below.
+Statistics (in the System menu) has a **Backups** section showing the folder and when the last backup ran, or why it failed. Restoring is done on the command line, below.
 
 ## Running a backup
 

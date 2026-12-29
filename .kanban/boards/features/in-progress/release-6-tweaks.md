@@ -48,7 +48,18 @@ Small changes folded into the release: the party panel has no party level, since
   - Tests: `player-display-panel.test.mjs` asserts the 2px portrait offset and the background frame's 2px gap; a turn-order assertion that NPC rows carry no colour of their own
   - `docs/player-display.md`
 
+### Phase 4 — System menu: Settings and Statistics
+
+- [x] Complete initial implementation
+  - `public/js/app-ui/workspace/menu-layout.mjs` `TOP_MENU`: the top-level `panel:settings` button becomes a **System** group (`id: 'system'`, icon `cog`) holding `panel:settings` and `panel:statistics`; the order is Shortcuts, System, Assets, Reference, Table
+  - `public/js/app-ui/workspace/builtins.mjs`: `SettingsPanel` keeps only the Image generation section (icon `slider`); a new `StatisticsPanel`, registered as the `statistics` modal (`size: 'large'`, icon `info-circle`, `menu: true`), holds the Campaign, Rules library and Backups sections; every section in both modals has a bottom margin (`theme.spacing.large.gap`)
+  - None of the moved sections shows a list of items, so `docs/list-conventions.md` needs nothing here (the Campaign facts are a two-column definition list)
+  - Tests: `top-menu.test.mjs` (the System group sits second and opens Settings and Statistics; each opens its modal), `links-and-builtins.test.mjs` (the campaign folder shows in Statistics), and a check that Settings holds only Image generation and each section has the bottom margin
+  - Docs: `docs/workspace.md` (top menu and the panel table), `docs/rules.md`, `docs/backups.md`, `docs/images.md`, `docs/server.md` where they name the Settings section that moved
+
 ## Implementation Details
+
+- From Alex (Phase 4): "Split the content into Settings and Statistics and put them under the top tier menu topic System. Only the image generation section goes into the Settings modal, and the rest goes to statistics. Add a margin at the bottom of each section."
 
 - From Alex (Phase 3): "On the Visuals panel, reduce the gap between the image name/close button and the image itself from 8px to 2px, which means that the background name can't be using the same shared flex layout in the same panel. NPCs on the player side of the initiative tracker use the same font color as the rest of the track."
 
