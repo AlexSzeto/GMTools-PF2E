@@ -40,21 +40,23 @@ The GM can search the full text of every document in the campaign from one place
   - Tests: `router.test.mjs` (lines, ranges, case, offsets, phrase as typed, front matter skipped, empty phrase), `service.test.mjs` (`phraseMatches`: long-line preview, per-document cap, regex characters as text), `document-search.test.mjs` (summary wording, rows and marks, no-match caption, a line opens and scrolls to its paragraph, a document row opens without scrolling)
   - Docs: `documents.md`, `server.md`, `workspace.md`, `rules.md`
 
-- [ ] Apply Alex's answers (on hold until the remaining questions are settled)
-  - Menu: **Reference › Document Search** and **Card Search** (the rules and homebrews search, renamed from Search / Search Rules) in `public/js/app-ui/workspace/menu-layout.mjs`, and the panel titles to match (`DOCUMENT_SEARCH_TITLE` in `documents/document-search.mjs`, `SEARCH_TITLE` in `rules/rules-homebrews-panel.mjs`), with docs and tests that name them
-  - Result rows follow Link to Document's rows; each line's preview is centred on the match, and the match is highlighted with the background and text colours reversed
-  - Opening a line flashes the document's panel, as following a link to a heading does, and scrolls so the match is visible (the paragraph mark added in the first pass goes unless Alex keeps it)
+- [x] Divide the documents in the results with a rule
+  - `documents/document-search.mjs`: a horizontal rule, with 8px above and below, between one document's rows and the next document's
+  - Test in `document-search.test.mjs`: one rule between the two documents, none before the first
+- [x] Mark a heading's paragraph when a heading link is followed
+  - `documents/heading-links.mjs` `useHeadingScroll`: after scrolling to a linked heading, mark its paragraph (the snippet holding it) for 2 s, the same mark a search result gives (`data-scroll-mark`, renamed from `data-search-hit`; styled in `document-view.mjs`)
+  - Test in `document-links.test.mjs`: following a heading link marks that heading's paragraph and the mark clears after 2 s
 
 ## Implementation Details
 
-**Alex's answers, 2026-12-29** (these replace the recommendations below where they differ):
+**Alex's answers, 2026-12-29** (given before the review below, which keeps the first pass as built):
 
 - "the flow should be Open Full Text Search -> Enter search term -> Select result item -> View document containing search term, scroll view so search term is visible."
 - Opens as: "Panel" — a workspace panel like the card search, not a modal.
 - Menu name: "Split search into "Card Search" and "Document Search"."
 - Results: "each matching line under its document like an IDE. Link to document already has the template on how the list items should look - just center the text on the search term and highlight it by reversing background/font colors."
 - Opening a result: "scroll to the match. highlight the document panel, same as following a link to a heading."
-- Still open: what counts as a match (4), raw or flattened text (5), result limits (8) and the endpoint (9).
+- Review of the first pass, 2026-12-29: "The implementation works fine - no big changes, ignore my requests, just add a horizontal rule with 8px top/bottom padding between documents in the search results so the division between documents are more clear; in fact, when linking to a document heading, the heading paragraph should also highlight like the full text search link do." So the first pass stands as built (including answers 4, 5, 8 and 9), and the menu, row and panel-flash changes above are dropped.
 
 **First pass (built before the hold reached this session):**
 

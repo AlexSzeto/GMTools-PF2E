@@ -107,15 +107,22 @@ export function requestMatch(path, offset) {
   headingRequest.value = { path, offset }
 }
 
-/** How long a block found by a search stays marked. */
+/** How long a paragraph reached by a link or a search stays marked. */
 export const MATCH_MARK_MS = 2000
+
+/** Marks a paragraph with `data-scroll-mark` for `MATCH_MARK_MS`. */
+function markFor(block) {
+  if (!block) return
+  block.setAttribute('data-scroll-mark', '')
+  setTimeout(() => block.removeAttribute('data-scroll-mark'), MATCH_MARK_MS)
+}
 
 /**
  * Scrolls the document at `path` to the heading a link asked for, once the
  * document's text is showing in `bodyRef`. A heading the document does not
  * have is reported through `onMissing`, and the document stays where it is.
- * A search match scrolls to the block `findBlock(offset)` gives, which is
- * marked with `data-search-hit` for a moment.
+ * A search match scrolls to the block `findBlock(offset)` gives. Either
+ * way the paragraph reached is marked with `data-scroll-mark` for a moment.
  *
  * @param {string} path
  * @param {{ current: Element|null }} bodyRef
@@ -132,8 +139,7 @@ export function useHeadingScroll(path, bodyRef, text, onMissing, findBlock) {
       const block = findBlock?.(request.offset)
       if (!block) return
       block.scrollIntoView?.({ block: 'center', inline: 'nearest' })
-      block.setAttribute('data-search-hit', '')
-      setTimeout(() => block.removeAttribute('data-search-hit'), MATCH_MARK_MS)
+      markFor(block)
       return
     }
     const found = headingSlugs(bodyRef.current).find(
@@ -144,5 +150,7 @@ export function useHeadingScroll(path, bodyRef, text, onMissing, findBlock) {
       return
     }
     found.element.scrollIntoView?.({ block: 'start', inline: 'nearest' })
+    // The heading's paragraph is marked as a search result's is.
+    markFor(found.element.closest('[data-snippet]'))
   }, [request, path, text])
 }

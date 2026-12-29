@@ -4,6 +4,7 @@ import { html } from 'htm/preact'
 import { TooltipProvider } from '../../custom-ui/overlays/tooltip.mjs'
 import { expectTooltip } from '../../app-ui/expect-tooltip.test-helper.mjs'
 import { documentsFor } from './index.mjs'
+import { MATCH_MARK_MS } from './heading-links.mjs'
 import { relativeDocumentLink, resolveDocumentLink } from './document-links.mjs'
 import {
   WorkspaceShell,
@@ -227,6 +228,21 @@ describe('links to headings', () => {
     fireEvent.click(link)
     await waitFor(() => expect(scrolled).toEqual(['setup--installation']))
     expect(state.columns.value).toHaveLength(1)
+  })
+
+  test("following a heading link marks the heading's paragraph for a moment", async () => {
+    const { view } = await openGuide()
+    fireEvent.click(view.getByText('Setup & Installation', { selector: 'a' }))
+    await waitFor(() => expect(scrolledTo).toHaveLength(1))
+    const paragraph = scrolledTo[0].closest('[data-snippet]')
+    expect(paragraph.textContent).toBe('Setup & Installation')
+    expect(paragraph.hasAttribute('data-scroll-mark')).toBe(true)
+    // Only that paragraph is marked, and only for MATCH_MARK_MS.
+    expect(document.querySelectorAll('[data-scroll-mark]')).toHaveLength(1)
+    await waitFor(
+      () => expect(paragraph.hasAttribute('data-scroll-mark')).toBe(false),
+      { timeout: MATCH_MARK_MS + 500 },
+    )
   })
 
   test('a repeated heading is found by its number, a deeper one too', async () => {

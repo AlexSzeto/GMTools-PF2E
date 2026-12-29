@@ -118,9 +118,14 @@ describe('Search Documents', () => {
       'The Ferry Location · 2 matches',
       '# The Ferry',
       'Old Iga runs the ferry.',
+      '',
       'Iga Character · 1 match · 6 more lines not listed',
       'Runs the ferry.',
     ])
+    // One rule between the two documents, none before the first.
+    expect(document.querySelectorAll('[data-document-search] hr')).toHaveLength(
+      1,
+    )
     const marks = [...document.querySelectorAll('mark')].map(
       (m) => m.textContent,
     )
@@ -147,7 +152,7 @@ describe('Search Documents', () => {
     )
     await waitFor(() => expect(scrolled).toHaveLength(1))
     expect(scrolled[0].textContent).toBe('Old Iga runs the ferry.')
-    expect(scrolled[0].hasAttribute('data-search-hit')).toBe(true)
+    expect(scrolled[0].hasAttribute('data-scroll-mark')).toBe(true)
   })
 
   test('a document row opens the document', async () => {

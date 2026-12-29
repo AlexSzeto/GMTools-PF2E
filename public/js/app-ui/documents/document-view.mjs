@@ -77,7 +77,7 @@ function snippetClass(theme) {
     &[data-drop-before] {
       border: ${dropAreaBorder(theme, true)};
     }
-    &[data-search-hit] {
+    &[data-scroll-mark] {
       background: ${theme.colors.background.hover};
       border-color: ${theme.colors.border.secondary};
     }

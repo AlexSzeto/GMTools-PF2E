@@ -92,6 +92,17 @@ function markClass(theme) {
   `
 }
 
+function ruleClass(theme) {
+  return css`
+    padding: ${theme.spacing.medium.padding} 0;
+    & hr {
+      margin: 0;
+      border: none;
+      border-top: ${theme.border.width} solid ${theme.colors.border.secondary};
+    }
+  `
+}
+
 function lineClass(theme) {
   return css`
     display: block;
@@ -168,6 +179,18 @@ export function DocumentSearchPanel({
 
   const rows = []
   for (const doc of found?.documents ?? []) {
+    // A rule divides one document's rows from the next document's.
+    if (rows.length) {
+      rows.push(
+        html`<li
+          key=${`${doc.path}:rule`}
+          class=${ruleClass(theme)}
+          aria-hidden="true"
+        >
+          <hr />
+        </li>`,
+      )
+    }
     const type = doc.type ? typeInfo(doc.type).label : null
     const more = doc.lines - doc.matches.length
     rows.push(
