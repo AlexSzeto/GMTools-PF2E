@@ -28,6 +28,8 @@ Keyboard shortcuts for the things a GM reaches for mid-session, starting with a 
 
 ## Tickets
 
+- [ ] `tooltip-outlives-anchor.md` — Tooltip Outlives Its Anchor
+
 ## Notes
 
 - From Alex: "Open another fast follow feature for GMTools, this time focused on keyboard shortcuts in interactions (along with other small fixes that inevitably pops up)."

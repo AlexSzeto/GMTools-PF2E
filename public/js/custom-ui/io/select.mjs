@@ -315,7 +315,8 @@ export function Select({
   const tooltipHandlers =
     tooltip && tooltipCtx
       ? {
-          onMouseEnter: (e) => tooltipCtx.show(tooltip, e.clientX, e.clientY),
+          onMouseEnter: (e) =>
+            tooltipCtx.show(tooltip, e.clientX, e.clientY, e.currentTarget),
           onMouseLeave: () => tooltipCtx.hide(),
         }
       : {}
@@ -383,7 +384,13 @@ export function Select({
           onClick=${() => !opt.disabled && handleSelect(opt.value)}
           onMouseEnter=${(e) => {
             if (!opt.disabled) keyboard.setHighlightedIndex(index)
-            if (opt.tooltip) tooltipCtx?.show(opt.tooltip, e.clientX, e.clientY)
+            if (opt.tooltip)
+              tooltipCtx?.show(
+                opt.tooltip,
+                e.clientX,
+                e.clientY,
+                e.currentTarget,
+              )
           }}
           onMouseLeave=${opt.tooltip ? () => tooltipCtx?.hide() : undefined}
         >${opt.label}</${OptionRow}>

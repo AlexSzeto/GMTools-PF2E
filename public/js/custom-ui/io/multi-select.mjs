@@ -354,7 +354,12 @@ export function MultiSelect({
             onMouseEnter=${(e) => {
               keyboard.setHighlightedIndex(index)
               if (option.tooltip)
-                tooltipCtx?.show(option.tooltip, e.clientX, e.clientY)
+                tooltipCtx?.show(
+                  option.tooltip,
+                  e.clientX,
+                  e.clientY,
+                  e.currentTarget,
+                )
             }}
             onMouseLeave=${option.tooltip ? () => tooltipCtx?.hide() : undefined}
           >

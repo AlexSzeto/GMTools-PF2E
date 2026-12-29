@@ -352,7 +352,8 @@ export class Button extends Component {
     const tooltipHandlers =
       tooltip && tooltipCtx
         ? {
-            onMouseEnter: (e) => tooltipCtx.show(tooltip, e.clientX, e.clientY),
+            onMouseEnter: (e) =>
+              tooltipCtx.show(tooltip, e.clientX, e.clientY, e.currentTarget),
             onMouseLeave: () => tooltipCtx.hide(),
           }
         : {}
