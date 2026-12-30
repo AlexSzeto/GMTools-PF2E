@@ -6,14 +6,19 @@
  * tiles are saved to the campaign. Ticking rows mass edits them: a change to
  * a column that several tiles can share (category, set, colour, owned) in a
  * ticked row applies to every ticked row, and the rest is disabled.
+ *
+ * Managing (`manage`), the same table starts with the campaign's tiles and
+ * gains a filter and Delete: Save Tiles sends the edited tiles' info, and
+ * any newly read file's model and info.
  */
 import { html } from 'htm/preact'
-import { useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
+import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import {
@@ -26,8 +31,10 @@ import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { dropAreaHint } from '../workspace/drop-area.mjs'
 import { parseTileFileName, TILE_CATEGORIES } from './tile-names.mjs'
 import { stlToTile, tileToGlb } from './tile-model.mjs'
+import { filterTiles } from './tile-library.mjs'
 import { TilePreview } from './tile-preview.mjs'
-import { saveTile } from './tiles-api.mjs'
+import { loadTileGeometry } from './tile-thumbs.mjs'
+import { deleteTile, saveTile, saveTileInfo } from './tiles-api.mjs'
 
 /** Colour a new tile starts with. */
 export const DEFAULT_TILE_COLOR = '#8c8c8c'
@@ -78,6 +85,24 @@ export function rowFor(file, model, glb, existing) {
   }
 }
 
+/** The table row for a tile already in the campaign (managing). */
+export function rowForTile(tile) {
+  const { id, ...info } = tile
+  return {
+    key: id,
+    id,
+    recognized: true,
+    replaces: false,
+    stored: true,
+    edited: false,
+    geometry: null,
+    glb: null,
+    selected: false,
+    error: '',
+    info,
+  }
+}
+
 /**
  * Apply `change` to the info of every row `pick` chooses. `change` is the
  * fields to set, or a function from a row's info to them.
@@ -87,6 +112,7 @@ export function editRows(rows, pick, change) {
     pick(row)
       ? {
           ...row,
+          edited: true,
           info: {
             ...row.info,
             ...(typeof change === 'function' ? change(row.info) : change),
@@ -163,9 +189,16 @@ const CONTROLS = 'input, button, label, [role="combobox"], [role="listbox"]'
  *   onSaved?: (saved: object[]) => void,
  *   readModel?: (file: File) => Promise<{ model: object, glb: ArrayBuffer }>,
  *   save?: (id: string, glb: ArrayBuffer, info: object) => Promise<object>,
+ *   manage?: boolean,
+ *   saveInfo?: (id: string, info: object) => Promise<object>,
+ *   remove?: (id: string) => Promise<object>,
+ *   onDeleted?: (ids: string[]) => void,
+ *   loadGeometry?: (id: string) => Promise<object>,
  * }} props
  *   `existing` is the campaign's tiles, so a re-import keeps their details.
  *   `readModel` and `save` default to the browser pipeline and the server.
+ *   With `manage` the table starts with `existing` (Manage Tiles); `saveInfo`,
+ *   `remove` and `loadGeometry` default to the server.
  */
 export function ImportTilesModal({
   isOpen,
@@ -174,6 +207,11 @@ export function ImportTilesModal({
   onSaved = () => {},
   readModel = readStlModel,
   save = saveTile,
+  manage = false,
+  saveInfo = saveTileInfo,
+  remove = deleteTile,
+  onDeleted = () => {},
+  loadGeometry = loadTileGeometry,
 }) {
   const theme = currentTheme.value
   const [rows, setRows] = useState([])
@@ -183,10 +221,60 @@ export function ImportTilesModal({
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [previewKey, setPreviewKey] = useState(null)
+  const [filter, setFilter] = useState('')
   const picker = useRef(null)
+
+  // Managing starts from the campaign's tiles each time the window opens.
+  useEffect(() => {
+    if (isOpen && manage) setRows(existing.map(rowForTile))
+  }, [isOpen, manage])
+
+  const keysMatching = (text, list) =>
+    new Set(
+      filterTiles(
+        list.map((row) => ({ ...row.info, id: row.key })),
+        text,
+      ).map((tile) => tile.id),
+    )
+  const shownKeys = useMemo(
+    () => (filter.trim() ? keysMatching(filter, rows) : null),
+    [rows, filter],
+  )
+  const shown = shownKeys ? rows.filter((r) => shownKeys.has(r.key)) : rows
 
   const reading = Boolean(progress)
   const selected = rows.filter((row) => row.selected)
+  const deletable = selected.filter((row) => row.stored)
+
+  /** A new filter unticks the rows it hides, so edits reach only shown rows. */
+  function applyFilter(text) {
+    setFilter(text)
+    if (!text.trim()) return
+    const kept = keysMatching(text, rows)
+    setRows((prev) =>
+      prev.map((row) =>
+        row.selected && !kept.has(row.key) ? { ...row, selected: false } : row,
+      ),
+    )
+  }
+
+  // A campaign tile's model is loaded when its row is first previewed.
+  useEffect(() => {
+    const row = rows.find((r) => r.key === previewKey)
+    if (!row || row.geometry || !row.stored || row.glb) return undefined
+    let live = true
+    loadGeometry(row.id)
+      .then((geometry) => {
+        if (!live) return
+        setRows((prev) =>
+          prev.map((r) => (r.key === row.key ? { ...r, geometry } : r)),
+        )
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [previewKey])
 
   async function addFiles(fileList) {
     const files = [...fileList]
@@ -205,7 +293,12 @@ export function ImportTilesModal({
           glb,
           existing.find((t) => t.id === id),
         )
-        setRows((prev) => [...prev.filter((r) => r.key !== row.key), row])
+        setRows((prev) => {
+          const at = prev.findIndex((r) => r.key === row.key)
+          if (at < 0) return [...prev, row]
+          // A file for a tile already listed replaces that row in place.
+          return prev.map((r, i) => (i === at ? row : r))
+        })
         setPreviewKey((key) => key ?? row.key)
       } catch (e) {
         failed.push(`${file.name}: ${e.message}`)
@@ -228,10 +321,14 @@ export function ImportTilesModal({
     }
   }
 
+  /** Tick one row, or (key null) every shown row. */
   function select(key, on) {
     setRows((prev) =>
       prev.map((row) =>
-        key === null || row.key === key ? { ...row, selected: on } : row,
+        (key === null && (!shownKeys || shownKeys.has(row.key))) ||
+        row.key === key
+          ? { ...row, selected: on }
+          : row,
       ),
     )
   }
@@ -242,8 +339,14 @@ export function ImportTilesModal({
     const saved = []
     const left = []
     for (const row of rows) {
+      // A campaign tile nobody edited has nothing to send.
+      if (!row.glb && !row.edited) continue
       try {
-        saved.push(await save(row.id, row.glb, row.info))
+        saved.push(
+          row.glb
+            ? await save(row.id, row.glb, row.info)
+            : await saveInfo(row.id, row.info),
+        )
       } catch (e) {
         left.push({ ...row, error: e.message })
       }
@@ -262,7 +365,37 @@ export function ImportTilesModal({
     }
   }
 
+  async function deleteTicked() {
+    const count = deletable.length
+    const choice = await showDialog(
+      `Delete ${count === 1 ? deletable[0].info.name : `${count} tiles`}? ${
+        count === 1 ? 'It leaves' : 'They leave'
+      } the library, and the files move to the campaign's deleted/tiles folder.`,
+      count === 1 ? 'Delete Tile' : 'Delete Tiles',
+      ['Delete', 'Cancel'],
+    )
+    if (choice !== 'Delete') return
+    setSaving(true)
+    setError('')
+    const gone = []
+    const failed = []
+    for (const row of deletable) {
+      try {
+        await remove(row.id)
+        gone.push(row.key)
+      } catch (e) {
+        failed.push(`${row.info.name} (${e.message})`)
+      }
+    }
+    setSaving(false)
+    setRows((prev) => prev.filter((row) => !gone.includes(row.key)))
+    if (gone.includes(previewKey)) setPreviewKey(null)
+    if (gone.length) onDeleted(gone)
+    if (failed.length) setError(`Could not delete ${failed.join('; ')}`)
+  }
+
   function close() {
+    setFilter('')
     setRows([])
     setSkipped(0)
     setError('')
@@ -276,7 +409,7 @@ export function ImportTilesModal({
     <${Modal}
       isOpen=${isOpen}
       onClose=${close}
-      title="Import Tiles"
+      title=${manage ? 'Manage Tiles' : 'Import Tiles'}
       size="full"
     >
       <${VerticalLayout} gap="medium" data-import-tiles>
@@ -338,6 +471,19 @@ export function ImportTilesModal({
           html`
             <${HorizontalLayout} gap="large" alignItems="flex-start">
               <${VerticalLayout} gap="small" style=${{ flex: 1, minWidth: 0 }}>
+                ${
+                  manage &&
+                  html`<${Input}
+                    label="Filter"
+                    id="manage-tiles-filter"
+                    widthScale="full"
+                    size="small"
+                    placeholder="name, category, set or shape"
+                    value=${filter}
+                    data-manage-filter
+                    onInput=${(e) => applyFilter(e.target.value)}
+                  />`
+                }
                 <${Caption} style=${{ margin: 0 }} data-mass-edit-hint>
                   ${
                     selected.length
@@ -351,7 +497,10 @@ export function ImportTilesModal({
                       <th>
                         <${Checkbox}
                           size="small"
-                          checked=${selected.length === rows.length}
+                          checked=${
+                            shown.length > 0 &&
+                            shown.every((row) => row.selected)
+                          }
                           aria-label="select every tile"
                           onChange=${(e) => select(null, e.target.checked)}
                         />
@@ -367,7 +516,7 @@ export function ImportTilesModal({
                     </tr>
                   </thead>
                   <tbody>
-                    ${rows.map(
+                    ${shown.map(
                       (row) =>
                         html`<${ImportRow}
                           key=${row.key}
@@ -390,7 +539,7 @@ export function ImportTilesModal({
                   label=${previewed ? `preview of ${previewed.info.name}` : ''}
                 />
                 <${Caption} style=${{ margin: 0 }}
-                  >${previewed ? `${previewed.info.sourceName}` : ''}<//
+                  >${previewed?.info.sourceName ?? ''}<//
                 >
               <//>
             <//>
@@ -411,10 +560,28 @@ export function ImportTilesModal({
             >Save Tiles<//
           >
           <${Button} onClick=${close} disabled=${saving}>Cancel<//>
+          ${
+            manage &&
+            html`<${Button}
+              color="danger"
+              icon="trash"
+              disabled=${!deletable.length || reading || saving}
+              onClick=${deleteTicked}
+              data-delete-tiles
+              >Delete<//
+            >`
+          }
         <//>
       <//>
     <//>
   `
+}
+
+/** "3,384 of 16,922": a tile's triangles after and before simplifying. */
+export function triangleCount(info) {
+  const n = (v) => (Number.isFinite(v) ? v.toLocaleString('en-US') : '?')
+  if (!Number.isFinite(info.triangles)) return ''
+  return `${n(info.triangles)} of ${n(info.sourceTriangles)}`
 }
 
 /** One row of the review table. */
@@ -537,10 +704,7 @@ function ImportRow({
           onChange=${(e) => change({ owned: wholeNumber(e.target.value, 0, 9999) })}
         />
       </td>
-      <td class="note">
-        ${info.triangles.toLocaleString('en-US')} of
-        ${' '}${info.sourceTriangles.toLocaleString('en-US')}
-      </td>
+      <td class="note">${triangleCount(info)}</td>
       <td class="note" data-notes>${notes.join(', ')}</td>
     </tr>
   `

@@ -10,6 +10,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { fetchCampaign } from '../workspace/campaign-api.mjs'
 import { DockedColumn } from '../workspace/columns.mjs'
+import { ContextMenuHost } from '../workspace/context-menu.mjs'
 import { PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { createStore } from '../workspace/store.mjs'
 import { TopMenu } from '../workspace/top-menu.mjs'
@@ -86,7 +87,8 @@ export function MapEditorPage({
   const theme = currentTheme.value
   const [tiles, setTiles] = useState(null)
   const [error, setError] = useState('')
-  const [importing, setImporting] = useState(false)
+  // Which window of the tile table is open: 'import', 'manage' or null.
+  const [tableMode, setTableMode] = useState(null)
   const [picked, setPicked] = useState(null)
   const [width, setWidth] = useState(() => savedLibraryWidth())
 
@@ -122,7 +124,13 @@ export function MapEditorPage({
       id: 'import',
       label: 'Import Tiles',
       icon: 'file-plus',
-      run: () => setImporting(true),
+      run: () => setTableMode('import'),
+    },
+    {
+      id: 'manage',
+      label: 'Manage Tiles',
+      icon: 'edit',
+      run: () => setTableMode('manage'),
     },
   ]
 
@@ -162,11 +170,17 @@ export function MapEditorPage({
         </div>
       </div>
       <${ImportTilesModal}
-        isOpen=${importing}
+        isOpen=${tableMode !== null}
+        manage=${tableMode === 'manage'}
         existing=${tiles ?? []}
-        onClose=${() => setImporting(false)}
+        onClose=${() => setTableMode(null)}
         onSaved=${refresh}
+        onDeleted=${(ids) => {
+          if (ids.includes(picked)) setPicked(null)
+          refresh()
+        }}
       />
+      <${ContextMenuHost} />
     </div>
   `
 }

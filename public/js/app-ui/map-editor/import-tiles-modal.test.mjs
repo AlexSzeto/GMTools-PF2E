@@ -1,7 +1,11 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/preact'
-import { ImportTilesModal, editRows } from './import-tiles-modal.mjs'
+import {
+  ImportTilesModal,
+  editRows,
+  triangleCount,
+} from './import-tiles-modal.mjs'
 
 const file = (name) => new File(['x'], name)
 
@@ -156,6 +160,100 @@ describe('ImportTilesModal', () => {
     tick(rows()[0])
     tick(rows()[1])
     expect(field(rows()[2], 'name').disabled).toBe(false)
+  })
+})
+
+const stored = (id, name, category, more = {}) => ({
+  id,
+  name,
+  category,
+  set: 'TRP',
+  shape: name,
+  code: 'A',
+  width: 2,
+  depth: 1,
+  colors: ['#8c8c8c'],
+  owned: 1,
+  triangles: 10,
+  sourceTriangles: 50,
+  ...more,
+})
+
+describe('Manage Tiles', () => {
+  const campaign = [
+    stored('a-trp-heavywall', 'Heavy Wall', 'Walls'),
+    stored('e-trp-floor', 'Rough Floor', 'Floors'),
+    stored('d-trp-door', 'Door', 'Doors'),
+  ]
+  const manage = (props = {}) =>
+    open({
+      manage: true,
+      existing: campaign,
+      loadGeometry: async () => null,
+      ...props,
+    })
+
+  test('lists the campaign tiles, and the filter hides rows', async () => {
+    const { view, rows } = manage()
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    expect(view.getByText('Manage Tiles')).toBeTruthy()
+    fireEvent.input(document.querySelector('#manage-tiles-filter'), {
+      target: { value: 'floor' },
+    })
+    expect(rows().map((row) => row.dataset.row)).toEqual(['e-trp-floor'])
+  })
+
+  test('Save sends info only for the tiles that were edited', async () => {
+    const saveInfo = vi.fn(async (id, info) => ({ id, ...info }))
+    const save = vi.fn()
+    const { view, rows } = manage({ saveInfo, save })
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    const owned = rows()[1].querySelector('input[aria-label="owned"]')
+    fireEvent.change(owned, { target: { value: '8' } })
+    fireEvent.click(view.getByText('Save Tiles'))
+    await waitFor(() => expect(saveInfo).toHaveBeenCalledTimes(1))
+    expect(saveInfo.mock.calls[0][0]).toBe('e-trp-floor')
+    expect(saveInfo.mock.calls[0][1]).toMatchObject({
+      owned: 8,
+      name: 'Rough Floor',
+    })
+    expect(saveInfo.mock.calls[0][1].id).toBeUndefined()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  test('Delete asks first, then deletes the ticked tiles', async () => {
+    const remove = vi.fn(async (id) => ({ id }))
+    const onDeleted = vi.fn()
+    const { view, rows } = manage({ remove, onDeleted })
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    for (const row of [rows()[0], rows()[2]]) {
+      fireEvent.click(row.querySelector('input[type="checkbox"]'))
+    }
+    fireEvent.click(document.querySelector('[data-delete-tiles]'))
+    await waitFor(() => view.getByText(/Delete 2 tiles\?/))
+    expect(remove).not.toHaveBeenCalled()
+    const confirm = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent.trim() === 'Delete' && !b.dataset.deleteTiles,
+    )
+    fireEvent.click(confirm)
+    await waitFor(() => expect(remove).toHaveBeenCalledTimes(2))
+    expect(remove.mock.calls.map(([id]) => id)).toEqual([
+      'a-trp-heavywall',
+      'd-trp-door',
+    ])
+    await waitFor(() =>
+      expect(rows().map((row) => row.dataset.row)).toEqual(['e-trp-floor']),
+    )
+    expect(onDeleted).toHaveBeenCalledWith(['a-trp-heavywall', 'd-trp-door'])
+  })
+})
+
+describe('triangleCount', () => {
+  test('reads after and before, and is blank without a count', () => {
+    expect(triangleCount({ triangles: 3384, sourceTriangles: 16922 })).toBe(
+      '3,384 of 16,922',
+    )
+    expect(triangleCount({})).toBe('')
   })
 })
 

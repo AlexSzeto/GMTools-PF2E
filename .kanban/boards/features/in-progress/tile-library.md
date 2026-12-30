@@ -46,10 +46,10 @@ The campaign's imported tiles show in a resizable panel docked at the left of th
 
 ### Phase 2 — Manage Tiles
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/tiles-api.mjs`: `saveTileInfo(id, info)` (PUT info only) and `deleteTile(id)` (DELETE, which the server moves to `deleted/tiles`).
   - `public/js/app-ui/map-editor/import-tiles-modal.mjs`: a `manage` prop. Managing, the modal title is "Manage Tiles", the table starts with one row per campaign tile (no model in memory: its preview loads the GLB when the row is shown), a filter line above the table hides rows that do not match (`filterTiles`), and the tick-all box ticks the shown rows only. Rows remember whether they were edited; **Save Tiles** sends info only for edited campaign tiles, and model and info for newly read files. **Delete** (`trash`, danger) deletes the ticked campaign tiles after a `showDialog` confirmation naming how many. The drop zone stays, so new files can be added while managing.
-  - `public/js/app-ui/map-editor/map-editor-page.mjs`: the library's menu has **Import Tiles** (`file-plus`) and **Manage Tiles** (`edit`); both reload the library when the modal saves or deletes.
+  - `public/js/app-ui/map-editor/map-editor-page.mjs`: the library's menu has **Import Tiles** (`file-plus`) and **Manage Tiles** (`edit`); both reload the library when the modal saves or deletes. The page renders `ContextMenuHost` (`app-ui/workspace/context-menu.mjs`), which the panel menu opens in.
   - Tests assert: managing lists the campaign tiles; the filter hides rows; Save sends `saveTileInfo` for an edited tile only; Delete asks first, then deletes the ticked tiles and removes their rows.
 
 ## Implementation Details

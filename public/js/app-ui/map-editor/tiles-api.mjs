@@ -43,3 +43,23 @@ export async function saveTile(id, glb, info, fetchImpl = fetch) {
     }),
   )
 }
+
+/** Store a tile's info only; its model stays as it is. */
+export async function saveTileInfo(id, info, fetchImpl = fetch) {
+  return answer(
+    await fetchImpl(`/api/campaign/tiles/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(info),
+    }),
+  )
+}
+
+/** Delete a tile; the server moves its files to the campaign's deleted/tiles. */
+export async function deleteTile(id, fetchImpl = fetch) {
+  return answer(
+    await fetchImpl(`/api/campaign/tiles/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  )
+}

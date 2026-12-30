@@ -83,4 +83,31 @@ describe('MapEditorPage', () => {
     expect(savedLibraryWidth(store('100'))).toBe(DEFAULT_LIBRARY_WIDTH)
     expect(savedLibraryWidth(store(null))).toBe(DEFAULT_LIBRARY_WIDTH)
   })
+
+  test('the library menu opens Manage Tiles with the campaign tiles', async () => {
+    const load = async () => [
+      {
+        id: 'a-trp-heavywall-v3-5',
+        name: 'Heavy Wall A',
+        category: 'Walls',
+        set: 'TRP',
+        width: 2,
+        depth: 1,
+        colors: ['#8c8c8c'],
+        owned: 6,
+      },
+    ]
+    const view = render(
+      html`<${MapEditorPage} load=${load} loadCampaign=${campaign} />`,
+    )
+    await waitFor(() => view.getByText('Heavy Wall A'))
+    fireEvent.click(document.querySelector('[data-library-menu]'))
+    fireEvent.click(await waitFor(() => view.getByText('Manage Tiles')))
+    await waitFor(() =>
+      expect(document.querySelectorAll('tr[data-row]')).toHaveLength(1),
+    )
+    expect(
+      document.querySelector('tr[data-row] input[aria-label="name"]').value,
+    ).toBe('Heavy Wall A')
+  })
 })
