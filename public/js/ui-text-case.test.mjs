@@ -10,8 +10,11 @@
  * - Input hints are all lowercase: a literal `placeholder`, `addHint` or
  *   `hint` ("add a creature…", "new session").
  * - Tooltips that say what a control does are all lowercase ("homebrew
- *   actions"), apart from names kept as written (a key such as Ctrl+Enter or
- *   Escape, a product such as AnyTale, a panel such as Rules and Homebrews).
+ *   actions"), apart from names kept as written (a product such as AnyTale,
+ *   a panel such as Rules and Homebrews).
+ * - Key labels are capitalized wherever an instruction names a keystroke,
+ *   even in a lowercase hint or tooltip: Alt+Click, R, Shift+R, Ctrl+Z, D,
+ *   Delete, Escape (KEY_LABELS).
  *
  * It scans the source of every app-ui module for string literals in those
  * places, so it covers templates no test renders. Text built at run time (a
@@ -24,10 +27,19 @@ import { join, relative } from 'node:path'
 const ROOT = join(process.cwd(), 'public', 'js')
 const APP_UI = join(ROOT, 'app-ui')
 
-/** Names a tooltip keeps as written. */
+/**
+ * Key labels, which a hint or tooltip writes capitalized: a combination
+ * (Ctrl+Enter, Alt+Click, Shift+R), a named key, or a single letter key.
+ */
+const KEY_LABELS = [
+  /\b(?:Ctrl|Alt|Shift|Cmd)(?:\+[A-Z][A-Za-z]*)+/g,
+  /\b(?:Escape|Enter|Delete|Backspace|Tab|Space)\b/g,
+  /(?<![\w'])[A-Z](?![\w'])/g,
+]
+
+/** Names a hint or tooltip keeps as written. */
 const KEPT_NAMES = [
-  /Ctrl\+\w+/g,
-  /\bEscape\b/g,
+  ...KEY_LABELS,
   /\bAnyTale\b/g,
   /\bRules and Homebrews\b/g,
   /\bCard Grid\b/g,
@@ -142,12 +154,40 @@ function problems(check) {
 }
 
 describe('text case', () => {
-  test('input hints are all lowercase', () => {
+  test('input hints are all lowercase, apart from key labels', () => {
+    const plain = (text) =>
+      KEY_LABELS.reduce((rest, key) => rest.replace(key, ''), text)
     expect(
       problems((src) =>
-        literals(src, HINTS).filter(({ text }) => text !== text.toLowerCase()),
+        literals(src, HINTS).filter(
+          ({ text }) => plain(text) !== plain(text).toLowerCase(),
+        ),
       ),
     ).toEqual([])
+  })
+
+  test("key labels are capitalized in the map editor's hint lines", () => {
+    const src = readFileSync(
+      join(APP_UI, 'map-editor', 'map-editing.mjs'),
+      'utf8',
+    )
+    const hints = src.slice(src.indexOf('data-drawing-line'))
+    expect(hints).not.toMatch(
+      /\b(?:alt|ctrl|shift)\+|\b[a-z]\+[a-z]|, r turns|\br turns|\bd deletes/,
+    )
+    expect(hints).toContain('Alt+Click')
+    expect(hints).toContain('R turns')
+  })
+
+  test('key labels are what a hint or tooltip may keep capitalized', () => {
+    const plain = (text) =>
+      KEY_LABELS.reduce((rest, key) => rest.replace(key, ''), text)
+    expect(plain('or Alt+Click one, R turns, D deletes, Shift+R back')).toBe(
+      'or  one,  turns,  deletes,  back',
+    )
+    expect(plain('Escape closes, Ctrl+Enter saves')).toBe(' closes,  saves')
+    // Any other capitalized word is not a key label.
+    expect(plain('Rules here, Ctrl alone')).toBe('Rules here, Ctrl alone')
   })
 
   test('tooltips are all lowercase, apart from kept names', () => {

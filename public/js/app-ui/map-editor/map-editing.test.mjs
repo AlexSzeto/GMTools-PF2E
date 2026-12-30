@@ -260,7 +260,7 @@ describe('EditableMap', () => {
     ])
   })
 
-  test('Alt+click on a placed tile makes it the drawing tile and changes nothing', () => {
+  test('Alt+Click on a placed tile makes it the drawing tile and changes nothing', () => {
     const picked = []
     const { canvas, at, view, seen } = setup(
       [{ tile: 'wall', x: 2, y: 2, rotation: 0 }],
@@ -275,7 +275,7 @@ describe('EditableMap', () => {
     expect(picked).toEqual(['wall'])
   })
 
-  test('while Alt is held the pointer previews the tile an Alt+click would pick', () => {
+  test('while Alt is held the pointer previews the tile an Alt+Click would pick', () => {
     const tiles2 = [
       ...tiles,
       {

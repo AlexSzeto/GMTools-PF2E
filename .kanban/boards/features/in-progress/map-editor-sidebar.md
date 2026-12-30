@@ -40,6 +40,14 @@ The map editor is laid out like the workspace: the maps list is a left sidebar l
   - Tests assert: a top-down export labels "<name> Map" and renders without a region; a 45° export uploads a new picture each time with labels "Cave View" then "Cave View 2", never calls replace, and leaves `map.image` alone; `nextViewLabel` skips taken labels.
   - Docs: `docs/map-editor.md` (Page, Maps, Export).
 
+### Polish — Key labels capitalized
+
+- [x] Capitalize key labels in instructions (Alex: "when instructions are referring to keystrokes, capitalize the key labels, i.e. `Alt+Click` , `R`, etc.")
+  - `public/js/app-ui/map-editor/map-editing.mjs`: the hint lines read "Alt+Click", "R turns", "D deletes".
+  - `docs/list-conventions.md` "Text case": key labels are capitalized wherever an instruction names a keystroke, even in a lowercase hint or tooltip.
+  - `public/js/ui-text-case.test.mjs`: `KEY_LABELS` (combinations such as Alt+Click, named keys such as Escape, single letter keys) are allowed in hints and tooltips; a test checks the map editor's hint lines. The rest of the app already wrote its keys capitalized (Ctrl+Enter, Escape, the shortcut list).
+  - `docs/map-editor.md`: "Alt+Click".
+
 ## Implementation Details
 
 - **Supersedes** two items of `map-editor-previews.md` Phase 2, after Alex's correction: the save icon on the open map's row, and the top-down export of the visible area.

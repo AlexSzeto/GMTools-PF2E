@@ -5,7 +5,7 @@
  * grows). Right-click places the drawing tile and right-drag fills a box with
  * it; the pointer shows the drawing tile see-through, turned as it would be
  * placed, and a fill shows its outline and every tile it would add.
- * Alt+click on a tile makes it the drawing tile. R turns the selection (or the tile under the pointer, or
+ * Alt+Click on a tile makes it the drawing tile. R turns the selection (or the tile under the pointer, or
  * else the drawing tile), D or Delete deletes the selection, Escape clears
  * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. The 45° View button
  * (or V) tilts the view; tilted, the map is view only, left-drag pans and R turns it.
@@ -85,7 +85,7 @@ function overlayClass(theme) {
  *   createView?: Function,
  * }} props - `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
- *   shows the 45° view, which is view only. `onPickTile` hears Alt+click
+ *   shows the 45° view, which is view only. `onPickTile` hears Alt+Click
  *   on a placed tile; `onView` hears the 3D view once made.
  */
 export function EditableMap({
@@ -185,7 +185,7 @@ export function EditableMap({
     const cell = cellOf(e)
     if (!cell) return
     e.currentTarget.focus?.()
-    // Alt+click picks the tile under the pointer to draw with.
+    // Alt+Click picks the tile under the pointer to draw with.
     if (e.button === 0 && e.altKey) {
       const index = tileAt(map, lib, cell)
       if (index >= 0) onPickTile(map.tiles[index].tile)
@@ -416,17 +416,17 @@ export function EditableMap({
         <div data-drawing-line>
           ${
             tilted
-              ? '45° view · drag to pan, the wheel zooms, r turns it · Top Down to edit'
+              ? '45° view · drag to pan, the wheel zooms, R turns it · Top Down to edit'
               : drawing
                 ? html`drawing <strong>${drawing.name}</strong>,
-                    ${drawRotation}° · right-click places, right-drag fills, r
-                    turns it, alt+click picks another`
-                : 'pick a tile in the library, or alt+click one on the map, to draw with'
+                    ${drawRotation}° · right-click places, right-drag fills, R
+                    turns it, Alt+Click picks another`
+                : 'pick a tile in the library, or Alt+Click one on the map, to draw with'
           }
           ${
             !tilted &&
             selection.size > 0 &&
-            html` · ${selection.size} selected: drag to move, r turns, d deletes`
+            html` · ${selection.size} selected: drag to move, R turns, D deletes`
           }
         </div>
         <${Button}
