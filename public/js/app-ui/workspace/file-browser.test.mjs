@@ -136,3 +136,16 @@ describe('the gap beside the scrollbar', () => {
     }
   })
 })
+
+describe('open documents in the list', () => {
+  test('rows sit 1px apart, so adjacent open highlights stay separate', () => {
+    const view = setup(memoryStorage())
+    const row = view.getByText('Notes').closest('button')
+    const list = row.closest('ul')
+    expect(list.getAttribute('aria-label')).toBe('Uncategorized')
+    const style = getComputedStyle(list)
+    expect(style.display).toBe('flex')
+    expect(style.flexDirection).toBe('column')
+    expect(style.rowGap || style.gap).toBe('1px')
+  })
+})

@@ -25,6 +25,7 @@ The GM Tools editor looks like the old DM tools again: the old editor's fonts, i
 - [ ] `parchment-theme-colors.md` — Parchment Theme Colors
 - [ ] `old-editor-fonts.md` — Old Editor Fonts
 - [ ] `parchment-background.md` — Parchment Background
+- [ ] `sidebar-open-row-gap.md` — Sidebar Open Row Gap
 
 ## Tickets
 

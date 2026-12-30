@@ -200,8 +200,12 @@ const Count = styled('span')`
   color: ${() => currentTheme.value.colors.text.secondary};
 `
 
+// A 1px gap between rows keeps the highlights of adjacent open documents apart.
 const GroupList = styled('ul')`
   list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 `
 
 /**
