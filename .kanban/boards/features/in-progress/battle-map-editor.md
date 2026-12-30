@@ -28,6 +28,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 - [ ] `map-preview-45.md` — 45° Map Preview
 - [ ] `battle-map-export.md` — Battle Map Export
 - [ ] `campaign-data-format-name.md` — Campaign Data Format Name
+- [ ] `map-save-safety.md` — Map Save Safety
 
 ## Tickets
 

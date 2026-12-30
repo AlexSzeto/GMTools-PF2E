@@ -58,6 +58,8 @@ export function sanitizeBattleMap(body) {
   // The id comes from the address, and a map read back may carry it.
   delete copy.id
   delete copy.modified
+  delete copy.revision
+  delete copy.undo
   if (typeof copy.name === 'string') copy.name = copy.name.trim()
   const { valid, errors } = validate(copy, battleMapSchema)
   if (!valid) {

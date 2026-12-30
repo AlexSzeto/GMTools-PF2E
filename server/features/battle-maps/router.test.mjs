@@ -18,6 +18,7 @@ describe('battle map routes', () => {
   let root
   let app
   let campaign
+  let clock
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'campaigns-'))
@@ -26,12 +27,13 @@ describe('battle map routes', () => {
       getCampaignId: () => 'shadow-of-ashes',
     })
     campaign.ensureFolder()
+    clock = new Date()
     app = express()
     app.use('/api/campaign/battle-maps', battleMapBodies)
     app.use(express.json())
     app.use(
       createBattleMapsRouter({
-        service: createBattleMapService({ campaign }),
+        service: createBattleMapService({ campaign, now: () => clock }),
       }),
     )
   })
@@ -42,6 +44,25 @@ describe('battle map routes', () => {
 
   const create = (name) =>
     request(app).post('/api/campaign/battle-maps').send({ name })
+
+  /** Save a map as edited from `revision` (`force` overwrites anything). */
+  const put = (id, map, revision, { force = false } = {}) => {
+    const req = request(app).put(
+      `/api/campaign/battle-maps/${id}${force ? '?force=1' : ''}`,
+    )
+    if (revision) req.set('If-Match', `"${revision}"`)
+    return req.send(map)
+  }
+
+  const historyOf = async (id) =>
+    (await request(app).get(`/api/campaign/battle-maps/${id}/history`)).body
+
+  /** Make the map file look `ms` old, as if saved that long ago. */
+  const age = (id, ms) => {
+    const file = path.join(campaign.folderFor('battle-maps'), `${id}.json`)
+    const then = new Date(clock.getTime() - ms)
+    fs.utimesSync(file, then, then)
+  }
 
   test('a campaign folder has a battle-maps folder, apart from the old maps', () => {
     expect(fs.statSync(campaign.folderFor('battle-maps')).isDirectory()).toBe(
@@ -71,9 +92,11 @@ describe('battle map routes', () => {
 
   test('save and load round-trip the tiles', async () => {
     const { body } = await create('Cave')
-    const saved = await request(app)
-      .put(`/api/campaign/battle-maps/${body.id}`)
-      .send({ name: 'Deep Cave', tiles: TILES })
+    const saved = await put(
+      body.id,
+      { name: 'Deep Cave', tiles: TILES },
+      body.revision,
+    )
     expect(saved.status).toBe(200)
     const loaded = await request(app).get(
       `/api/campaign/battle-maps/${body.id}`,
@@ -89,18 +112,22 @@ describe('battle map routes', () => {
 
   test('a map keeps the picture it was exported to; a path out of images/ is refused', async () => {
     const { body } = await create('Cave')
-    const saved = await request(app)
-      .put(`/api/campaign/battle-maps/${body.id}`)
-      .send({ name: 'Cave', tiles: TILES, image: 'battlemap-cave-2.jpg' })
+    const saved = await put(
+      body.id,
+      { name: 'Cave', tiles: TILES, image: 'battlemap-cave-2.jpg' },
+      body.revision,
+    )
     expect(saved.status).toBe(200)
     const loaded = await request(app).get(
       `/api/campaign/battle-maps/${body.id}`,
     )
     expect(loaded.body.image).toBe('battlemap-cave-2.jpg')
     for (const image of ['../x.jpg', 'maps/../../x.jpg', '']) {
-      const bad = await request(app)
-        .put(`/api/campaign/battle-maps/${body.id}`)
-        .send({ name: 'Cave', tiles: TILES, image })
+      const bad = await put(
+        body.id,
+        { name: 'Cave', tiles: TILES, image },
+        saved.body.revision,
+      )
       expect(bad.status).toBe(400)
     }
   })
@@ -113,23 +140,21 @@ describe('battle map routes', () => {
       y: Math.floor(i / 60),
       rotation: 0,
     }))
-    const saved = await request(app)
-      .put(`/api/campaign/battle-maps/${body.id}`)
-      .send({ name: 'Big', tiles })
+    const saved = await put(body.id, { name: 'Big', tiles }, body.revision)
     expect(saved.status).toBe(200)
     expect(saved.body.tiles).toHaveLength(4000)
   })
 
   test('an invalid map is refused', async () => {
     const { body } = await create('Cave')
-    const bad = await request(app)
-      .put(`/api/campaign/battle-maps/${body.id}`)
-      .send({ name: 'Cave', tiles: [{ ...TILES[0], rotation: 45 }] })
+    const bad = await put(
+      body.id,
+      { name: 'Cave', tiles: [{ ...TILES[0], rotation: 45 }] },
+      body.revision,
+    )
     expect(bad.status).toBe(400)
     expect((await create('   ')).status).toBe(400)
-    const unknown = await request(app)
-      .put('/api/campaign/battle-maps/nowhere')
-      .send({ name: 'x', tiles: [] })
+    const unknown = await put('nowhere', { name: 'x', tiles: [] }, 'abc')
     expect(unknown.status).toBe(404)
   })
 
@@ -146,6 +171,105 @@ describe('battle map routes', () => {
     expect((await request(app).get('/api/campaign/battle-maps')).body).toEqual(
       [],
     )
+  })
+
+  test('a save from an older revision is refused with the saved map; one naming none is refused', async () => {
+    const { body } = await create('Cave')
+    const first = await put(
+      body.id,
+      { name: 'Cave', tiles: TILES },
+      body.revision,
+    )
+    expect(first.body.revision).not.toBe(body.revision)
+    const stale = await put(body.id, { name: 'Cave', tiles: [] }, body.revision)
+    expect(stale.status).toBe(409)
+    expect(stale.body).toMatchObject({
+      conflict: true,
+      revision: first.body.revision,
+      map: { name: 'Cave', tiles: TILES },
+    })
+    const none = await put(body.id, { name: 'Cave', tiles: [] })
+    expect(none.status).toBe(428)
+    const loaded = await request(app).get(
+      `/api/campaign/battle-maps/${body.id}`,
+    )
+    expect(loaded.body.tiles).toEqual(TILES)
+  })
+
+  test('overwriting with force keeps the overwritten map in history', async () => {
+    const { body } = await create('Cave')
+    await put(body.id, { name: 'Cave', tiles: TILES }, body.revision)
+    const forced = await put(
+      body.id,
+      { name: 'Cave', tiles: [] },
+      body.revision,
+      { force: true },
+    )
+    expect(forced.status).toBe(200)
+    expect(forced.body.tiles).toEqual([])
+    const versions = await historyOf(body.id)
+    expect(versions.map((v) => [v.reason, v.tileCount])).toEqual([
+      ['before-overwrite', 2],
+    ])
+  })
+
+  test('the first save after a quiet hour keeps the map from before it', async () => {
+    const { body } = await create('Cave')
+    const first = await put(
+      body.id,
+      { name: 'Cave', tiles: TILES },
+      body.revision,
+    )
+    expect(await historyOf(body.id)).toEqual([])
+    age(body.id, 61 * 60 * 1000)
+    await put(body.id, { name: 'Cave', tiles: [TILES[0]] }, first.body.revision)
+    const versions = await historyOf(body.id)
+    expect(versions.map((v) => [v.reason, v.tileCount])).toEqual([
+      ['earlier', 2],
+    ])
+    const kept = await request(app).get(
+      `/api/campaign/battle-maps/${body.id}/history/${versions[0].id}`,
+    )
+    expect(kept.body.tiles).toEqual(TILES)
+  })
+
+  test('restore puts a kept version back, and its undo puts the restored-over map back', async () => {
+    const { body } = await create('Cave')
+    const first = await put(
+      body.id,
+      { name: 'Cave', tiles: TILES },
+      body.revision,
+    )
+    age(body.id, 2 * 60 * 60 * 1000)
+    await put(body.id, { name: 'Cave', tiles: [] }, first.body.revision)
+    const [earlier] = await historyOf(body.id)
+    const restored = await request(app)
+      .post(`/api/campaign/battle-maps/${body.id}/restore`)
+      .send({ id: earlier.id })
+    expect(restored.status).toBe(200)
+    expect(restored.body.tiles).toEqual(TILES)
+    expect(restored.body.undo).toBeTruthy()
+    const undone = await request(app)
+      .post(`/api/campaign/battle-maps/${body.id}/restore`)
+      .send({ id: restored.body.undo })
+    expect(undone.body.tiles).toEqual([])
+    const missing = await request(app)
+      .post(`/api/campaign/battle-maps/${body.id}/restore`)
+      .send({ id: 'nope' })
+    expect(missing.status).toBe(404)
+  })
+
+  test('deleting a map keeps it in history first', async () => {
+    const { body } = await create('Cave')
+    await put(body.id, { name: 'Cave', tiles: TILES }, body.revision)
+    await request(app).delete(`/api/campaign/battle-maps/${body.id}`)
+    const dir = path.join(campaign.getFolder(), '.battle-map-history', 'cave')
+    const kept = fs.readdirSync(dir)
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatch(/--before-delete\.json$/)
+    expect(
+      JSON.parse(fs.readFileSync(path.join(dir, kept[0]), 'utf8')).tiles,
+    ).toEqual(TILES)
   })
 
   test('an id that is not a slug is refused', async () => {
