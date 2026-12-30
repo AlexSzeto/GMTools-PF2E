@@ -25,6 +25,19 @@ export const POINTER_IDLE_MS = 3000
 /** The overlay that darkens the screen during an encounter. */
 export const ENCOUNTER_OVERLAY = 'rgba(0, 0, 0, 0.7)'
 
+/** The screen's base, the tiled parchment, in every theme. */
+export const SCREEN_BACKGROUND = `#e8d5ae url(${PARCHMENT_IMAGE}) repeat`
+
+/** The screen's own text colour, a brown that reads on the parchment. */
+export const SCREEN_TEXT = '#664e47'
+
+/**
+ * The tile's size in the GM's miniature of the screen: the tile is 2318px
+ * wide, drawn at its own size on a players' screen about 1920px wide, so the
+ * miniature scales it to the same share of its width.
+ */
+export const PARCHMENT_PREVIEW_SIZE = `${((2318 / 1920) * 100).toFixed(1)}% auto`
+
 const fadeIn = keyframes`
   from {
     opacity: 0;
@@ -46,8 +59,8 @@ const fadeOut = keyframes`
 const screenClass = css`
   position: fixed;
   inset: 0;
-  background: #e8d5ae url(${PARCHMENT_IMAGE}) repeat;
-  color: #664e47;
+  background: ${SCREEN_BACKGROUND};
+  color: ${SCREEN_TEXT};
   overflow: hidden;
   user-select: none;
   &.idle,

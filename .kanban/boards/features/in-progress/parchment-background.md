@@ -32,6 +32,12 @@ In the Parchment theme the workspace sits on the old editor's tiled parchment ag
   - Docked panels are see-through (`background.panel`, see Parchment Theme Colors), so the tile shows through them as it did under the old documents.
   - `public/js/app-ui/player-display/player-screen.mjs`: the screen's base is the tile (`PARCHMENT_IMAGE`) instead of black, whatever the theme, and "Waiting for the GM" is brown. The encounter overlay (70% black) is unchanged.
   - Docs: `docs/player-display.md` (Page), `docs/components.md` (registered themes and optional tokens), `docs/workspace.md` (Settings).
+- [x] Parchment in the Visuals panel preview
+  - `public/js/app-ui/player-display/player-display-panel.mjs` (`.screen` in `panelClass`): the 16:9 preview sits on the parchment tile instead of black, whatever the theme, matching the players' screen. The background image is drawn on top of it, so where a fitted (not covering) image leaves space, the parchment shows around it.
+  - The tile is scaled to the preview as it would sit on a 1920px-wide players' screen (`PARCHMENT_PREVIEW_SIZE`), so the miniature shows the same grain rather than a magnified corner.
+  - Empty-slot hint text and the portraits' labels (which sit inside the miniature) use the players' screen brown, so they stay readable on the parchment in every theme.
+  - Test in `player-display-panel.test.mjs`: the preview's backdrop is the parchment image, and a fitted background image still renders inside it.
+  - Docs: `docs/player-display.md`.
 
 ## Implementation Details
 
