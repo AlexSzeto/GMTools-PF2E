@@ -125,7 +125,7 @@ const OptionRow = styled('div')`
   user-select: none;
   font-family: ${(props) => props.fontFamily};
   font-size: ${(props) => props.fontSize};
-  color: ${(props) => props.color};
+  color: ${(props) => (props.selected ? props.selectedColor : props.color)};
   background-color: ${(props) =>
     props.selected
       ? props.selectedBg
@@ -140,6 +140,7 @@ const OptionRow = styled('div')`
 
   &:hover {
     background-color: ${(props) => props.hoverBg};
+    color: ${(props) => props.color};
   }
 `
 OptionRow.className = 'select-option-row'
@@ -379,6 +380,11 @@ export function Select({
           color=${opt.disabled ? theme.colors.text.disabled : theme.colors.text.primary}
           selected=${opt.value === value}
           selectedBg=${theme.colors.primary.background}
+          selectedColor=${
+            opt.disabled
+              ? theme.colors.text.disabled
+              : (theme.colors.select?.selectedText ?? theme.colors.text.primary)
+          }
           hoverBg=${opt.disabled ? 'transparent' : theme.colors.background.hover}
           disabled=${opt.disabled}
           onClick=${() => !opt.disabled && handleSelect(opt.value)}

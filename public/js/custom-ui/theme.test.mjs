@@ -7,11 +7,12 @@
  * stripe, inline code) change the look only for a theme that sets them.
  */
 import { afterEach, describe, expect, test } from 'vitest'
-import { cleanup, render } from '@testing-library/preact'
+import { cleanup, fireEvent, render } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { currentTheme, registerTheme, setTheme, themes } from './theme.mjs'
 import { H1 } from './themed-base.mjs'
 import { Markdown } from './layout/markdown/markdown.mjs'
+import { Select } from './io/select.mjs'
 
 const original = currentTheme.value
 
@@ -116,5 +117,49 @@ describe('optional theme tokens', () => {
     expect(styleOf(container.querySelector('th')).color).not.toBe(
       'rgb(255, 255, 255)',
     )
+  })
+})
+
+describe('the chosen option of a Select', () => {
+  const OPTIONS = [
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+  ]
+
+  /** Opens a Select on Beta and returns the two option rows' text colours. */
+  function optionColours() {
+    const view = render(
+      html`<${Select}
+        id="pick"
+        options=${OPTIONS}
+        value="b"
+        onChange=${() => {}}
+      />`,
+    )
+    fireEvent.click(view.container.querySelector('#pick'))
+    const rows = [
+      ...document.querySelectorAll('[data-select-popover] [role=option]'),
+    ]
+    return rows.map((row) => [
+      row.getAttribute('aria-selected'),
+      getComputedStyle(row).color,
+    ])
+  }
+
+  test('takes colors.select.selectedText when a theme sets it', () => {
+    currentTheme.value = {
+      ...themes.light,
+      colors: { ...themes.light.colors, select: { selectedText: '#ffffff' } },
+    }
+    const [[, alpha], [selected, beta]] = optionColours()
+    expect(selected).toBe('true')
+    expect(beta).toMatch(/^(#ffffff|rgb\(255, 255, 255\))$/)
+    expect(alpha).not.toBe(beta)
+  })
+
+  test('keeps the normal text colour without the token', () => {
+    currentTheme.value = themes.light
+    const [[, alpha], [, beta]] = optionColours()
+    expect(beta).toBe(alpha)
   })
 })

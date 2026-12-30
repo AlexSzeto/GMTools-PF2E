@@ -1227,6 +1227,8 @@ export function setTheme(themeName) {
  * - `colors.markdown`: `{ quote: { background, border, text, fontFamily },
  *   tableHead: { background, text }, tableStripe, code: { background, text } }`
  *   for markdown blockquotes, table heads, alternate table rows and inline code
+ * - `colors.select.selectedText`: the text of `Select`'s chosen option, drawn on
+ *   `primary.background` (else the normal text colour)
  *
  * @param {string} name - The theme's name, as `setTheme` takes it
  * @param {object} theme - The theme object

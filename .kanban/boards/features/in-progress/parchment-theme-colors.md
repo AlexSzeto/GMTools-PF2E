@@ -33,6 +33,13 @@ A third theme, Parchment, sits beside Light and Dark and uses the old editor's p
   - `public/js/app-ui/workspace/columns.mjs` (`frameClass`): a docked panel takes the optional `colors.background.panel`; a floating one keeps `card`.
   - Markdown (custom-ui `layout/markdown/renderers.mjs`, additive, each falling back to today's look): `colors.text.heading`, `colors.markdown.quote`, `.tableHead`, `.tableStripe`, `.code`.
   - Tests: `custom-ui/theme.test.mjs` (registering, cookie, the optional tokens on headings, quotes, table heads, stripes and code, and their absence in Light); `app-ui/theme/parchment-theme.test.mjs` (registered beside light and dark, every light token present, light sizes kept, Settings switches and saves); `workspace/top-menu.test.mjs` lists the Appearance section.
+- [x] Readable selected option in Parchment dropdowns
+  - Alex (2026-12-30): "the selected item of a drop-down list is black text on dark brown background. Either lighten it to match the normal button colors, or inverse the font color so it is white on dark brown, whichever version feels the most consistent with the rest of the theme design."
+  - Chosen: white on dark brown. It is how Parchment already draws every "chosen" thing on dark brown (primary buttons, markdown table heads and inline code, the navigation menu's active item), and it keeps the selected row clearly apart from the light translucent hover rows.
+  - custom-ui `io/select.mjs` (additive): the selected option row's text takes the optional `colors.select.selectedText` (else the row's normal text colour, as now); while the pointer is over the selected row (which then shows the hover background) its text goes back to the normal colour.
+  - `public/js/app-ui/theme/parchment-theme.mjs`: `colors.select.selectedText` is `#ffffff`.
+  - Checked for the same problem: MultiSelect (checkbox rows), the autocomplete match mark and the navigation menu already put `primary.text` on `primary.background`; the sidebar's open rows and the context menu use translucent backgrounds with dark text.
+  - Tests: `custom-ui/theme.test.mjs` (with the token the selected option is white, hovering it brings back the normal text; Light is unchanged); `docs/components.md` token table.
 
 ## Implementation Details
 

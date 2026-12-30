@@ -89,6 +89,8 @@ export const parchmentColors = {
   spinner: { color: BROWN_HOVER },
   meter: { ...light.meter, track: '#e6d6b8', tick: BROWN },
   // Documents: the old tools' quotes, table heads and stripes, and inline code.
+  // A dropdown's chosen option: white on the dark-brown highlight.
+  select: { selectedText: '#ffffff' },
   markdown: {
     quote: {
       background: '#f5e1bf',

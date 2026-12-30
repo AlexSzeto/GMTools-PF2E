@@ -112,6 +112,7 @@ A registered theme may set optional tokens that the built-in themes leave out; e
 | `colors.markdown.tableHead`    | markdown table heads: `{ background, text }`                                            |
 | `colors.markdown.tableStripe`  | every other markdown table row                                                          |
 | `colors.markdown.code`         | inline markdown code: `{ background, text }`                                            |
+| `colors.select.selectedText`   | the text of `Select`'s chosen option, on `primary.background` (back to normal on hover) |
 
 ### Adding New Tokens
 
