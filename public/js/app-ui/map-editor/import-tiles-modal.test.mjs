@@ -122,6 +122,41 @@ describe('ImportTilesModal', () => {
       'e-trp-roughstonefloor',
     ])
   })
+
+  test('ticked rows are mass edited and the rest is disabled', async () => {
+    const { drop, rows } = open()
+    drop(
+      'A-TRP-HeavyWall-v3.5.stl',
+      'E-TRP-RoughStoneFloor.stl',
+      'C-TRP-CastleFloor.stl',
+    )
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    const tick = (row) =>
+      fireEvent.click(row.querySelector('input[type="checkbox"]'))
+    tick(rows()[0])
+    tick(rows()[1])
+
+    const [a, b, c] = rows()
+    const field = (row, label) =>
+      row.querySelector(`input[aria-label="${label}"]`)
+    expect(field(c, 'owned').disabled).toBe(true)
+    expect(field(c, 'name').disabled).toBe(true)
+    expect(c.querySelector('input[type="checkbox"]').disabled).toBe(false)
+    expect(field(a, 'name').disabled).toBe(true)
+    expect(field(a, 'width in squares').disabled).toBe(true)
+    expect(field(a, 'owned').disabled).toBe(false)
+
+    fireEvent.change(field(b, 'owned'), { target: { value: '4' } })
+    expect(rows().map((row) => field(row, 'owned').value)).toEqual([
+      '4',
+      '4',
+      '1',
+    ])
+
+    tick(rows()[0])
+    tick(rows()[1])
+    expect(field(rows()[2], 'name').disabled).toBe(false)
+  })
 })
 
 describe('editRows', () => {
@@ -138,5 +173,21 @@ describe('editRows', () => {
       '#000000',
     ])
     expect(next[1]).toBe(rows[1])
+  })
+
+  test('a change can be worked out from each row', () => {
+    const rows = [
+      { key: 'a', selected: true, info: { colors: ['#000000', '#111111'] } },
+      { key: 'b', selected: true, info: { colors: ['#000000'] } },
+    ]
+    const next = editRows(
+      rows,
+      (row) => row.selected,
+      (info) => ({ colors: ['#ff0000', ...info.colors.slice(1)] }),
+    )
+    expect(next.map((row) => row.info.colors)).toEqual([
+      ['#ff0000', '#111111'],
+      ['#ff0000'],
+    ])
   })
 })

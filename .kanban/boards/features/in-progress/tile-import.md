@@ -48,9 +48,14 @@ The GM drops a batch of OpenLOCK STL files on an Import Tiles screen. The browse
 
 - [x] Complete initial implementation
   - New page `public/map-editor.html` and `public/js/map-editor.mjs` (theme, `Page`, tooltips), not yet linked from the workspace: the Tiles view lists the campaign's tiles in a table (name, category, set, footprint, colour, owned) with an **Import Tiles** button.
-  - `public/js/app-ui/map-editor/import-tiles-modal.mjs`: drop or pick STL files; other files are skipped and counted; each STL is read and simplified in turn with progress shown; then the review table, one row per tile, with a checkbox, name, category, set, footprint (width × height), colour and owned count, all editable; selected rows take a batch edit of category, colour or owned; the selected row's simplified model shows in a small 3D preview in its colour; **Save Tiles** uploads each row and reports failures in an `ErrorPanel`.
+  - `public/js/app-ui/map-editor/import-tiles-modal.mjs`: drop or pick STL files; other files are skipped and counted; each STL is read and simplified in turn with progress shown; then the review table, one row per tile, with a checkbox, name, category, set, footprint (width × height), colour and owned count, all editable; selected rows take a batch edit of category, colour or owned (since replaced by mass edit in the table, below); the selected row's simplified model shows in a small 3D preview in its colour; **Save Tiles** uploads each row and reports failures in an `ErrorPanel`.
   - A tile id already in the campaign is marked "replaces" in its row; its stored name, colour and owned count fill the row.
   - Tests assert: dropping two STLs and a PNG gives two rows and "1 file skipped"; a batch colour edit changes only the selected rows; Save Tiles sends one PUT per row with the edited info; a failed PUT shows its error and keeps the row.
+- [x] Review feedback on the review table and drop zone (Alex, 2026-12-30)
+  - `import-tiles-modal.mjs`, `tableClass`: the previewed row's highlight has rounded corners; rows sit a tiny gap apart (`border-spacing`); the first and last cells get small left and right padding so the highlight clears the controls.
+  - `dropClass`: the drop zone always shows its 2px dashed outline at lower opacity (`dropAreaHint(theme)`, new in `public/js/app-ui/workspace/drop-area.mjs`), full strength while files are dragged over it.
+  - Mass edit replaces the separate batch-edit bar: while any row is ticked, the inputs of unticked rows are disabled (their tick box stays on), the columns that cannot be mass edited (name, footprint) are disabled in ticked rows, and a change to category, set, colour or owned in a ticked row applies to that column in every ticked row.
+  - Tests assert: with two of three rows ticked, the unticked row's name input is disabled and its tick box is not; a ticked row's name is disabled; changing owned in one ticked row sets it on both ticked rows and leaves the third alone.
 
 ## Notes
 

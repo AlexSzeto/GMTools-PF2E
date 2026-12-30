@@ -2,9 +2,10 @@
  * Import Tiles: the GM drops a batch of OpenLOCK STL files; each is read
  * and simplified in the browser (tile-model.mjs), its file name gives the
  * first guesses (tile-names.mjs), and a review table lets the GM correct
- * name, category, set, footprint, colour and owned count, a row at a time
- * or for every selected row at once, before the tiles are saved to the
- * campaign.
+ * name, category, set, footprint, colour and owned count before the
+ * tiles are saved to the campaign. Ticking rows mass edits them: a change to
+ * a column that several tiles can share (category, set, colour, owned) in a
+ * ticked row applies to every ticked row, and the rest is disabled.
  */
 import { html } from 'htm/preact'
 import { useRef, useState } from 'preact/hooks'
@@ -22,7 +23,7 @@ import {
 } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
-import { dropAreaBorder } from '../workspace/drop-area.mjs'
+import { dropAreaHint } from '../workspace/drop-area.mjs'
 import { parseTileFileName, TILE_CATEGORIES } from './tile-names.mjs'
 import { stlToTile, tileToGlb } from './tile-model.mjs'
 import { TilePreview } from './tile-preview.mjs'
@@ -77,17 +78,29 @@ export function rowFor(file, model, glb, existing) {
   }
 }
 
-/** Apply `change` to the info of every row `pick` chooses. */
+/**
+ * Apply `change` to the info of every row `pick` chooses. `change` is the
+ * fields to set, or a function from a row's info to them.
+ */
 export function editRows(rows, pick, change) {
   return rows.map((row) =>
-    pick(row) ? { ...row, info: { ...row.info, ...change } } : row,
+    pick(row)
+      ? {
+          ...row,
+          info: {
+            ...row.info,
+            ...(typeof change === 'function' ? change(row.info) : change),
+          },
+        }
+      : row,
   )
 }
 
 function tableClass(theme) {
   return css`
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0 ${theme.spacing.tiny.gap};
     font-size: ${theme.typography.fontSize.medium};
     & th {
       text-align: left;
@@ -96,16 +109,32 @@ function tableClass(theme) {
       padding: 0 ${theme.spacing.tiny.gap};
     }
     & td {
-      padding: 2px ${theme.spacing.tiny.gap};
+      padding: ${theme.spacing.tiny.padding} ${theme.spacing.tiny.gap};
       vertical-align: middle;
+    }
+    & th:first-child,
+    & td:first-child {
+      padding-left: ${theme.spacing.small.padding};
+    }
+    & th:last-child,
+    & td:last-child {
+      padding-right: ${theme.spacing.small.padding};
+    }
+    & td:first-child {
+      border-radius: ${theme.border.radius.medium} 0 0
+        ${theme.border.radius.medium};
+    }
+    & td:last-child {
+      border-radius: 0 ${theme.border.radius.medium}
+        ${theme.border.radius.medium} 0;
     }
     & tr[data-row] {
       cursor: pointer;
     }
-    & tr[data-row]:hover {
+    & tr[data-row]:hover > td {
       background: ${theme.colors.background.hover};
     }
-    & tr[data-previewed] {
+    & tr[data-previewed] > td {
       background: ${theme.colors.background.tertiary};
     }
     & .note {
@@ -117,7 +146,7 @@ function tableClass(theme) {
 
 function dropClass(theme, over) {
   return css`
-    border: ${dropAreaBorder(theme, over)};
+    border: ${dropAreaHint(theme, over)};
     border-radius: ${theme.border.radius.medium};
     padding: ${theme.spacing.medium.padding};
     background: ${theme.colors.background.secondary};
@@ -190,8 +219,13 @@ export function ImportTilesModal({
     setRows((prev) => editRows(prev, (row) => row.key === key, change))
   }
 
-  function editSelected(change) {
-    setRows((prev) => editRows(prev, (row) => row.selected, change))
+  /** A change from a row's cell: every ticked row when it is ticked. */
+  function editFrom(row, change) {
+    if (row.selected) {
+      setRows((prev) => editRows(prev, (r) => r.selected, change))
+    } else {
+      edit(row.key, change)
+    }
   }
 
   function select(key, on) {
@@ -304,57 +338,12 @@ export function ImportTilesModal({
           html`
             <${HorizontalLayout} gap="large" alignItems="flex-start">
               <${VerticalLayout} gap="small" style=${{ flex: 1, minWidth: 0 }}>
-                <${HorizontalLayout}
-                  gap="small"
-                  alignItems="center"
-                  data-batch-edit
-                >
-                  <${Caption} style=${{ margin: 0 }}>
-                    ${
-                      selected.length
-                        ? `${selected.length} selected:`
-                        : 'Select rows to edit them together.'
-                    }
-                  <//>
-                  <${Select}
-                    size="small"
-                    widthScale="compact"
-                    disabled=${!selected.length}
-                    options=${[
-                      { label: 'Category', value: '' },
-                      ...CATEGORY_OPTIONS,
-                    ]}
-                    value=""
-                    tooltip="set the category of the selected tiles"
-                    onChange=${(e) =>
-                      e.target.value &&
-                      editSelected({ category: e.target.value })}
-                  />
-                  <${Input}
-                    size="small"
-                    widthScale="compact"
-                    type="color"
-                    disabled=${!selected.length}
-                    value=${selected[0]?.info.colors[0] ?? DEFAULT_TILE_COLOR}
-                    aria-label="colour of the selected tiles"
-                    data-batch-color
-                    onChange=${(e) => editSelected({ colors: [e.target.value] })}
-                  />
-                  <${Input}
-                    size="small"
-                    widthScale="compact"
-                    type="number"
-                    min="0"
-                    placeholder="owned"
-                    disabled=${!selected.length}
-                    aria-label="owned count of the selected tiles"
-                    data-batch-owned
-                    onChange=${(e) =>
-                      e.target.value !== '' &&
-                      editSelected({
-                        owned: wholeNumber(e.target.value, 0, 9999),
-                      })}
-                  />
+                <${Caption} style=${{ margin: 0 }} data-mass-edit-hint>
+                  ${
+                    selected.length
+                      ? `editing ${selected.length} ticked ${selected.length === 1 ? 'tile' : 'tiles'}: a change to category, set, colour or owned applies to all of them`
+                      : 'tick rows to change their category, set, colour or owned count together'
+                  }
                 <//>
                 <table class=${tableClass(theme)} data-import-table>
                   <thead>
@@ -385,7 +374,8 @@ export function ImportTilesModal({
                           row=${row}
                           previewKey=${previewKey}
                           setPreviewKey=${setPreviewKey}
-                          edit=${edit}
+                          massEdit=${selected.length > 0}
+                          editFrom=${editFrom}
                           select=${select}
                         />`,
                     )}
@@ -428,8 +418,21 @@ export function ImportTilesModal({
 }
 
 /** One row of the review table. */
-function ImportRow({ row, previewKey, setPreviewKey, edit, select }) {
+function ImportRow({
+  row,
+  previewKey,
+  setPreviewKey,
+  massEdit,
+  editFrom,
+  select,
+}) {
   const { info } = row
+  // While rows are ticked, an unticked row is read only (but for its tick
+  // box), and the columns each tile has its own value in (name, footprint)
+  // are read only in every row.
+  const unticked = massEdit && !row.selected
+  const ownColumn = massEdit
+  const change = (fields) => editFrom(row, fields)
   const notes = [
     row.replaces ? 'replaces' : '',
     row.recognized ? '' : 'check name',
@@ -458,7 +461,8 @@ function ImportRow({ row, previewKey, setPreviewKey, edit, select }) {
           value=${info.name}
           placeholder="name"
           aria-label="name"
-          onChange=${(e) => edit(row.key, { name: e.target.value })}
+          disabled=${ownColumn}
+          onChange=${(e) => change({ name: e.target.value })}
         />
       </td>
       <td>
@@ -467,7 +471,8 @@ function ImportRow({ row, previewKey, setPreviewKey, edit, select }) {
           widthScale="compact"
           options=${CATEGORY_OPTIONS}
           value=${info.category}
-          onChange=${(e) => edit(row.key, { category: e.target.value })}
+          disabled=${unticked}
+          onChange=${(e) => change({ category: e.target.value })}
         />
       </td>
       <td>
@@ -477,7 +482,8 @@ function ImportRow({ row, previewKey, setPreviewKey, edit, select }) {
           value=${info.set}
           placeholder="set"
           aria-label="set"
-          onChange=${(e) => edit(row.key, { set: e.target.value.trim() })}
+          disabled=${unticked}
+          onChange=${(e) => change({ set: e.target.value.trim() })}
         />
       </td>
       <td>
@@ -489,8 +495,8 @@ function ImportRow({ row, previewKey, setPreviewKey, edit, select }) {
             min="1"
             value=${info.width}
             aria-label="width in squares"
-            onChange=${(e) =>
-              edit(row.key, { width: wholeNumber(e.target.value, 1, 48) })}
+            disabled=${ownColumn}
+            onChange=${(e) => change({ width: wholeNumber(e.target.value, 1, 48) })}
           />
           ×
           <${Input}
@@ -500,8 +506,8 @@ function ImportRow({ row, previewKey, setPreviewKey, edit, select }) {
             min="1"
             value=${info.depth}
             aria-label="depth in squares"
-            onChange=${(e) =>
-              edit(row.key, { depth: wholeNumber(e.target.value, 1, 48) })}
+            disabled=${ownColumn}
+            onChange=${(e) => change({ depth: wholeNumber(e.target.value, 1, 48) })}
           />
         <//>
       </td>
@@ -512,10 +518,11 @@ function ImportRow({ row, previewKey, setPreviewKey, edit, select }) {
           type="color"
           value=${info.colors[0]}
           aria-label="colour"
-          onChange=${(e) =>
-            edit(row.key, {
-              colors: [e.target.value, ...info.colors.slice(1)],
-            })}
+          disabled=${unticked}
+          onChange=${(e) => {
+            const color = e.target.value
+            change((each) => ({ colors: [color, ...each.colors.slice(1)] }))
+          }}
         />
       </td>
       <td>
@@ -526,8 +533,8 @@ function ImportRow({ row, previewKey, setPreviewKey, edit, select }) {
           min="0"
           value=${info.owned}
           aria-label="owned"
-          onChange=${(e) =>
-            edit(row.key, { owned: wholeNumber(e.target.value, 0, 9999) })}
+          disabled=${unticked}
+          onChange=${(e) => change({ owned: wholeNumber(e.target.value, 0, 9999) })}
         />
       </td>
       <td class="note">
