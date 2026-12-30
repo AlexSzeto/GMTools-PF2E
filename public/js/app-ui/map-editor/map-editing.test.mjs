@@ -262,4 +262,44 @@ describe('EditableMap', () => {
     fireEvent.pointerDown(canvas, { button: 0, altKey: true, ...at(8, 8) })
     expect(picked).toEqual(['wall'])
   })
+
+  test('while Alt is held the pointer previews the tile an Alt+click would pick', () => {
+    const tiles2 = [
+      ...tiles,
+      {
+        id: 'floor',
+        name: 'Floor',
+        width: 2,
+        depth: 2,
+        owned: 1,
+        colors: ['#664422'],
+      },
+    ]
+    const { canvas, at, view } = setup(
+      [{ tile: 'floor', x: 4, y: 4, rotation: 0 }],
+      {
+        drawTile: 'wall',
+        tiles: tiles2,
+      },
+    )
+    fireEvent.pointerMove(canvas, at(5, 5))
+    expect(view.calls.ghostTiles.at(-1)).toEqual([
+      { tile: 'wall', x: 5, y: 5, rotation: 0 },
+    ])
+    // Alt pressed: the floor under the pointer, at once.
+    fireEvent.keyDown(window, { key: 'Alt' })
+    expect(view.calls.ghostTiles.at(-1)).toEqual([
+      { tile: 'floor', x: 5, y: 5, rotation: 0 },
+    ])
+    expect(view.calls.ghost.at(-1)).toMatchObject({ x: 5, y: 5, w: 2, d: 2 })
+    // Off a tile, nothing.
+    fireEvent.pointerMove(canvas, { altKey: true, ...at(9, 9) })
+    expect(view.calls.ghostTiles.at(-1)).toEqual([])
+    expect(view.calls.ghost.at(-1)).toBeNull()
+    // Alt let go: the drawing tile again.
+    fireEvent.keyUp(window, { key: 'Alt' })
+    expect(view.calls.ghostTiles.at(-1)).toEqual([
+      { tile: 'wall', x: 9, y: 9, rotation: 0 },
+    ])
+  })
 })

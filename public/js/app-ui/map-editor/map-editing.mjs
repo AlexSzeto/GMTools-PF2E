@@ -110,6 +110,8 @@ export function EditableMap({
   const [preview, setPreview] = useState(null)
   const drag = useRef(null)
   const hover = useRef(null)
+  // Whether Alt (the eyedropper) is held.
+  const alt = useRef(false)
   // The dashed box being dragged: `{ kind: 'select'|'fill', left, top, width, height }`.
   const [outline, setOutline] = useState(null)
 
@@ -138,16 +140,25 @@ export function EditableMap({
     view.current?.setGhostTiles?.([])
   }
 
-  /** The drawing tile under the pointer: see-through, under its overlay. */
+  /**
+   * The drawing tile under the pointer: see-through, under its overlay.
+   * While Alt is held (the eyedropper), it is the placed tile under the
+   * pointer instead, as it would draw once picked, or nothing off a tile.
+   */
   function showDrawGhost(cell) {
-    const tile = drawTile && lib.get(drawTile)
+    let id = drawTile
+    if (alt.current) {
+      const index = cell ? tileAt(map, lib, cell) : -1
+      id = index >= 0 ? map.tiles[index].tile : null
+    }
+    const tile = id && lib.get(id)
     if (!tile || !cell) {
       clearGhosts()
       return
     }
     const { w, d } = footprint(tile, drawRotation)
     view.current?.setGhostTiles?.([
-      { tile: drawTile, x: cell.x, y: cell.y, rotation: drawRotation },
+      { tile: id, x: cell.x, y: cell.y, rotation: drawRotation },
     ])
     view.current?.setGhost({ x: cell.x, y: cell.y, w, d }, true)
   }
@@ -216,6 +227,7 @@ export function EditableMap({
     }
     if (tilted) return
     if (!current) {
+      alt.current = e.altKey
       showDrawGhost(cell)
       return
     }
@@ -337,6 +349,28 @@ export function EditableMap({
   useEffect(() => {
     if (!drag.current && !tilted) showDrawGhost(hover.current)
   }, [drawTile, drawRotation, lib])
+
+  // Pressing or letting go of Alt switches the pointer's preview at once,
+  // without waiting for the pointer to move.
+  const altChanged = useRef(null)
+  altChanged.current = (held) => {
+    if (alt.current === held) return
+    alt.current = held
+    if (!drag.current && !tilted && hover.current) showDrawGhost(hover.current)
+  }
+  useEffect(() => {
+    const down = (e) => e.key === 'Alt' && altChanged.current(true)
+    const up = (e) => e.key === 'Alt' && altChanged.current(false)
+    const blur = () => altChanged.current(false)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
+    }
+  }, [])
 
   const drawing = drawTile ? lib.get(drawTile) : null
   return html`
