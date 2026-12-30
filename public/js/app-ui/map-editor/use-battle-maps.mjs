@@ -5,12 +5,16 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { showDialog, showTextPrompt } from '../../custom-ui/overlays/dialog.mjs'
+import { exportMapImage, renderMapImage } from './map-export.mjs'
 import {
   createMap,
   deleteMap,
+  listImages,
   listMaps,
   loadMap,
+  replaceImage,
   saveMap,
+  uploadImage,
 } from './maps-api.mjs'
 
 /** Where the open map's id is kept between visits. */
@@ -26,6 +30,10 @@ export const DEFAULT_MAPS_API = {
   createMap,
   saveMap,
   deleteMap,
+  listImages,
+  uploadImage,
+  replaceImage,
+  renderImage: renderMapImage,
   prompt: showTextPrompt,
   confirm: showDialog,
 }
@@ -78,11 +86,12 @@ export function useBattleMaps({
     }
   }
 
+  /** Save the open map now; true when it saved. */
   async function saveNow() {
     clearTimeout(timer.current)
     timer.current = null
     const { id, map: current } = latest.current
-    if (!id || !current) return
+    if (!id || !current) return false
     setStatus('saving…')
     try {
       const saved = await api.saveMap(id, current)
@@ -95,9 +104,11 @@ export function useBattleMaps({
             : entry,
         ),
       )
+      return true
     } catch (e) {
       setStatus('')
       setError(`Could not save the map: ${e.message}`)
+      return false
     }
   }
 
@@ -134,6 +145,10 @@ export function useBattleMaps({
 
   /** An edit of the open map: shown at once, saved after the quiet time. */
   function edit(next) {
+    // The exported picture is not part of the editing history, so an undo
+    // never loses the map's link to it.
+    const image = latest.current.map?.image
+    if (image && next.image !== image) next = { ...next, image }
     latest.current = { ...latest.current, map: next }
     setMap(next)
     setStatus('saving…')
@@ -188,6 +203,41 @@ export function useBattleMaps({
     await refresh()
   }
 
+  /**
+   * Export the open map to the image library (asking first when that
+   * replaces its earlier picture), then remember the picture on the map.
+   *
+   * @param {object[]} tiles - The tile library
+   */
+  async function exportImage(tiles) {
+    await flush()
+    const { id, map: current } = latest.current
+    if (!id || !current) return
+    try {
+      const image = await exportMapImage({
+        id,
+        map: current,
+        tiles,
+        api,
+        render: api.renderImage,
+        onRender: () => setStatus('exporting…'),
+      })
+      if (!image) return
+      if (latest.current.id === id && image !== current.image) {
+        const next = { ...latest.current.map, image }
+        latest.current = { ...latest.current, map: next }
+        setMap(next)
+        // A failed save shows its own error; the picture is exported anyway.
+        if (!(await saveNow())) return
+      }
+      setError('')
+      setStatus('exported')
+    } catch (e) {
+      setStatus('')
+      setError(`Could not export the map: ${e.message}`)
+    }
+  }
+
   // First visit: list the maps and reopen the one left open.
   useEffect(() => {
     refresh().then((list) => {
@@ -215,5 +265,6 @@ export function useBattleMaps({
     create,
     rename,
     remove,
+    exportImage,
   }
 }

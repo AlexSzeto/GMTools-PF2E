@@ -108,6 +108,44 @@ describe('maps in the page', () => {
     expect(localStorage.getItem(OPEN_MAP_KEY)).toBe('sunken-keep')
   })
 
+  test('Export Image uploads the open map and remembers the picture, which an undo keeps', async () => {
+    localStorage.setItem(OPEN_MAP_KEY, 'cave')
+    const api = fakeMapsApi([cave])
+    const view = page(api)
+    const { view: mapView } = view
+    await waitFor(() => expect(mapView.calls.setMap.length).toBeGreaterThan(0))
+    fireEvent.click(document.querySelector('[data-maps-menu]'))
+    fireEvent.click(await waitFor(() => view.getByText('Export Image')))
+    await waitFor(() =>
+      expect(document.querySelector('[data-save-status]').textContent).toBe(
+        'exported',
+      ),
+    )
+    expect(api.calls.uploadImage.map((c) => c.name)).toEqual([
+      'battlemap-cave.jpg',
+    ])
+    expect(api.store.get('cave').image).toBe('battlemap-cave.jpg')
+    // Delete a wall, then undo twice, back past the export to the map as
+    // it opened: the map keeps its picture all the same.
+    const canvas = document.querySelector('[data-map-canvas]')
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 5, clientY: 5 })
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 5, clientY: 5 })
+    fireEvent.keyDown(canvas, { key: 'd' })
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true })
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true })
+    await waitFor(() => expect(api.calls.saveMap.length).toBeGreaterThan(1), {
+      timeout: 2000,
+    })
+    await waitFor(
+      () =>
+        expect(api.calls.saveMap.at(-1).map).toMatchObject({
+          image: 'battlemap-cave.jpg',
+          tiles: cave.tiles,
+        }),
+      { timeout: 2000 },
+    )
+  })
+
   test('the open map comes back on the next visit, with its placed tiles counted', async () => {
     localStorage.setItem(OPEN_MAP_KEY, 'cave')
     const view = page(fakeMapsApi([cave]))

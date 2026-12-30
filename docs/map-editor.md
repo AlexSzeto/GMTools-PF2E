@@ -76,13 +76,24 @@ Walls near the camera are drawn as they are and can hide the squares just behind
 
 ## Maps and saving
 
-A campaign's maps live in its `battle-maps/` folder, one `battle-maps/<id>.json` each: `{ version, name, tiles: [{ tile, x, y, rotation }] }` (`server/resource/schemas/battle-map.schema.json`). `x` and `y` are the grid square of the tile's top-left corner after turning, and `rotation` is 0, 90, 180 or 270 clockwise. Colours are not stored on the map, so a recolour in the library shows on every map.
+A campaign's maps live in its `battle-maps/` folder, one `battle-maps/<id>.json` each: `{ version, name, image?, tiles: [{ tile, x, y, rotation }] }` (`server/resource/schemas/battle-map.schema.json`). `x` and `y` are the grid square of the tile's top-left corner after turning, and `rotation` is 0, 90, 180 or 270 clockwise. Colours are not stored on the map, so a recolour in the library shows on every map. `image` is the picture the map was last [exported](#export) to, as a path under `images/`.
 
 The **Maps** column (`maps-panel.mjs`, state in `use-battle-maps.mjs`) lists the maps; a click opens one. Its menu has **New Map** (asks the name), and a right-click on a map offers **Rename** and **Delete** (after a confirmation; the file moves to the campaign's `deleted/battle-maps/`). The open map is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened next time.
 
 Every edit saves the whole map after 600ms of quiet; the column header shows "saving…" until it lands, then "saved". A pending save is sent at once when another map is opened or the page is left. A failed save keeps the edits and shows the error in an `ErrorPanel`; the next edit tries again.
 
 Under the list, **Placed Tiles** shows each tile on the open map as "used 4 of 6", with "short 2" when the map needs more than are owned and "missing" for a tile no longer in the library.
+
+## Export
+
+**Export Image** in the Maps menu (listed while a map is open) sends the open map to the campaign's image library as a picture (`map-export.mjs`), where it is a map image like any other and can be shown on the player display. This is the editor's one link to the rest of the app: the player display gets a picture, not a live map.
+
+- **The picture** is the map top down, framed to its tiles, black around them, with no grid, ghost or selection: a JPEG at 60 pixels per inch (30 per square), so a 24 × 18 inch table is 1440 × 1080. A map whose long side would pass 8192 pixels, or what the GPU can draw, is scaled down evenly. Every tile model is loaded before it is drawn.
+- **First export:** the picture is uploaded as `battlemap-<map id>.jpg`, labelled with the map's name, subtype map. The server adds a number when the name is taken, so a hand-made picture of the same name is never overwritten.
+- **Later exports:** the map remembers its picture (`image` in its file). While that picture is still in the library, an export asks before replacing it (`PUT /api/campaign/images/file`), keeping its label and tags; the old file moves to `deleted/images/`. A picture deleted from the library is uploaded again.
+- The Maps header shows "exporting…" then "exported"; a failure shows in the `ErrorPanel`. The link to the picture is not part of the undo history, so an undo never drops it.
+
+The Placed Tiles list is the pack list (what the map uses) and the print list (what is short), so the export adds no list of its own.
 
 Routes (`server/features/battle-maps/`):
 

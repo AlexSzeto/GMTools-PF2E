@@ -35,15 +35,15 @@ The GM sends the finished map to the campaign's images as a picture, where it is
 
 ### Phase 2 — Export Image
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/map-view.mjs`: the tile instancing and lights move into exported helpers, `addMapLights(scene)` and `tileMeshes(map, tiles, geometries, material, { selection, selectedColor, missingGeometry })`, used by the view and the export.
   - `public/js/app-ui/map-editor/map-export.mjs`:
     - `exportSize(bounds, { pxPerSquare = 30, maxSide })`: the picture's pixel size for a map's bounds (`mapBounds`), at 30 pixels per half-inch square (60 per inch), scaled down evenly when the long side would pass `maxSide`.
     - `renderMapImage(map, tiles, { loadGeometry })`: draws the map top down on an offscreen WebGL canvas, framed to its tiles, black around them, with no grid, ghost or selection; waits for every tile model first; `maxSide` is the smaller of 8192 and what the GPU can draw. Returns a JPEG `Blob` (quality 0.9).
     - `exportMapImage({ map, tiles, api })`: when `map.image` is still in the image library, asks first (`showDialog`: "Replace the picture exported from <name>?", Replace / Cancel) and replaces it; otherwise uploads `battlemap-<map id>.jpg` (the server picks a free name, so an existing picture is never overwritten) with the map's name as label and subtype `map`. Returns the image path, or `null` when cancelled.
   - `public/js/app-ui/map-editor/maps-api.mjs`: `listImages`, `uploadImage(name, blob, details)`, `replaceImage(path, blob)`.
-  - `public/js/app-ui/map-editor/use-battle-maps.mjs`: `exportImage(tiles)`: flushes a pending save, exports, then stores the path as the open map's `image` and saves. The status shows "exporting…" then "exported"; a failure shows in the `ErrorPanel`. `edit(next)` keeps the current `image`, so an undo never drops the link.
-  - `public/js/app-ui/map-editor/map-editor-page.mjs`: **Export Image** (icon `image`) in the Maps menu, disabled with no map open.
+  - `public/js/app-ui/map-editor/use-battle-maps.mjs`: `exportImage(tiles)`: flushes a pending save, exports, then stores the path as the open map's `image` and saves. The status shows "exporting…" (once any question is answered) then "exported"; a failure shows in the `ErrorPanel`. `edit(next)` keeps the current `image`, so an undo never drops the link.
+  - `public/js/app-ui/map-editor/map-editor-page.mjs`: **Export Image** (icon `image`) in the Maps menu, listed only while a map is open (the panel menu has no disabled items). `saveNow` returns whether it saved, so a failed save after an export keeps its error.
   - `docs/map-editor.md`: an "Export" section.
   - Tests assert: `exportSize` gives 30px per square and shrinks a map past `maxSide` to it, keeping the proportions; a first export uploads `battlemap-<id>.jpg` with the label and subtype `map` and records the path on the map; a second export, with that image still listed, asks and replaces it; Cancel changes nothing; an image gone from the library is uploaded again.
 

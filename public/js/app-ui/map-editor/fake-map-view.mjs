@@ -31,9 +31,18 @@ export function fakeMapView() {
  * use-battle-maps.mjs), keeping maps in memory. `answers` feeds the prompts
  * and confirmations in order.
  */
-export function fakeMapsApi(start = [], answers = []) {
+export function fakeMapsApi(start = [], answers = [], images = []) {
   const store = new Map(start.map((m) => [m.id, structuredClone(m)]))
-  const calls = { saveMap: [], createMap: [], deleteMap: [], prompts: [] }
+  const library = [...images]
+  const calls = {
+    saveMap: [],
+    createMap: [],
+    deleteMap: [],
+    prompts: [],
+    uploadImage: [],
+    replaceImage: [],
+    renderImage: [],
+  }
   const entry = (m) => ({ id: m.id, name: m.name, tileCount: m.tiles.length })
   return {
     calls,
@@ -54,13 +63,37 @@ export function fakeMapsApi(start = [], answers = []) {
     },
     saveMap: async (id, map) => {
       calls.saveMap.push({ id, map: structuredClone(map) })
-      store.set(id, { id, name: map.name, tiles: map.tiles })
+      store.set(id, {
+        id,
+        name: map.name,
+        tiles: map.tiles,
+        ...(map.image ? { image: map.image } : {}),
+      })
       return structuredClone(store.get(id))
     },
     deleteMap: async (id) => {
       calls.deleteMap.push(id)
       store.delete(id)
       return { id }
+    },
+    listImages: async () => library.map((image) => ({ ...image })),
+    uploadImage: async (name, blob, details) => {
+      calls.uploadImage.push({ name, blob, details })
+      // Like the server: a taken name gets a number.
+      let path = name
+      for (let n = 2; library.some((image) => image.path === path); n++) {
+        path = name.replace(/\.jpg$/, `-${n}.jpg`)
+      }
+      library.push({ path, ...details })
+      return { path, ...details }
+    },
+    replaceImage: async (path, blob) => {
+      calls.replaceImage.push({ path, blob })
+      return library.find((image) => image.path === path)
+    },
+    renderImage: async (map) => {
+      calls.renderImage.push(map)
+      return new Blob(['picture'], { type: 'image/jpeg' })
     },
     prompt: async (...args) => {
       calls.prompts.push(args)

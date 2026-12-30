@@ -249,6 +249,16 @@ export function MapEditorPage({
                   icon: 'file-plus',
                   run: maps.create,
                 },
+                ...(maps.map
+                  ? [
+                      {
+                        id: 'export-image',
+                        label: 'Export Image',
+                        icon: 'image',
+                        run: () => maps.exportImage(tiles ?? []),
+                      },
+                    ]
+                  : []),
               ]}
               color="transparent"
               data-maps-menu

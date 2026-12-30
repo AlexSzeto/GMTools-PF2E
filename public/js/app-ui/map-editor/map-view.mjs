@@ -64,6 +64,97 @@ function gridLines(every, color, opacity) {
   )
 }
 
+/** The map's light: even fill, and a sun from the south-west so the south
+ * faces the tilted view shows are lit. */
+export function addMapLights(scene) {
+  scene.add(new AmbientLight(0xffffff, 1.3))
+  const sun = new DirectionalLight(0xffffff, 1.8)
+  sun.position.set(-4, 10, 6)
+  scene.add(sun)
+}
+
+/** The box drawn for a placed tile no longer in the library: one square. */
+export function createMissingGeometry() {
+  const geometry = new BoxGeometry(0.9, 0.3, 0.9)
+  geometry.translate(0, 0.15, 0)
+  return geometry
+}
+
+/** Tiles are flat-shaded in their instance colour. */
+export function createTileMaterial() {
+  return new MeshStandardMaterial({ color: 0xffffff, flatShading: true })
+}
+
+/**
+ * One InstancedMesh per tile kind on `map`, each tile placed on its
+ * footprint, turned, scaled from inches to squares and coloured (tinted
+ * toward `selectedColor` when its index is in `selection`). A kind whose
+ * model `geometryFor` does not have yet is left out; a tile not in the
+ * library is drawn with `missingGeometry`.
+ *
+ * @param {{
+ *   map: { tiles: object[] },
+ *   tiles: object[],
+ *   geometryFor: (id: string) => import('three').BufferGeometry|undefined,
+ *   material: import('three').Material,
+ *   missingGeometry: import('three').BufferGeometry,
+ *   selection?: Set<number>,
+ *   selectedColor?: import('three').Color,
+ * }} options
+ * @returns {InstancedMesh[]}
+ */
+export function tileMeshes({
+  map,
+  tiles,
+  geometryFor,
+  material,
+  missingGeometry,
+  selection = new Set(),
+  selectedColor = null,
+}) {
+  const matrix = new Matrix4()
+  const turn = new Quaternion()
+  const place = new Vector3()
+  const one = new Vector3(1, 1, 1)
+  const inches = new Vector3(
+    SQUARES_PER_INCH,
+    SQUARES_PER_INCH,
+    SQUARES_PER_INCH,
+  )
+  const tint = new Color()
+  const lib = libraryById(tiles)
+  const groups = new Map()
+  map.tiles.forEach((placed, index) => {
+    const key = lib.has(placed.tile) ? placed.tile : null
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(index)
+  })
+  const meshes = []
+  for (const [id, indexes] of groups) {
+    const geometry = id === null ? missingGeometry : geometryFor(id)
+    if (!geometry) continue
+    const tile = id === null ? null : lib.get(id)
+    const mesh = new InstancedMesh(geometry, material, indexes.length)
+    indexes.forEach((index, i) => {
+      const placed = map.tiles[index]
+      const { w, d } = footprint(tile ?? {}, placed.rotation)
+      place.set(placed.x + w / 2, 0, placed.y + d / 2)
+      turn.setFromAxisAngle(UP, (-placed.rotation * Math.PI) / 180)
+      matrix.compose(place, turn, id === null ? one : inches)
+      mesh.setMatrixAt(i, matrix)
+      tint.set(tile?.colors?.[0] ?? '#8c8c8c')
+      if (selectedColor && selection.has(index)) {
+        tint.lerp(selectedColor, SELECTED_MIX)
+      }
+      mesh.setColorAt(i, tint)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    meshes.push(mesh)
+  }
+  return meshes
+}
+
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {{
@@ -80,11 +171,7 @@ export function createMapView(
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
   const scene = new Scene()
-  scene.add(new AmbientLight(0xffffff, 1.3))
-  const sun = new DirectionalLight(0xffffff, 1.8)
-  // From the south-west, so the south faces the tilted view shows are lit.
-  sun.position.set(-4, 10, 6)
-  scene.add(sun)
+  addMapLights(scene)
 
   // Every half-inch square faintly, every 2 inches (an OpenLOCK tile) more.
   const minor = gridLines(1, colors.line, 0.18)
@@ -106,12 +193,8 @@ export function createMapView(
   const geometries = new Map()
   const loading = new Set()
   const meshes = []
-  const missingGeometry = new BoxGeometry(0.9, 0.3, 0.9)
-  missingGeometry.translate(0, 0.15, 0)
-  const tileMaterial = new MeshStandardMaterial({
-    color: 0xffffff,
-    flatShading: true,
-  })
+  const missingGeometry = createMissingGeometry()
+  const tileMaterial = createTileMaterial()
   let current = { map: { tiles: [] }, tiles: [], selection: new Set() }
 
   const ghostMaterial = new MeshBasicMaterial({
@@ -176,16 +259,6 @@ export function createMapView(
       .finally(() => loading.delete(id))
   }
 
-  const matrix = new Matrix4()
-  const turn = new Quaternion()
-  const place = new Vector3()
-  const one = new Vector3(1, 1, 1)
-  const inches = new Vector3(
-    SQUARES_PER_INCH,
-    SQUARES_PER_INCH,
-    SQUARES_PER_INCH,
-  )
-  const tint = new Color()
   const selectedColor = new Color(colors.selected)
 
   /** Draw the placed tiles again from `current`. */
@@ -194,35 +267,18 @@ export function createMapView(
       scene.remove(mesh)
       mesh.dispose()
     }
-    const lib = libraryById(current.tiles)
-    const groups = new Map()
-    current.map.tiles.forEach((placed, index) => {
-      const key = lib.has(placed.tile) ? placed.tile : null
-      if (!groups.has(key)) groups.set(key, [])
-      groups.get(key).push(index)
-    })
-    for (const [id, indexes] of groups) {
-      let geometry = missingGeometry
-      if (id !== null) {
+    for (const mesh of tileMeshes({
+      map: current.map,
+      tiles: current.tiles,
+      geometryFor: (id) => {
         ensureGeometry(id)
-        geometry = geometries.get(id)
-        if (!geometry) continue
-      }
-      const tile = id === null ? null : lib.get(id)
-      const mesh = new InstancedMesh(geometry, tileMaterial, indexes.length)
-      indexes.forEach((index, i) => {
-        const placed = current.map.tiles[index]
-        const { w, d } = footprint(tile ?? {}, placed.rotation)
-        place.set(placed.x + w / 2, 0, placed.y + d / 2)
-        turn.setFromAxisAngle(UP, (-placed.rotation * Math.PI) / 180)
-        matrix.compose(place, turn, id === null ? one : inches)
-        mesh.setMatrixAt(i, matrix)
-        tint.set(tile?.colors?.[0] ?? '#8c8c8c')
-        if (current.selection.has(index)) tint.lerp(selectedColor, SELECTED_MIX)
-        mesh.setColorAt(i, tint)
-      })
-      mesh.instanceMatrix.needsUpdate = true
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+        return geometries.get(id)
+      },
+      material: tileMaterial,
+      missingGeometry,
+      selection: current.selection,
+      selectedColor,
+    })) {
       meshes.push(mesh)
       scene.add(mesh)
     }
