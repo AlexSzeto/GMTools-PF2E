@@ -117,7 +117,7 @@ describe('maps in the page', () => {
     fireEvent.click(document.querySelector('[data-maps-menu]'))
     fireEvent.click(await waitFor(() => view.getByText('Export Image')))
     await waitFor(() =>
-      expect(document.querySelector('[data-save-status]').textContent).toBe(
+      expect(document.querySelector('[data-map-note]')?.textContent).toBe(
         'exported',
       ),
     )
@@ -176,9 +176,12 @@ describe('maps in the page', () => {
     fireEvent.pointerUp(canvas, { button: 0, clientX: 45, clientY: 5 })
     fireEvent.keyDown(canvas, { key: 'd' })
     expect(api.calls.saveMap).toEqual([])
-    expect(document.querySelector('[data-save-status]').textContent).toBe(
-      'saving…',
-    )
+    // The documents' Unsaved icon shows during the quiet time.
+    expect(
+      document
+        .querySelector('[data-save-status]')
+        .getAttribute('data-save-status'),
+    ).toBe('unsaved')
     await act(async () => {
       vi.advanceTimersByTime(700)
     })
@@ -186,10 +189,13 @@ describe('maps in the page', () => {
     await waitFor(() => expect(api.calls.saveMap).toHaveLength(1))
     expect(api.calls.saveMap[0].map.tiles).toEqual([])
     await waitFor(() =>
-      expect(document.querySelector('[data-save-status]').textContent).toBe(
-        'saved',
-      ),
+      expect(
+        document
+          .querySelector('[data-save-status]')
+          .getAttribute('data-save-status'),
+      ).toBe('saved'),
     )
+    expect(api.calls.saveMap[0].options.revision).toBe('r1')
   })
 
   test('Delete asks first, then deletes and closes the open map', async () => {
@@ -207,5 +213,140 @@ describe('maps in the page', () => {
       expect(document.querySelector('[data-no-map]')).toBeTruthy(),
     )
     expect(localStorage.getItem(OPEN_MAP_KEY)).toBeNull()
+  })
+
+  /** Delete the first wall (selected at 5, 5 in the fake view). */
+  function deleteWall() {
+    const canvas = document.querySelector('[data-map-canvas]')
+    fireEvent.pointerDown(canvas, { button: 0, clientX: 5, clientY: 5 })
+    fireEvent.pointerUp(canvas, { button: 0, clientX: 5, clientY: 5 })
+    fireEvent.keyDown(canvas, { key: 'd' })
+  }
+
+  const statusOf = () =>
+    document
+      .querySelector('[data-save-status]')
+      ?.getAttribute('data-save-status')
+
+  async function openCave(api) {
+    localStorage.setItem(OPEN_MAP_KEY, 'cave')
+    const view = page(api)
+    await waitFor(() =>
+      expect(view.view.calls.setMap.length).toBeGreaterThan(0),
+    )
+    return view
+  }
+
+  test('a map changed somewhere else asks first; Overwrite with Mine saves with force', async () => {
+    const api = fakeMapsApi([cave])
+    const view = await openCave(api)
+    api.changeElsewhere('cave', { name: 'Cave', tiles: [] })
+    deleteWall()
+    await waitFor(() => view.getByText('Cave Changed Somewhere Else'), {
+      timeout: 2000,
+    })
+    expect(statusOf()).toBe('failed')
+    expect(api.store.get('cave').tiles).toEqual([])
+    fireEvent.click(view.getByText('Overwrite with Mine'))
+    await waitFor(() => expect(statusOf()).toBe('saved'))
+    expect(api.calls.saveMap.at(-1).options.force).toBe(true)
+    expect(api.store.get('cave').tiles).toEqual([cave.tiles[1]])
+    expect(view.queryByText('Cave Changed Somewhere Else')).toBeNull()
+    expect(
+      (await api.listMapHistory('cave')).map((v) => [v.reason, v.tileCount]),
+    ).toEqual([['before-overwrite', 0]])
+  })
+
+  test('Keep the Saved Version shows the map saved elsewhere', async () => {
+    const api = fakeMapsApi([cave])
+    const view = await openCave(api)
+    api.changeElsewhere('cave', { name: 'Cave', tiles: [] })
+    deleteWall()
+    fireEvent.click(
+      await waitFor(() => view.getByText('Keep the Saved Version'), {
+        timeout: 2000,
+      }),
+    )
+    await waitFor(() => expect(statusOf()).toBe('saved'))
+    await waitFor(() =>
+      expect(view.view.calls.setMap.at(-1).map.tiles).toEqual([]),
+    )
+    expect(api.store.get('cave').tiles).toEqual([])
+  })
+
+  test('Save Mine as a Copy makes and opens "<name> (copy)", leaving the original', async () => {
+    const api = fakeMapsApi([cave])
+    const view = await openCave(api)
+    api.changeElsewhere('cave', { name: 'Cave', tiles: [] })
+    deleteWall()
+    fireEvent.click(
+      await waitFor(() => view.getByText('Save Mine as a Copy'), {
+        timeout: 2000,
+      }),
+    )
+    await waitFor(() =>
+      expect(
+        document
+          .querySelector('[data-map="cave-copy"]')
+          ?.getAttribute('aria-current'),
+      ).toBe('true'),
+    )
+    expect(api.calls.createMap).toEqual(['Cave (copy)'])
+    expect(api.store.get('cave-copy').tiles).toEqual([cave.tiles[1]])
+    expect(api.store.get('cave').tiles).toEqual([])
+    expect(localStorage.getItem(OPEN_MAP_KEY)).toBe('cave-copy')
+  })
+
+  test('a save that cannot reach the server shows Offline and is tried again', async () => {
+    const api = fakeMapsApi([cave])
+    await openCave(api)
+    api.failNext(new TypeError('Failed to fetch'))
+    deleteWall()
+    await waitFor(() => expect(statusOf()).toBe('offline'), { timeout: 2000 })
+    expect(document.body.textContent).toContain(
+      'Could not reach the server to save Cave',
+    )
+    // Back online: the save is tried again at once.
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() => expect(statusOf()).toBe('saved'))
+    expect(api.calls.saveMap).toHaveLength(2)
+    expect(api.store.get('cave').tiles).toEqual([cave.tiles[1]])
+  })
+
+  test('History… lists the kept versions; Restore puts one back and Undo Restore undoes it', async () => {
+    const api = fakeMapsApi([cave])
+    const view = await openCave(api)
+    // Overwrite once so the history holds the two-wall map.
+    api.changeElsewhere('cave', { name: 'Cave', tiles: [cave.tiles[0]] })
+    deleteWall()
+    fireEvent.click(
+      await waitFor(() => view.getByText('Overwrite with Mine'), {
+        timeout: 2000,
+      }),
+    )
+    await waitFor(() => expect(statusOf()).toBe('saved'))
+    fireEvent.contextMenu(document.querySelector('[data-map="cave"]'))
+    fireEvent.click(await waitFor(() => view.getByText('History…')))
+    await waitFor(() => view.getByText('History of Cave'))
+    const row = await waitFor(() =>
+      view.getByText(/Before an overwrite · 1 tile/),
+    )
+    fireEvent.click(row)
+    await waitFor(() =>
+      expect(document.querySelector('[data-history-preview]')).toBeTruthy(),
+    )
+    fireEvent.click(view.getByText('Restore This Version'))
+    await waitFor(() => view.getByText('Undo Restore'))
+    expect(api.store.get('cave').tiles).toEqual([cave.tiles[0]])
+    await waitFor(() =>
+      expect(view.view.calls.setMap.at(-1).map.tiles).toEqual([cave.tiles[0]]),
+    )
+    fireEvent.click(view.getByText('Undo Restore'))
+    await waitFor(() =>
+      expect(api.store.get('cave').tiles).toEqual([cave.tiles[1]]),
+    )
+    await waitFor(() => expect(view.queryByText('Undo Restore')).toBeNull())
   })
 })

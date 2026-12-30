@@ -30,10 +30,24 @@ export function fakeMapView() {
  * A stand-in for the maps server and dialogs (`DEFAULT_MAPS_API` in
  * use-battle-maps.mjs), keeping maps in memory. `answers` feeds the prompts
  * and confirmations in order.
+ *
+ * Like the server, every map has a `revision` that a save must name (or be
+ * forced), and an overwrite or restore keeps the map it replaces in the
+ * map's history. `changeElsewhere(id, map)` saves as another tab would, and
+ * `failNext(error)` makes the next save throw `error`.
  */
 export function fakeMapsApi(start = [], answers = [], images = []) {
-  const store = new Map(start.map((m) => [m.id, structuredClone(m)]))
+  let counter = 0
+  const nextRevision = () => `r${++counter}`
+  const store = new Map(
+    start.map((m) => [
+      m.id,
+      { ...structuredClone(m), revision: nextRevision() },
+    ]),
+  )
   const library = [...images]
+  const kept = new Map() // id → [{ id, savedAt, reason, map }], newest first
+  const failures = []
   const calls = {
     saveMap: [],
     createMap: [],
@@ -42,11 +56,37 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
     uploadImage: [],
     replaceImage: [],
     renderImage: [],
+    restore: [],
   }
   const entry = (m) => ({ id: m.id, name: m.name, tileCount: m.tiles.length })
+  const keep = (id, reason) => {
+    const versionId = `v${++counter}--${reason}`
+    const list = kept.get(id) ?? []
+    list.unshift({
+      id: versionId,
+      savedAt: new Date(2026, 11, 30, 12, counter).toISOString(),
+      reason,
+      size: 100,
+      map: structuredClone(store.get(id)),
+    })
+    kept.set(id, list)
+    return versionId
+  }
+  const put = (id, map) => {
+    store.set(id, {
+      id,
+      name: map.name,
+      tiles: structuredClone(map.tiles),
+      ...(map.image ? { image: map.image } : {}),
+      revision: nextRevision(),
+    })
+    return structuredClone(store.get(id))
+  }
   return {
     calls,
     store,
+    changeElsewhere: (id, map) => put(id, map),
+    failNext: (error) => failures.push(error),
     listMaps: async () =>
       [...store.values()]
         .map(entry)
@@ -57,24 +97,45 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
     },
     createMap: async (name) => {
       calls.createMap.push(name)
-      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-      store.set(id, { id, name, tiles: [] })
-      return structuredClone(store.get(id))
+      const id = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/-$/, '')
+      return put(id, { name, tiles: [] })
     },
-    saveMap: async (id, map) => {
-      calls.saveMap.push({ id, map: structuredClone(map) })
-      store.set(id, {
-        id,
-        name: map.name,
-        tiles: map.tiles,
-        ...(map.image ? { image: map.image } : {}),
-      })
-      return structuredClone(store.get(id))
+    saveMap: async (id, map, options = {}) => {
+      calls.saveMap.push({ id, map: structuredClone(map), options })
+      if (failures.length) throw failures.shift()
+      const saved = store.get(id)
+      if (!saved) throw Object.assign(new Error('No such map'), { status: 404 })
+      if (!options.force && options.revision !== saved.revision) {
+        throw Object.assign(new Error('The map was changed somewhere else'), {
+          status: 409,
+          conflict: true,
+          map: structuredClone(saved),
+          revision: saved.revision,
+        })
+      }
+      if (options.force) keep(id, 'before-overwrite')
+      return put(id, map)
     },
     deleteMap: async (id) => {
       calls.deleteMap.push(id)
       store.delete(id)
       return { id }
+    },
+    listMapHistory: async (id) =>
+      (kept.get(id) ?? []).map(({ map, ...version }) => ({
+        ...version,
+        tileCount: map.tiles.length,
+      })),
+    loadMapVersion: async (id, versionId) =>
+      structuredClone(kept.get(id).find((v) => v.id === versionId).map),
+    restoreMapVersion: async (id, versionId) => {
+      calls.restore.push({ id, versionId })
+      const version = kept.get(id).find((v) => v.id === versionId)
+      const undo = keep(id, 'before-restore')
+      return { ...put(id, version.map), undo }
     },
     listImages: async () => library.map((image) => ({ ...image })),
     uploadImage: async (name, blob, details) => {

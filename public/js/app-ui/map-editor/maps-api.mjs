@@ -1,11 +1,30 @@
 /**
  * The campaign's battle maps on the server (server/features/battle-maps).
+ * Each map carries its `revision`, which a save names so it never
+ * overwrites a newer save made somewhere else.
  */
 const BASE = '/api/campaign/battle-maps'
 
+// Browsers refuse a keepalive request whose body is over 64 KiB, so only a
+// small save can outlive the page (as for documents).
+const KEEPALIVE_LIMIT = 60_000
+
+/**
+ * The body of an answer, or an error carrying its `status`; a refused save
+ * (409) also carries `conflict`, the saved `map` and its `revision`.
+ */
 async function answer(res) {
   const body = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`)
+  if (!res.ok) {
+    const error = new Error(body.error || `HTTP ${res.status}`)
+    error.status = res.status
+    if (res.status === 409 && body.conflict) {
+      error.conflict = true
+      error.map = body.map
+      error.revision = body.revision
+    }
+    throw error
+  }
   return body
 }
 
@@ -30,16 +49,69 @@ export async function createMap(name, fetchImpl = fetch) {
   return answer(await fetchImpl(BASE, json('POST', { name })))
 }
 
-/** Store a map's name, tiles and exported picture. */
-export async function saveMap(id, map, fetchImpl = fetch) {
+/**
+ * Store a map's name, tiles and exported picture, as edited from
+ * `revision`; `force` overwrites whatever is saved (the server keeps it in
+ * the map's history), and `keepalive` lets a small save finish after the
+ * page is gone.
+ *
+ * @param {string} id
+ * @param {{ name: string, tiles: object[], image?: string }} map
+ * @param {{ revision?: string|null, force?: boolean, keepalive?: boolean }} [options]
+ * @returns {Promise<object>} The saved map, with its new `revision`
+ */
+export async function saveMap(
+  id,
+  map,
+  { revision = null, force = false, keepalive = false } = {},
+  fetchImpl = fetch,
+) {
+  const request = json('PUT', {
+    name: map.name,
+    tiles: map.tiles,
+    ...(map.image ? { image: map.image } : {}),
+  })
+  if (revision) request.headers['If-Match'] = `"${revision}"`
+  if (keepalive && request.body.length < KEEPALIVE_LIMIT) {
+    request.keepalive = true
+  }
   return answer(
     await fetchImpl(
-      `${BASE}/${encodeURIComponent(id)}`,
-      json('PUT', {
-        name: map.name,
-        tiles: map.tiles,
-        ...(map.image ? { image: map.image } : {}),
-      }),
+      `${BASE}/${encodeURIComponent(id)}${force ? '?force=1' : ''}`,
+      request,
+    ),
+  )
+}
+
+/** A map's kept versions, newest first: `[{ id, savedAt, reason, size, tileCount }]`. */
+export async function listMapHistory(id, fetchImpl = fetch) {
+  return answer(
+    await fetchImpl(`${BASE}/${encodeURIComponent(id)}/history`, {
+      cache: 'no-store',
+    }),
+  )
+}
+
+/** One kept version of a map, with its tiles. */
+export async function loadMapVersion(id, versionId, fetchImpl = fetch) {
+  return answer(
+    await fetchImpl(
+      `${BASE}/${encodeURIComponent(id)}/history/${encodeURIComponent(versionId)}`,
+    ),
+  )
+}
+
+/**
+ * Put a kept version back; the map it replaces is kept, and `undo` names
+ * that version.
+ *
+ * @returns {Promise<object>} The map as restored, with `revision` and `undo`
+ */
+export async function restoreMapVersion(id, versionId, fetchImpl = fetch) {
+  return answer(
+    await fetchImpl(
+      `${BASE}/${encodeURIComponent(id)}/restore`,
+      json('POST', { id: versionId }),
     ),
   )
 }

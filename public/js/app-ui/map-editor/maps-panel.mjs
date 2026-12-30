@@ -87,6 +87,7 @@ export function usageNote(row) {
  *   onOpen: (id: string) => void,
  *   onRename: (map: object) => void,
  *   onDelete: (map: object) => void,
+ *   onHistory?: (map: object) => void,
  *   usage?: object[],
  *   error?: string,
  * }} props - `maps` null while they load; `usage` is the open map's
@@ -98,6 +99,7 @@ export function MapsPanel({
   onOpen,
   onRename,
   onDelete,
+  onHistory,
   usage = [],
   error = '',
 }) {
@@ -114,6 +116,16 @@ export function MapsPanel({
           icon: 'edit',
           run: () => onRename(map),
         },
+        ...(onHistory
+          ? [
+              {
+                id: 'history',
+                label: 'History…',
+                icon: 'time',
+                run: () => onHistory(map),
+              },
+            ]
+          : []),
         {
           id: 'delete',
           label: 'Delete',

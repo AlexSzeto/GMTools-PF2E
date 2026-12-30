@@ -2,12 +2,12 @@
 
 Two things protect campaign data:
 
-- **Document history**, inside the app: earlier versions of each document, kept in the campaign's hidden `.history/` folder and restored from **History…** in a document's actions menu (see [documents.md](documents.md#history)).
+- **Document history**, inside the app: earlier versions of each document, kept in the campaign's hidden `.history/` folder and restored from **History…** in a document's actions menu (see [documents.md](documents.md#history)). Battle maps keep theirs the same way in `.battle-map-history/`, restored from **History…** in the map editor (see [map-editor.md](map-editor.md#maps-and-saving)).
 - **Nightly backups** with [restic](https://restic.net), outside the app: an encrypted, deduplicated copy of everything, taken once a night. This page covers these.
 
 ## What is backed up
 
-- The campaigns root (`campaignsRoot` in `server/config.json`, `campaigns/` by default), with every campaign's `docs/`, `images/`, `data.json` and `.history/`.
+- The campaigns root (`campaignsRoot` in `server/config.json`, `campaigns/` by default), with every campaign's `docs/`, `images/`, `battle-maps/`, `data.json`, `.history/` and `.battle-map-history/`.
 - The rules library (`rules.rulesRoot`, `rules/` by default), with any hand edits; see [rules.md](rules.md). Its index cache in `server/temp/` is rebuilt, so it is left out. With everything imported it is 54 MB of JSON, about 13 MB compressed, against 15 MB (3 MB) for the core library alone; later snapshots store only the files that changed.
 - The GM data and image-generation staging in `server/database/`.
 - `server/config.json`.

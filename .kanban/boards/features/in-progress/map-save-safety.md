@@ -38,10 +38,10 @@ Battle maps are saved as safely as documents, and the map editor shows its save 
 
 ### Phase 2 — The documents' save status, conflict and history in the map editor
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/documents/save-status.mjs`: `SaveStatusIcon({ status, message })`, the icon `SaveStatus` draws, exported; `SaveStatus` uses it (no change for documents).
-  - `public/js/app-ui/documents/save-conflict-panel.mjs`: `SaveConflictChoices({ title, what, onKeep, onOverwrite, onCopy, close })`, the panel's text and three choices for any kind of record; `SaveConflictPanel` uses it.
-  - `public/js/app-ui/documents/history-panel.mjs`: `VersionHistory({ intro, emptyText, load, loadPreview, renderPreview, restore, detail })`, the list, preview, Restore This Version and Undo Restore for any kind of record; `HistoryPanel` uses it.
+  - `public/js/app-ui/documents/save-conflict-panel.mjs`: `SaveConflictChoices({ name, kind, onKeep, onOverwrite, onCopy, close })`, the panel's text and three choices for any kind of record; `SaveConflictPanel` uses it.
+  - `public/js/app-ui/documents/history-panel.mjs`: `VersionHistory({ kind, load, loadPreview, renderPreview, restore, detail })`, the list, preview, Restore This Version and Undo Restore for any kind of record; `HistoryPanel` uses it.
   - `public/js/app-ui/map-editor/maps-api.mjs`: `saveMap(id, map, { revision, force, keepalive })` sends the revision in `If-Match` and returns the saved map with its new one; a 409 throws an error with `conflict`, `map` and `revision`; errors carry `status`. `listMapHistory`, `loadMapVersion`, `restoreMapVersion`.
   - `public/js/app-ui/map-editor/use-battle-maps.mjs`: the open map's `revision`; `saveStatus` `{ status, message }` with the documents' statuses (`unsaved` while the quiet time runs, `saving`, `saved`, `failed`, `offline`); a save that fails on the network or a server error is retried after `RETRY_DELAYS_MS` (from `document-session.mjs`) and at once when the browser is back online; a 409 sets `conflict`, with `keepSaved()`, `overwrite()` and `saveCopy()` (a new map "<name> (copy)" with the edited tiles, opened); `restoreVersion(versionId)` saves pending edits first. On `pagehide` a pending save is sent with `keepalive`; `beforeunload` asks while anything is unsaved.
   - `public/js/app-ui/map-editor/map-history-modal.mjs` and `map-conflict-modal.mjs`: custom-ui `Modal`s holding `VersionHistory` (a preview picture of the chosen version from `renderMapImage`, detail "reason · N tiles · size") and `SaveConflictChoices`.

@@ -78,9 +78,16 @@ Walls near the camera are drawn as they are and can hide the squares just behind
 
 A campaign's maps live in its `battle-maps/` folder, one `battle-maps/<id>.json` each: `{ version, name, image?, tiles: [{ tile, x, y, rotation }] }` (`server/resource/schemas/battle-map.schema.json`). `x` and `y` are the grid square of the tile's top-left corner after turning, and `rotation` is 0, 90, 180 or 270 clockwise. Colours are not stored on the map, so a recolour in the library shows on every map. `image` is the picture the map was last [exported](#export) to, as a path under `images/`.
 
-The **Maps** column (`maps-panel.mjs`, state in `use-battle-maps.mjs`) lists the maps; a click opens one. Its menu has **New Map** (asks the name), and a right-click on a map offers **Rename** and **Delete** (after a confirmation; the file moves to the campaign's `deleted/battle-maps/`). The open map is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened next time.
+The **Maps** column (`maps-panel.mjs`, state in `use-battle-maps.mjs`) lists the maps; a click opens one. Its menu has **New Map** (asks the name), and a right-click on a map offers **Rename**, **History…** and **Delete** (after a confirmation; the map is kept in its history and the file moves to the campaign's `deleted/battle-maps/`). The open map is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened next time.
 
-Every edit saves the whole map after 600ms of quiet; the column header shows "saving…" until it lands, then "saved". A pending save is sent at once when another map is opened or the page is left. A failed save keeps the edits and shows the error in an `ErrorPanel`; the next edit tries again.
+Maps are saved as safely as documents (see [documents.md](documents.md)):
+
+- Every edit saves the whole map after 600ms of quiet. A pending save is sent at once when another map is opened, and with `keepalive` when the page is left; while anything is unsaved the browser asks before closing the tab.
+- The column header shows the documents' save status icon (`SaveStatusIcon` from `documents/save-status.mjs`): Unsaved during the quiet time, Saving, Saved, and Save failed or Offline in the danger colour. Export progress ("exporting…", "exported") is a caption beside it.
+- The server writes each file atomically, one save at a time. Every map carries a `revision` (`documentVersion` of its file text), and a save names the revision it was edited from in `If-Match`. If the map was saved somewhere else since (another tab or device), the save is refused and a modal (`map-conflict-modal.mjs`, the documents' `SaveConflictChoices`) offers **Keep the Saved Version**, **Save Mine as a Copy** (a new map "<name> (copy)", opened) or **Overwrite with Mine** (`?force=1`; the overwritten map is kept in history). Closing it leaves the edits unsaved, and the next edit asks again.
+- A save that cannot reach the server shows Offline, and one the server fails shows Save failed; both are tried again after 2, 4, 8, 16 and then every 30 seconds (`RETRY_DELAYS_MS`), and at once when the browser is back online. The first failure also shows in the column's `ErrorPanel`.
+- **History…** (in the Maps menu for the open map, and in a map's right-click menu) opens `map-history-modal.mjs`, the documents' `VersionHistory`: the kept versions with their reason, tile count and size, a picture of the chosen one, **Restore This Version** and then **Undo Restore**. Versions are kept as for documents, in the campaign's hidden `.battle-map-history/<id>/<time>--<reason>.json`: before the first save after an hour without one, before an overwrite, a restore or a delete, the newest 10 per map. They have their own folder because a map's versions under `.history/` could collide with a document's.
+- The nightly backups take the whole campaigns folder, so `battle-maps/` and `.battle-map-history/` are in them (see [backups.md](backups.md)).
 
 Under the list, **Placed Tiles** shows each tile on the open map as "used 4 of 6", with "short 2" when the map needs more than are owned and "missing" for a tile no longer in the library.
 
@@ -97,10 +104,13 @@ The Placed Tiles list is the pack list (what the map uses) and the print list (w
 
 Routes (`server/features/battle-maps/`):
 
-| Route                                  | Does                                                                  |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| `GET /api/campaign/battle-maps`        | Every map as `{ id, name, tileCount, modified }`, by name             |
-| `GET /api/campaign/battle-maps/:id`    | One map                                                               |
-| `POST /api/campaign/battle-maps`       | Creates a map from `{ name }`; the id is the name as a slug (201)     |
-| `PUT /api/campaign/battle-maps/:id`    | Saves a map (400 when invalid, 404 when there is none, 413 over 2 MB) |
-| `DELETE /api/campaign/battle-maps/:id` | Moves the map to the campaign's `deleted/battle-maps/`                |
+| Route                                                  | Does                                                                                                                                                                                                                      |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/campaign/battle-maps`                        | Every map as `{ id, name, tileCount, modified }`, by name                                                                                                                                                                 |
+| `GET /api/campaign/battle-maps/:id`                    | One map, with its `revision`                                                                                                                                                                                              |
+| `POST /api/campaign/battle-maps`                       | Creates a map from `{ name }`; the id is the name as a slug (201)                                                                                                                                                         |
+| `PUT /api/campaign/battle-maps/:id`                    | Saves a map edited from the revision in `If-Match`; `?force=1` overwrites (400 when invalid, 404 when there is none, 409 `{ error, conflict, map, revision }` when it changed since, 428 with no revision, 413 over 2 MB) |
+| `GET /api/campaign/battle-maps/:id/history`            | The kept versions, newest first: `[{ id, savedAt, reason, size, tileCount }]`                                                                                                                                             |
+| `GET /api/campaign/battle-maps/:id/history/:versionId` | One kept version of the map                                                                                                                                                                                               |
+| `POST /api/campaign/battle-maps/:id/restore`           | Restores `{ id }`, keeping the current map first; returns the map with `revision` and `undo`                                                                                                                              |
+| `DELETE /api/campaign/battle-maps/:id`                 | Keeps the map in its history, then moves it to the campaign's `deleted/battle-maps/`                                                                                                                                      |

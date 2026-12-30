@@ -1,4 +1,5 @@
-// A document column's save status, in its header: an icon for Saved,
+// A document column's save status, in its header (and the open battle
+// map's, in the map editor's Maps header): an icon for Saved,
 // Saving, Unsaved, Failed or Offline. The word is its accessible name and the
 // help text its tooltip. Failed and Offline are drawn in the danger colour so
 // they are noticed; the rest stay quiet in the secondary text colour.
@@ -48,12 +49,14 @@ export function saveStatusColor(status, theme) {
 }
 
 /**
- * @param {{ column: object, state: object }} props
+ * The save status icon, with the status word as its accessible name and its
+ * meaning (and `message`, when there is one) as its tooltip. Documents and
+ * battle maps both show it.
+ *
+ * @param {{ status: 'saved'|'saving'|'unsaved'|'failed'|'offline', message?: string }} props
  */
-export function SaveStatus({ column, state }) {
-  const session = documentSessionFor(state)
+export function SaveStatusIcon({ status, message = '' }) {
   const theme = useStore(currentTheme)
-  const { status, message } = useStore(session.statusFor(column.target.path))
   const help = message
     ? `${SAVE_STATUS_HELP[status]} (${message})`
     : SAVE_STATUS_HELP[status]
@@ -73,4 +76,13 @@ export function SaveStatus({ column, state }) {
       aria-hidden="true"
     />
   </span>`
+}
+
+/**
+ * @param {{ column: object, state: object }} props
+ */
+export function SaveStatus({ column, state }) {
+  const session = documentSessionFor(state)
+  const { status, message } = useStore(session.statusFor(column.target.path))
+  return html`<${SaveStatusIcon} status=${status} message=${message} />`
 }

@@ -15,11 +15,14 @@ import { PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { createStore } from '../workspace/store.mjs'
 import { TopMenu } from '../workspace/top-menu.mjs'
 import { MIN_COLUMN_WIDTH } from '../workspace/workspace-state.mjs'
+import { SaveStatusIcon } from '../documents/save-status.mjs'
 import { ImportTilesModal } from './import-tiles-modal.mjs'
+import { MapConflictModal } from './map-conflict-modal.mjs'
 import { EditableMap } from './map-editing.mjs'
+import { MapHistoryModal } from './map-history-modal.mjs'
 import { usage } from './map-model.mjs'
 import { MapsPanel } from './maps-panel.mjs'
-import { useBattleMaps } from './use-battle-maps.mjs'
+import { DEFAULT_MAPS_API, useBattleMaps } from './use-battle-maps.mjs'
 import { TileLibraryPanel } from './tile-library.mjs'
 import { listTiles } from './tiles-api.mjs'
 
@@ -130,6 +133,8 @@ export function MapEditorPage({
   const [drawRotation, setDrawRotation] = useState(0)
   // The 45° preview stays on when another map is opened.
   const [tilted, setTilted] = useState(false)
+  // The map whose History modal is open: `{ id, name }` or null.
+  const [historyOf, setHistoryOf] = useState(null)
   const maps = useBattleMaps(mapsApi ? { api: mapsApi } : undefined)
   const placed = useMemo(
     () => (maps.map ? usage(maps.map, tiles ?? []) : []),
@@ -213,7 +218,7 @@ export function MapEditorPage({
         ${
           maps.map
             ? html`<${EditableMap}
-                key=${maps.openId}
+                key=${`${maps.openId}:${maps.generation}`}
                 map=${maps.map}
                 tiles=${tiles ?? []}
                 onChange=${maps.edit}
@@ -237,9 +242,19 @@ export function MapEditorPage({
           width=${mapsWidth}
           onResize=${resizeMaps}
           data-maps-column
-          actions=${html`<${Caption} style=${{ margin: 0 }} data-save-status
-              >${maps.status}<//
-            >
+          actions=${html`${
+              maps.note &&
+              html`<${Caption} style=${{ margin: 0 }} data-map-note
+                >${maps.note}<//
+              >`
+            }
+            ${
+              maps.map &&
+              html`<${SaveStatusIcon}
+                status=${maps.saveStatus.status}
+                message=${maps.saveStatus.message}
+              />`
+            }
             <${PanelMenuButton}
               label="map actions"
               items=${[
@@ -257,6 +272,16 @@ export function MapEditorPage({
                         icon: 'image',
                         run: () => maps.exportImage(tiles ?? []),
                       },
+                      {
+                        id: 'history',
+                        label: 'History…',
+                        icon: 'time',
+                        run: () =>
+                          setHistoryOf({
+                            id: maps.openId,
+                            name: maps.map.name,
+                          }),
+                      },
                     ]
                   : []),
               ]}
@@ -270,6 +295,8 @@ export function MapEditorPage({
             onOpen=${maps.open}
             onRename=${maps.rename}
             onDelete=${maps.remove}
+            onHistory=${(entry) =>
+              setHistoryOf({ id: entry.id, name: entry.name })}
             usage=${placed}
             error=${maps.error}
           />
@@ -285,6 +312,15 @@ export function MapEditorPage({
           if (ids.includes(picked)) setPicked(null)
           refresh()
         }}
+      />
+      <${MapConflictModal} maps=${maps} />
+      <${MapHistoryModal}
+        entry=${historyOf}
+        tiles=${tiles ?? []}
+        api=${mapsApi ?? DEFAULT_MAPS_API}
+        history=${maps.history}
+        restore=${maps.restoreVersion}
+        onClose=${() => setHistoryOf(null)}
       />
       <${ContextMenuHost} />
     </div>
