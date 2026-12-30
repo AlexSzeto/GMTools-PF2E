@@ -1168,6 +1168,9 @@ const getDefaultTheme = () => {
   if (savedTheme && themes[savedTheme]) {
     return themes[savedTheme]
   }
+  // A saved theme this module does not know yet is one an app registers
+  // later (`registerTheme`), which switches to it then; keep the cookie.
+  const keepCookie = Boolean(savedTheme)
 
   // If no cookie, detect from browser preference
   if (typeof window !== 'undefined' && window.matchMedia) {
@@ -1176,12 +1179,12 @@ const getDefaultTheme = () => {
     ).matches
     const defaultTheme = prefersDark ? themes.dark : themes.light
     // Save the detected preference to cookie
-    setCookie('theme', defaultTheme.name)
+    if (!keepCookie) setCookie('theme', defaultTheme.name)
     return defaultTheme
   }
 
   // Fallback to dark if matchMedia not available
-  setCookie('theme', 'dark')
+  if (!keepCookie) setCookie('theme', 'dark')
   return themes.dark
 }
 
@@ -1209,6 +1212,34 @@ export function setTheme(themeName) {
   }
   currentTheme.value = themes[themeName]
   setCookie('theme', themeName)
+}
+
+/**
+ * Add a theme beside `light` and `dark`, so `setTheme(name)` can choose it.
+ * If the saved `theme` cookie names it, it becomes the current theme now.
+ *
+ * A registered theme has the same shape as `themes.light`. It may also set
+ * the optional tokens no built-in theme uses, each of which falls back to the
+ * built-in look when absent:
+ * - `typography.headingFontFamily`: the font of `H1`–`H3` and markdown headings
+ * - `colors.text.heading`: their colour
+ * - `colors.background.pageImage`: a CSS image `Page` tiles over the page colour
+ * - `colors.markdown`: `{ quote: { background, border, text, fontFamily },
+ *   tableHead: { background, text }, tableStripe, code: { background, text } }`
+ *   for markdown blockquotes, table heads, alternate table rows and inline code
+ *
+ * @param {string} name - The theme's name, as `setTheme` takes it
+ * @param {object} theme - The theme object
+ * @returns {object} The registered theme (its `name` set to `name`)
+ *
+ * @example
+ * registerTheme('parchment', { ...themes.light, colors: parchmentColors })
+ * setTheme('parchment')
+ */
+export function registerTheme(name, theme) {
+  themes[name] = { ...theme, name }
+  if (getCookie('theme') === name) currentTheme.value = themes[name]
+  return themes[name]
 }
 
 /**

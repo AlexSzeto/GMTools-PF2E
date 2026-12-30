@@ -43,7 +43,11 @@ Caption.className = 'themed-caption'
 export const H1 = styled('h1')`
   font-size: 2rem;
   font-weight: ${() => currentTheme.value.typography.fontWeight.bold};
-  color: ${() => currentTheme.value.colors.text.primary};
+  font-family: ${() =>
+    currentTheme.value.typography.headingFontFamily ?? 'inherit'};
+  color: ${() =>
+    currentTheme.value.colors.text.heading ??
+    currentTheme.value.colors.text.primary};
   line-height: 1.2;
 
   small {
@@ -62,7 +66,11 @@ H1.className = 'themed-h1'
 export const H2 = styled('h2')`
   font-size: 1.2rem;
   font-weight: ${() => currentTheme.value.typography.fontWeight.bold};
-  color: ${() => currentTheme.value.colors.text.primary};
+  font-family: ${() =>
+    currentTheme.value.typography.headingFontFamily ?? 'inherit'};
+  color: ${() =>
+    currentTheme.value.colors.text.heading ??
+    currentTheme.value.colors.text.primary};
   line-height: 1.3;
 `
 H2.className = 'themed-h2'
@@ -76,7 +84,11 @@ H2.className = 'themed-h2'
 export const H3 = styled('h3')`
   font-size: 1rem;
   font-weight: ${() => currentTheme.value.typography.fontWeight.bold};
-  color: ${() => currentTheme.value.colors.text.primary};
+  font-family: ${() =>
+    currentTheme.value.typography.headingFontFamily ?? 'inherit'};
+  color: ${() =>
+    currentTheme.value.colors.text.heading ??
+    currentTheme.value.colors.text.primary};
   line-height: 1.4;
 `
 H3.className = 'themed-h3'

@@ -73,6 +73,7 @@ const headingCss = () => {
   return `
   margin: ${theme.spacing.medium.gap} 0 ${theme.spacing.small.gap} 0;
   font-weight: ${theme.typography.fontWeight.bold};
+  color: ${theme.colors.text.heading ?? 'inherit'};
   line-height: 1.3;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -138,7 +139,10 @@ MarkdownParagraph.className = 'markdown-paragraph'
 const MarkdownCodeSpan = styled('code')`
   font-family: ${() => currentTheme.value.monotype.fontFamily};
   font-size: ${() => currentTheme.value.monotype.fontSize.medium};
-  background-color: ${() => currentTheme.value.colors.background.tertiary};
+  background-color: ${() =>
+    currentTheme.value.colors.markdown?.code?.background ??
+    currentTheme.value.colors.background.tertiary};
+  color: ${() => currentTheme.value.colors.markdown?.code?.text ?? 'inherit'};
   border-radius: ${() => currentTheme.value.border.radius.tiny};
   padding: 0 ${() => currentTheme.value.spacing.small.padding};
   overflow-wrap: break-word;
@@ -237,6 +241,22 @@ const MarkdownListItem = styled('li')`
 `
 MarkdownListItem.className = 'markdown-li'
 
+// A theme's optional `colors.markdown.quote` draws a quote as a framed box
+// (the parchment theme's look); without it the quote keeps its left rule.
+const quoteCss = () => {
+  const theme = currentTheme.value
+  const quote = theme.colors.markdown?.quote
+  if (!quote) return ''
+  return `
+  padding: ${theme.spacing.medium.padding} ${theme.spacing.large.padding};
+  background-color: ${quote.background};
+  border: 2px solid ${quote.border};
+  border-radius: ${theme.border.radius.small};
+  color: ${quote.text};
+  ${quote.fontFamily ? `font-family: ${quote.fontFamily};` : ''}
+`
+}
+
 const MarkdownBlockquote = styled('blockquote')`
   margin: ${() => currentTheme.value.spacing.medium.gap} 0 0 0;
   padding-left: ${() => currentTheme.value.spacing.medium.padding};
@@ -244,6 +264,7 @@ const MarkdownBlockquote = styled('blockquote')`
     ${() => currentTheme.value.border.style}
     ${() => currentTheme.value.colors.border.primary};
   color: ${() => currentTheme.value.colors.text.secondary};
+  ${quoteCss}
 
   &:first-child {
     margin-top: 0;
@@ -279,6 +300,11 @@ const MarkdownTable = styled('table')`
      scroll inside it) instead of being crushed to fit. */
   width: auto;
   max-width: 100%;
+
+  & tbody tr:nth-child(odd) {
+    background-color: ${() =>
+      currentTheme.value.colors.markdown?.tableStripe ?? 'transparent'};
+  }
 `
 MarkdownTable.className = 'markdown-table'
 
@@ -296,7 +322,11 @@ const tableCellCss = () => {
 const MarkdownTh = styled('th')`
   ${tableCellCss}
   font-weight: ${() => currentTheme.value.typography.fontWeight.bold};
-  background-color: ${() => currentTheme.value.colors.background.tertiary};
+  background-color: ${() =>
+    currentTheme.value.colors.markdown?.tableHead?.background ??
+    currentTheme.value.colors.background.tertiary};
+  color: ${() =>
+    currentTheme.value.colors.markdown?.tableHead?.text ?? 'inherit'};
 `
 MarkdownTh.className = 'markdown-th'
 

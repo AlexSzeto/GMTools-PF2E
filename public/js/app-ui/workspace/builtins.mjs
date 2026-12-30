@@ -17,6 +17,7 @@ import { ErrorPanel } from '../error-panel.mjs'
 import { ImageGenerationSettings } from '../image-generation/generation-settings.mjs'
 import { RulesSettings } from '../rules/rules-settings.mjs'
 import { BackupSettings } from './backup-settings.mjs'
+import { ThemeSettings } from '../theme/theme-settings.mjs'
 import { DocumentDetailsModal } from '../documents/document-details.mjs'
 import { CampaignsPanel } from './campaigns-panel.mjs'
 import { SessionsPanel } from './sessions-panel.mjs'
@@ -103,10 +104,12 @@ Sections.className = 'sections'
  */
 export function SettingsPanel({ state = workspace }) {
   return html`<${Sections} data-settings>
+    <section aria-labelledby="settings-appearance">
+      <${H2} id="settings-appearance" style=${{ marginTop: 0 }}>Appearance<//>
+      <${ThemeSettings} />
+    </section>
     <section aria-labelledby="settings-image-generation">
-      <${H2} id="settings-image-generation" style=${{ marginTop: 0 }}
-        >Image Generation<//
-      >
+      <${H2} id="settings-image-generation">Image Generation<//>
       <${ImageGenerationSettings} />
     </section>
     <section aria-labelledby="settings-shortcuts">

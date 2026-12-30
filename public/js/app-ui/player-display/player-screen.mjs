@@ -1,5 +1,6 @@
 // The players' screen: the background image and the left and right
-// portraits, each crossfading when it changes. During an encounter a dark
+// portraits, each crossfading when it changes, over the tiled parchment the
+// old DM tools showed (whatever the theme). During an encounter a dark
 // overlay covers the background, the portraits fade away (they stay in the
 // display and come back when it ends) and the turn order shows in the middle.
 import { html } from 'htm/preact'
@@ -9,6 +10,7 @@ import { watchTurnOrder } from '../combat/combat-api.mjs'
 import { TurnOrder } from '../combat/turn-order.mjs'
 import { campaignImageSrc } from '../documents/document-renderers.mjs'
 import { EMPTY_DISPLAY, watchDisplay } from './display-api.mjs'
+import { PARCHMENT_IMAGE } from '../theme/parchment-theme.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
@@ -44,8 +46,8 @@ const fadeOut = keyframes`
 const screenClass = css`
   position: fixed;
   inset: 0;
-  background: #000;
-  color: #888;
+  background: #e8d5ae url(${PARCHMENT_IMAGE}) repeat;
+  color: #664e47;
   overflow: hidden;
   user-select: none;
   &.idle,

@@ -1,0 +1,44 @@
+---
+version: 1
+id: 'old-editor-fonts'
+boardId: 'features'
+status: 'in-progress'
+priority: 'medium'
+assignee: null
+dueDate: null
+created: '2026-12-29T23:55:00Z'
+modified: '2026-12-30T00:06:52.831Z'
+completedAt: null
+labels: ['story']
+attachments: []
+order: 'a0VV'
+metadata:
+  feature: 'parchment-theme'
+---
+
+# Old Editor Fonts
+
+## Goal
+
+In the Parchment theme the editor uses the old editor's fonts — Taroca for headings, FF Good Pro Cond for the interface and Crimson Pro for quotes — at the sizes the app uses today, so text changes face but layouts barely move.
+
+## Tasks
+
+### Phase 1 — Fonts in the Parchment theme
+
+- [x] Complete initial implementation
+  - Copy the old editor's font files into `public/fonts/ff-good-pro-cond/`, `public/fonts/taroca/` and `public/fonts/crimson-pro/`, declared in `public/css/fonts.css`.
+  - `parchmentTheme.typography.fontFamily` is `"FF Good Pro Cond", "Figtree", sans-serif`; `headingFontFamily` is `"Taroca", "FF Good Pro Cond", serif`; quotes use Crimson Pro (`colors.markdown.quote.fontFamily`).
+  - custom-ui `themed-base.mjs` (additive): `H1`–`H3` take `typography.headingFontFamily` (else they inherit, as before) and `colors.text.heading` (else `text.primary`). Document headings 1–3 are these components, so they are Taroca too; 4–6 keep the body font in the heading colour.
+  - Font sizes and weights are the light theme's (`12/14/16px`).
+- [x] Swap in Alex's free replacements, hosted locally
+  - Interface: Barlow Condensed (Google Fonts, SIL OFL 1.1) at 400, 500, 600 and 700 plus 400 italic, latin and latin-ext woff2 in `public/fonts/barlow-condensed/` with its `OFL.txt`.
+  - Headings: Cinzel Black (900) in `public/fonts/cinzel/` with its `OFL.txt`.
+  - `public/css/fonts.css` declares them; `parchmentTheme.typography.fontFamily` is `"Barlow Condensed", "Figtree", sans-serif` and `headingFontFamily` is `"Cinzel", "Barlow Condensed", serif`.
+  - `public/fonts/ff-good-pro-cond/` and `public/fonts/taroca/` are removed.
+
+## Implementation Details
+
+**Licences.** Crimson Pro is SIL OFL 1.1. FF Good Pro Cond (FontShop International) and Taroca (© 2005 Jess Latham, Blue Vinyl Fonts) are commercial. Alex (2026-12-29): use them for now while looking for Google Fonts replacements — Taroca matters most, as the Pathfinder title font, while FF Good Pro can become a similar narrow font. "Do not push or deliberately git ignore the commercial font files while they are in place": the files are committed on this branch, and the branch is not pushed until they are replaced.
+
+**Replacements (Alex, 2026-12-29).** Taroca → Cinzel in its Black weight; FF Good Pro → Barlow Condensed; "Similar to Crimson pro, these fonts are preferrably hosted locally." All three fonts are now SIL OFL 1.1. Measured at 14px against FF Good Pro Cond, Barlow Condensed runs about 4% wider at 400 and 7% wider at 600 (still far narrower than Figtree), and its line height (17px) matches the light theme rather than FF Good's tight 14px. Cinzel Black is within 1% of Taroca's width.

@@ -27,6 +27,8 @@ function applyGlobalStyles(theme) {
       font-size: ${theme.typography.fontSize.medium};
       line-height: 1.5;
       background-color: ${theme.colors.background.page};
+      background-image: ${theme.colors.background.pageImage ?? 'none'};
+      background-repeat: repeat;
       color: ${theme.colors.text.primary};
     }
 

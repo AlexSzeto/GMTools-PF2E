@@ -7,6 +7,7 @@ The player display is the screen the players look at: a TV, a projector or a sec
 Open `/player` on the server (on the GM's machine the Player Display column's **Open** button opens it in its own window; on another device, open `http://<server>:3290/player`).
 
 - **Background:** fills the screen area, contained with a small margin, or covering the whole screen when cover is on.
+- **Page:** behind the images the screen is the old tools' tiled parchment (`/images/theme/parchment-background.jpg`), whatever theme the browser uses, with the "Waiting for the GM" text in brown.
 - **Left and right:** each half of the screen holds a portrait at 75% of the half's size, with rounded corners, over the background.
 - **Changes:** a new image fades in over 500 ms while the old one fades out under it, in the background and both portrait slots, including the first image after a page load. Clearing a slot fades its image out. Each image is its own layer (`data-fade="in"` or `"out"`, CSS keyframe animations), removed once it has faded out.
 - **Encounter:** while an encounter runs, a dark overlay (`[data-overlay]`, 70% black) fades in over the background and the left and right portraits fade out. They are only hidden: the display keeps them, an image sent to a portrait slot during the encounter waits, and both fade back in when it ends.

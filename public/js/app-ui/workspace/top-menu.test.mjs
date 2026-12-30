@@ -157,7 +157,7 @@ describe('Shortcuts, Settings and Statistics', () => {
     vi.unstubAllGlobals()
   })
 
-  test('Settings holds Image generation and Keyboard Shortcuts; Statistics the rest', async () => {
+  test('Settings holds Appearance, Image generation and Keyboard Shortcuts; Statistics the rest', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('{}', { status: 200 })),
@@ -167,6 +167,7 @@ describe('Shortcuts, Settings and Statistics', () => {
     const settings = render(html`<${SettingsPanel} />`)
     const settingsRoot = settings.container.querySelector('[data-settings]')
     expect(headings(settingsRoot)).toEqual([
+      'Appearance',
       'Image Generation',
       'Keyboard Shortcuts',
     ])
