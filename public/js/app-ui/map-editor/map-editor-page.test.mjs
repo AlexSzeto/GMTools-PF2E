@@ -1,6 +1,6 @@
 import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
-import { render, waitFor, cleanup } from '@testing-library/preact'
+import { render, waitFor, cleanup, fireEvent } from '@testing-library/preact'
 import { MapEditorPage } from './map-editor-page.mjs'
 
 afterEach(cleanup)
@@ -52,5 +52,23 @@ describe('MapEditorPage', () => {
     )
     await waitFor(() => view.getByRole('alert'))
     expect(view.getByRole('alert').textContent).toMatch(/HTTP 500/)
+  })
+
+  test('the workspace top bar names the campaign and leads back to the workspace', async () => {
+    let home = 0
+    const goHome = () => (home += 1)
+    const view = render(
+      html`<${MapEditorPage}
+        load=${async () => []}
+        loadCampaign=${campaign}
+        goHome=${goHome}
+      />`,
+    )
+    const name = await waitFor(() =>
+      view.getByRole('button', { name: /Shadow of Ashes/ }),
+    )
+    fireEvent.click(name)
+    fireEvent.click(view.getByRole('button', { name: /Workspace/ }))
+    expect(home).toBe(2)
   })
 })

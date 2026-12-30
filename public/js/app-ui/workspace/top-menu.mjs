@@ -73,21 +73,32 @@ function openGroup(event, items, keys = menuShortcuts.value) {
 }
 
 /**
- * @param {{ state?: object, registry?: object }} props - Workspace state and
- *   panel registry (default to the app's)
+ * @param {{
+ *   state?: object,
+ *   registry?: object,
+ *   onNameClick?: () => void,
+ *   nameTooltip?: string,
+ * }} props - Workspace state and panel registry (default to the app's).
+ *   Another page (the map editor) passes its own `state` with `campaign` and
+ *   `menuEntries` stores, and what a click on the campaign name does there.
  */
-export function TopMenu({ state = workspace, registry = panels }) {
+export function TopMenu({
+  state = workspace,
+  registry = panels,
+  onNameClick = () => registry.openPanel('campaigns'),
+  nameTooltip = 'campaigns',
+}) {
   const campaign = useStore(state.campaign)
   const entries = useStore(state.menuEntries)
   const keys = useStore(menuShortcuts)
-  const hover = useTooltipHandlers('campaigns')
+  const hover = useTooltipHandlers(nameTooltip)
   return html`
     <${Bar}>
       <${CampaignName}
         ...${hover}
         data-campaign-name
-        aria-haspopup="dialog"
-        onClick=${() => registry.openPanel('campaigns')}
+        aria-haspopup=${nameTooltip === 'campaigns' ? 'dialog' : undefined}
+        onClick=${onNameClick}
         >${campaign?.name ?? 'GMTools'}<//
       >
       <${Description}>${campaign?.description ?? ''}<//>

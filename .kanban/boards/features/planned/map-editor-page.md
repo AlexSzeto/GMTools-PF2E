@@ -27,6 +27,8 @@ A full page where the GM builds a battle map from the campaign's tiles on a top-
 - Decided with Alex: 3D only, drawn in the browser with instancing (one draw per tile kind), with an orthographic camera looking straight down. Jarvis only serves files. Tiles only, with no props or room labels. No optimizer for fewest pieces in this release.
 - A full page, not a workspace column: it needs a big canvas.
 
+- **Header (added 2026-12-29, Alex asked).** The page shows the workspace's top bar (`TopMenu` from `app-ui/workspace/top-menu.mjs`) with the campaign's name and description and one **Workspace** entry back to `/`. The Campaigns modal and the other menu entries live in the workspace, so a click on the campaign name goes back there too. `TopMenu` gained two optional props for this, `onNameClick` and `nameTooltip`; the workspace passes neither and is unchanged. Editor tools that belong in the bar (Save Map, Preview, Export) are added as entries when those stories land.
+
 ## Research
 
 Researched 2026-12-29 at `9993e26`.

@@ -19,7 +19,7 @@ function MapEditor() {
   useEffect(() => currentTheme.subscribe(setTheme), [])
 
   return html`
-    <${Page}>
+    <${Page} noPadding>
       <${TooltipProvider}>
         <${MapEditorPage} />
       <//>

@@ -3,7 +3,7 @@
  * library and Import Tiles; the editor itself comes with later stories.
  */
 import { html } from 'htm/preact'
-import { useCallback, useEffect, useState } from 'preact/hooks'
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -16,6 +16,8 @@ import {
 } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { fetchCampaign } from '../workspace/campaign-api.mjs'
+import { createStore } from '../workspace/store.mjs'
+import { TopMenu } from '../workspace/top-menu.mjs'
 import { ImportTilesModal } from './import-tiles-modal.mjs'
 import { listTiles } from './tiles-api.mjs'
 
@@ -81,15 +83,36 @@ export function TileTable({ tiles }) {
   `
 }
 
+/** Go back to the workspace. */
+function openWorkspace() {
+  window.location.assign('/')
+}
+
 /**
- * @param {{ load?: () => Promise<object[]>, loadCampaign?: () => Promise<{ name: string }> }} props
+ * The workspace's top bar for this page: the campaign's name and
+ * description, and a Workspace entry. The Campaigns modal and the other
+ * menu entries live in the workspace, so the name goes back there too.
+ */
+export function mapEditorMenuState(goHome = openWorkspace) {
+  return {
+    campaign: createStore(null),
+    menuEntries: createStore([
+      { id: 'workspace', label: 'Workspace', icon: 'home', onClick: goHome },
+    ]),
+  }
+}
+
+/**
+ * @param {{ load?: () => Promise<object[]>, loadCampaign?: () => Promise<{ name: string, description?: string }>, goHome?: () => void }} props
  */
 export function MapEditorPage({
   load = listTiles,
   loadCampaign = fetchCampaign,
+  goHome = openWorkspace,
 }) {
+  const menu = useMemo(() => mapEditorMenuState(goHome), [goHome])
+  const theme = currentTheme.value
   const [tiles, setTiles] = useState(null)
-  const [campaign, setCampaign] = useState(null)
   const [error, setError] = useState('')
   const [importing, setImporting] = useState(false)
 
@@ -105,14 +128,24 @@ export function MapEditorPage({
   useEffect(() => {
     refresh()
     loadCampaign()
-      .then(setCampaign)
+      .then((info) => {
+        menu.campaign.value = info
+      })
       .catch(() => {})
-  }, [refresh, loadCampaign])
+  }, [refresh, loadCampaign, menu])
 
   return html`
-    <${VerticalLayout} gap="medium" data-map-editor>
+    <${TopMenu}
+      state=${menu}
+      onNameClick=${goHome}
+      nameTooltip="back to the workspace"
+    />
+    <${VerticalLayout}
+      gap="medium"
+      data-map-editor
+      style=${{ padding: theme.spacing.large.padding }}
+    >
       <${H1} style=${{ margin: 0 }}>Map Editor<//>
-      ${campaign && html`<${Caption} style=${{ margin: 0 }}>${campaign.name}<//>`}
       <${HorizontalEdgesLayout}>
         <${H2} style=${{ margin: 0 }}>Tiles<//>
         <${Button} icon="file-plus" onClick=${() => setImporting(true)}
