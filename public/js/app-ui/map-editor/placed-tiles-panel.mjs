@@ -1,15 +1,16 @@
 /**
  * The Placed Tiles panel of the map editor: the tiles the open map uses
  * against how many the GM owns, in a floating panel opened from the top
- * menu. The page has no panel registry, so it floats and is never docked.
- * It opens at the right, below the top bar, so it never covers the menu
- * entry that closes it.
+ * menu. It is drawn like the workspace's floating panels (`FloatingWindow`
+ * in workspace/columns.mjs), with no Dock: the page has no columns to dock
+ * it in. It opens at the right, below the top bar, so it never covers the
+ * menu entry that closes it.
  */
 import { html } from 'htm/preact'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { FloatingPanel } from '../../custom-ui/overlays/floating-panel.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption, H3, VerticalLayout } from '../../custom-ui/themed-base.mjs'
+import { Caption } from '../../custom-ui/themed-base.mjs'
+import { FloatingWindow } from '../workspace/columns.mjs'
 
 function usageClass(theme) {
   return css`
@@ -31,11 +32,15 @@ function usageClass(theme) {
   `
 }
 
-function bodyClass() {
-  return css`
-    max-height: 60vh;
-    overflow-y: auto;
-  `
+/** The panel's width, in px. */
+const WIDTH = 320
+
+/** Where it first appears: at the right, below the top bar. */
+function startAt() {
+  return {
+    left: Math.max(0, (window.innerWidth || 0) - WIDTH - 24),
+    top: 96,
+  }
 }
 
 /** "used 4 of 6", and what is short or missing. */
@@ -63,6 +68,7 @@ export function PlacedTilesPanel({
   mapOpen = false,
   usage = [],
 }) {
+  if (!isOpen) return null
   const theme = currentTheme.value
   let body
   if (!mapOpen) {
@@ -85,16 +91,13 @@ export function PlacedTilesPanel({
       </tbody>
     </table>`
   }
-  return html`<${FloatingPanel}
-    isOpen=${isOpen}
+  return html`<${FloatingWindow}
+    title="Placed Tiles"
     onClose=${onClose}
-    initialPosition="right"
-    width="320px"
+    width=${WIDTH}
+    start=${startAt()}
     data-placed-tiles
   >
-    <${VerticalLayout} gap="small">
-      <${H3} style=${{ margin: 0 }}>Placed Tiles<//>
-      <div class=${bodyClass()}>${body}</div>
-    <//>
+    ${body}
   <//>`
 }

@@ -94,7 +94,7 @@ Maps are saved as safely as documents (see [documents.md](documents.md)):
 - **History…** (in the Maps menu for the open map, and in a map's right-click menu) opens `map-history-modal.mjs`, the documents' `VersionHistory`: the kept versions with their reason, tile count and size, a picture of the chosen one, **Restore This Version** and then **Undo Restore**. Versions are kept as for documents, in the campaign's hidden `.battle-map-history/<id>/<time>--<reason>.json`: before the first save after an hour without one, before an overwrite, a restore or a delete, the newest 10 per map. They have their own folder because a map's versions under `.history/` could collide with a document's.
 - The nightly backups take the whole campaigns folder, so `battle-maps/` and `.battle-map-history/` are in them (see [backups.md](backups.md)).
 
-**Placed Tiles** in the top bar opens or closes a floating panel (`placed-tiles-panel.mjs`, custom-ui `FloatingPanel`; it can be dragged and closed, but not docked, since the page has no panel registry) showing each tile on the open map as "used 4 of 6", with "short 2" when the map needs more than are owned and "missing" for a tile no longer in the library.
+**Placed Tiles** in the top bar opens or closes a floating panel drawn like the workspace's floating panels (`placed-tiles-panel.mjs`, `FloatingWindow` in `app-ui/workspace/columns.mjs`: the same frame and header, dragged by its header and closed with its ×, but with no Dock, since the page has no columns to dock it in; it opens at the right, below the top bar) showing each tile on the open map as "used 4 of 6", with "short 2" when the map needs more than are owned and "missing" for a tile no longer in the library.
 
 ## Export
 

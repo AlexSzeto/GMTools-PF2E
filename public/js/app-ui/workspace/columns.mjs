@@ -897,3 +897,93 @@ export function DockedColumn({
     <${Fragment}>${side === 'right' ? [bar, frame] : [frame, bar]}<//>
   `
 }
+
+/**
+ * One floating panel that a page opens itself, outside the workspace's
+ * floating list: the same frame, header and body as a workspace floating
+ * panel (drag the header to move it, Close at its right), with no Dock;
+ * the page owns it (the map editor's Placed Tiles).
+ *
+ * @param {{
+ *   title: string,
+ *   onClose: () => void,
+ *   width?: number,
+ *   height?: number,
+ *   start?: { left: number, top: number },
+ *   status?: any,
+ *   children?: any,
+ * }} props - `width` and `height` in px (`height` unset fits the content);
+ *   `start` is where it first appears; `status` goes left of the title.
+ */
+export function FloatingWindow({
+  title,
+  onClose,
+  width = 320,
+  height,
+  start = startPosition(0),
+  status = null,
+  children,
+  ...rest
+}) {
+  const tip = useContext(TooltipContext)
+  const [position, setPosition] = useState(() => clampPosition(start))
+
+  function startMove(event) {
+    if (event.button !== undefined && event.button !== 0) return
+    if (event.target.closest?.('button')) return
+    event.preventDefault()
+    const startX = event.clientX
+    const startY = event.clientY
+    const from = position
+    const move = (e) =>
+      setPosition(
+        clampPosition({
+          left: from.left + e.clientX - startX,
+          top: from.top + e.clientY - startY,
+        }),
+      )
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+
+  return createPortal(
+    html`<section
+      class=${frameClass(currentTheme.value, false, false, false, true)}
+      data-floating-window
+      style=${{
+        position: 'fixed',
+        left: `${position.left}px`,
+        top: `${position.top}px`,
+        width: `${width}px`,
+        ...(height ? { height: `${height}px` } : { maxHeight: '70vh' }),
+        zIndex: 900,
+        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+      }}
+      ...${rest}
+    >
+      <${Header}
+        style=${{ cursor: 'move' }}
+        ...${tooltipHandlers(tip, 'drag to move')}
+        data-floating-window-handle
+        onPointerDown=${startMove}
+      >
+        ${status}
+        <${Title}>${title}<//>
+        <${Button}
+          size="small"
+          icon="x"
+          color="transparent"
+          tooltip="close"
+          aria-label="Close"
+          onClick=${onClose}
+        />
+      <//>
+      <${Body}>${children}<//>
+    </section>`,
+    document.body,
+  )
+}

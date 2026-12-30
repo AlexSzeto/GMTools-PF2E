@@ -48,10 +48,16 @@ The map editor is laid out like the workspace: the maps list is a left sidebar l
   - `public/js/ui-text-case.test.mjs`: `KEY_LABELS` (combinations such as Alt+Click, named keys such as Escape, single letter keys) are allowed in hints and tooltips; a test checks the map editor's hint lines. The rest of the app already wrote its keys capitalized (Ctrl+Enter, Escape, the shortcut list).
   - `docs/map-editor.md`: "Alt+Click".
 
+- [x] Placed Tiles in the workspace's floating-panel style (Alex: "Don't forget to use the already existing GMTool style for floating panels - floating as in undocked panels in the main workspace, instead of the custom-ui floating panel.")
+  - `public/js/app-ui/workspace/columns.mjs`: `FloatingWindow({ title, onClose, width, height, start, status, children })`, a page-owned floating panel with the workspace floating panel's frame (`frameClass` floating), header (drag to move, Title, Close) and body, and no Dock; beside `DockedColumn`. `no-title-attributes.test.mjs` lists it, since its `title` is a heading.
+  - `public/js/app-ui/map-editor/placed-tiles-panel.mjs` uses it instead of custom-ui `FloatingPanel`, opening at the right below the top bar. Nothing else in the map editor used custom-ui's floating panel.
+  - Tests assert: the panel is a `[data-floating-window]` with the title in its header and no Dock button, a header drag moves it by the pointer's movement, and Close closes it.
+  - `docs/map-editor.md`: Placed Tiles.
+
 ## Implementation Details
 
 - **Supersedes** two items of `map-editor-previews.md` Phase 2, after Alex's correction: the save icon on the open map's row, and the top-down export of the visible area.
-- **Floating panel.** The editor rules prefer modals to floating panels; Alex asked for this one to float, so it uses custom-ui `FloatingPanel` directly (the map editor page has no panel registry, so it cannot be docked).
+- **Floating panel.** The editor rules prefer modals to floating panels; Alex asked for this one to float. It is drawn as the workspace's floating panels are (`FloatingWindow`), not with custom-ui `FloatingPanel`, and has no Dock since the page has no columns to dock it in.
 - **45° capture** renders the view once more with the grid and ghosts hidden and copies the canvas in the same task, so it needs no `preserveDrawingBuffer`; tiles whose models are still loading are not in it, as in a screenshot.
 
 ## Notes
