@@ -27,8 +27,25 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
   - `tiles` — the campaign's map tiles for the map editor: each tile is `tiles/<id>.glb` (its simplified model) beside `tiles/<id>.json` (its info, `server/resource/schemas/tile-info.schema.json`). See [map-editor.md](map-editor.md).
   - `battle-maps` — the campaign's battle maps for the map editor, one `battle-maps/<id>.json` each (`server/resource/schemas/battle-map.schema.json`): a name and the placed tiles. See [map-editor.md](map-editor.md#maps-and-saving).
   - `image-generation` — images made by AnyTale (formerly YAAIIC) on another machine: the text-to-image workflows, generation jobs with a Server-Sent Events stream, finished images staged in `server/database/generated/`, and the keep step that imports one into the image library. Every AnyTale call is in `anytale-client.mjs`.
-  - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the pf2e-drakonis-data layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`, `cards/`, `tiles/`, `battle-maps/`, `data.json`). Missing folders are created; existing files are never rewritten.
+  - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the [pf2e-gmtools-data](#campaign-data-pf2e-gmtools-data) format. Missing folders are created; existing files are never rewritten.
 - Default port: `3290` (`server/config.default.json`).
+
+## Campaign data (pf2e-gmtools-data)
+
+A campaign is one folder under `campaignsRoot`, in the format called pf2e-gmtools-data. Campaign folders from the old DM tools are already in it and load in place. GMTools creates any missing sub-folder when it opens a campaign.
+
+| Path                  | Holds                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `data.json`           | The campaign's name and description, and the image, audio and document-order lists the libraries share |
+| `docs/`               | The campaign documents, as markdown                                                                    |
+| `images/`             | The image library's files ([images.md](images.md))                                                     |
+| `audio/`              | The sound library's files ([sound.md](sound.md))                                                       |
+| `cards/`              | Reference cards and homebrews ([cards.md](cards.md))                                                   |
+| `card-illustrations/` | Pictures drawn on cards                                                                                |
+| `tiles/`              | Map tiles for the map editor: `<id>.glb` and `<id>.json` ([map-editor.md](map-editor.md))              |
+| `battle-maps/`        | Battle maps from the map editor, `<id>.json` each ([map-editor.md](map-editor.md#maps-and-saving))     |
+| `maps/`, `files/`     | Kept from the old DM tools; created, not read yet                                                      |
+| `deleted/`            | What GMTools deletes, by kind (`deleted/images/`, `deleted/tiles/`, …), so nothing is lost             |
 
 ## Data versioning
 

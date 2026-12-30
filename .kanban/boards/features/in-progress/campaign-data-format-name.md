@@ -2,16 +2,16 @@
 version: 1
 id: 'campaign-data-format-name'
 boardId: 'features'
-status: 'planned'
+status: 'in-progress'
 priority: 'medium'
 assignee: null
 dueDate: null
 created: '2026-12-30T05:10:00Z'
-modified: '2026-12-30T05:10:00Z'
+modified: '2026-12-30T07:53:46.555Z'
 completedAt: null
 labels: ['polish']
 attachments: []
-order: 'a6'
+order: 'a0VVVVV'
 metadata:
   feature: 'battle-map-editor'
 ---
@@ -21,6 +21,18 @@ metadata:
 ## Goal
 
 The campaign folder format gets a generic name, "pf2e-gmtools-data", in place of "the pf2e-drakonis-data layout". The app then reads as a clean slate to other users and no longer names Alex's own campaign.
+
+## Tasks
+
+### Phase 1 — The pf2e-gmtools-data name
+
+- [x] Complete initial implementation
+  - `README.md` line 5: campaign folders from the old DM tools load in place, in the pf2e-gmtools-data format. Line 20: point `campaignsRoot` at a folder of pf2e-gmtools-data campaign folders, with no Drakonis example.
+  - `docs/architecture.md`: the `campaign` domain says "the pf2e-gmtools-data format"; a new "Campaign data (pf2e-gmtools-data)" section lists each folder and `data.json` with one line on what it holds.
+  - `server/features/campaign/service.mjs`: the file header and the `CAMPAIGN_SUBFOLDERS` comment say pf2e-gmtools-data.
+  - `.claude/rules/planning.md`: the `AlexSzeto/pf2e-drakonis-data` reference row keeps the repository's real name and says its campaign folders are in the pf2e-gmtools-data format.
+  - Left as they are: the skills' and `.gitignore`'s mentions of the real repository and its `reference/` clone, test fixtures (`server/core/config.test.mjs`'s sample path, Drakonis names), and the dated archive summary `2026-12-11-workspace-shell.md`.
+  - Check: `grep -rn "drakonis-data"` outside `reference/`, `node_modules/`, the archive and this card finds only the real repository's mentions and the test path.
 
 ## Notes
 
@@ -44,9 +56,6 @@ Researched 2026-12-29 at `9993e26`.
 - **Tests:** `server/core/config.test.mjs` line 20 uses `/data/pf2e-drakonis-data` as a sample absolute path.
 - **History:** `project-management/archived/2026-12-11-workspace-shell.md` line 23 says campaign folders keep the pf2e-drakonis-data layout. Archive summaries are dated records.
 
-## Open Questions
+## Decisions
 
-1. **Repository mentions** — `pf2e-drakonis-data` is also the real name of Alex's data repository on GitHub. The rule, skill and `.gitignore` mentions of the repository could keep its real name and only stop calling the format by it, or could also be reworded. Renaming the GitHub repository itself is outside the app.
-2. **README wording** — README line 20 tells users to point `campaignsRoot` at a `pf2e-drakonis-data` clone. It could describe a pf2e-gmtools-data folder in general, or keep Alex's repository as one example.
-3. **Format documentation** — whether "pf2e-gmtools-data" gets a short description of the folder layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `cards/`, `card-illustrations/`, `data.json`, and later `tiles/`) in `docs/architecture.md`, or only the name changes.
-4. **Archived summary** — leave `2026-12-11-workspace-shell.md` as written, or add a context banner pointing at the new name.
+Groomed 2026-12-30 by the agent under Alex's go-ahead to continue the feature without stopping: the real repository keeps its name where it is cited as a reference, and only the format is renamed; the README describes a pf2e-gmtools-data folder in general, with no Drakonis example; `docs/architecture.md` gets a short layout description; the archived summary stays as written.
