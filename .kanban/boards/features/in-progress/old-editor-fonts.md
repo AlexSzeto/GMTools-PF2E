@@ -44,6 +44,10 @@ In the Parchment theme the editor uses the old editor's fonts — Taroca for hea
   - Cinzel Decorative (Google Fonts, SIL OFL 1.1) in its Black (900) weight in `public/fonts/cinzel-decorative/` with its `OFL.txt`, declared in `public/css/fonts.css`.
   - `headingFontFamily` is `"Cinzel Decorative", "Cinzel", "Uncial Antiqua", "Barlow Condensed", serif`.
   - Cinzel Black and Uncial Antiqua stay in `public/fonts/` until Alex picks one of the three; the others are deleted then.
+- [x] Try Cormorant SC Bold as the heading font
+  - Cormorant SC (Google Fonts, SIL OFL 1.1) in its Bold (700) weight in `public/fonts/cormorant-sc/` with its `OFL.txt`, declared in `public/css/fonts.css`.
+  - `headingFontFamily` is `"Cormorant SC", "Cinzel Decorative", "Cinzel", "Uncial Antiqua", "Barlow Condensed", serif`.
+  - Cinzel Black, Cinzel Decorative Black and Uncial Antiqua stay in `public/fonts/` until Alex picks one of the four; the others are deleted then.
 
 ## Implementation Details
 

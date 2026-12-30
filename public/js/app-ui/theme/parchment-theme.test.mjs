@@ -60,7 +60,7 @@ describe('the parchment theme', () => {
   test('uses the old tools fonts, brown and the tiled parchment', () => {
     expect(parchmentTheme.typography.fontFamily).toMatch(/^"Barlow Condensed"/)
     expect(parchmentTheme.typography.headingFontFamily).toMatch(
-      /^"Cinzel Decorative"/,
+      /^"Cormorant SC"/,
     )
     expect(parchmentTheme.colors.primary.background).toBe('#472c2c')
     expect(parchmentTheme.colors.background.pageImage).toContain(
