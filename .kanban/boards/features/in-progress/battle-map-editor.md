@@ -22,7 +22,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 
 ## Stories
 
-- [ ] `tile-import.md` — Import Tiles
+- [x] `tile-import.md` — Import Tiles
 - [ ] `tile-library.md` — Tile Library
 - [ ] `map-editor-page.md` — Top-Down Map Editor
 - [ ] `map-preview-45.md` — 45° Map Preview

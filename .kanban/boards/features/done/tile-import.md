@@ -2,16 +2,16 @@
 version: 1
 id: 'tile-import'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'medium'
 assignee: null
 dueDate: null
 created: '2026-12-30T05:10:00Z'
-modified: '2026-12-30T05:16:51.049Z'
+modified: '2026-12-30T06:09:18.165Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'a0V'
+order: 'a0'
 metadata:
   feature: 'battle-map-editor'
 ---
