@@ -36,16 +36,16 @@ A full page where the GM builds a battle map from the campaign's tiles on a top-
 
 ### Phase 1 — Battle maps store
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `server/features/campaign/service.mjs`: `'battle-maps'` added to `CAMPAIGN_SUBFOLDERS`; `deleted.mjs` JSDoc kind gains it.
   - `server/resource/schemas/battle-map.schema.json`: `{ version, name, tiles: [{ tile, x, y, rotation }] }`; `name` required (1–80 characters); `tile` a tile id (the `TILE_ID` slug); `x`, `y` integers (grid squares); `rotation` one of 0, 90, 180, 270; at most 5000 tiles; no other fields.
-  - `server/features/battle-maps/` (`sanitizer.mjs`, `service.mjs`, `router.mjs`, `router.test.mjs`): one file per map, `battle-maps/<id>.json`, the id a slug of the name made unique (`-2`, `-3`). Routes: `GET /api/campaign/battle-maps` (`[{ id, name, tileCount, modified }]` by name), `GET /api/campaign/battle-maps/:id`, `POST /api/campaign/battle-maps` (`{ name }` → the new empty map with its id, 201), `PUT /api/campaign/battle-maps/:id` (name and tiles; 404 for an unknown id), `DELETE /api/campaign/battle-maps/:id` (moves the file to `deleted/battle-maps/`). Mounted in `server/server.mjs`.
+  - `server/features/battle-maps/` (`sanitizer.mjs`, `service.mjs`, `router.mjs`, `router.test.mjs`): one file per map, `battle-maps/<id>.json`, the id a slug of the name made unique (`-2`, `-3`). Routes: `GET /api/campaign/battle-maps` (`[{ id, name, tileCount, modified }]` by name), `GET /api/campaign/battle-maps/:id`, `POST /api/campaign/battle-maps` (`{ name }` → the new empty map with its id, 201), `PUT /api/campaign/battle-maps/:id` (name and tiles; 404 for an unknown id), `DELETE /api/campaign/battle-maps/:id` (moves the file to `deleted/battle-maps/`). Mounted in `server/server.mjs`, with a 2 MB JSON parser for these routes ahead of the app's 100 KB one (a map of thousands of tiles is bigger than that).
   - `public/js/app-ui/map-editor/maps-api.mjs`: `listMaps`, `loadMap`, `createMap`, `saveMap`, `deleteMap`.
   - Tests assert: create gives a slug id and a second map of the same name a `-2` id; save and load round-trip the tiles; an invalid rotation is a 400; delete moves the file and the list drops it; an id with `..` is refused.
 
 ### Phase 2 — The map view
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - `public/js/app-ui/map-editor/map-model.mjs` (no Three.js): `footprint(tile, rotation)` (width and depth swap at 90 and 270), `placedRect(placed, tiles)`, `tileAt(map, tiles, cell)` (the topmost placed tile covering a cell: the last in the list), `tilesInBox`, `mapBounds`, `usage(map, tiles)` (`[{ tile, used, owned }]`).
   - `public/js/app-ui/map-editor/map-view.mjs`: `createMapView(canvas)`: a `WebGLRenderer`, an orthographic camera straight down (+x right, +z down the screen), the grid (lines every square, stronger every 2), and one `InstancedMesh` per tile id with instance colours (the tile's colour, tinted for selection). `setMap(map, tiles, selection)`, `setGhost(rect, ok)`, `screenToCell(x, y)`, `panBy(dx, dy)`, `zoomAt(x, y, factor)` (8 to 120 pixels per square), `resize()`, `dispose()`. It draws only after a change. Models load once per tile id (`loadTileGeometry`).
   - `public/js/app-ui/map-editor/map-canvas.mjs`: `MapCanvas({ map, tiles, selection, ... })` fills the map area; middle-drag pans and the wheel zooms toward the pointer. Without WebGL it shows an `ErrorPanel`.

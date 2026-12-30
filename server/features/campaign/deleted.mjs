@@ -23,7 +23,7 @@ function freeName(file) {
  * name is already there.
  *
  * @param {string} campaignFolder - The campaign's folder
- * @param {'images'|'audio'|'tiles'} kind - The library folder the file came from
+ * @param {'images'|'audio'|'tiles'|'battle-maps'} kind - The library folder the file came from
  * @param {string} file - The file's absolute path
  * @param {string} key - The file's path under the library folder, with `/`
  * @returns {string} Where it went, relative to the campaign folder, with `/`

@@ -31,6 +31,11 @@ import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
 import { createTileLibraryService } from './features/tiles/service.mjs'
 import { createTilesRouter } from './features/tiles/router.mjs'
+import { createBattleMapService } from './features/battle-maps/service.mjs'
+import {
+  battleMapBodies,
+  createBattleMapsRouter,
+} from './features/battle-maps/router.mjs'
 import { createSoundLibraryService } from './features/sound/service.mjs'
 import { createSoundRouter } from './features/sound/router.mjs'
 import { createCardLibraryService } from './features/cards/service.mjs'
@@ -203,6 +208,9 @@ app.use((req, res, next) => {
 })
 
 app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }))
+// Maps outgrow the default 100KB body limit; parsed here first, the app's
+// parser below leaves them alone.
+app.use('/api/campaign/battle-maps', battleMapBodies)
 app.use(express.json())
 
 // Expose shared dependencies to feature routers via app.locals
@@ -220,6 +228,11 @@ app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(
   createTilesRouter({
     service: createTileLibraryService({ campaign: campaignService }),
+  }),
+)
+app.use(
+  createBattleMapsRouter({
+    service: createBattleMapService({ campaign: campaignService }),
   }),
 )
 app.use(
