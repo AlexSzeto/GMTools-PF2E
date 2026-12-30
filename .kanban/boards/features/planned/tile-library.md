@@ -27,6 +27,11 @@ The campaign's imported tiles are listed by OpenLOCK shape, with the set as a fi
 - Decided with Alex: the categories are the OpenLOCK shapes (floors, walls, corners, doors, stairs and so on), and the set (TRP and others) is a filter. The display name is editable, while the file name stays the tile's id and its category source, "since the default file naming scheme is a bit esoteric".
 - An earlier attempt in the old editor to group tiles another way "only somewhat worked".
 - One colour per tile now; the data keeps room for a second colour (stone/mine transition and cavern tiles).
+- **Layout (Alex, 2026-12-30).** "the Image (media selection) panel's interface is a good template for selecting map tiles. Same filter to search with square grid results layout, docked as a left sidebar, repeating the design language of the main page. An action can pull up the upload tiles table interface, with a filter, for mass managing tiles." So:
+  - The library is a left sidebar docked in the map editor page, modelled on the Images panel (`public/js/app-ui/images/images-panel.mjs`): the same one-line filter to search, and square-grid results, in the main page's look (column frame, panel menu, `PanelActions`).
+  - Clicking a tile in the grid picks it to draw with, as the Images panel's pick mode chooses an image.
+  - An action in the sidebar's menu opens the Import Tiles table (`import-tiles-modal.mjs`) for mass managing: the same table, with a filter, listing the campaign's existing tiles as well as newly read files, with the same tick-to-mass-edit behaviour. Upload of new STL files stays in that window.
+  - This answers Open Question 1: the library lives in the map editor's sidebar; managing is the table, not a workspace panel.
 
 ## Research
 
@@ -46,7 +51,7 @@ Researched 2026-12-29 at `9993e26`.
 
 ## Open Questions
 
-1. **Where the library shows** — it could be:
+1. **Where the library shows** (answered in Notes, 2026-12-30) — it could be:
    - a sidebar on the map editor page only;
    - also a workspace panel for managing tiles outside the editor.
 2. **Preview pictures** — a stored picture made at import, or drawn live from the GLB when the list shows.
