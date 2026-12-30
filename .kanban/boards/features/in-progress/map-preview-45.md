@@ -1,0 +1,58 @@
+---
+version: 1
+id: 'map-preview-45'
+boardId: 'features'
+status: 'in-progress'
+priority: 'medium'
+assignee: null
+dueDate: null
+created: '2026-12-30T05:10:00Z'
+modified: '2026-12-30T07:37:54.475Z'
+completedAt: null
+labels: ['story']
+attachments: []
+order: 'a0VVV'
+metadata:
+  feature: 'battle-map-editor'
+---
+
+# 45° Map Preview
+
+## Goal
+
+The map editor can show the map from a fixed 45° angle, so the GM sees how the walls and floors will stand on the table. The view pans across the map but does not rotate or tilt.
+
+## Tasks
+
+### Phase 1 — The 45° view
+
+- [x] Complete initial implementation
+  - `public/js/app-ui/map-editor/view-math.mjs` (no Three.js): `groundAt(camera, px, py)`, the ground point `{ x, z }` under a canvas point for `camera = { centerX, centerZ, scale, width, height, tilted }`. Top down, one pixel is `1 / scale` squares both ways; tilted, a vertical pixel is `√2 / scale` squares, because the ground is foreshortened by cos 45°.
+  - `public/js/app-ui/map-editor/map-view.mjs`: `setTilted(tilted)`. Tilted, the orthographic camera sits above and south of the view centre (`+y` and `+z` equally) looking at it, so north stays up the screen; near and far are widened so the whole map stays in. `screenToCell`, `panBy` and `zoomAt` use `groundAt`. The ghost is hidden while tilted. The sun moves to the south-west so walls' south faces, the ones the tilted view shows, are lit.
+  - `public/js/app-ui/map-editor/fake-map-view.mjs`: records `setTilted` calls.
+  - `public/js/app-ui/map-editor/map-editing.mjs` (`EditableMap`): new props `tilted` and `onTilted`. A button at the top right of the map area, **45° View** (icon `eye`) or **Top Down** (icon `grid`), toggles it (tooltip "switch between top down and 45° (v)", one text for both, since a shown tooltip keeps its text); `V` on the canvas does too. Tilted, the map is view only: left-drag pans like middle-drag, right-click and the editing keys (`R`, `D`, Delete) do nothing, and the overlay line says "45° view · drag to pan, the wheel zooms · Top Down to edit". The selection is cleared on tilting.
+  - `public/js/app-ui/map-editor/map-editor-page.mjs`: holds `tilted` for the page, so it stays when another map is opened.
+  - Tests assert: `groundAt` top down maps 10px to `10 / scale` squares both ways; tilted, 10px down is `10√2 / scale` squares and 10px across `10 / scale`; the toggle calls the view's `setTilted(true)` and back; tilted, a right-click places nothing, `D` deletes nothing, and a left-drag calls `panBy`.
+  - `docs/map-editor.md`: a "45° view" section.
+
+## Implementation Details
+
+- **Fixed view.** One direction (from the south) and one angle (45°), orthographic: Alex asked for a view that pans but does not rotate or tilt, and an orthographic camera keeps the pan and zoom exactly as in top-down.
+- **View only.** Picking cells through a tilted view would hit wall tops rather than the floor they stand on; editing stays top-down, and the preview is for seeing how the walls stand.
+- **Walls in front** are drawn as they are. A tall wall can hide the row of squares behind it; cutting or fading near walls is a possible follow-up if Alex finds it gets in the way.
+
+## Notes
+
+- Decided with Alex: a fixed 45° view with pan in x and y only. It is drawn live with the same tile models and colours as the top-down view.
+
+## Research
+
+Researched 2026-12-29 at `9993e26`.
+
+- The old 2D editor had only a top-down view. The old 3D plan had only an orthographic top-down camera, with isometric renders for prop previews only.
+- The top-down editor (`map-editor-page`) builds the scene this view reuses: the tile models, their colours, and instancing per tile kind.
+- Walls are tall pieces: HeavyWall is a wall tile, and the old library tags 24 tiles as wall. A 45° view shows their height, which top-down hides.
+
+## Decisions
+
+Groomed 2026-12-30 by the agent under Alex's go-ahead to continue the feature without stopping: orthographic; one fixed direction, from the south; a toggle (button and `V`) in the map area rather than a second pane; view only; walls in front left as they are.

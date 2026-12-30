@@ -4,7 +4,7 @@
  * square with square 0, 0 at the top left.
  */
 export function fakeMapView() {
-  const calls = { setMap: [], ghost: [], pan: [], zoom: [] }
+  const calls = { setMap: [], ghost: [], pan: [], zoom: [], tilted: [] }
   const view = {
     calls,
     scale: 10,
@@ -17,6 +17,7 @@ export function fakeMapView() {
     }),
     panBy: (dx, dy) => calls.pan.push([dx, dy]),
     zoomAt: (x, y, factor) => calls.zoom.push([x, y, factor]),
+    setTilted: (tilted) => calls.tilted.push(tilted),
     centerOn: () => {},
     resize: () => {},
     dispose: () => {},

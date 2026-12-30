@@ -4,11 +4,13 @@
  * selects by box. Right-click places the drawing tile and right-drag fills
  * a box with it. R turns the selection (or the tile under the pointer, or
  * else the drawing tile), D or Delete deletes the selection, Escape clears
- * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes.
+ * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. The 45° View button
+ * (or V) tilts the view; tilted, the map is view only and left-drag pans.
  */
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { createHistory } from './history.mjs'
 import { MapCanvas } from './map-canvas.mjs'
@@ -27,13 +29,24 @@ import {
 
 const NO_SELECTION = new Set()
 
+// The row over the top of the map: the hint line, then the view toggle.
 function overlayClass(theme) {
   return css`
     position: absolute;
     top: ${theme.spacing.small.padding};
     left: ${theme.spacing.medium.padding};
     right: ${theme.spacing.medium.padding};
+    display: flex;
+    align-items: flex-start;
+    gap: ${theme.spacing.medium.gap};
     pointer-events: none;
+    & > [data-drawing-line] {
+      flex: 1;
+      min-width: 0;
+    }
+    & [data-tilt-toggle] {
+      pointer-events: auto;
+    }
     font-size: ${theme.typography.fontSize.small};
     color: ${theme.colors.text.secondary};
     & strong {
@@ -51,9 +64,12 @@ function overlayClass(theme) {
  *   drawTile?: string|null,
  *   drawRotation?: number,
  *   onDrawRotation?: (rotation: number) => void,
+ *   tilted?: boolean,
+ *   onTilted?: (tilted: boolean) => void,
  *   createView?: Function,
  * }} props - `onChange` hears every edit, undo and redo. Mount it again
- *   (a new `key`) for another map, which starts a fresh history.
+ *   (a new `key`) for another map, which starts a fresh history. `tilted`
+ *   shows the 45° view, which is view only.
  */
 export function EditableMap({
   map,
@@ -62,6 +78,8 @@ export function EditableMap({
   drawTile = null,
   drawRotation = 0,
   onDrawRotation = () => {},
+  tilted = false,
+  onTilted = () => {},
   createView,
 }) {
   const theme = currentTheme.value
@@ -104,11 +122,28 @@ export function EditableMap({
     view.current?.setGhost({ x: cell.x, y: cell.y, w, d }, true)
   }
 
+  // Tilt the view to match the prop, now and whenever the view is remade.
+  useEffect(() => {
+    view.current?.setTilted?.(tilted)
+    if (tilted) setSelection(NO_SELECTION)
+  }, [tilted])
+
+  function onViewReady(v) {
+    view.current = v
+    v?.setTilted?.(tilted)
+  }
+
   function onPointerDown(e) {
     const cell = cellOf(e)
     if (!cell) return
     e.currentTarget.focus?.()
     e.currentTarget.setPointerCapture?.(e.pointerId)
+    if (tilted) {
+      // View only: a left-drag pans.
+      if (e.button === 0)
+        drag.current = { kind: 'pan', x: e.clientX, y: e.clientY }
+      return
+    }
     if (e.button === 2) {
       drag.current = { kind: 'fill', start: cell, end: cell }
       return
@@ -130,6 +165,13 @@ export function EditableMap({
     if (!cell) return
     hover.current = cell
     const current = drag.current
+    if (current?.kind === 'pan') {
+      view.current?.panBy(e.clientX - current.x, e.clientY - current.y)
+      current.x = e.clientX
+      current.y = e.clientY
+      return
+    }
+    if (tilted) return
     if (!current) {
       showDrawGhost(cell)
       return
@@ -156,7 +198,7 @@ export function EditableMap({
   function onPointerUp(e) {
     const current = drag.current
     drag.current = null
-    if (!current) return
+    if (!current || current.kind === 'pan') return
     view.current?.setGhost(null)
     if (current.kind === 'move') {
       setPreview(null)
@@ -193,6 +235,13 @@ export function EditableMap({
   function onKeyDown(e) {
     const key = e.key.toLowerCase()
     const ctrl = e.ctrlKey || e.metaKey
+    if (key === 'v' && !ctrl && !e.altKey) {
+      e.preventDefault()
+      onTilted(!tilted)
+      return
+    }
+    // Tilted, the map is view only.
+    if (tilted) return
     if (ctrl && key === 'z' && !e.shiftKey) {
       e.preventDefault()
       undoRedo('undo')
@@ -224,7 +273,7 @@ export function EditableMap({
 
   // A new drawing tile or rotation shows at once under the pointer.
   useEffect(() => {
-    if (!drag.current) showDrawGhost(hover.current)
+    if (!drag.current && !tilted) showDrawGhost(hover.current)
   }, [drawTile, drawRotation, lib])
 
   const drawing = drawTile ? lib.get(drawTile) : null
@@ -234,9 +283,7 @@ export function EditableMap({
       tiles=${tiles}
       selection=${selection}
       createView=${createView}
-      onViewReady=${(v) => {
-        view.current = v
-      }}
+      onViewReady=${onViewReady}
       canvasProps=${{
         onPointerDown,
         onPointerMove,
@@ -249,17 +296,31 @@ export function EditableMap({
         'aria-label': `map ${map.name}`,
       }}
     >
-      <div class=${overlayClass(theme)} data-drawing-line>
-        ${
-          drawing
-            ? html`drawing <strong>${drawing.name}</strong>, ${drawRotation}° ·
-                right-click places, right-drag fills, r turns it`
-            : 'pick a tile in the library to draw with'
-        }
-        ${
-          selection.size > 0 &&
-          html` · ${selection.size} selected: drag to move, r turns, d deletes`
-        }
+      <div class=${overlayClass(theme)}>
+        <div data-drawing-line>
+          ${
+            tilted
+              ? '45° view · drag to pan, the wheel zooms · Top Down to edit'
+              : drawing
+                ? html`drawing <strong>${drawing.name}</strong>,
+                    ${drawRotation}° · right-click places, right-drag fills, r
+                    turns it`
+                : 'pick a tile in the library to draw with'
+          }
+          ${
+            !tilted &&
+            selection.size > 0 &&
+            html` · ${selection.size} selected: drag to move, r turns, d deletes`
+          }
+        </div>
+        <${Button}
+          size="small"
+          icon=${tilted ? 'grid' : 'eye'}
+          tooltip="switch between top down and 45° (v)"
+          onClick=${() => onTilted(!tilted)}
+          data-tilt-toggle
+          >${tilted ? 'Top Down' : '45° View'}<//
+        >
       </div>
     <//>
   `

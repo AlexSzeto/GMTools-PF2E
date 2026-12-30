@@ -118,4 +118,69 @@ describe('EditableMap', () => {
     key('r')
     expect(turns).toEqual([90])
   })
+
+  describe('the 45° view', () => {
+    /** The editor with its map and tilt kept in state, as the page keeps them. */
+    function tiltedSetup(start) {
+      const { view, createView } = fakeMapView()
+      const seen = []
+      function Host() {
+        const [map, setMap] = useState({ name: 'Test', tiles: start })
+        const [tilted, setTilted] = useState(false)
+        return html`<${EditableMap}
+          map=${map}
+          tiles=${tiles}
+          onChange=${(next) => {
+            seen.push(next)
+            setMap(next)
+          }}
+          drawTile="wall"
+          tilted=${tilted}
+          onTilted=${setTilted}
+          createView=${createView}
+        />`
+      }
+      render(html`<${Host} />`)
+      const canvas = document.querySelector('[data-map-canvas]')
+      const toggle = () =>
+        fireEvent.click(document.querySelector('[data-tilt-toggle]'))
+      return { view, canvas, seen, toggle }
+    }
+    const wall = { tile: 'wall', x: 0, y: 0, rotation: 0 }
+
+    test('the toggle tilts the view and back, and so does V', () => {
+      const { view, canvas, toggle } = tiltedSetup([])
+      toggle()
+      expect(view.calls.tilted.at(-1)).toBe(true)
+      expect(
+        document.querySelector('[data-tilt-toggle]').textContent,
+      ).toContain('Top Down')
+      expect(
+        document.querySelector('[data-drawing-line]').textContent,
+      ).toContain('45° view')
+      fireEvent.keyDown(canvas, { key: 'v' })
+      expect(view.calls.tilted.at(-1)).toBe(false)
+      expect(
+        document.querySelector('[data-tilt-toggle]').textContent,
+      ).toContain('45° View')
+    })
+
+    test('tilted, the map is view only and a left-drag pans', () => {
+      const { view, canvas, seen, toggle } = tiltedSetup([wall])
+      toggle()
+      // A right-click places nothing.
+      fireEvent.pointerDown(canvas, { button: 2, clientX: 55, clientY: 55 })
+      fireEvent.pointerUp(canvas, { button: 2, clientX: 55, clientY: 55 })
+      // A click on the wall and D delete nothing.
+      fireEvent.pointerDown(canvas, { button: 0, clientX: 5, clientY: 5 })
+      fireEvent.pointerUp(canvas, { button: 0, clientX: 5, clientY: 5 })
+      fireEvent.keyDown(canvas, { key: 'd' })
+      expect(seen).toEqual([])
+      // A left-drag pans by the pointer's movement.
+      fireEvent.pointerDown(canvas, { button: 0, clientX: 20, clientY: 20 })
+      fireEvent.pointerMove(canvas, { clientX: 35, clientY: 28 })
+      fireEvent.pointerUp(canvas, { button: 0, clientX: 35, clientY: 28 })
+      expect(view.calls.pan).toEqual([[15, 8]])
+    })
+  })
 })

@@ -1,7 +1,8 @@
 /**
  * The map editor's 3D view: the grid and the placed tiles seen straight down
  * through an orthographic camera (+x to the right, +z down the screen, one
- * unit per half-inch grid square; tile models, in inches, are scaled up). Each tile kind is one InstancedMesh, so a map of
+ * unit per half-inch grid square; tile models, in inches, are scaled up), or
+ * tilted to look down and north at 45° (`setTilted`). Each tile kind is one InstancedMesh, so a map of
  * hundreds of tiles is a handful of draws. It draws only after a change.
  */
 import {
@@ -28,6 +29,7 @@ import {
 } from 'three'
 import { SQUARES_PER_INCH, footprint, libraryById } from './map-model.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
+import { groundAt } from './view-math.mjs'
 
 /** Pixels per grid square: the least, the most and at first. */
 export const MIN_SCALE = 4
@@ -80,7 +82,8 @@ export function createMapView(
   const scene = new Scene()
   scene.add(new AmbientLight(0xffffff, 1.3))
   const sun = new DirectionalLight(0xffffff, 1.8)
-  sun.position.set(-3, 10, -5)
+  // From the south-west, so the south faces the tilted view shows are lit.
+  sun.position.set(-4, 10, 6)
   scene.add(sun)
 
   // Every half-inch square faintly, every 2 inches (an OpenLOCK tile) more.
@@ -90,13 +93,15 @@ export function createMapView(
   major.position.y = -0.01
   scene.add(minor, major)
 
-  const camera = new OrthographicCamera(-1, 1, 1, -1, -100, 100)
+  // Near and far reach well past the map, so a tilted view clips nothing.
+  const camera = new OrthographicCamera(-1, 1, 1, -1, -2000, 2000)
   camera.up.set(0, 0, -1)
   let scale = START_SCALE
   let centerX = 0
   let centerZ = 0
   let width = 1
   let height = 1
+  let tilted = false
 
   const geometries = new Map()
   const loading = new Set()
@@ -132,6 +137,10 @@ export function createMapView(
     })
   }
 
+  function cameraState() {
+    return { centerX, centerZ, scale, width, height, tilted }
+  }
+
   function placeCamera() {
     const halfW = width / 2 / scale
     const halfH = height / 2 / scale
@@ -140,7 +149,8 @@ export function createMapView(
     camera.top = halfH
     camera.bottom = -halfH
     minor.visible = scale >= MINOR_LINES_FROM
-    camera.position.set(centerX, 50, centerZ)
+    // Tilted: above and south of the centre by the same amount, so 45°.
+    camera.position.set(centerX, 200, centerZ + (tilted ? 200 : 0))
     camera.lookAt(centerX, 0, centerZ)
     camera.updateProjectionMatrix()
     draw()
@@ -227,7 +237,7 @@ export function createMapView(
     },
     /** Show a translucent box over squares (`{ x, y, w, d }`), or hide it. */
     setGhost(rect, ok = true) {
-      ghost.visible = Boolean(rect)
+      ghost.visible = Boolean(rect) && !tilted
       if (rect) {
         ghost.scale.set(rect.w, rect.d, 1)
         ghost.position.set(rect.x + rect.w / 2, 5, rect.y + rect.d / 2)
@@ -237,23 +247,30 @@ export function createMapView(
     },
     /** The grid square under a point of the canvas, in CSS pixels. */
     screenToCell(px, py) {
-      const x = centerX + (px - width / 2) / scale
-      const z = centerZ + (py - height / 2) / scale
+      const { x, z } = groundAt(cameraState(), px, py)
       return { x: Math.floor(x), y: Math.floor(z) }
     },
     /** Move the view by a pointer drag of `dx`, `dy` pixels. */
     panBy(dx, dy) {
-      centerX -= dx / scale
-      centerZ -= dy / scale
+      const from = groundAt(cameraState(), 0, 0)
+      const to = groundAt(cameraState(), dx, dy)
+      centerX -= to.x - from.x
+      centerZ -= to.z - from.z
       placeCamera()
     },
     /** Zoom by `factor`, keeping the point under (`px`, `py`) still. */
     zoomAt(px, py, factor) {
-      const wx = centerX + (px - width / 2) / scale
-      const wz = centerZ + (py - height / 2) / scale
+      const before = groundAt(cameraState(), px, py)
       scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * factor))
-      centerX = wx - (px - width / 2) / scale
-      centerZ = wz - (py - height / 2) / scale
+      const after = groundAt(cameraState(), px, py)
+      centerX += before.x - after.x
+      centerZ += before.z - after.z
+      placeCamera()
+    },
+    /** Look straight down (false) or down and north at 45° (true). */
+    setTilted(next) {
+      tilted = Boolean(next)
+      if (tilted) ghost.visible = false
       placeCamera()
     },
     /** Centre the view on a box of squares. */

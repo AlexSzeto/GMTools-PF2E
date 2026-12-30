@@ -64,8 +64,15 @@ The map is drawn from above with Three.js (`map-view.mjs`): one grid square is h
 | Escape                         | Clears the selection                                                                   |
 | Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z | Undo; redo (50 steps, per open map)                                                    |
 | Middle-drag; wheel             | Pans; zooms about the pointer                                                          |
+| V                              | Switches between top down and the [45° view](#45-view)                                 |
 
 Tiles may overlap (walls stand on floors); later tiles are drawn on top and moved tiles go to the top. The line over the map names the drawing tile and its turn.
+
+## 45° view
+
+**45° View** at the top right of the map (or `V` on the map) tilts the view to look down and north at 45°, so the walls show their height; **Top Down** (or `V` again) goes back. The camera stays orthographic and pointed the same way: it only pans (left- or middle-drag) and zooms (the wheel). The tilted view is view only, since picking squares through it would hit wall tops rather than the floor under them, so editing stays top down. The choice stays when another map is opened. `view-math.mjs`'s `groundAt` maps canvas points to the ground for both cameras: tilted, a pixel up the screen covers √2 times the ground of a pixel across.
+
+Walls near the camera are drawn as they are and can hide the squares just behind them.
 
 ## Maps and saving
 

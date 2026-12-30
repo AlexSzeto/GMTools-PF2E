@@ -128,6 +128,8 @@ export function MapEditorPage({
     savedWidth(MAPS_WIDTH_KEY, DEFAULT_MAPS_WIDTH),
   )
   const [drawRotation, setDrawRotation] = useState(0)
+  // The 45° preview stays on when another map is opened.
+  const [tilted, setTilted] = useState(false)
   const maps = useBattleMaps(mapsApi ? { api: mapsApi } : undefined)
   const placed = useMemo(
     () => (maps.map ? usage(maps.map, tiles ?? []) : []),
@@ -218,6 +220,8 @@ export function MapEditorPage({
                 drawTile=${picked}
                 drawRotation=${drawRotation}
                 onDrawRotation=${setDrawRotation}
+                tilted=${tilted}
+                onTilted=${setTilted}
                 createView=${createView}
               />`
             : html`<div class=${emptyMapClass()} data-no-map>
