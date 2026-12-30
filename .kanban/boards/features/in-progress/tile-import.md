@@ -39,9 +39,9 @@ The GM drops a batch of OpenLOCK STL files on an Import Tiles screen. The browse
 
 ### Phase 2 — Reading and simplifying STL files in the browser
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/tile-names.mjs`: `parseTileFileName(fileName)` returns `{ id, sourceName, code, set, shape, version, category, recognized }` and `categoryFor(shape)` maps shape words to a category (Implementation Details).
-  - `public/js/app-ui/map-editor/tile-model.mjs`: `stlToTile(arrayBuffer, { keep })` parses the STL, turns it Y-up in inches, simplifies it with meshoptimizer and returns `{ geometry, footprint, triangles, sourceTriangles }`; `tileToGlb(geometry)` exports a binary GLB.
+  - `public/js/app-ui/map-editor/tile-model.mjs`: `stlToTile(arrayBuffer, { keep })` parses the STL, turns it Y-up in inches, simplifies it with meshoptimizer and returns `{ geometry, width, depth, height, triangles, sourceTriangles }` (positions and an index only; the editor draws tiles flat-shaded, so stored normals would only add size); `tileToGlb(geometry)` exports a binary GLB. Test STLs are made in code by `stl-test-files.mjs`.
   - Tests assert: `A-TRP-HeavyWall-v3.5.stl` gives code A, set TRP, shape Heavy Wall, version 3.5, category Walls; door, floor, corner and stair names land in their categories; a name with no dash is unrecognized with the stem as its shape. A generated 2×1-inch box STL gives footprint 2×1, a GLB that `GLTFLoader` reads back, and a simplified dense grid keeps at most the asked share of triangles.
 
 ### Phase 3 — Import Tiles screen
