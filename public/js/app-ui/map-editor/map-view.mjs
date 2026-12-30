@@ -13,6 +13,7 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   InstancedMesh,
+  LessEqualDepth,
   LineBasicMaterial,
   LineSegments,
   Matrix4,
@@ -50,7 +51,7 @@ const GRID_REACH = 400
 const SELECTED_MIX = 0.55
 
 /** How see-through the preview of tiles about to be drawn is. */
-export const GHOST_TILE_OPACITY = 0.35
+export const GHOST_TILE_OPACITY = 0.6
 
 const UP = new Vector3(0, 1, 0)
 
@@ -205,7 +206,8 @@ export function createMapView(
   const ghostMaterial = new MeshBasicMaterial({
     color: colors.ok,
     transparent: true,
-    opacity: 0.35,
+    // Light enough that the drawing tile's ghost under it reads.
+    opacity: 0.15,
     depthTest: false,
     side: DoubleSide,
   })
@@ -214,17 +216,23 @@ export function createMapView(
   ghost.position.y = 5
   ghost.renderOrder = 10
   ghost.visible = false
-  scene.add(ghost)
 
   // Tiles about to be drawn (the drawing tile under the pointer, or what a
   // fill would add), see-through, under the overlay and over placed tiles.
+  // They are drawn in a second pass with the depth cleared, so they always
+  // show over the map; a depth-only pass first keeps their hidden faces
+  // from showing through.
+  const ghostScene = new Scene()
+  addTileLights(ghostScene)
+  ghostScene.add(ghost)
+  const ghostDepthMaterial = new MeshBasicMaterial({ colorWrite: false })
   const ghostTileMaterial = new MeshStandardMaterial({
     color: 0xffffff,
     flatShading: true,
     transparent: true,
     opacity: GHOST_TILE_OPACITY,
-    depthTest: false,
     depthWrite: false,
+    depthFunc: LessEqualDepth,
   })
   const ghostMeshes = []
   let ghostPlaced = []
@@ -234,7 +242,14 @@ export function createMapView(
     if (frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      renderer.render(scene, tilted ? angled : flat)
+      const camera = tilted ? angled : flat
+      renderer.render(scene, camera)
+      if (ghost.visible || ghostMeshes.length) {
+        renderer.autoClear = false
+        renderer.clearDepth()
+        renderer.render(ghostScene, camera)
+        renderer.autoClear = true
+      }
     })
   }
 
@@ -317,23 +332,30 @@ export function createMapView(
   /** Draw the ghost tiles again from `ghostPlaced`. */
   function rebuildGhostTiles() {
     for (const mesh of ghostMeshes.splice(0)) {
-      scene.remove(mesh)
+      ghostScene.remove(mesh)
       mesh.dispose()
     }
     if (ghostPlaced.length && !tilted) {
-      for (const mesh of tileMeshes({
-        map: { tiles: ghostPlaced },
-        tiles: current.tiles,
-        geometryFor: (id) => {
-          ensureGeometry(id)
-          return geometries.get(id)
-        },
-        material: ghostTileMaterial,
-        missingGeometry,
-      })) {
-        mesh.renderOrder = 9
-        ghostMeshes.push(mesh)
-        scene.add(mesh)
+      // The same tiles twice: depth only, then see-through colour.
+      const passes = [
+        [ghostDepthMaterial, 8],
+        [ghostTileMaterial, 9],
+      ]
+      for (const [material, order] of passes) {
+        for (const mesh of tileMeshes({
+          map: { tiles: ghostPlaced },
+          tiles: current.tiles,
+          geometryFor: (id) => {
+            ensureGeometry(id)
+            return geometries.get(id)
+          },
+          material,
+          missingGeometry,
+        })) {
+          mesh.renderOrder = order
+          ghostMeshes.push(mesh)
+          ghostScene.add(mesh)
+        }
       }
     }
     draw()
@@ -433,6 +455,7 @@ export function createMapView(
       for (const mesh of meshes) mesh.dispose()
       for (const mesh of ghostMeshes) mesh.dispose()
       ghostTileMaterial.dispose()
+      ghostDepthMaterial.dispose()
       for (const geometry of geometries.values()) geometry.dispose()
       missingGeometry.dispose()
       tileMaterial.dispose()

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { groundAt, tiltedCamera } from './view-math.mjs'
+import { groundAt, orbitCamera, tiltedCamera } from './view-math.mjs'
 
 const camera = { centerX: 5, centerZ: 3, scale: 20, width: 200, height: 100 }
 const tilted = { ...camera, tilted: true }
@@ -52,5 +52,40 @@ describe('the tilted view, diagonal and in perspective', () => {
     expect(tiltedCamera({ ...tilted, scale: 40 }).distance).toBeCloseTo(
       view.distance / 2,
     )
+  })
+})
+
+describe('orbitCamera', () => {
+  const length = (p, t) => Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2])
+
+  test('stands at the distance, south at azimuth 0 and west at 90', () => {
+    const target = [1, 2, 3]
+    const south = orbitCamera({
+      azimuth: 0,
+      elevation: 30,
+      distance: 10,
+      target,
+    })
+    expect(length(south.position, target)).toBeCloseTo(10)
+    expect(south.position[0]).toBeCloseTo(1)
+    expect(south.position[2]).toBeGreaterThan(3)
+    expect(south.position[1] - 2).toBeCloseTo(5)
+    const west = orbitCamera({
+      azimuth: 90,
+      elevation: 30,
+      distance: 10,
+      target,
+    })
+    expect(west.position[0]).toBeLessThan(1)
+    expect(west.position[2]).toBeCloseTo(3)
+  })
+
+  test('the elevation stays between 5° and 89°', () => {
+    expect(
+      orbitCamera({ azimuth: 0, elevation: 120, distance: 1 }).elevation,
+    ).toBe(89)
+    expect(
+      orbitCamera({ azimuth: 0, elevation: -40, distance: 1 }).elevation,
+    ).toBe(5)
   })
 })

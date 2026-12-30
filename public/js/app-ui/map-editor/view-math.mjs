@@ -75,3 +75,38 @@ export function groundAt(camera, px, py) {
   const s = -position[1] / ray[1]
   return { x: position[0] + ray[0] * s, z: position[2] + ray[2] * s }
 }
+
+/** The orbit view's lowest and highest camera, in degrees above the ground. */
+export const ORBIT_MIN_ELEVATION = 5
+export const ORBIT_MAX_ELEVATION = 89
+
+/**
+ * Where the orbit view's camera stands: `distance` from `target`, turned
+ * `azimuth` degrees around it (0 = south, 90 = west) and `elevation`
+ * degrees above the ground, clamped between `ORBIT_MIN_ELEVATION` and
+ * `ORBIT_MAX_ELEVATION` so it never looks from straight above or below.
+ *
+ * @param {{ azimuth: number, elevation: number, distance: number, target?: number[] }} orbit
+ * @returns {{ position: number[], elevation: number }} The position, and the elevation used
+ */
+export function orbitCamera({
+  azimuth,
+  elevation,
+  distance,
+  target = [0, 0, 0],
+}) {
+  const up = Math.min(
+    ORBIT_MAX_ELEVATION,
+    Math.max(ORBIT_MIN_ELEVATION, elevation),
+  )
+  const a = (azimuth * Math.PI) / 180
+  const e = (up * Math.PI) / 180
+  return {
+    position: [
+      target[0] - distance * Math.cos(e) * Math.sin(a),
+      target[1] + distance * Math.sin(e),
+      target[2] + distance * Math.cos(e) * Math.cos(a),
+    ],
+    elevation: up,
+  }
+}

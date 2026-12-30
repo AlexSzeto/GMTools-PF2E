@@ -1,6 +1,8 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
 import { html } from 'htm/preact'
-import { render, fireEvent, cleanup } from '@testing-library/preact'
+import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact'
+import { BoxGeometry } from 'three'
+import { ContextMenuHost } from '../workspace/context-menu.mjs'
 import { filterTiles, TileLibraryPanel } from './tile-library.mjs'
 
 afterEach(cleanup)
@@ -74,5 +76,37 @@ describe('TileLibraryPanel', () => {
       target: { value: 'nothing' },
     })
     expect(view.getByText('No tile matches.')).toBeTruthy()
+  })
+})
+
+describe('Orbit View', () => {
+  test("a tile's right-click menu opens its orbit view", async () => {
+    const loaded = []
+    const view = render(
+      html`<${TileLibraryPanel}
+          tiles=${tiles}
+          loadGeometry=${async (id) => {
+            loaded.push(id)
+            return new BoxGeometry(2, 1, 1)
+          }}
+        />
+        <${ContextMenuHost} />`,
+    )
+    fireEvent.contextMenu(document.querySelector('[data-tile="w1"]'), {
+      clientX: 20,
+      clientY: 20,
+    })
+    fireEvent.click(await waitFor(() => view.getByText('Orbit View')))
+    await waitFor(() =>
+      expect(document.querySelector('[data-tile-orbit]')).toBeTruthy(),
+    )
+    // The modal is titled with the tile's name (the grid shows it too).
+    expect(view.getAllByText('Heavy Wall').length).toBeGreaterThan(1)
+    expect(
+      document
+        .querySelector('[data-tile-orbit] canvas')
+        .getAttribute('aria-label'),
+    ).toBe('Heavy Wall, orbit view')
+    await waitFor(() => expect(loaded).toEqual(['w1']))
   })
 })

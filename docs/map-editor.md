@@ -23,14 +23,14 @@ Routes (`server/features/tiles/`):
 
 ## Page
 
-Below the workspace's top bar (campaign name and description, and **Workspace** back to `/`), the tile library is docked at the left and the maps at the right, each in a column drawn like a workspace column (`DockedColumn` in `app-ui/workspace/columns.mjs`; `side="right"` puts the drag bar on the column's left edge). Drag a column's bar to resize it (at least 275px); the widths are kept in `localStorage` (`gmtools.mapEditor.libraryWidth`, `gmtools.mapEditor.mapsWidth`). The open map fills the middle.
+Below the workspace's top bar (campaign name and description, and **Workspace** back to `/`), the tile library is docked at the left and the maps at the right, each in a column drawn like a workspace column (`DockedColumn` in `app-ui/workspace/columns.mjs`; `side="right"` puts the drag bar on the column's left edge). Drag a column's bar to resize it (at least 275px); the widths are kept in `localStorage` (`gmtools.mapEditor.libraryWidth`, `gmtools.mapEditor.mapsWidth`). The open map fills the middle. A status bar along the bottom of the page (`[data-status-bar]`) shows the editor's messages, such as an export's progress.
 
 ## Tile library
 
 `app-ui/map-editor/tile-library.mjs`, laid out like the Images panel:
 
 - **Filter.** One line; every word must appear in the name, category, set, shape or code, and a category word ("wall", "floors") keeps that category.
-- **Grid.** Square cells with the name, a 3D thumbnail in the tile's colour and "2 × 1 · owned 6". Tiles are ordered by category, then name, with tiles owned 0 last and dimmed. A click picks the tile to draw with.
+- **Grid.** Square cells with the name, a 3D thumbnail in the tile's colour and "2 × 1 · owned 6". Tiles are ordered by category, then name, with tiles owned 0 last and dimmed. A click picks the tile to draw with, and a right-click offers **Orbit View**: a modal (`tile-orbit-modal.mjs`) with the tile's model in its colour and the tiles' light, which a drag turns around and the wheel zooms (`orbitCamera` in `view-math.mjs`; the vendored Three.js has no OrbitControls).
 - **Thumbnails** (`tile-thumbs.mjs`) are drawn in the browser from each GLB by one shared offscreen renderer, one at a time, and kept for the page's life, keyed by id, colour and triangle count. Without WebGL the cell shows a plain square.
 - **Menu** (top right): **Import Tiles** and **Manage Tiles**.
 
@@ -52,21 +52,22 @@ Below the workspace's top bar (campaign name and description, and **Workspace** 
 
 The map is drawn from above with Three.js (`map-view.mjs`): one grid square is half an inch, the thickness of a wall, with a faint line every square (hidden when zoomed far out) and a stronger one every 4 squares (2 inches). Tile models are stored in inches and drawn scaled by `SQUARES_PER_INCH`, so every tile shows at its true size against its footprint. Each tile is flat-shaded in its library colour; a tile no longer in the library is drawn as a grey one-square box and kept on the map. The map has no fixed size: it is as big as its tiles.
 
-| Input                          | Does                                                                                   |
-| ------------------------------ | -------------------------------------------------------------------------------------- |
-| Pick a tile in the library     | Makes it the drawing tile; a ghost follows the pointer                                 |
-| Right-click                    | Places the drawing tile                                                                |
-| Right-drag                     | Fills the box with the drawing tile, edge to edge, turned whichever way fits more      |
-| Left-click / left-drag a tile  | Selects it / moves the selection                                                       |
-| Left-drag on empty space       | Selects every tile the box touches                                                     |
-| R                              | Turns the selection 90° clockwise (or the tile under the pointer, or the drawing tile) |
-| D, Delete                      | Deletes the selection                                                                  |
-| Escape                         | Clears the selection                                                                   |
-| Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z | Undo; redo (50 steps, per open map)                                                    |
-| Middle-drag; wheel             | Pans; zooms about the pointer                                                          |
-| V                              | Switches between top down and the [45° view](#45-view)                                 |
+| Input                          | Does                                                                                                                                                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pick a tile in the library     | Makes it the drawing tile; the pointer shows it see-through, turned to the drawing turn, under a coloured overlay                                                                                   |
+| Alt+click a tile on the map    | Makes that tile the drawing tile (top down or 45°); the map is not changed                                                                                                                          |
+| Right-click                    | Places the drawing tile                                                                                                                                                                             |
+| Right-drag                     | Fills the box with the drawing tile, edge to edge, turned whichever way fits more; while dragging, a dashed outline and a see-through ghost of every tile it would add, turned as it would add them |
+| Left-click / left-drag a tile  | Selects it / moves the selection                                                                                                                                                                    |
+| Left-drag on empty space       | Selects every tile the box touches: a dashed outline in the theme's primary colour, and the covered tiles take the selected colour as it grows                                                      |
+| R                              | Turns the selection 90° clockwise (or the tile under the pointer, or the drawing tile)                                                                                                              |
+| D, Delete                      | Deletes the selection                                                                                                                                                                               |
+| Escape                         | Clears the selection                                                                                                                                                                                |
+| Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z | Undo; redo (50 steps, per open map)                                                                                                                                                                 |
+| Middle-drag; wheel             | Pans; zooms about the pointer                                                                                                                                                                       |
+| V                              | Switches between top down and the [45° view](#45-view)                                                                                                                                              |
 
-Tiles may overlap (walls stand on floors); later tiles are drawn on top and moved tiles go to the top. The line over the map names the drawing tile and its turn.
+Tiles may overlap (walls stand on floors); later tiles are drawn on top and moved tiles go to the top. The line over the map names the drawing tile and its turn. The outlines are drawn over the canvas (`cellRectToScreen` maps squares to pixels), since WebGL lines are always 1px; the ghosts are the tile models at `GHOST_TILE_OPACITY` (`setGhostTiles`).
 
 ## 45° view
 
@@ -87,7 +88,7 @@ The **Maps** column (`maps-panel.mjs`, state in `use-battle-maps.mjs`) lists the
 Maps are saved as safely as documents (see [documents.md](documents.md)):
 
 - Every edit saves the whole map after 600ms of quiet. A pending save is sent at once when another map is opened, and with `keepalive` when the page is left; while anything is unsaved the browser asks before closing the tab.
-- The column header shows the documents' save status icon (`SaveStatusIcon` from `documents/save-status.mjs`): Unsaved during the quiet time, Saving, Saved, and Save failed or Offline in the danger colour. Export progress ("exporting…", "exported") is a caption beside it.
+- The open map's row in the list shows the documents' save status icon left of its name, as a document column shows it left of its title (`SaveStatusIcon` from `documents/save-status.mjs`): Unsaved during the quiet time, Saving, Saved, and Save failed or Offline in the danger colour.
 - The server writes each file atomically, one save at a time. Every map carries a `revision` (`documentVersion` of its file text), and a save names the revision it was edited from in `If-Match`. If the map was saved somewhere else since (another tab or device), the save is refused and a modal (`map-conflict-modal.mjs`, the documents' `SaveConflictChoices`) offers **Keep the Saved Version**, **Save Mine as a Copy** (a new map "<name> (copy)", opened) or **Overwrite with Mine** (`?force=1`; the overwritten map is kept in history). Closing it leaves the edits unsaved, and the next edit asks again.
 - A save that cannot reach the server shows Offline, and one the server fails shows Save failed; both are tried again after 2, 4, 8, 16 and then every 30 seconds (`RETRY_DELAYS_MS`), and at once when the browser is back online. The first failure also shows in the column's `ErrorPanel`.
 - **History…** (in the Maps menu for the open map, and in a map's right-click menu) opens `map-history-modal.mjs`, the documents' `VersionHistory`: the kept versions with their reason, tile count and size, a picture of the chosen one, **Restore This Version** and then **Undo Restore**. Versions are kept as for documents, in the campaign's hidden `.battle-map-history/<id>/<time>--<reason>.json`: before the first save after an hour without one, before an overwrite, a restore or a delete, the newest 10 per map. They have their own folder because a map's versions under `.history/` could collide with a document's.
@@ -99,10 +100,11 @@ Under the list, **Placed Tiles** shows each tile on the open map as "used 4 of 6
 
 **Export Image** in the Maps menu (listed while a map is open) sends the open map to the campaign's image library as a picture (`map-export.mjs`), where it is a map image like any other and can be shown on the player display. This is the editor's one link to the rest of the app: the player display gets a picture, not a live map.
 
-- **The picture** is the map top down, framed to its tiles, black around them, with no grid, ghost or selection: a JPEG at 60 pixels per inch (30 per square), so a 24 × 18 inch table is 1440 × 1080. A map whose long side would pass 8192 pixels, or what the GPU can draw, is scaled down evenly. Every tile model is loaded before it is drawn.
+- **The picture** is the map top down on the parchment page image (`PARCHMENT_IMAGE`, tiled at its own size), whatever the theme, with no grid, ghost or selection: a JPEG at 60 pixels per inch (30 per square), so a 24 × 18 inch table is 1440 × 1080.
+- **What it shows.** In the top-down view, what the view shows (`visibleRect()`), as it is framed on screen. In the 45° view, the whole map: its tiles and `EXPORT_PADDING` (2) empty squares on every side (`exportRegion`). The request named only the top-down case, and the 45° view's perspective is not a map picture. A map whose long side would pass 8192 pixels, or what the GPU can draw, is scaled down evenly. Every tile model is loaded before it is drawn.
 - **First export:** the picture is uploaded as `battlemap-<map id>.jpg`, labelled with the map's name, subtype map. The server adds a number when the name is taken, so a hand-made picture of the same name is never overwritten.
 - **Later exports:** the map remembers its picture (`image` in its file). While that picture is still in the library, an export asks before replacing it (`PUT /api/campaign/images/file`), keeping its label and tags; the old file moves to `deleted/images/`. A picture deleted from the library is uploaded again.
-- The Maps header shows "exporting…" then "exported"; a failure shows in the `ErrorPanel`. The link to the picture is not part of the undo history, so an undo never drops it.
+- The status bar shows "exporting…" then "exported to images/<path>"; a failure shows in the Maps column's `ErrorPanel`. The link to the picture is not part of the undo history, so an undo never drops it.
 
 The Placed Tiles list is the pack list (what the map uses) and the print list (what is short), so the export adds no list of its own.
 

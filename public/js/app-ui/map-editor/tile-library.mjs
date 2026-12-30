@@ -14,6 +14,8 @@ import {
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { showContextMenu } from '../workspace/context-menu.mjs'
+import { TileOrbitModal } from './tile-orbit-modal.mjs'
 import { TILE_CATEGORIES } from './tile-names.mjs'
 import { tileThumb } from './tile-thumbs.mjs'
 
@@ -156,19 +158,39 @@ function TileThumb({ tile }) {
  *   picked?: string|null,
  *   onPick?: (tile: object) => void,
  *   error?: string,
+ *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
  * }} props - `tiles` null while they load; `picked` is the id of the tile
- *   to draw with.
+ *   to draw with. A right-click on a tile offers **Orbit View**;
+ *   `loadGeometry` loads its model (a stand-in in tests).
  */
 export function TileLibraryPanel({
   tiles,
   picked = null,
   onPick = () => {},
   error = '',
+  loadGeometry,
 }) {
   const tip = useContext(TooltipContext)
   const theme = currentTheme.value
   const [text, setText] = useState('')
   const shown = useMemo(() => filterTiles(tiles ?? [], text), [tiles, text])
+  // The tile in the Orbit View modal, or null.
+  const [orbiting, setOrbiting] = useState(null)
+  const menu = (event, tile) => {
+    event.preventDefault()
+    showContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        {
+          id: 'orbit',
+          label: 'Orbit View',
+          icon: 'eye',
+          run: () => setOrbiting(tile),
+        },
+      ],
+    })
+  }
   return html`
     <div class=${panelClass(theme)} data-tile-library>
       <${Input}
@@ -210,6 +232,7 @@ export function TileLibraryPanel({
                     `${tile.category}${tile.set ? ` · ${tile.set}` : ''}`,
                   )}
                   onClick=${() => onPick(tile)}
+                  onContextMenu=${(e) => menu(e, tile)}
                 >
                   <span class="name">${tile.name}</span>
                   <span
@@ -223,6 +246,11 @@ export function TileLibraryPanel({
           )}
         </ul>`
       }
+      <${TileOrbitModal}
+        tile=${orbiting}
+        onClose=${() => setOrbiting(null)}
+        ...${loadGeometry ? { loadGeometry } : {}}
+      />
     </div>
   `
 }

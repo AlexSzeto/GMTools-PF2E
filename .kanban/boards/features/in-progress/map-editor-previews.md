@@ -27,7 +27,7 @@ The map editor previews what an action will do before it happens (selection box,
 ### Phase 1 — Selection, drawing and fill previews; Alt+click picks a tile
 
 - [x] Complete initial implementation
-  - `public/js/app-ui/map-editor/map-view.mjs`: `cellRectToScreen({ x, y, w, d })` gives a box of squares in canvas CSS pixels (top-down view), for an outline drawn over the canvas; `setGhostTiles(placed)` draws placed tiles (`{ tile, x, y, rotation }`) at low opacity (`GHOST_TILE_OPACITY` 0.35) under the cursor's colour overlay (`setGhost`), or clears them with an empty list.
+  - `public/js/app-ui/map-editor/map-view.mjs`: `cellRectToScreen({ x, y, w, d })` gives a box of squares in canvas CSS pixels (top-down view), for an outline drawn over the canvas; `setGhostTiles(placed)` draws placed tiles (`{ tile, x, y, rotation }`) at low opacity (`GHOST_TILE_OPACITY` 0.6; the overlay over it is 0.15) under the cursor's colour overlay (`setGhost`), or clears them with an empty list.
   - `public/js/app-ui/map-editor/map-editing.mjs`:
     - A left-drag on empty space shows a dashed outline box (`[data-select-box]`, 2px dashed in the theme's primary colour, no fill) instead of the filled overlay, and the tiles it covers take the selected colour while it is dragged.
     - With a drawing tile, the cursor shows the tile at low opacity, turned to the drawing rotation, under the coloured overlay.
@@ -51,7 +51,7 @@ The map editor previews what an action will do before it happens (selection box,
 
 ### Phase 3 — Orbit view of a library tile
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/tile-orbit-modal.mjs` (new): a custom-ui `Modal` titled with the tile's name holding a canvas: the tile's model in its colour and the tiles' light (`addTileLights`); drag orbits it, the wheel zooms. A small orbit control of our own (`orbitCamera({ azimuth, elevation, distance })` in `view-math.mjs`), since the vendored Three.js has no OrbitControls and nothing new is installed.
   - `public/js/app-ui/map-editor/tile-library.mjs`: a right-click on a tile opens a context menu with **Orbit View**, which opens the modal.
   - Tests assert: `orbitCamera` puts the camera at `distance` from the target at the given angles and clamps elevation between 5° and 89°; the tile's context menu opens the modal with the tile's name.
@@ -60,7 +60,7 @@ The map editor previews what an action will do before it happens (selection box,
 ## Implementation Details
 
 - **Outline boxes are drawn over the canvas**, not in WebGL: WebGL lines are 1px wide whatever is asked, and a CSS `2px dashed` border in the theme colour is crisp at every zoom. The view maps squares to pixels (`cellRectToScreen`); editing only happens top down, so this needs no perspective.
-- **Ghost tiles** use the tile material at low opacity, drawn without depth test after the map's tiles and before the overlay, so they show over tiles already placed.
+- **Ghost tiles** are drawn in a second pass with the depth buffer cleared, so they always show over tiles already placed: first depth only, then the tile material at `GHOST_TILE_OPACITY`, so a ghost's hidden faces do not show through it. The cursor's coloured overlay goes over them at 0.15 opacity, light enough for the ghost to read.
 - **45° view export.** Alex's words: "Exporting while in Top Down view captures the viewport and exports it, but removes the grid and replaces it with the parchment background." Nothing is said for the 45° view, so it keeps exporting the whole map top down, now with the padding and parchment.
 
 ## Notes
