@@ -183,4 +183,83 @@ describe('EditableMap', () => {
       expect(view.calls.pan).toEqual([[15, 8]])
     })
   })
+
+  test('a box drag shows a dashed outline, and the tiles it covers are selected as it grows', () => {
+    const start = [
+      { tile: 'wall', x: 1, y: 1, rotation: 0 },
+      { tile: 'wall', x: 6, y: 6, rotation: 0 },
+    ]
+    const { canvas, at, view } = setup(start)
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 0) })
+    fireEvent.pointerMove(canvas, at(3, 2))
+    const box = document.querySelector('[data-select-box]')
+    expect(box.style.left).toBe('0px')
+    expect(box.style.top).toBe('0px')
+    expect(box.style.width).toBe('40px')
+    expect(box.style.height).toBe('30px')
+    // Selected before the button is let go.
+    expect([...view.calls.setMap.at(-1).selection]).toEqual([0])
+    fireEvent.pointerMove(canvas, at(7, 7))
+    expect([...view.calls.setMap.at(-1).selection]).toEqual([0, 1])
+    fireEvent.pointerUp(canvas, { button: 0, ...at(7, 7) })
+    expect(document.querySelector('[data-select-box]')).toBeNull()
+    expect(view.calls.ghost.filter(Boolean)).toEqual([])
+  })
+
+  test('the pointer shows the drawing tile see-through, turned as it would be placed', () => {
+    const { canvas, at, view } = setup([], {
+      drawTile: 'wall',
+      drawRotation: 90,
+    })
+    fireEvent.pointerMove(canvas, at(4, 2))
+    expect(view.calls.ghostTiles.at(-1)).toEqual([
+      { tile: 'wall', x: 4, y: 2, rotation: 90 },
+    ])
+    // The coloured overlay covers the turned footprint, 1 × 2.
+    expect(view.calls.ghost.at(-1)).toMatchObject({ x: 4, y: 2, w: 1, d: 2 })
+    fireEvent.pointerLeave(canvas)
+    expect(view.calls.ghostTiles.at(-1)).toEqual([])
+  })
+
+  test('a fill drag shows its outline and a ghost of every tile it would add', () => {
+    const { canvas, at, view, last } = setup([], { drawTile: 'wall' })
+    fireEvent.pointerDown(canvas, { button: 2, ...at(0, 0) })
+    fireEvent.pointerMove(canvas, at(3, 1))
+    expect(document.querySelector('[data-fill-box]').style.width).toBe('40px')
+    const ghosts = view.calls.ghostTiles.at(-1)
+    expect(ghosts).toEqual([
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 2, y: 0, rotation: 0 },
+      { tile: 'wall', x: 0, y: 1, rotation: 0 },
+      { tile: 'wall', x: 2, y: 1, rotation: 0 },
+    ])
+    fireEvent.pointerUp(canvas, { button: 2, ...at(3, 1) })
+    expect(last().tiles).toEqual(ghosts)
+    expect(document.querySelector('[data-fill-box]')).toBeNull()
+  })
+
+  test('a fill that fits better turned shows its ghosts turned', () => {
+    const { canvas, at, view } = setup([], { drawTile: 'wall' })
+    fireEvent.pointerDown(canvas, { button: 2, ...at(0, 0) })
+    fireEvent.pointerMove(canvas, at(0, 3))
+    expect(view.calls.ghostTiles.at(-1)).toEqual([
+      { tile: 'wall', x: 0, y: 0, rotation: 90 },
+      { tile: 'wall', x: 0, y: 2, rotation: 90 },
+    ])
+  })
+
+  test('Alt+click on a placed tile makes it the drawing tile and changes nothing', () => {
+    const picked = []
+    const { canvas, at, view, seen } = setup(
+      [{ tile: 'wall', x: 2, y: 2, rotation: 0 }],
+      { onPickTile: (id) => picked.push(id) },
+    )
+    fireEvent.pointerDown(canvas, { button: 0, altKey: true, ...at(3, 2) })
+    fireEvent.pointerUp(canvas, { button: 0, altKey: true, ...at(3, 2) })
+    expect(picked).toEqual(['wall'])
+    expect(seen).toEqual([])
+    expect([...view.calls.setMap.at(-1).selection]).toEqual([])
+    fireEvent.pointerDown(canvas, { button: 0, altKey: true, ...at(8, 8) })
+    expect(picked).toEqual(['wall'])
+  })
 })

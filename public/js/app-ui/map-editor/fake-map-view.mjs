@@ -4,13 +4,29 @@
  * square with square 0, 0 at the top left.
  */
 export function fakeMapView() {
-  const calls = { setMap: [], ghost: [], pan: [], zoom: [], tilted: [] }
+  const calls = {
+    setMap: [],
+    ghost: [],
+    ghostTiles: [],
+    pan: [],
+    zoom: [],
+    tilted: [],
+  }
   const view = {
     calls,
     scale: 10,
     setMap: (map, tiles, selection) =>
       calls.setMap.push({ map, tiles, selection }),
     setGhost: (rect, ok) => calls.ghost.push(rect ? { ...rect, ok } : null),
+    setGhostTiles: (placed = []) =>
+      calls.ghostTiles.push(placed.map((p) => ({ ...p }))),
+    cellRectToScreen: (rect) => ({
+      left: rect.x * 10,
+      top: rect.y * 10,
+      width: rect.w * 10,
+      height: rect.d * 10,
+    }),
+    visibleRect: () => ({ x: -3, y: -2, w: 50, d: 40 }),
     screenToCell: (px, py) => ({
       x: Math.floor(px / 10),
       y: Math.floor(py / 10),

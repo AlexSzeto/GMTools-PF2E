@@ -1,8 +1,11 @@
 /**
  * Editing a battle map on the canvas. Left-click selects the tile under the
  * pointer and left-drag moves the selection; a left-drag on empty space
- * selects by box. Right-click places the drawing tile and right-drag fills
- * a box with it. R turns the selection (or the tile under the pointer, or
+ * selects by box (a dashed outline, the tiles it covers selected as it
+ * grows). Right-click places the drawing tile and right-drag fills a box with
+ * it; the pointer shows the drawing tile see-through, turned as it would be
+ * placed, and a fill shows its outline and every tile it would add.
+ * Alt+click on a tile makes it the drawing tile. R turns the selection (or the tile under the pointer, or
  * else the drawing tile), D or Delete deletes the selection, Escape clears
  * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. The 45° View button
  * (or V) tilts the view; tilted, the map is view only and left-drag pans.
@@ -28,6 +31,17 @@ import {
 } from './map-model.mjs'
 
 const NO_SELECTION = new Set()
+
+// A selection or fill box: a dashed outline in the theme's colour, no fill.
+function outlineClass(theme) {
+  return css`
+    position: absolute;
+    box-sizing: border-box;
+    pointer-events: none;
+    border: 2px dashed ${theme.colors.primary.background};
+    border-radius: ${theme.border.radius.tiny};
+  `
+}
 
 // The row over the top of the map: the hint line, then the view toggle.
 function overlayClass(theme) {
@@ -66,10 +80,13 @@ function overlayClass(theme) {
  *   onDrawRotation?: (rotation: number) => void,
  *   tilted?: boolean,
  *   onTilted?: (tilted: boolean) => void,
+ *   onPickTile?: (id: string) => void,
+ *   onView?: (view: object|null) => void,
  *   createView?: Function,
  * }} props - `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
- *   shows the 45° view, which is view only.
+ *   shows the 45° view, which is view only. `onPickTile` hears Alt+click
+ *   on a placed tile; `onView` hears the 3D view once made.
  */
 export function EditableMap({
   map,
@@ -80,6 +97,8 @@ export function EditableMap({
   onDrawRotation = () => {},
   tilted = false,
   onTilted = () => {},
+  onPickTile = () => {},
+  onView = () => {},
   createView,
 }) {
   const theme = currentTheme.value
@@ -91,6 +110,8 @@ export function EditableMap({
   const [preview, setPreview] = useState(null)
   const drag = useRef(null)
   const hover = useRef(null)
+  // The dashed box being dragged: `{ kind: 'select'|'fill', left, top, width, height }`.
+  const [outline, setOutline] = useState(null)
 
   useEffect(() => {
     history.push(map)
@@ -112,14 +133,29 @@ export function EditableMap({
     )
   }
 
+  function clearGhosts() {
+    view.current?.setGhost(null)
+    view.current?.setGhostTiles?.([])
+  }
+
+  /** The drawing tile under the pointer: see-through, under its overlay. */
   function showDrawGhost(cell) {
     const tile = drawTile && lib.get(drawTile)
     if (!tile || !cell) {
-      view.current?.setGhost(null)
+      clearGhosts()
       return
     }
     const { w, d } = footprint(tile, drawRotation)
+    view.current?.setGhostTiles?.([
+      { tile: drawTile, x: cell.x, y: cell.y, rotation: drawRotation },
+    ])
     view.current?.setGhost({ x: cell.x, y: cell.y, w, d }, true)
+  }
+
+  /** The dashed outline of a box of squares. */
+  function showOutline(kind, box) {
+    const rect = view.current?.cellRectToScreen?.(box)
+    setOutline(rect ? { kind, ...rect } : null)
   }
 
   // Tilt the view to match the prop, now and whenever the view is remade.
@@ -131,12 +167,19 @@ export function EditableMap({
   function onViewReady(v) {
     view.current = v
     v?.setTilted?.(tilted)
+    onView(v)
   }
 
   function onPointerDown(e) {
     const cell = cellOf(e)
     if (!cell) return
     e.currentTarget.focus?.()
+    // Alt+click picks the tile under the pointer to draw with.
+    if (e.button === 0 && e.altKey) {
+      const index = tileAt(map, lib, cell)
+      if (index >= 0) onPickTile(map.tiles[index].tile)
+      return
+    }
     e.currentTarget.setPointerCapture?.(e.pointerId)
     if (tilted) {
       // View only: a left-drag pans.
@@ -189,17 +232,36 @@ export function EditableMap({
       return
     }
     current.end = cell
-    view.current?.setGhost(
-      boxBetween(current.start, cell),
-      current.kind === 'fill',
-    )
+    const box = boxBetween(current.start, cell)
+    if (current.kind === 'box') {
+      // The tiles the box covers take the selected colour as it grows.
+      showOutline('select', box)
+      const found = tilesInBox(map, lib, box)
+      setSelection(found.length ? new Set(found) : NO_SELECTION)
+      return
+    }
+    // A fill: one square places one tile, a bigger box shows what it adds.
+    if (box.w === 1 && box.d === 1) {
+      setOutline(null)
+      showDrawGhost(current.start)
+      return
+    }
+    showOutline('fill', box)
+    view.current?.setGhost(null)
+    if (drawTile && lib.has(drawTile)) {
+      const filled = fillBox(map, lib, box, drawTile, drawRotation)
+      view.current?.setGhostTiles?.(
+        filled.added.map((index) => filled.map.tiles[index]),
+      )
+    }
   }
 
   function onPointerUp(e) {
     const current = drag.current
     drag.current = null
     if (!current || current.kind === 'pan') return
-    view.current?.setGhost(null)
+    setOutline(null)
+    clearGhosts()
     if (current.kind === 'move') {
       setPreview(null)
       if (current.result && (current.dx || current.dy)) {
@@ -290,12 +352,26 @@ export function EditableMap({
         onPointerUp,
         onPointerLeave: () => {
           hover.current = null
-          if (!drag.current) view.current?.setGhost(null)
+          if (!drag.current) clearGhosts()
         },
         onKeyDown,
         'aria-label': `map ${map.name}`,
       }}
     >
+      ${
+        outline &&
+        html`<div
+          class=${outlineClass(theme)}
+          data-select-box=${outline.kind === 'select' ? '' : undefined}
+          data-fill-box=${outline.kind === 'fill' ? '' : undefined}
+          style=${{
+            left: `${outline.left}px`,
+            top: `${outline.top}px`,
+            width: `${outline.width}px`,
+            height: `${outline.height}px`,
+          }}
+        ></div>`
+      }
       <div class=${overlayClass(theme)}>
         <div data-drawing-line>
           ${
@@ -304,8 +380,8 @@ export function EditableMap({
               : drawing
                 ? html`drawing <strong>${drawing.name}</strong>,
                     ${drawRotation}° · right-click places, right-drag fills, r
-                    turns it`
-                : 'pick a tile in the library to draw with'
+                    turns it, alt+click picks another`
+                : 'pick a tile in the library, or alt+click one on the map, to draw with'
           }
           ${
             !tilted &&

@@ -49,6 +49,9 @@ const GRID_REACH = 400
 /** How much a selected tile's colour turns toward the selection colour. */
 const SELECTED_MIX = 0.55
 
+/** How see-through the preview of tiles about to be drawn is. */
+export const GHOST_TILE_OPACITY = 0.35
+
 const UP = new Vector3(0, 1, 0)
 
 /**
@@ -213,6 +216,19 @@ export function createMapView(
   ghost.visible = false
   scene.add(ghost)
 
+  // Tiles about to be drawn (the drawing tile under the pointer, or what a
+  // fill would add), see-through, under the overlay and over placed tiles.
+  const ghostTileMaterial = new MeshStandardMaterial({
+    color: 0xffffff,
+    flatShading: true,
+    transparent: true,
+    opacity: GHOST_TILE_OPACITY,
+    depthTest: false,
+    depthWrite: false,
+  })
+  const ghostMeshes = []
+  let ghostPlaced = []
+
   let frame = 0
   function draw() {
     if (frame) return
@@ -295,6 +311,31 @@ export function createMapView(
       meshes.push(mesh)
       scene.add(mesh)
     }
+    rebuildGhostTiles()
+  }
+
+  /** Draw the ghost tiles again from `ghostPlaced`. */
+  function rebuildGhostTiles() {
+    for (const mesh of ghostMeshes.splice(0)) {
+      scene.remove(mesh)
+      mesh.dispose()
+    }
+    if (ghostPlaced.length && !tilted) {
+      for (const mesh of tileMeshes({
+        map: { tiles: ghostPlaced },
+        tiles: current.tiles,
+        geometryFor: (id) => {
+          ensureGeometry(id)
+          return geometries.get(id)
+        },
+        material: ghostTileMaterial,
+        missingGeometry,
+      })) {
+        mesh.renderOrder = 9
+        ghostMeshes.push(mesh)
+        scene.add(mesh)
+      }
+    }
     draw()
   }
 
@@ -313,6 +354,35 @@ export function createMapView(
         ghostMaterial.color.set(ok ? colors.ok : colors.bad)
       }
       draw()
+    },
+    /**
+     * Show tiles about to be drawn (`[{ tile, x, y, rotation }]`) at low
+     * opacity, or none with an empty list.
+     */
+    setGhostTiles(placed = []) {
+      ghostPlaced = placed
+      rebuildGhostTiles()
+    },
+    /**
+     * A box of squares in canvas CSS pixels (`{ left, top, width, height }`),
+     * top down, for an outline drawn over the canvas.
+     */
+    cellRectToScreen(rect) {
+      return {
+        left: (rect.x - centerX) * scale + width / 2,
+        top: (rect.y - centerZ) * scale + height / 2,
+        width: rect.w * scale,
+        height: rect.d * scale,
+      }
+    },
+    /** The squares the top-down view shows: `{ x, y, w, d }`. */
+    visibleRect() {
+      return {
+        x: centerX - width / 2 / scale,
+        y: centerZ - height / 2 / scale,
+        w: width / scale,
+        d: height / scale,
+      }
     },
     /** The grid square under a point of the canvas, in CSS pixels. */
     screenToCell(px, py) {
@@ -344,6 +414,7 @@ export function createMapView(
     setTilted(next) {
       tilted = Boolean(next)
       if (tilted) ghost.visible = false
+      rebuildGhostTiles()
       placeCamera()
     },
     /** Centre the view on a box of squares. */
@@ -360,6 +431,8 @@ export function createMapView(
     dispose() {
       cancelAnimationFrame(frame)
       for (const mesh of meshes) mesh.dispose()
+      for (const mesh of ghostMeshes) mesh.dispose()
+      ghostTileMaterial.dispose()
       for (const geometry of geometries.values()) geometry.dispose()
       missingGeometry.dispose()
       tileMaterial.dispose()

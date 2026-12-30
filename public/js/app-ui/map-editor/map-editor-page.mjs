@@ -4,7 +4,7 @@
  * resizable column, and the open map between them.
  */
 import { html } from 'htm/preact'
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
@@ -135,6 +135,8 @@ export function MapEditorPage({
   const [tilted, setTilted] = useState(false)
   // The map whose History modal is open: `{ id, name }` or null.
   const [historyOf, setHistoryOf] = useState(null)
+  // The open map's 3D view, for exporting what it shows.
+  const mapView = useRef(null)
   const maps = useBattleMaps(mapsApi ? { api: mapsApi } : undefined)
   const placed = useMemo(
     () => (maps.map ? usage(maps.map, tiles ?? []) : []),
@@ -227,6 +229,10 @@ export function MapEditorPage({
                 onDrawRotation=${setDrawRotation}
                 tilted=${tilted}
                 onTilted=${setTilted}
+                onPickTile=${setPicked}
+                onView=${(v) => {
+                  mapView.current = v
+                }}
                 createView=${createView}
               />`
             : html`<div class=${emptyMapClass()} data-no-map>
