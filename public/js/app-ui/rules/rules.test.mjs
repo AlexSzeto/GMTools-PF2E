@@ -1003,6 +1003,29 @@ describe('Search panel', () => {
       ).toBeTruthy(),
     )
   })
+
+  test('Remaster only is a checkbox, and unchecking it widens the search', async () => {
+    const { state } = renderApp()
+    state.menuEntries.value.find((entry) => entry.id === 'rules').onClick()
+    const panel = await waitFor(() => {
+      const el = document.querySelector('[data-rules-search]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    const remaster = panel.querySelector('#rules-search-remaster')
+    expect(remaster.type).toBe('checkbox')
+    expect(remaster.checked).toBe(true)
+    expect(panel.querySelector('.toggle-switch-track')).toBe(null)
+    fireEvent.input(panel.querySelector('#rules-search-query'), {
+      target: { value: 'fire' },
+    })
+    await waitFor(() =>
+      expect(searches.at(-1)).toMatchObject({ q: 'fire', remaster: 'true' }),
+    )
+    fireEvent.click(remaster)
+    await waitFor(() => expect(searches.at(-1).remaster).not.toBe('true'))
+    expect(searches.at(-1).q).toBe('fire')
+  })
 })
 
 describe('Link to rules helper', () => {

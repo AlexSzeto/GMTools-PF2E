@@ -26,6 +26,7 @@ The GM Tools editor looks like the old DM tools again: the old editor's fonts, i
 - [ ] `old-editor-fonts.md` — Old Editor Fonts
 - [ ] `parchment-background.md` — Parchment Background
 - [ ] `sidebar-open-row-gap.md` — Sidebar Open Row Gap
+- [ ] `remaster-checkbox-divider-spacing.md` — Remaster Checkbox and Divider Spacing
 
 ## Tickets
 

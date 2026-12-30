@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import { MultiSelect } from '../../custom-ui/io/multi-select.mjs'
-import { ToggleSwitch } from '../../custom-ui/io/toggle-switch.mjs'
+import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import {
@@ -234,7 +234,7 @@ export function RulesSearch({
           onChange=${setKinds}
         />
       </div>
-      <${ToggleSwitch}
+      <${Checkbox}
         id=${`${idPrefix}-remaster`}
         size="small"
         label="Remaster only"

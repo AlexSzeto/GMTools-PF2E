@@ -128,7 +128,9 @@ const Body = styled('div')`
 `
 
 const Divider = styled('div')`
-  flex: 0 0 8px;
+  /* 8px in all: a 4px bar with 2px of space on each side. */
+  flex: 0 0 4px;
+  margin: 2px;
   cursor: col-resize;
   align-self: stretch;
   border-radius: ${() => currentTheme.value.border.radius.small};
@@ -141,7 +143,9 @@ const Divider = styled('div')`
 
 // The bar between the two rows of a split column: drag to resize the rows.
 const RowDivider = styled('div')`
-  flex: 0 0 8px;
+  /* 8px in all: a 4px bar with 2px of space on each side. */
+  flex: 0 0 4px;
+  margin: 2px;
   cursor: row-resize;
   align-self: stretch;
   border-radius: ${() => currentTheme.value.border.radius.small};
