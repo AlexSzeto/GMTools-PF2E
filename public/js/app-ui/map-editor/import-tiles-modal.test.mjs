@@ -147,7 +147,7 @@ describe('ImportTilesModal', () => {
     expect(field(c, 'name').disabled).toBe(true)
     expect(c.querySelector('input[type="checkbox"]').disabled).toBe(false)
     expect(field(a, 'name').disabled).toBe(true)
-    expect(field(a, 'width in squares').disabled).toBe(true)
+    expect(field(a, 'width in half-inch squares').disabled).toBe(true)
     expect(field(a, 'owned').disabled).toBe(false)
 
     fireEvent.change(field(b, 'owned'), { target: { value: '4' } })

@@ -1,7 +1,7 @@
 /**
  * The map editor's 3D view: the grid and the placed tiles seen straight down
  * through an orthographic camera (+x to the right, +z down the screen, one
- * unit per grid square). Each tile kind is one InstancedMesh, so a map of
+ * unit per half-inch grid square; tile models, in inches, are scaled up). Each tile kind is one InstancedMesh, so a map of
  * hundreds of tiles is a handful of draws. It draws only after a change.
  */
 import {
@@ -26,16 +26,22 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { footprint, libraryById } from './map-model.mjs'
+import { SQUARES_PER_INCH, footprint, libraryById } from './map-model.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 
 /** Pixels per grid square: the least, the most and at first. */
-export const MIN_SCALE = 8
-export const MAX_SCALE = 120
-export const START_SCALE = 40
+export const MIN_SCALE = 4
+export const MAX_SCALE = 60
+export const START_SCALE = 20
+
+/** Below this many pixels per square the faint every-square lines hide. */
+const MINOR_LINES_FROM = 8
+
+/** Squares between the stronger grid lines: an OpenLOCK 2-inch tile. */
+const MAJOR_EVERY = 2 * SQUARES_PER_INCH
 
 /** How far the grid reaches from the middle, in squares. */
-const GRID_REACH = 200
+const GRID_REACH = 400
 
 /** How much a selected tile's colour turns toward the selection colour. */
 const SELECTED_MIX = 0.55
@@ -77,10 +83,10 @@ export function createMapView(
   sun.position.set(-3, 10, -5)
   scene.add(sun)
 
-  // Every square faintly, every two squares (an OpenLOCK 2-inch tile) more.
+  // Every half-inch square faintly, every 2 inches (an OpenLOCK tile) more.
   const minor = gridLines(1, colors.line, 0.18)
   minor.position.y = -0.02
-  const major = gridLines(2, colors.line, 0.45)
+  const major = gridLines(MAJOR_EVERY, colors.line, 0.45)
   major.position.y = -0.01
   scene.add(minor, major)
 
@@ -133,6 +139,7 @@ export function createMapView(
     camera.right = halfW
     camera.top = halfH
     camera.bottom = -halfH
+    minor.visible = scale >= MINOR_LINES_FROM
     camera.position.set(centerX, 50, centerZ)
     camera.lookAt(centerX, 0, centerZ)
     camera.updateProjectionMatrix()
@@ -163,6 +170,11 @@ export function createMapView(
   const turn = new Quaternion()
   const place = new Vector3()
   const one = new Vector3(1, 1, 1)
+  const inches = new Vector3(
+    SQUARES_PER_INCH,
+    SQUARES_PER_INCH,
+    SQUARES_PER_INCH,
+  )
   const tint = new Color()
   const selectedColor = new Color(colors.selected)
 
@@ -193,7 +205,7 @@ export function createMapView(
         const { w, d } = footprint(tile ?? {}, placed.rotation)
         place.set(placed.x + w / 2, 0, placed.y + d / 2)
         turn.setFromAxisAngle(UP, (-placed.rotation * Math.PI) / 180)
-        matrix.compose(place, turn, one)
+        matrix.compose(place, turn, id === null ? one : inches)
         mesh.setMatrixAt(i, matrix)
         tint.set(tile?.colors?.[0] ?? '#8c8c8c')
         if (current.selection.has(index)) tint.lerp(selectedColor, SELECTED_MIX)

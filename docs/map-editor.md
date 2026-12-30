@@ -6,8 +6,8 @@ A full page, `/map-editor`, for planning battle maps built from 3D-printed OpenL
 
 A campaign's tiles live in its own `tiles/` folder, so copying a campaign copies its tiles. Each tile is two files:
 
-- `tiles/<id>.glb`: the simplified model, Y up, in inches (one OpenLOCK grid square is one unit), centred on its footprint with its base at y = 0. It has positions and an index only; the editor draws tiles flat-shaded in their colour.
-- `tiles/<id>.json`: its info, `{ version, name, sourceName, code, set, shape, category, width, depth, colors, owned, triangles, sourceTriangles }` (`server/resource/schemas/tile-info.schema.json`). `width` and `depth` are the footprint in grid squares. `colors` holds one colour so far; it is a list so a second print colour can be added later.
+- `tiles/<id>.glb`: the simplified model, Y up, in inches, centred on its footprint with its base at y = 0. It has positions and an index only; the editor draws tiles flat-shaded in their colour.
+- `tiles/<id>.json`: its info, `{ version, name, sourceName, code, set, shape, category, width, depth, colors, owned, triangles, sourceTriangles }` (`server/resource/schemas/tile-info.schema.json`). `width` and `depth` are the footprint in half-inch grid squares: a standard 2-inch wall is 4 × 1 and a 2-inch floor 4 × 4. `colors` holds one colour so far; it is a list so a second print colour can be added later.
 
 The id is the source file name's stem as a slug (`A-TRP-HeavyWall-v3.5.stl` → `a-trp-heavywall-v3-5`), so importing the same file again replaces the tile.
 
@@ -39,7 +39,7 @@ Below the workspace's top bar (campaign name and description, and **Workspace** 
 **Import Tiles** in the library's menu opens a modal (`app-ui/map-editor/import-tiles-modal.mjs`):
 
 - **Files.** Drop STL files on it or use **Choose Files**. Other files (preview pictures) are skipped and counted.
-- **Reading.** Each STL is read in the browser (`tile-model.mjs`): turned Y up in inches, simplified with meshoptimizer to 20% of its triangles (with an error limit of 1% of its size and its outline kept), and exported as a GLB. The footprint is its size rounded to whole inches, at least 1.
+- **Reading.** Each STL is read in the browser (`tile-model.mjs`): turned Y up in inches, simplified with meshoptimizer to 20% of its triangles (with an error limit of 1% of its size and its outline kept), and exported as a GLB. The footprint is its size in half-inch squares, rounded, at least 1 (`SQUARES_PER_INCH` in `map-model.mjs`).
 - **Guesses from the file name** (`tile-names.mjs`): `<code>-<set>-<Shape>-v<version>`, such as piece code A, set TRP, shape Heavy Wall. The name starts as the shape and code ("Heavy Wall A"), and the category comes from the shape's words: Doors (door, gate, arch, window), Stairs, Corners (corner, Cnr), Columns, Walls (wall, bar), Floors (floor, tile, cavern, water, mine, quarry) or Other. A name that does not fit the pattern says "check name".
 - **Review table.** One row per tile: name, category, set, footprint, colour and owned count can all be changed. Ticking rows mass edits them: unticked rows are disabled (but for their tick box), name and footprint are disabled, and a change to category, set, colour or owned in a ticked row applies to every ticked row. A click on a row shows its simplified model in the preview. A tile already in the campaign says "replaces" and keeps its stored name, set, category, colour and owned count.
 - **Save Tiles** stores each tile (model, then info). A tile that fails stays in the table with the reason.
@@ -50,7 +50,7 @@ Below the workspace's top bar (campaign name and description, and **Workspace** 
 
 ## Editing a map
 
-The map is drawn from above with Three.js (`map-view.mjs`): one grid square is one inch, with a fainter line every square and a stronger one every two. Each tile is flat-shaded in its library colour; a tile no longer in the library is drawn as a grey 1×1 box and kept on the map. The map has no fixed size: it is as big as its tiles.
+The map is drawn from above with Three.js (`map-view.mjs`): one grid square is half an inch, the thickness of a wall, with a faint line every square (hidden when zoomed far out) and a stronger one every 4 squares (2 inches). Tile models are stored in inches and drawn scaled by `SQUARES_PER_INCH`, so every tile shows at its true size against its footprint. Each tile is flat-shaded in its library colour; a tile no longer in the library is drawn as a grey one-square box and kept on the map. The map has no fixed size: it is as big as its tiles.
 
 | Input                          | Does                                                                                   |
 | ------------------------------ | -------------------------------------------------------------------------------------- |

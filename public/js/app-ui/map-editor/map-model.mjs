@@ -1,10 +1,13 @@
 /**
  * Battle map maths, free of Three.js: where a placed tile sits on the grid,
- * what is under a square, and what a map uses. One grid square is one inch
- * (one OpenLOCK square). A placed tile is `{ tile, x, y, rotation }`: the
+ * what is under a square, and what a map uses. One grid square is half an
+ * inch, the thickness of an OpenLOCK wall, so a 2-inch wall is 4 × 1. A placed tile is `{ tile, x, y, rotation }`: the
  * library id, the square of its footprint's top-left corner after rotation,
  * and its turn clockwise seen from above.
  */
+
+/** Grid squares per inch: tile models are in inches, the map in squares. */
+export const SQUARES_PER_INCH = 2
 
 /** Rotations a tile can be placed at, in degrees clockwise. */
 export const ROTATIONS = [0, 90, 180, 270]

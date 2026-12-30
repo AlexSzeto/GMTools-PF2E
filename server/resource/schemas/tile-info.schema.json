@@ -49,13 +49,13 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 48,
-      "description": "Footprint across, in 1-inch grid squares"
+      "description": "Footprint across, in half-inch grid squares (a 2-inch wall is 4 × 1)"
     },
     "depth": {
       "type": "integer",
       "minimum": 1,
       "maximum": 48,
-      "description": "Footprint front to back, in 1-inch grid squares"
+      "description": "Footprint front to back, in half-inch grid squares"
     },
     "colors": {
       "type": "array",

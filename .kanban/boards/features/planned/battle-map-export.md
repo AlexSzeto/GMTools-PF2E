@@ -40,7 +40,7 @@ Researched 2026-12-29 at `9993e26`.
 
 ## Open Questions
 
-1. **Resolution** — pixels per 1-inch cell (the old export was 30 px per cell at half scale), a fixed long side, or a choice when exporting.
+1. **Resolution** — pixels per inch (a grid square is half an inch; the old export was 30 px per cell at half scale), a fixed long side, or a choice when exporting.
 2. **Format** — JPEG (small, as before), PNG (sharp grid lines) or WebP.
 3. **View** — top-down only, or the 45° view as well.
 4. **Grid lines and background** — draw the grid on the export or not, and what shows outside the tiles: transparent, black or parchment.

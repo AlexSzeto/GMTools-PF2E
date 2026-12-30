@@ -14,8 +14,9 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MeshoptSimplifier } from 'meshoptimizer'
+import { SQUARES_PER_INCH } from './map-model.mjs'
 
-/** STL files are in millimetres; a tile model is in inches (grid squares). */
+/** STL files are in millimetres; a tile model is in inches. */
 export const MM_PER_INCH = 25.4
 
 /** Share of the triangles a simplified tile keeps. */
@@ -61,8 +62,8 @@ function compact(index, positions) {
  * @param {ArrayBuffer} buffer - The STL file (binary or text)
  * @param {{ keep?: number, maxError?: number }} [options]
  * @returns {Promise<{ geometry: BufferGeometry, width: number, depth: number, height: number, triangles: number, sourceTriangles: number }>}
- *   `width` and `depth` are the footprint in whole grid squares (at least
- *   1); `height` is in inches.
+ *   `width` and `depth` are the footprint in whole half-inch grid squares
+ *   (at least 1); `height` is in inches.
  */
 export async function stlToTile(
   buffer,
@@ -113,8 +114,8 @@ export async function stlToTile(
   const size = geometry.boundingBox.max.clone().sub(geometry.boundingBox.min)
   return {
     geometry,
-    width: Math.max(1, Math.round(size.x)),
-    depth: Math.max(1, Math.round(size.z)),
+    width: Math.max(1, Math.round(size.x * SQUARES_PER_INCH)),
+    depth: Math.max(1, Math.round(size.z * SQUARES_PER_INCH)),
     height: size.y,
     triangles: small.index.length / 3,
     sourceTriangles,

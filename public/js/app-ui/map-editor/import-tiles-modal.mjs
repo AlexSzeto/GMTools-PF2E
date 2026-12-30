@@ -661,7 +661,7 @@ function ImportRow({
             type="number"
             min="1"
             value=${info.width}
-            aria-label="width in squares"
+            aria-label="width in half-inch squares"
             disabled=${ownColumn}
             onChange=${(e) => change({ width: wholeNumber(e.target.value, 1, 48) })}
           />
@@ -672,7 +672,7 @@ function ImportRow({
             type="number"
             min="1"
             value=${info.depth}
-            aria-label="depth in squares"
+            aria-label="depth in half-inch squares"
             disabled=${ownColumn}
             onChange=${(e) => change({ depth: wholeNumber(e.target.value, 1, 48) })}
           />

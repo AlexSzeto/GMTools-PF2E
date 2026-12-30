@@ -51,6 +51,13 @@ A full page where the GM builds a battle map from the campaign's tiles on a top-
   - `public/js/app-ui/map-editor/map-canvas.mjs`: `MapCanvas({ map, tiles, selection, ... })` fills the map area; middle-drag pans and the wheel zooms toward the pointer. Without WebGL it shows an `ErrorPanel`.
   - `public/js/app-ui/map-editor/fake-map-view.mjs`: a stand-in view for tests (no WebGL in jsdom), 10 pixels per square.
   - Tests assert: `footprint` swaps at 90 and 270; `tileAt` finds the topmost tile and nothing in an empty cell; `tilesInBox` keeps tiles overlapping the box; `usage` counts used and owned per tile, with tiles not in the library counted as owned 0.
+- [x] Half-inch grid squares (Alex: one square is 1/2 inch, a wall's thickness; a 2-inch wall is 4×1 and a 2-inch floor 4×4)
+  - `map-model.mjs`: `SQUARES_PER_INCH = 2`, the one place the unit is set.
+  - `public/js/app-ui/map-editor/tile-model.mjs` (`stlToTile`): the footprint is the model's size in inches times `SQUARES_PER_INCH`, rounded, at least 1. Models stay in inches, so stored GLBs are unchanged.
+  - `map-view.mjs`: each tile model is drawn scaled by `SQUARES_PER_INCH` (the missing-tile box stays one square); the grid has a faint line every square and a stronger one every 4 squares (2 inches); the faint lines hide when zoomed out below 8 pixels per square; zoom runs 4 to 60 pixels per square, starting at 20, so a tile keeps the on-screen size it had.
+  - Alex's stored tiles are not rewritten: their footprints are already in half-inch squares.
+  - `server/resource/schemas/tile-info.schema.json`: width and depth described as half-inch squares.
+  - Tests assert: a 2 × 1/2 inch wall STL gives a 4 × 1 footprint and a 2 × 2 inch floor gives 4 × 4.
 
 ### Phase 3 — Editing
 
@@ -79,7 +86,7 @@ A full page where the GM builds a battle map from the campaign's tiles on a top-
 
 ## Implementation Details
 
-- **Units.** One grid square is one inch (one OpenLOCK square), the unit tiles are modelled in. A placed tile is `{ tile, x, y, rotation }`: `tile` the library id, `x` and `y` the grid square of its footprint's top-left corner after rotation, `rotation` clockwise seen from above. Its centre in the scene is `(x + w/2, 0, y + d/2)` with `w × d` its rotated footprint, turned by `-rotation` about Y. The colour is not stored on the map; it comes from the library, so a recolour shows on every map.
+- **Units.** One grid square is half an inch, the thickness of an OpenLOCK wall (`SQUARES_PER_INCH = 2` in `map-model.mjs`): a standard 2-inch wall is 4×1 and a 2-inch floor 4×4. Tile models are stored in inches and drawn scaled by `SQUARES_PER_INCH`. A placed tile is `{ tile, x, y, rotation }`: `tile` the library id, `x` and `y` the grid square of its footprint's top-left corner after rotation, `rotation` clockwise seen from above. Its centre in the scene is `(x + w/2, 0, y + d/2)` with `w × d` its rotated footprint, turned by `-rotation` about Y. The colour is not stored on the map; it comes from the library, so a recolour shows on every map.
 - **Missing tiles.** A placed tile whose id is not in the library is drawn as a grey box of 1×1 with a "missing" note in the placed-tile list; it is kept on the map so a re-import brings it back.
 - **Turning in place.** `rotateTiles` moves the corner by `trunc((before - after) / 2)` on each axis, so a tile turns about its middle where it can and four turns return it exactly to where it was.
 - **Draw order.** Later tiles in the list are on top (selection, hit testing); moved tiles go to the end.

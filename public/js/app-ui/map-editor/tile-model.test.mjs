@@ -10,17 +10,17 @@ import {
 const INCH = MM_PER_INCH
 
 describe('stlToTile', () => {
-  test('a 2 × 1 inch wall stands on a 2 × 1 footprint, Y up, in inches', async () => {
+  test('a 2 × 1/2 inch wall stands on a 4 × 1 footprint of half-inch squares, Y up, in inches', async () => {
     const tile = await stlToTile(
-      binaryStl(boxTriangles(2 * INCH, INCH, 3 * INCH)),
+      binaryStl(boxTriangles(2 * INCH, INCH / 2, 3 * INCH)),
     )
-    expect([tile.width, tile.depth]).toEqual([2, 1])
+    expect([tile.width, tile.depth]).toEqual([4, 1])
     expect(tile.height).toBeCloseTo(3, 5)
     expect(tile.sourceTriangles).toBe(12)
     const box = tile.geometry.boundingBox
     expect(box.min.y).toBeCloseTo(0, 5)
     expect(box.min.x).toBeCloseTo(-1, 5)
-    expect(box.max.z).toBeCloseTo(0.5, 5)
+    expect(box.max.z).toBeCloseTo(0.25, 5)
   })
 
   test('a detailed tile keeps about the asked share of its triangles', async () => {
@@ -29,7 +29,8 @@ describe('stlToTile', () => {
     expect(tile.sourceTriangles).toBeGreaterThan(3000)
     expect(tile.triangles).toBeLessThanOrEqual(tile.sourceTriangles * 0.2)
     expect(tile.triangles).toBeGreaterThan(0)
-    expect([tile.width, tile.depth]).toEqual([2, 2])
+    // A 2-inch floor is 4 × 4 half-inch squares.
+    expect([tile.width, tile.depth]).toEqual([4, 4])
     // Every index points at a stored vertex.
     const count = tile.geometry.getAttribute('position').count
     expect(Math.max(...tile.geometry.getIndex().array)).toBeLessThan(count)
