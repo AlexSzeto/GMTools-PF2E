@@ -113,6 +113,25 @@ describe('Player display panel', () => {
     expect(view.queryByText('What the players see')).toBeNull()
   })
 
+  test("the preview sits on the players' screen parchment, under the background image", async () => {
+    const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
+    await waitFor(() =>
+      expect(thumbs(view).background).toBe(
+        '/campaign-media/location-old-mill.jpg',
+      ),
+    )
+    const screen = view.container.querySelector('.screen')
+    const style = getComputedStyle(screen)
+    expect(style.backgroundImage).toContain(
+      '/images/theme/parchment-background.jpg',
+    )
+    expect(style.backgroundColor).not.toBe('rgb(0, 0, 0)')
+    const image = view.container.querySelector(
+      '[data-display-slot="background"] img',
+    )
+    expect(screen.contains(image)).toBe(true)
+  })
+
   test('the action buttons sit in the top row, with no cover switch', async () => {
     const view = render(html`<${PlayerDisplayPanel} watch=${fakeWatch()} />`)
     const actions = view.getByRole('toolbar', {

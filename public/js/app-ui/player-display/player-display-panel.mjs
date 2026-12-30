@@ -1,6 +1,7 @@
 // The GM's Player display column: a 16:9 miniature of the players' screen,
-// laid out like it (the background filling the frame, a portrait centered in
-// each half and sized as the players' screen sizes it), each image's label and
+// laid out like it (on the same parchment, the background image filling the
+// frame over it, a portrait centered in each half and sized as the players'
+// screen sizes it), each image's label and
 // clear button above it, and a way to open the screen. Each slot takes an
 // image dragged onto it, and its right-click menu offers Select image; the
 // background's also switches between covering and fitting the screen, as a
@@ -37,7 +38,12 @@ import {
   watchDisplay,
 } from './display-api.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
-import { ENCOUNTER_OVERLAY } from './player-screen.mjs'
+import {
+  ENCOUNTER_OVERLAY,
+  PARCHMENT_PREVIEW_SIZE,
+  SCREEN_BACKGROUND,
+  SCREEN_TEXT,
+} from './player-screen.mjs'
 
 /** The window name the player screen opens in, so a second press reuses it. */
 export const PLAYER_WINDOW = 'gmtools-player'
@@ -66,7 +72,11 @@ function panelClass(theme) {
       container-type: size;
       --screen-h: 100cqh;
       --screen-w: 100cqw;
-      background: #000;
+      /* The players' screen's parchment, scaled down with it; the
+         background image is drawn over it, so the parchment shows around a
+         fitted image. */
+      background: ${SCREEN_BACKGROUND};
+      background-size: ${PARCHMENT_PREVIEW_SIZE};
       border-radius: ${theme.border.radius.small};
       overflow: hidden;
     }
@@ -82,7 +92,7 @@ function panelClass(theme) {
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      color: ${theme.colors.text.muted};
+      color: ${SCREEN_TEXT};
       font-size: ${theme.typography.fontSize.small};
     }
     & .slot[data-empty] {
@@ -172,6 +182,11 @@ function panelClass(theme) {
     }
     & .slot-header p.unset {
       color: ${theme.colors.text.muted};
+    }
+    /* The portraits' labels sit on the parchment inside the miniature, so
+       they take the screen's brown in every theme. */
+    & .screen .slot-header p {
+      color: ${SCREEN_TEXT};
     }
   `
 }

@@ -6,7 +6,11 @@ import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Select } from '../../custom-ui/io/select.mjs'
-import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
+import {
+  Caption,
+  HorizontalLayout,
+  VerticalLayout,
+} from '../../custom-ui/themed-base.mjs'
 import { createStore } from '../workspace/store.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import {
@@ -136,7 +140,7 @@ export function ImageGenerationSettings() {
     }
   }
 
-  return html`<div data-image-generation-settings>
+  return html`<${VerticalLayout} gap="small" data-image-generation-settings>
     <${HorizontalLayout} gap="small" alignItems="flex-end">
       ${
         hosts?.hosts?.length > 0 &&
@@ -195,5 +199,5 @@ export function ImageGenerationSettings() {
       html`<${ErrorPanel} error=${unreachableText(status)} />`
     }
     <${ErrorPanel} error=${error} />
-  </div>`
+  <//>`
 }

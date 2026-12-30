@@ -55,15 +55,24 @@ const Area = styled('main')`
   padding: ${() => currentTheme.value.spacing.medium.padding};
 `
 
-/** Class for a column frame; a plain element so its ref is the DOM node. */
-function frameClass(theme, flashing, dropping, dragging) {
+/**
+ * Class for a column frame; a plain element so its ref is the DOM node. A
+ * docked frame takes the theme's optional `background.panel` (the parchment
+ * theme lets the page show through it); a floating one stays opaque, since it
+ * sits over other panels.
+ */
+function frameClass(theme, flashing, dropping, dragging, floating = false) {
   return css`
     flex: 0 0 auto;
     opacity: ${dragging ? 0.5 : 1};
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: ${theme.colors.background.card};
+    background: ${
+      floating
+        ? theme.colors.background.card
+        : (theme.colors.background.panel ?? theme.colors.background.card)
+    };
     border: ${
       dropping
         ? dropAreaBorder(theme, true)
@@ -119,7 +128,9 @@ const Body = styled('div')`
 `
 
 const Divider = styled('div')`
-  flex: 0 0 8px;
+  /* 8px in all: a 4px bar with 2px of space on each side. */
+  flex: 0 0 4px;
+  margin: 2px;
   cursor: col-resize;
   align-self: stretch;
   border-radius: ${() => currentTheme.value.border.radius.small};
@@ -132,7 +143,9 @@ const Divider = styled('div')`
 
 // The bar between the two rows of a split column: drag to resize the rows.
 const RowDivider = styled('div')`
-  flex: 0 0 8px;
+  /* 8px in all: a 4px bar with 2px of space on each side. */
+  flex: 0 0 4px;
+  margin: 2px;
   cursor: row-resize;
   align-self: stretch;
   border-radius: ${() => currentTheme.value.border.radius.small};
@@ -640,7 +653,7 @@ function FloatingColumn({ panel, index, state, registry, links }) {
   const column = { ...panel, width }
   return html`
     <section
-      class=${frameClass(currentTheme.value, flashing, false, false)}
+      class=${frameClass(currentTheme.value, flashing, false, false, true)}
       ref=${ref}
       data-floating-column=${panel.id}
       data-flash=${flashing}

@@ -96,6 +96,24 @@ currentTheme.value = currentTheme.value.name === 'dark' ? lightTheme : darkTheme
 | **Shadows**     | `theme.shadows.small`, `theme.shadows.medium`                                                                                                                           | Box shadows              |
 | **Transitions** | `theme.transitions.fast` (150ms), `theme.transitions.normal` (250ms), `theme.transitions.slow` (400ms), `theme.transitions.verySlow` (600ms)                            | CSS transition durations |
 
+### Registered themes and optional tokens
+
+`registerTheme(name, theme)` adds a theme beside `light` and `dark`, so `setTheme(name)` can choose it; if the saved `theme` cookie names it, it becomes current when it registers (an unknown saved name is kept, not overwritten, until then). GM Tools registers **Parchment** this way (`app-ui/theme/parchment-theme.mjs`), and Settings › Appearance › Theme picks among the three. The same module gives Light and Dark the monospace font Google Sans Code (custom-ui's own default stays Courier New); Parchment uses Source Code Pro.
+
+A registered theme may set optional tokens that the built-in themes leave out; each falls back to the old look when absent:
+
+| Token                          | Used by                                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| `typography.headingFontFamily` | `H1`–`H3` (and so document headings 1–3)                                                |
+| `colors.text.heading`          | `H1`–`H3` and markdown headings                                                         |
+| `colors.background.pageImage`  | `Page` tiles it over `background.page`                                                  |
+| `colors.background.panel`      | GM Tools' docked panels (`columns.mjs`); floating panels, menus and modals keep `card`  |
+| `colors.markdown.quote`        | markdown blockquotes: `{ background, border, text, fontFamily }`, drawn as a framed box |
+| `colors.markdown.tableHead`    | markdown table heads: `{ background, text }`                                            |
+| `colors.markdown.tableStripe`  | every other markdown table row                                                          |
+| `colors.markdown.code`         | inline markdown code: `{ background, text }`                                            |
+| `colors.select.selectedText`   | the text of `Select`'s chosen option, on `primary.background` (back to normal on hover) |
+
 ### Adding New Tokens
 
 If a needed token is missing, add it to `theme.mjs` rather than hardcoding values. This ensures consistency across all components and both theme modes.
