@@ -348,4 +348,48 @@ describe('image library routes', () => {
     ).toBe(400)
     expect(fs.readdirSync(images)).not.toContain('a.png')
   })
+
+  test('a replace puts new bytes in the file, keeps its details and keeps the old file', async () => {
+    const res = await request(app)
+      .put('/api/campaign/images/file')
+      .query({ path: 'location-bazaar.jpg' })
+      .set('Content-Type', 'image/jpeg')
+      .send(Buffer.from('new picture'))
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({
+      path: 'location-bazaar.jpg',
+      label: 'Bazaar',
+    })
+    expect(
+      fs.readFileSync(path.join(images, 'location-bazaar.jpg'), 'utf8'),
+    ).toBe('new picture')
+    const kept = path.join(
+      campaign.getFolder(),
+      'deleted',
+      'images',
+      'location-bazaar.jpg',
+    )
+    expect(fs.readFileSync(kept, 'utf8')).toBe('img')
+    expect(
+      readData().images.find((e) => e.path === 'location-bazaar.jpg').label,
+    ).toBe('Bazaar')
+  })
+
+  test('a replace needs an existing image and a body', async () => {
+    const missing = await request(app)
+      .put('/api/campaign/images/file')
+      .query({ path: 'nowhere.jpg' })
+      .set('Content-Type', 'image/jpeg')
+      .send(Buffer.from('x'))
+    expect(missing.status).toBe(404)
+    const empty = await request(app)
+      .put('/api/campaign/images/file')
+      .query({ path: 'location-bazaar.jpg' })
+      .set('Content-Type', 'image/jpeg')
+      .send(Buffer.alloc(0))
+    expect(empty.status).toBe(400)
+    expect(
+      fs.readFileSync(path.join(images, 'location-bazaar.jpg'), 'utf8'),
+    ).toBe('img')
+  })
 })

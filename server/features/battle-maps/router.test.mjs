@@ -87,6 +87,24 @@ describe('battle map routes', () => {
     expect(list.body[0]).toMatchObject({ name: 'Deep Cave', tileCount: 2 })
   })
 
+  test('a map keeps the picture it was exported to; a path out of images/ is refused', async () => {
+    const { body } = await create('Cave')
+    const saved = await request(app)
+      .put(`/api/campaign/battle-maps/${body.id}`)
+      .send({ name: 'Cave', tiles: TILES, image: 'battlemap-cave-2.jpg' })
+    expect(saved.status).toBe(200)
+    const loaded = await request(app).get(
+      `/api/campaign/battle-maps/${body.id}`,
+    )
+    expect(loaded.body.image).toBe('battlemap-cave-2.jpg')
+    for (const image of ['../x.jpg', 'maps/../../x.jpg', '']) {
+      const bad = await request(app)
+        .put(`/api/campaign/battle-maps/${body.id}`)
+        .send({ name: 'Cave', tiles: TILES, image })
+      expect(bad.status).toBe(400)
+    }
+  })
+
   test('a map bigger than the app-wide body limit still saves', async () => {
     const { body } = await create('Big')
     const tiles = Array.from({ length: 4000 }, (_, i) => ({

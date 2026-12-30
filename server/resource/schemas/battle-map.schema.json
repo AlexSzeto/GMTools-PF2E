@@ -8,6 +8,13 @@
   "properties": {
     "version": { "type": "integer", "default": 1 },
     "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "image": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$",
+      "description": "The picture this map was last exported to, as a path under images/"
+    },
     "tiles": {
       "type": "array",
       "maxItems": 5000,
