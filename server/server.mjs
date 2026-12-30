@@ -29,6 +29,8 @@ import { createCampaignList } from './features/campaign/campaigns.mjs'
 import { createCampaignsRouter } from './features/campaign/campaigns-router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
+import { createTileLibraryService } from './features/tiles/service.mjs'
+import { createTilesRouter } from './features/tiles/router.mjs'
 import { createSoundLibraryService } from './features/sound/service.mjs'
 import { createSoundRouter } from './features/sound/router.mjs'
 import { createCardLibraryService } from './features/cards/service.mjs'
@@ -215,6 +217,11 @@ app.use(createCombatRouter({ service: combatService }))
 app.use(createCampaignRouter({ service: campaignService }))
 app.use(createCampaignsRouter({ campaigns: campaignList }))
 app.use(createImagesRouter({ service: imageLibraryService }))
+app.use(
+  createTilesRouter({
+    service: createTileLibraryService({ campaign: campaignService }),
+  }),
+)
 app.use(
   createSoundRouter({ service: soundLibraryService, appearance: config.audio }),
 )

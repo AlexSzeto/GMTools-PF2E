@@ -26,6 +26,7 @@ export const CAMPAIGN_SUBFOLDERS = [
   'files',
   'cards',
   'card-illustrations',
+  'tiles',
 ]
 
 /** First document in a campaign folder GMTools creates itself. */

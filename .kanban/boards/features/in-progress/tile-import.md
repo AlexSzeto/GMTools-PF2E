@@ -26,13 +26,14 @@ The GM drops a batch of OpenLOCK STL files on an Import Tiles screen. The browse
 
 ### Phase 1 — Vendored 3D libraries and the tiles store
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Vendor Three.js 0.188.0 into `public/lib/three/` (`three.module.js`, `three.core.js`, `LICENSE`) and its addons into `public/lib/three/addons/` (`loaders/STLLoader.js`, `loaders/GLTFLoader.js`, `exporters/GLTFExporter.js`, `utils/BufferGeometryUtils.js`, `utils/SkeletonUtils.js`); vendor meshoptimizer 1.3.0's `meshopt_simplifier.js` and `LICENSE.md` into `public/lib/meshoptimizer/`. List them in `scripts/lib.config.json` with the npm tarball as their source.
   - `vitest.config.mjs`: the client project resolves `three`, `three/addons/…` and `meshoptimizer` to those files, so tests import the same code the browser does.
   - Add `tiles` to `CAMPAIGN_SUBFOLDERS` in `server/features/campaign/service.mjs`.
   - New domain `server/features/tiles/` (`service.mjs`, `router.mjs`, `sanitizer.mjs`, tests) with `server/resource/schemas/tile-info.schema.json`, mounted in `server/server.mjs`:
     - `GET /api/campaign/tiles` lists every tile's info, sorted by name.
-    - `PUT /api/campaign/tiles/:id` takes `{ info, model }` (model as base64 GLB), validates the info, writes `tiles/<id>.glb` then `tiles/<id>.json`; 400 on a bad id or info, 413 over the size limit.
+    - `PUT /api/campaign/tiles/:id/model` stores the GLB sent as it is (raw body, up to 8 MB); `PUT /api/campaign/tiles/:id` then stores the validated info, which is what lists the tile. 400 on a bad id, model or info; 409 for info before its model; 413 over the size limit.
+    - `DELETE /api/campaign/tiles/:id` moves both files to the campaign's `deleted/tiles/` folder.
     - `GET /campaign-tiles/:id.glb` sends a tile's model; 404 when missing.
   - Tests assert: a put tile lists with its info; a second put replaces the model and info; an id with `..` or `/` is refused; a missing model answers 404; a campaign created afterwards has a `tiles` folder.
 
@@ -91,7 +92,7 @@ Decided 2026-12-30 under Alex's go-ahead ("I trust you to carry out the implemen
 - **Categories:** Floors, Walls, Doors, Corners, Stairs, Columns, Other. The first match wins: door, gate, arch, window → Doors; stair → Stairs; corner, cnr → Corners; column, col, pillar → Columns; wall, bar → Walls; floor, tile, cavern, water, mine, quarry → Floors; else Other.
 - **Stored info** (`tiles/<id>.json`): `{ version: 1, id, name, sourceName, code, set, shape, category, width, depth, colors: ['#rrggbb'], owned, triangles, sourceTriangles }`. `colors` is a list so a second colour can be added later; this release uses the first only. The default colour is `#8c8c8c` and the default owned count is 1.
 - **Re-import:** the same id replaces the model; the row starts from the stored name, colour and owned count.
-- **Upload:** one `PUT` per tile with the GLB as base64 in JSON (about 150 KB a tile, so the limit is 8 MB a request).
+- **Upload:** two requests per tile: the GLB as a raw body to `PUT /api/campaign/tiles/:id/model` (up to 8 MB), then the info as JSON to `PUT /api/campaign/tiles/:id`. (The first plan sent the model as base64 inside the JSON; the server's shared JSON parser stops at 100 KB, so the model goes on its own.)
 - Tile files and campaign data never go in the repo: `campaigns/` is already gitignored, and tests generate their own STL.
 
 ## Open Questions (answered)
