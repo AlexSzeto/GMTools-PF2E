@@ -39,6 +39,24 @@ describe('MapEditorPage', () => {
     expect(view.getByText('Shadow of Ashes')).toBeTruthy()
   })
 
+  test('the maps sidebar is at the left and the Tiles column at the right edge', async () => {
+    const view = render(
+      html`<${MapEditorPage}
+        createView=${fakeMapView().createView}
+        mapsApi=${fakeMapsApi()}
+        load=${async () => []}
+        loadCampaign=${async () => ({ name: 'Shadow of Ashes' })}
+      />`,
+    )
+    await waitFor(() => view.getByText(/No maps yet/))
+    const row = document.querySelector('[data-map-editor]')
+    expect(row.firstElementChild.hasAttribute('data-maps-sidebar')).toBe(true)
+    const area = row.querySelector('[data-map-area]')
+    expect(area.lastElementChild.hasAttribute('data-library-column')).toBe(true)
+    expect(area.firstElementChild.hasAttribute('data-no-map')).toBe(true)
+    expect(view.getByText(/from the list on the left/)).toBeTruthy()
+  })
+
   test('an empty library says how to start it', async () => {
     const view = render(
       html`<${MapEditorPage}

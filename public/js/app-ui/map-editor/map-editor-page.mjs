@@ -1,7 +1,8 @@
 /**
- * The map editor page (/map-editor): the workspace's top bar, the tile
- * library docked at the left and the maps docked at the right, each in a
- * resizable column, and the open map between them.
+ * The map editor page (/map-editor): the workspace's top bar, the maps
+ * sidebar at the left (built like the documents list), the open map, and
+ * the tile library docked at the right in a resizable column. Placed Tiles
+ * floats, opened from the top bar.
  */
 import { html } from 'htm/preact'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -20,7 +21,8 @@ import { MapConflictModal } from './map-conflict-modal.mjs'
 import { EditableMap } from './map-editing.mjs'
 import { MapHistoryModal } from './map-history-modal.mjs'
 import { usage } from './map-model.mjs'
-import { MapsPanel } from './maps-panel.mjs'
+import { MapsSidebar } from './maps-panel.mjs'
+import { PlacedTilesPanel } from './placed-tiles-panel.mjs'
 import { DEFAULT_MAPS_API, useBattleMaps } from './use-battle-maps.mjs'
 import { TileLibraryPanel } from './tile-library.mjs'
 import { listTiles } from './tiles-api.mjs'
@@ -30,12 +32,6 @@ export const LIBRARY_WIDTH_KEY = 'gmtools.mapEditor.libraryWidth'
 
 /** The library column's width on a first visit. */
 export const DEFAULT_LIBRARY_WIDTH = 360
-
-/** Where the maps column's width is kept between visits. */
-export const MAPS_WIDTH_KEY = 'gmtools.mapEditor.mapsWidth'
-
-/** The maps column's width on a first visit. */
-export const DEFAULT_MAPS_WIDTH = 300
 
 /** A saved column width, or `fallback`. */
 export function savedWidth(key, fallback, storage = globalThis.localStorage) {
@@ -70,6 +66,12 @@ function shellClass() {
     & > [data-map-editor] {
       flex: 1;
       min-height: 0;
+      display: flex;
+      align-items: stretch;
+    }
+    & > [data-map-editor] > [data-map-area] {
+      flex: 1;
+      min-width: 0;
       display: flex;
       align-items: stretch;
     }
@@ -110,14 +112,24 @@ function openWorkspace() {
 
 /**
  * The workspace's top bar for this page: the campaign's name and
- * description, and a Workspace entry. The Campaigns modal and the other
- * menu entries live in the workspace, so the name goes back there too.
+ * description, a Workspace entry, and Placed Tiles, which opens or closes
+ * that panel. The Campaigns modal and the other menu entries live in the
+ * workspace, so the name goes back there too.
  */
-export function mapEditorMenuState(goHome = openWorkspace) {
+export function mapEditorMenuState(
+  goHome = openWorkspace,
+  togglePlacedTiles = () => {},
+) {
   return {
     campaign: createStore(null),
     menuEntries: createStore([
       { id: 'workspace', label: 'Workspace', icon: 'home', onClick: goHome },
+      {
+        id: 'placed-tiles',
+        label: 'Placed Tiles',
+        icon: 'list-ul',
+        onClick: togglePlacedTiles,
+      },
     ]),
   }
 }
@@ -134,7 +146,11 @@ export function MapEditorPage({
   createView,
   mapsApi,
 }) {
-  const menu = useMemo(() => mapEditorMenuState(goHome), [goHome])
+  const [placedOpen, setPlacedOpen] = useState(false)
+  const menu = useMemo(
+    () => mapEditorMenuState(goHome, () => setPlacedOpen((open) => !open)),
+    [goHome],
+  )
   const theme = currentTheme.value
   const [tiles, setTiles] = useState(null)
   const [error, setError] = useState('')
@@ -142,9 +158,6 @@ export function MapEditorPage({
   const [tableMode, setTableMode] = useState(null)
   const [picked, setPicked] = useState(null)
   const [width, setWidth] = useState(() => savedLibraryWidth())
-  const [mapsWidth, setMapsWidth] = useState(() =>
-    savedWidth(MAPS_WIDTH_KEY, DEFAULT_MAPS_WIDTH),
-  )
   const [drawRotation, setDrawRotation] = useState(0)
   // The 45° preview stays on when another map is opened.
   const [tilted, setTilted] = useState(false)
@@ -180,10 +193,6 @@ export function MapEditorPage({
     setWidth(next)
     keepWidth(LIBRARY_WIDTH_KEY, next)
   }
-  const resizeMaps = (next) => {
-    setMapsWidth(next)
-    keepWidth(MAPS_WIDTH_KEY, next)
-  }
 
   const menuItems = [
     {
@@ -200,6 +209,36 @@ export function MapEditorPage({
     },
   ]
 
+  const mapItems = [
+    {
+      id: 'new-map',
+      label: 'New Map',
+      icon: 'file-plus',
+      run: maps.create,
+    },
+    ...(maps.map
+      ? [
+          {
+            id: 'export-image',
+            label: 'Export Image',
+            icon: 'image',
+            // Top down, the whole map as a "Map" picture; in the 45° view,
+            // a new "View" screenshot of what the view shows.
+            run: () =>
+              tilted
+                ? maps.exportView(mapView.current)
+                : maps.exportImage(tiles ?? []),
+          },
+          {
+            id: 'history',
+            label: 'History…',
+            icon: 'time',
+            run: () => setHistoryOf({ id: maps.openId, name: maps.map.name }),
+          },
+        ]
+      : []),
+  ]
+
   return html`
     <div class=${shellClass()}>
       <${TopMenu}
@@ -207,117 +246,78 @@ export function MapEditorPage({
         onNameClick=${goHome}
         nameTooltip="back to the workspace"
       />
-      <div
-        data-map-editor
-        style=${{
-          padding: theme.spacing.medium.padding,
-        }}
-      >
-        <${DockedColumn}
-          title="Tiles"
-          width=${width}
-          onResize=${resize}
-          data-library-column
-          actions=${html`<${PanelMenuButton}
-            label="tile library actions"
-            items=${menuItems}
-            color="transparent"
-            data-library-menu
-          />`}
-        >
-          <${TileLibraryPanel}
-            tiles=${tiles}
-            error=${error}
-            picked=${picked}
-            onPick=${(tile) => setPicked(tile.id)}
-          />
-        <//>
-        ${
-          maps.map
-            ? html`<${EditableMap}
-                key=${`${maps.openId}:${maps.generation}`}
-                map=${maps.map}
-                tiles=${tiles ?? []}
-                onChange=${maps.edit}
-                drawTile=${picked}
-                drawRotation=${drawRotation}
-                onDrawRotation=${setDrawRotation}
-                tilted=${tilted}
-                onTilted=${setTilted}
-                onPickTile=${setPicked}
-                onView=${(v) => {
-                  mapView.current = v
-                }}
-                createView=${createView}
-              />`
-            : html`<div class=${emptyMapClass()} data-no-map>
-                <${Caption}
-                  >Open a map from the list on the right, or start one with New
-                  Map in its menu.<//
-                >
-              </div>`
-        }
-        <${DockedColumn}
-          title="Maps"
-          side="right"
-          width=${mapsWidth}
-          onResize=${resizeMaps}
-          data-maps-column
+      <div data-map-editor>
+        <${MapsSidebar}
+          maps=${maps.maps}
+          openId=${maps.openId}
+          onOpen=${maps.open}
+          onRename=${maps.rename}
+          onDelete=${maps.remove}
+          saveStatus=${maps.saveStatus}
+          onHistory=${(entry) =>
+            setHistoryOf({ id: entry.id, name: entry.name })}
+          error=${maps.error}
           actions=${html`<${PanelMenuButton}
             label="map actions"
-            items=${[
-              {
-                id: 'new-map',
-                label: 'New Map',
-                icon: 'file-plus',
-                run: maps.create,
-              },
-              ...(maps.map
-                ? [
-                    {
-                      id: 'export-image',
-                      label: 'Export Image',
-                      icon: 'image',
-                      // Top down, the picture is what the view shows;
-                      // in the 45° view, the whole map.
-                      run: () =>
-                        maps.exportImage(tiles ?? [], {
-                          region: tilted
-                            ? undefined
-                            : mapView.current?.visibleRect?.(),
-                        }),
-                    },
-                    {
-                      id: 'history',
-                      label: 'History…',
-                      icon: 'time',
-                      run: () =>
-                        setHistoryOf({
-                          id: maps.openId,
-                          name: maps.map.name,
-                        }),
-                    },
-                  ]
-                : []),
-            ]}
+            items=${mapItems}
             color="transparent"
             data-maps-menu
           />`}
-        >
-          <${MapsPanel}
-            maps=${maps.maps}
-            openId=${maps.openId}
-            onOpen=${maps.open}
-            onRename=${maps.rename}
-            onDelete=${maps.remove}
-            saveStatus=${maps.saveStatus}
-            onHistory=${(entry) =>
-              setHistoryOf({ id: entry.id, name: entry.name })}
-            usage=${placed}
-            error=${maps.error}
-          />
-        <//>
+        />
+        <div data-map-area style=${{ padding: theme.spacing.medium.padding }}>
+          ${
+            maps.map
+              ? html`<${EditableMap}
+                  key=${`${maps.openId}:${maps.generation}`}
+                  map=${maps.map}
+                  tiles=${tiles ?? []}
+                  onChange=${maps.edit}
+                  drawTile=${picked}
+                  drawRotation=${drawRotation}
+                  onDrawRotation=${setDrawRotation}
+                  tilted=${tilted}
+                  onTilted=${setTilted}
+                  onPickTile=${setPicked}
+                  onView=${(v) => {
+                    mapView.current = v
+                  }}
+                  createView=${createView}
+                />`
+              : html`<div class=${emptyMapClass()} data-no-map>
+                  <${Caption}
+                    >Open a map from the list on the left, or start one with New
+                    Map in its menu.<//
+                  >
+                </div>`
+          }
+          <${DockedColumn}
+            title="Tiles"
+            side="right"
+            width=${width}
+            onResize=${resize}
+            data-library-column
+            actions=${html`<${PanelMenuButton}
+              label="tile library actions"
+              items=${menuItems}
+              color="transparent"
+              data-library-menu
+            />`}
+          >
+            <${TileLibraryPanel}
+              tiles=${tiles}
+              error=${error}
+              picked=${picked}
+              onPick=${(tile) => setPicked(tile.id)}
+            />
+          <//>
+        </div>
       </div>
+      <${PlacedTilesPanel}
+        isOpen=${placedOpen}
+        onClose=${() => setPlacedOpen(false)}
+        mapOpen=${Boolean(maps.map)}
+        usage=${placed}
+      />
       <${ImportTilesModal}
         isOpen=${tableMode !== null}
         manage=${tableMode === 'manage'}

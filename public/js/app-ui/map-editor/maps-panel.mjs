@@ -1,12 +1,16 @@
 /**
- * The Maps panel of the map editor: the campaign's battle maps, the open
- * one highlighted as the workspace highlights an open document, and the
- * tiles the open map uses against how many the GM owns.
+ * The maps sidebar of the map editor, built like the workspace's documents
+ * list: the campaign's battle maps under a filter, the open one highlighted
+ * as an open document is, and the open map's save icon left of the "Maps"
+ * title as a document column shows it left of its title.
  */
 import { html } from 'htm/preact'
+import { useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
+import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption, H3, VerticalLayout } from '../../custom-ui/themed-base.mjs'
+import { Caption } from '../../custom-ui/themed-base.mjs'
 import { SaveStatusIcon } from '../documents/save-status.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
@@ -45,10 +49,10 @@ function listClass(theme) {
       outline: none;
     }
     & .title {
-      display: flex;
-      align-items: center;
-      gap: ${theme.spacing.tiny.gap};
       min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     & .count {
       font-size: ${theme.typography.fontSize.small};
@@ -57,34 +61,80 @@ function listClass(theme) {
   `
 }
 
-function usageClass(theme) {
+// 260px wide like the documents list, or as narrow as its collapse button.
+function sideClass(theme) {
   return css`
-    width: 100%;
-    border-collapse: collapse;
-    font-size: ${theme.typography.fontSize.small};
-    & td {
-      padding: ${theme.spacing.tiny.padding} ${theme.spacing.small.padding};
-      vertical-align: top;
+    box-sizing: border-box;
+    flex: none;
+    width: 260px;
+    &[data-collapsed] {
+      width: auto;
     }
-    & td.count {
-      white-space: nowrap;
-      text-align: right;
-      color: ${theme.colors.text.secondary};
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing.medium.gap};
+    padding: ${theme.spacing.medium.padding};
+    background: ${theme.colors.background.secondary};
+    border-right: 1px solid ${theme.colors.border.secondary};
+    min-height: 0;
+    & > .head,
+    & > .filter {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: ${theme.spacing.small.gap};
     }
-    & td.short {
-      color: ${theme.colors.danger.background};
+    & > .head h2 {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      font-size: ${theme.typography.fontSize.medium};
+    }
+    & > .filter > :first-child {
+      flex: 1;
+      min-width: 0;
+    }
+    & > .scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
     }
   `
 }
 
-/** "used 4 of 6", and what is short or missing. */
-export function usageNote(row) {
-  if (row.missing) return { count: `used ${row.used}`, short: 'missing' }
-  const short = row.used - row.owned
-  return {
-    count: `used ${row.used} of ${row.owned}`,
-    short: short > 0 ? `short ${short}` : '',
+/** Where the sidebar's collapsed choice is kept, per browser. */
+export const MAPS_COLLAPSED_KEY = 'gmtools.mapEditor.mapsCollapsed'
+
+function readCollapsed() {
+  try {
+    return globalThis.localStorage?.getItem(MAPS_COLLAPSED_KEY) === 'true'
+  } catch {
+    return false
   }
+}
+
+function keepCollapsed(collapsed) {
+  try {
+    globalThis.localStorage?.setItem(
+      MAPS_COLLAPSED_KEY,
+      collapsed ? 'true' : 'false',
+    )
+  } catch {
+    // A full or blocked storage only loses the choice.
+  }
+}
+
+/** The maps whose name or id holds every word of `text`, any case. */
+export function filterMaps(maps, text) {
+  const words = String(text ?? '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+  if (words.length === 0) return maps
+  return maps.filter((map) => {
+    const hay = `${map.name ?? ''} ${map.id ?? ''}`.toLowerCase()
+    return words.every((word) => hay.includes(word))
+  })
 }
 
 /**
@@ -96,13 +146,13 @@ export function usageNote(row) {
  *   onDelete: (map: object) => void,
  *   onHistory?: (map: object) => void,
  *   saveStatus?: { status: string, message?: string },
- *   usage?: object[],
+ *   actions?: preact.ComponentChildren,
  *   error?: string,
- * }} props - `maps` null while they load; `usage` is the open map's
- *   (`usage()` in map-model.mjs); `saveStatus` is the open map's, shown
- *   left of its name as a document column shows it left of its title.
+ * }} props - `maps` null while they load; `saveStatus` is the open map's,
+ *   shown left of the "Maps" title; `actions` is the maps menu, at the
+ *   right of the title.
  */
-export function MapsPanel({
+export function MapsSidebar({
   maps,
   openId = null,
   onOpen,
@@ -110,10 +160,17 @@ export function MapsPanel({
   onDelete,
   onHistory,
   saveStatus = null,
-  usage = [],
+  actions = null,
   error = '',
 }) {
   const theme = currentTheme.value
+  const [filter, setFilter] = useState('')
+  const [folded, setFolded] = useState(readCollapsed)
+  const fold = () => {
+    setFolded(!folded)
+    keepCollapsed(!folded)
+  }
+  const shown = maps ? filterMaps(maps, filter) : null
   const menu = (event, map) => {
     event.preventDefault()
     showContextMenu({
@@ -145,70 +202,90 @@ export function MapsPanel({
       ],
     })
   }
+  const collapse = html`<${Button}
+    type="button"
+    size="small"
+    color="secondary"
+    icon=${folded ? 'chevrons-right' : 'chevrons-left'}
+    aria-label=${folded ? 'expand the maps list' : 'collapse the maps list'}
+    aria-expanded=${!folded}
+    tooltip=${folded ? 'expand the maps list' : 'collapse the maps list'}
+    data-collapse-maps
+    onClick=${fold}
+  />`
+  if (folded) {
+    return html`<aside
+      class=${sideClass(theme)}
+      data-collapsed=""
+      data-maps-sidebar
+    >
+      <div class="filter">${collapse}</div>
+    </aside>`
+  }
   return html`
-    <${VerticalLayout} gap="medium" data-maps-panel>
+    <aside class=${sideClass(theme)} data-maps-sidebar>
+      <div class="head" data-maps-head>
+        ${
+          openId &&
+          saveStatus &&
+          html`<${SaveStatusIcon}
+            status=${saveStatus.status}
+            message=${saveStatus.message}
+          />`
+        }
+        <h2>Maps</h2>
+        ${actions}
+      </div>
+      <div class="filter">
+        <div>
+          <${Input}
+            size="small"
+            widthScale="full"
+            prefix="search"
+            placeholder="filter maps"
+            aria-label="Filter maps"
+            value=${filter}
+            onInput=${(e) => setFilter(e.target.value)}
+            data-maps-filter
+          />
+        </div>
+        ${collapse}
+      </div>
       <${ErrorPanel} error=${error} />
-      ${maps === null && !error && html`<${Caption}>Loading maps…<//>`}
-      ${
-        maps?.length === 0 &&
-        html`<${Caption} data-no-maps
-          >No maps yet. New Map in the menu starts one.<//
-        >`
-      }
-      ${
-        maps?.length > 0 &&
-        html`<ul class=${listClass(theme)} aria-label="Maps">
-          ${maps.map(
-            (map) =>
-              html`<li key=${map.id}>
-                <button
-                  type="button"
-                  data-map=${map.id}
-                  aria-current=${map.id === openId ? 'true' : undefined}
-                  onClick=${() => onOpen(map.id)}
-                  onContextMenu=${(e) => menu(e, map)}
-                >
-                  <span class="title">
-                    ${
-                      map.id === openId &&
-                      saveStatus &&
-                      html`<${SaveStatusIcon}
-                        status=${saveStatus.status}
-                        message=${saveStatus.message}
-                      />`
-                    }
-                    <span>${map.name}</span>
-                  </span>
-                  <span class="count">${map.tileCount} tiles</span>
-                </button>
-              </li>`,
-          )}
-        </ul>`
-      }
-      ${
-        openId &&
-        html`<${VerticalLayout} gap="small" data-placed-tiles>
-          <${H3} style=${{ margin: 0 }}>Placed Tiles<//>
-          ${
-            usage.length === 0
-              ? html`<${Caption} style=${{ margin: 0 }}
-                  >No tiles on this map yet.<//
-                >`
-              : html`<table class=${usageClass(theme)}>
-                  <tbody>
-                    ${usage.map((row) => {
-                      const note = usageNote(row)
-                      return html`<tr key=${row.tile} data-usage=${row.tile}>
-                        <td>${row.name}</td>
-                        <td class="count">${note.count}</td>
-                        <td class="count short">${note.short}</td>
-                      </tr>`
-                    })}
-                  </tbody>
-                </table>`
-          }
-        <//>`
-      }
-    <//>
+      <div class="scroll">
+        ${maps === null && !error && html`<${Caption}>Loading maps…<//>`}
+        ${
+          maps?.length === 0 &&
+          html`<${Caption} data-no-maps
+            >No maps yet. New Map in the menu starts one.<//
+          >`
+        }
+        ${
+          maps?.length > 0 &&
+          shown.length === 0 &&
+          html`<${Caption} data-no-match>No maps match the filter.<//>`
+        }
+        ${
+          shown?.length > 0 &&
+          html`<ul class=${listClass(theme)} aria-label="Maps">
+            ${shown.map(
+              (map) =>
+                html`<li key=${map.id}>
+                  <button
+                    type="button"
+                    data-map=${map.id}
+                    aria-current=${map.id === openId ? 'true' : undefined}
+                    onClick=${() => onOpen(map.id)}
+                    onContextMenu=${(e) => menu(e, map)}
+                  >
+                    <span class="title">${map.name}</span>
+                    <span class="count">${map.tileCount} tiles</span>
+                  </button>
+                </li>`,
+            )}
+          </ul>`
+        }
+      </div>
+    </aside>
   `
 }

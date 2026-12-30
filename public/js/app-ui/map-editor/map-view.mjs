@@ -397,14 +397,24 @@ export function createMapView(
         height: rect.d * scale,
       }
     },
-    /** The squares the top-down view shows: `{ x, y, w, d }`. */
-    visibleRect() {
-      return {
-        x: centerX - width / 2 / scale,
-        y: centerZ - height / 2 / scale,
-        w: width / scale,
-        d: height / scale,
-      }
+    /**
+     * A copy of what the view shows now, without grid lines or ghosts, at
+     * the canvas's pixel size and transparent where nothing is drawn. The
+     * copy is made right after drawing, so the canvas needs no preserved
+     * drawing buffer.
+     */
+    captureCanvas() {
+      const shown = [minor.visible, major.visible]
+      minor.visible = false
+      major.visible = false
+      renderer.render(scene, tilted ? angled : flat)
+      const copy = document.createElement('canvas')
+      copy.width = canvas.width
+      copy.height = canvas.height
+      copy.getContext('2d').drawImage(canvas, 0, 0)
+      ;[minor.visible, major.visible] = shown
+      draw()
+      return copy
     },
     /** The grid square under a point of the canvas, in CSS pixels. */
     screenToCell(px, py) {

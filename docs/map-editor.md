@@ -23,7 +23,7 @@ Routes (`server/features/tiles/`):
 
 ## Page
 
-Below the workspace's top bar (campaign name and description, and **Workspace** back to `/`), the tile library is docked at the left and the maps at the right, each in a column drawn like a workspace column (`DockedColumn` in `app-ui/workspace/columns.mjs`; `side="right"` puts the drag bar on the column's left edge). Drag a column's bar to resize it (at least 275px); the widths are kept in `localStorage` (`gmtools.mapEditor.libraryWidth`, `gmtools.mapEditor.mapsWidth`). The open map fills the middle. A status bar along the bottom of the page (`[data-status-bar]`) shows the editor's messages, such as an export's progress.
+Below the workspace's top bar (campaign name and description, **Workspace** back to `/`, and **Placed Tiles**), the maps are a sidebar at the left, built like the workspace's documents list (see [Maps and saving](#maps-and-saving)), and the tile library is docked at the right edge in a column drawn like a workspace column (`DockedColumn` in `app-ui/workspace/columns.mjs`; `side="right"` puts the drag bar on the column's left edge). Drag the bar to resize it (at least 275px); the width is kept in `localStorage` (`gmtools.mapEditor.libraryWidth`). The open map fills the middle. A status bar along the bottom of the page (`[data-status-bar]`) shows the editor's messages, such as an export's progress.
 
 ## Tile library
 
@@ -83,28 +83,35 @@ Every tile drawing (the top-down and 45° views, library thumbnails, the import 
 
 A campaign's maps live in its `battle-maps/` folder, one `battle-maps/<id>.json` each: `{ version, name, image?, tiles: [{ tile, x, y, rotation }] }` (`server/resource/schemas/battle-map.schema.json`). `x` and `y` are the grid square of the tile's top-left corner after turning, and `rotation` is 0, 90, 180 or 270 clockwise. Colours are not stored on the map, so a recolour in the library shows on every map. `image` is the picture the map was last [exported](#export) to, as a path under `images/`.
 
-The **Maps** column (`maps-panel.mjs`, state in `use-battle-maps.mjs`) lists the maps; a click opens one. Its menu has **New Map** (asks the name), and a right-click on a map offers **Rename**, **History…** and **Delete** (after a confirmation; the map is kept in its history and the file moves to the campaign's `deleted/battle-maps/`). The open map is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened next time.
+The **Maps** sidebar (`MapsSidebar` in `maps-panel.mjs`, state in `use-battle-maps.mjs`) is drawn like the documents list: 260px on the secondary background, a filter ("filter maps", keeping maps whose name or id holds every word, `filterMaps`) and a button that collapses it (kept in `localStorage` as `gmtools.mapEditor.mapsCollapsed`). Above the filter are the open map's save icon, the title "Maps" and the maps menu. A click on a map opens it. The menu has **New Map** (asks the name), and while a map is open **Export Image** and **History…**; and a right-click on a map offers **Rename**, **History…** and **Delete** (after a confirmation; the map is kept in its history and the file moves to the campaign's `deleted/battle-maps/`). The open map is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened next time.
 
 Maps are saved as safely as documents (see [documents.md](documents.md)):
 
 - Every edit saves the whole map after 600ms of quiet. A pending save is sent at once when another map is opened, and with `keepalive` when the page is left; while anything is unsaved the browser asks before closing the tab.
-- The open map's row in the list shows the documents' save status icon left of its name, as a document column shows it left of its title (`SaveStatusIcon` from `documents/save-status.mjs`): Unsaved during the quiet time, Saving, Saved, and Save failed or Offline in the danger colour.
+- The sidebar shows the open map's save status icon left of its "Maps" title, as a document column shows it left of its title (`SaveStatusIcon` from `documents/save-status.mjs`): Unsaved during the quiet time, Saving, Saved, and Save failed or Offline in the danger colour.
 - The server writes each file atomically, one save at a time. Every map carries a `revision` (`documentVersion` of its file text), and a save names the revision it was edited from in `If-Match`. If the map was saved somewhere else since (another tab or device), the save is refused and a modal (`map-conflict-modal.mjs`, the documents' `SaveConflictChoices`) offers **Keep the Saved Version**, **Save Mine as a Copy** (a new map "<name> (copy)", opened) or **Overwrite with Mine** (`?force=1`; the overwritten map is kept in history). Closing it leaves the edits unsaved, and the next edit asks again.
 - A save that cannot reach the server shows Offline, and one the server fails shows Save failed; both are tried again after 2, 4, 8, 16 and then every 30 seconds (`RETRY_DELAYS_MS`), and at once when the browser is back online. The first failure also shows in the column's `ErrorPanel`.
 - **History…** (in the Maps menu for the open map, and in a map's right-click menu) opens `map-history-modal.mjs`, the documents' `VersionHistory`: the kept versions with their reason, tile count and size, a picture of the chosen one, **Restore This Version** and then **Undo Restore**. Versions are kept as for documents, in the campaign's hidden `.battle-map-history/<id>/<time>--<reason>.json`: before the first save after an hour without one, before an overwrite, a restore or a delete, the newest 10 per map. They have their own folder because a map's versions under `.history/` could collide with a document's.
 - The nightly backups take the whole campaigns folder, so `battle-maps/` and `.battle-map-history/` are in them (see [backups.md](backups.md)).
 
-Under the list, **Placed Tiles** shows each tile on the open map as "used 4 of 6", with "short 2" when the map needs more than are owned and "missing" for a tile no longer in the library.
+**Placed Tiles** in the top bar opens or closes a floating panel (`placed-tiles-panel.mjs`, custom-ui `FloatingPanel`; it can be dragged and closed, but not docked, since the page has no panel registry) showing each tile on the open map as "used 4 of 6", with "short 2" when the map needs more than are owned and "missing" for a tile no longer in the library.
 
 ## Export
 
-**Export Image** in the Maps menu (listed while a map is open) sends the open map to the campaign's image library as a picture (`map-export.mjs`), where it is a map image like any other and can be shown on the player display. This is the editor's one link to the rest of the app: the player display gets a picture, not a live map.
+**Export Image** in the Maps menu (listed while a map is open) sends a picture to the campaign's image library (`map-export.mjs`), where it is a map image like any other and can be shown on the player display. This is the editor's one link to the rest of the app: the player display gets a picture, not a live map. What it sends depends on the view.
 
-- **The picture** is the map top down on the parchment page image (`PARCHMENT_IMAGE`, tiled at its own size), whatever the theme, with no grid, ghost or selection: a JPEG at 60 pixels per inch (30 per square), so a 24 × 18 inch table is 1440 × 1080.
-- **What it shows.** In the top-down view, what the view shows (`visibleRect()`), as it is framed on screen. In the 45° view, the whole map: its tiles and `EXPORT_PADDING` (2) empty squares on every side (`exportRegion`). The request named only the top-down case, and the 45° view's perspective is not a map picture. A map whose long side would pass 8192 pixels, or what the GPU can draw, is scaled down evenly. Every tile model is loaded before it is drawn.
-- **First export:** the picture is uploaded as `battlemap-<map id>.jpg`, labelled with the map's name, subtype map. The server adds a number when the name is taken, so a hand-made picture of the same name is never overwritten.
-- **Later exports:** the map remembers its picture (`image` in its file). While that picture is still in the library, an export asks before replacing it (`PUT /api/campaign/images/file`), keeping its label and tags; the old file moves to `deleted/images/`. A picture deleted from the library is uploaded again.
-- The status bar shows "exporting…" then "exported to images/<path>"; a failure shows in the Maps column's `ErrorPanel`. The link to the picture is not part of the undo history, so an undo never drops it.
+**Top down: the map picture.**
+
+- **The picture** is the whole map top down on the parchment page image (`PARCHMENT_IMAGE`, tiled at its own size), whatever the theme, with no grid, ghost or selection: its tiles and `EXPORT_PADDING` (2) empty squares on every side (`exportRegion`), whatever the view shows. It is a JPEG at 60 pixels per inch (30 per square), so a 24 × 18 inch table is 1440 × 1080; a map whose long side would pass 8192 pixels, or what the GPU can draw, is scaled down evenly. Every tile model is loaded before it is drawn.
+- **First export:** the picture is uploaded as `battlemap-<map id>.jpg`, labelled "<map name> Map" (e.g. "Haycrest Manor Map"), subtype map. The server adds a number when the name is taken, so a hand-made picture of the same name is never overwritten.
+- **Later exports:** the map remembers its picture (`image` in its file). While that picture is still in the library, an export asks before replacing it (`PUT /api/campaign/images/file`), keeping its label and tags (so a picture exported before the "Map" label keeps its old label, and a label changed in the Images panel stays); the old file moves to `deleted/images/`. A picture deleted from the library is uploaded again, with the "Map" label.
+
+**45° view: a view screenshot.**
+
+- **The picture** is what the 45° view shows, like a screenshot, at the canvas's pixel size: the view is drawn once more without grid lines or ghosts (`captureCanvas()` in `map-view.mjs`) and put on the parchment (`renderViewImage`). Tiles whose models are still loading are not in it.
+- **Every export is a new picture**, never a replacement: `battlemap-<map id>-view.jpg` (the server numbers it, `-view-2.jpg` and so on), labelled "<map name> View", then "<map name> View 2", "View 3", the first number past the labels already in the library (`nextViewLabel`). The map does not remember these.
+
+Both: the status bar shows "exporting…" then "exported to images/<path>"; a failure shows in the Maps sidebar's `ErrorPanel`. The link to the map picture is not part of the undo history, so an undo never drops it.
 
 The Placed Tiles list is the pack list (what the map uses) and the print list (what is short), so the export adds no list of its own.
 

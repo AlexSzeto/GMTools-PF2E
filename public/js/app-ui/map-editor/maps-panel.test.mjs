@@ -8,7 +8,8 @@ import {
   act,
 } from '@testing-library/preact'
 import { MapEditorPage } from './map-editor-page.mjs'
-import { MapsPanel, usageNote } from './maps-panel.mjs'
+import { MapsSidebar, filterMaps } from './maps-panel.mjs'
+import { usageNote } from './placed-tiles-panel.mjs'
 import { fakeMapView, fakeMapsApi } from './fake-map-view.mjs'
 import { OPEN_MAP_KEY } from './use-battle-maps.mjs'
 
@@ -67,11 +68,24 @@ describe('usageNote', () => {
   })
 })
 
-describe('MapsPanel', () => {
+describe('filterMaps', () => {
+  const maps = [
+    { id: 'sunken-keep', name: 'Sunken Keep' },
+    { id: 'cave', name: 'Cave of Echoes' },
+  ]
+  test('keeps the maps whose name or id holds every word, any case', () => {
+    expect(filterMaps(maps, '')).toBe(maps)
+    expect(filterMaps(maps, 'keep').map((m) => m.id)).toEqual(['sunken-keep'])
+    expect(filterMaps(maps, 'ECHO cave').map((m) => m.id)).toEqual(['cave'])
+    expect(filterMaps(maps, 'cave keep')).toEqual([])
+  })
+})
+
+describe('MapsSidebar', () => {
   test('lists the maps, highlights the open one, and a click opens one', () => {
     const onOpen = vi.fn()
     const view = render(
-      html`<${MapsPanel}
+      html`<${MapsSidebar}
         maps=${[
           { id: 'cave', name: 'Cave', tileCount: 2 },
           { id: 'keep', name: 'Keep', tileCount: 0 },
@@ -87,6 +101,37 @@ describe('MapsPanel', () => {
     ).toBe('true')
     fireEvent.click(view.getByText('Keep'))
     expect(onOpen).toHaveBeenCalledWith('keep')
+  })
+
+  test('the filter narrows the list, and collapsing hides it until expanded', () => {
+    render(
+      html`<${MapsSidebar}
+        maps=${[
+          { id: 'cave', name: 'Cave', tileCount: 2 },
+          { id: 'keep', name: 'Keep', tileCount: 0 },
+        ]}
+        onOpen=${() => {}}
+        onRename=${() => {}}
+        onDelete=${() => {}}
+      />`,
+    )
+    const filter = document.querySelector('input[aria-label="Filter maps"]')
+    expect(filter.getAttribute('placeholder')).toBe('filter maps')
+    fireEvent.input(filter, { target: { value: 'ke' } })
+    expect(
+      [...document.querySelectorAll('[data-map]')].map((b) => b.dataset.map),
+    ).toEqual(['keep'])
+    fireEvent.input(filter, { target: { value: 'zz' } })
+    expect(document.querySelector('[data-no-match]')).toBeTruthy()
+    fireEvent.click(document.querySelector('[data-collapse-maps]'))
+    expect(document.querySelector('[data-map]')).toBeNull()
+    expect(localStorage.getItem('gmtools.mapEditor.mapsCollapsed')).toBe('true')
+    fireEvent.click(document.querySelector('[data-collapse-maps]'))
+    expect(
+      document.querySelector(
+        '[data-maps-filter], input[aria-label="Filter maps"]',
+      ),
+    ).toBeTruthy()
   })
 })
 
@@ -149,6 +194,7 @@ describe('maps in the page', () => {
   test('the open map comes back on the next visit, with its placed tiles counted', async () => {
     localStorage.setItem(OPEN_MAP_KEY, 'cave')
     const view = page(fakeMapsApi([cave]))
+    fireEvent.click(view.getByText('Placed Tiles'))
     await waitFor(() =>
       expect(document.querySelector('[data-usage="wall"]')).toBeTruthy(),
     )
@@ -350,43 +396,67 @@ describe('maps in the page', () => {
     await waitFor(() => expect(view.queryByText('Undo Restore')).toBeNull())
   })
 
-  test("the open map's row shows the save icon left of its name", async () => {
+  test('the save icon sits left of the "Maps" title, and on no row', async () => {
     const api = fakeMapsApi([cave, { id: 'keep', name: 'Keep', tiles: [] }])
     await openCave(api)
-    const row = document.querySelector('[data-map="cave"]')
-    const icon = row.querySelector('[data-save-status]')
+    const head = document.querySelector('[data-maps-head]')
+    const icon = head.querySelector('[data-save-status]')
     expect(icon.getAttribute('data-save-status')).toBe('saved')
-    expect(row.querySelector('.title').firstElementChild).toBe(icon)
-    expect(
-      document.querySelector('[data-map="keep"] [data-save-status]'),
-    ).toBeNull()
-    expect(
-      document.querySelector('[data-maps-column] header [data-save-status]'),
-    ).toBeNull()
+    expect(head.firstElementChild).toBe(icon)
+    expect(icon.nextElementSibling.textContent).toBe('Maps')
+    expect(document.querySelector('[data-map] [data-save-status]')).toBeNull()
   })
 
-  test('Export Image top down exports what the view shows; in the 45° view, the whole map', async () => {
+  test('Export Image top down exports the whole map as "<name> Map"; in the 45° view, a new "<name> View" each time', async () => {
     const api = fakeMapsApi([cave], ['Replace'])
     const view = await openCave(api)
     fireEvent.click(document.querySelector('[data-maps-menu]'))
     fireEvent.click(await waitFor(() => view.getByText('Export Image')))
     await waitFor(() => expect(api.calls.renderImage).toHaveLength(1))
-    expect(api.calls.renderImage[0].region).toEqual({
-      x: -3,
-      y: -2,
-      w: 50,
-      d: 40,
-    })
+    expect(api.calls.renderImage[0].region).toBeUndefined()
     await waitFor(() =>
-      expect(document.querySelector('[data-status-bar]').textContent).toMatch(
-        /exported/,
-      ),
+      expect(api.calls.uploadImage[0]?.details.label).toBe('Cave Map'),
+    )
+    await waitFor(() =>
+      expect(api.store.get('cave').image).toBe('battlemap-cave.jpg'),
     )
     fireEvent.click(document.querySelector('[data-tilt-toggle]'))
-    fireEvent.click(document.querySelector('[data-maps-menu]'))
-    fireEvent.click(await waitFor(() => view.getByText('Export Image')))
-    // The picture exists now, so the export asks before replacing it.
-    await waitFor(() => expect(api.calls.renderImage).toHaveLength(2))
-    expect(api.calls.renderImage[1].region).toBeUndefined()
+    for (const n of [1, 2]) {
+      fireEvent.click(document.querySelector('[data-maps-menu]'))
+      fireEvent.click(await waitFor(() => view.getByText('Export Image')))
+      await waitFor(() => expect(api.calls.renderView).toHaveLength(n))
+      await waitFor(() => expect(api.calls.uploadImage).toHaveLength(n + 1))
+    }
+    expect(api.calls.renderView[0]).toMatchObject({ captured: true })
+    expect(
+      api.calls.uploadImage.slice(1).map((c) => [c.name, c.details.label]),
+    ).toEqual([
+      ['battlemap-cave-view.jpg', 'Cave View'],
+      ['battlemap-cave-view.jpg', 'Cave View 2'],
+    ])
+    await waitFor(() =>
+      expect(document.querySelector('[data-status-bar]').textContent).toBe(
+        'exported to images/battlemap-cave-view-2.jpg',
+      ),
+    )
+    // The screenshots never replace a picture, and the map keeps its own.
+    expect(api.calls.replaceImage).toEqual([])
+    expect(api.store.get('cave').image).toBe('battlemap-cave.jpg')
+    expect(api.calls.renderImage).toHaveLength(1)
+  })
+
+  test("Placed Tiles in the top bar opens a floating panel of the open map's tiles, and closes it", async () => {
+    const api = fakeMapsApi([cave])
+    const view = await openCave(api)
+    expect(document.querySelector('[data-placed-tiles]')).toBeNull()
+    fireEvent.click(view.getByText('Placed Tiles'))
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-placed-tiles] [data-usage="wall"]')
+          ?.textContent,
+      ).toMatch(/used 2 of 1.*short 1/),
+    )
+    fireEvent.click(view.getAllByText('Placed Tiles')[0])
+    expect(document.querySelector('[data-placed-tiles]')).toBeNull()
   })
 })

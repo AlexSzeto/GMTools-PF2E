@@ -4,6 +4,8 @@ import {
   exportMapImage,
   exportRegion,
   exportSize,
+  exportViewImage,
+  nextViewLabel,
 } from './map-export.mjs'
 import { fakeMapsApi } from './fake-map-view.mjs'
 
@@ -42,14 +44,14 @@ describe('exportMapImage', () => {
   const run = (api, map = cave) =>
     exportMapImage({ id: 'cave', map, tiles, api, render: api.renderImage })
 
-  test('a first export uploads battlemap-<id>.jpg as a map image named after the map', async () => {
+  test('a first export uploads battlemap-<id>.jpg as a map image labelled "<name> Map"', async () => {
     const api = fakeMapsApi()
     expect(await run(api)).toBe('battlemap-cave.jpg')
     expect(api.calls.uploadImage).toEqual([
       {
         name: 'battlemap-cave.jpg',
         blob: expect.any(Blob),
-        details: { label: 'Cave', subtype: 'map' },
+        details: { label: 'Cave Map', subtype: 'map' },
       },
     ])
     expect(api.calls.replaceImage).toEqual([])
@@ -86,5 +88,45 @@ describe('exportMapImage', () => {
     expect(path).toBe('battlemap-cave.jpg')
     expect(api.calls.prompts).toEqual([])
     expect(api.calls.uploadImage).toHaveLength(1)
+  })
+})
+
+describe('nextViewLabel', () => {
+  test('"<name> View", then the first number past the labels taken', () => {
+    expect(nextViewLabel([], 'Cave')).toBe('Cave View')
+    expect(nextViewLabel([{ label: 'Cave Map' }], 'Cave')).toBe('Cave View')
+    expect(
+      nextViewLabel(
+        [
+          { label: 'Cave View' },
+          { label: 'Cave View 2' },
+          { label: 'Keep View' },
+        ],
+        'Cave',
+      ),
+    ).toBe('Cave View 3')
+    expect(nextViewLabel([{ label: 'Cave View 2' }], 'Cave')).toBe('Cave View')
+  })
+})
+
+describe('exportViewImage', () => {
+  test('every export uploads a new picture, never replacing one', async () => {
+    const api = fakeMapsApi()
+    const view = { captureCanvas: () => ({}) }
+    const run = () =>
+      exportViewImage({
+        id: 'cave',
+        map: { ...cave, image: 'battlemap-cave.jpg' },
+        api,
+        render: () => api.renderView(view),
+      })
+    expect(await run()).toBe('battlemap-cave-view.jpg')
+    expect(await run()).toBe('battlemap-cave-view-2.jpg')
+    expect(api.calls.uploadImage.map((c) => c.details)).toEqual([
+      { label: 'Cave View', subtype: 'map' },
+      { label: 'Cave View 2', subtype: 'map' },
+    ])
+    expect(api.calls.replaceImage).toEqual([])
+    expect(api.calls.prompts).toEqual([])
   })
 })

@@ -26,7 +26,7 @@ export function fakeMapView() {
       width: rect.w * 10,
       height: rect.d * 10,
     }),
-    visibleRect: () => ({ x: -3, y: -2, w: 50, d: 40 }),
+    captureCanvas: () => ({ captured: true, width: 400, height: 300 }),
     screenToCell: (px, py) => ({
       x: Math.floor(px / 10),
       y: Math.floor(py / 10),
@@ -72,6 +72,7 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
     uploadImage: [],
     replaceImage: [],
     renderImage: [],
+    renderView: [],
     restore: [],
   }
   const entry = (m) => ({ id: m.id, name: m.name, tileCount: m.tiles.length })
@@ -171,6 +172,10 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
     renderImage: async (map, tiles, options = {}) => {
       calls.renderImage.push({ ...map, region: options.region })
       return new Blob(['picture'], { type: 'image/jpeg' })
+    },
+    renderView: async (view) => {
+      calls.renderView.push(view.captureCanvas())
+      return new Blob(['view'], { type: 'image/jpeg' })
     },
     prompt: async (...args) => {
       calls.prompts.push(args)

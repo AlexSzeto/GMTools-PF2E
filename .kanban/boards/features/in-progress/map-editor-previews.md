@@ -63,6 +63,7 @@ The map editor previews what an action will do before it happens (selection box,
 
 - **Outline boxes are drawn over the canvas**, not in WebGL: WebGL lines are 1px wide whatever is asked, and a CSS `2px dashed` border in the theme colour is crisp at every zoom. The view maps squares to pixels (`cellRectToScreen`); editing only happens top down, so this needs no perspective.
 - **Ghost tiles** are drawn in a second pass with the depth buffer cleared, so they always show over tiles already placed: first depth only, then the tile material at `GHOST_TILE_OPACITY`, so a ghost's hidden faces do not show through it. The cursor's coloured overlay goes over them at 0.15 opacity, light enough for the ghost to read.
+- **Superseded (2026-12-30).** Alex corrected two Phase 2 items: the save icon goes left of the "Maps" title (not the map's row), and the top-down export is the whole padded map labelled "<name> Map", while the 45° view exports new "<name> View" screenshots. See `map-editor-sidebar.md`.
 - **45° view export.** Alex's words: "Exporting while in Top Down view captures the viewport and exports it, but removes the grid and replaces it with the parchment background." Nothing is said for the 45° view, so it keeps exporting the whole map top down, now with the padding and parchment.
 
 ## Notes

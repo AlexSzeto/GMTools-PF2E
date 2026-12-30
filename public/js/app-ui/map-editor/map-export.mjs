@@ -164,25 +164,7 @@ export async function renderMapImage(
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
 
-    // The tiles over the parchment, tiled at its own size.
-    const picture = document.createElement('canvas')
-    picture.width = width
-    picture.height = height
-    const context = picture.getContext('2d')
-    context.fillStyle = context.createPattern(background, 'repeat')
-    context.fillRect(0, 0, width, height)
-    context.drawImage(canvas, 0, 0)
-
-    return await new Promise((resolve, reject) =>
-      picture.toBlob(
-        (blob) =>
-          blob
-            ? resolve(blob)
-            : reject(new Error('The browser could not make the picture')),
-        'image/jpeg',
-        JPEG_QUALITY,
-      ),
-    )
+    return await onParchment(canvas, background)
   } finally {
     for (const mesh of meshes) mesh.dispose()
     for (const geometry of geometries.values()) geometry.dispose()
@@ -194,10 +176,93 @@ export async function renderMapImage(
 }
 
 /**
+ * `source` (a canvas, transparent where nothing is drawn) over the
+ * parchment, tiled at its own size, as a JPEG.
+ */
+async function onParchment(source, background) {
+  const { width, height } = source
+  const picture = document.createElement('canvas')
+  picture.width = width
+  picture.height = height
+  const context = picture.getContext('2d')
+  context.fillStyle = context.createPattern(background, 'repeat')
+  context.fillRect(0, 0, width, height)
+  context.drawImage(source, 0, 0)
+  return await new Promise((resolve, reject) =>
+    picture.toBlob(
+      (blob) =>
+        blob
+          ? resolve(blob)
+          : reject(new Error('The browser could not make the picture')),
+      'image/jpeg',
+      JPEG_QUALITY,
+    ),
+  )
+}
+
+/**
+ * What the 45° view shows, as a screenshot on parchment: `view.captureCanvas()`
+ * (map-view.mjs) draws it without grid lines or ghosts onto a copy, at the
+ * canvas's pixel size.
+ *
+ * @param {{ captureCanvas: () => HTMLCanvasElement }} view
+ * @param {{ loadBackground?: () => Promise<CanvasImageSource> }} [options]
+ * @returns {Promise<Blob>} A JPEG
+ */
+export async function renderViewImage(
+  view,
+  { loadBackground = loadParchment } = {},
+) {
+  const background = await loadBackground()
+  return await onParchment(view.captureCanvas(), background)
+}
+
+/** "<name> View", or "<name> View 2", 3… when the library has that label. */
+export function nextViewLabel(images, name) {
+  const taken = new Set(images.map((image) => image.label))
+  const base = `${name} View`
+  if (!taken.has(base)) return base
+  let n = 2
+  while (taken.has(`${base} ${n}`)) n++
+  return `${base} ${n}`
+}
+
+/**
+ * Upload a new screenshot of the 45° view to the image library, labelled
+ * "<name> View" (numbered past the labels already there). It never replaces
+ * a picture and is not remembered on the map.
+ *
+ * @param {{
+ *   id: string,
+ *   map: { name: string },
+ *   api: { listImages: Function, uploadImage: Function },
+ *   render: () => Promise<Blob>,
+ *   onRender?: () => void,
+ * }} options
+ * @returns {Promise<string>} The picture's path under images/
+ */
+export async function exportViewImage({
+  id,
+  map,
+  api,
+  render,
+  onRender = () => {},
+}) {
+  onRender()
+  const blob = await render()
+  const label = nextViewLabel(await api.listImages(), map.name)
+  const entry = await api.uploadImage(`battlemap-${id}-view.jpg`, blob, {
+    label,
+    subtype: 'map',
+  })
+  return entry.path
+}
+
+/**
  * Export a map to the image library. When the picture its last export made
  * is still there, ask first and replace it (keeping its label and tags);
- * otherwise upload a new `battlemap-<id>.jpg`, which the server never lets
- * overwrite another file.
+ * otherwise upload a new `battlemap-<id>.jpg` labelled "<name> Map", which
+ * the server never lets overwrite another file.
  *
  * @param {{
  *   id: string,
@@ -236,7 +301,7 @@ export async function exportMapImage({
   onRender()
   const blob = await render(map, tiles)
   const entry = await api.uploadImage(`battlemap-${id}.jpg`, blob, {
-    label: map.name,
+    label: `${map.name} Map`,
     subtype: 'map',
   })
   return entry.path

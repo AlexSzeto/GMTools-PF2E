@@ -13,7 +13,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { showDialog, showTextPrompt } from '../../custom-ui/overlays/dialog.mjs'
 import { RETRY_DELAYS_MS } from '../documents/document-session.mjs'
-import { exportMapImage, renderMapImage } from './map-export.mjs'
+import {
+  exportMapImage,
+  exportViewImage,
+  renderMapImage,
+  renderViewImage,
+} from './map-export.mjs'
 import {
   createMap,
   deleteMap,
@@ -48,6 +53,7 @@ export const DEFAULT_MAPS_API = {
   uploadImage,
   replaceImage,
   renderImage: renderMapImage,
+  renderView: renderViewImage,
   prompt: showTextPrompt,
   confirm: showDialog,
 }
@@ -406,15 +412,13 @@ export function useBattleMaps({
   }
 
   /**
-   * Export the open map to the image library (asking first when that
-   * replaces its earlier picture), then remember the picture on the map.
+   * Export the whole open map, with padding, to the image library as
+   * "<name> Map" (asking first when that replaces its earlier picture),
+   * then remember the picture on the map.
    *
    * @param {object[]} tiles - The tile library
-   * @param {{ region?: { x: number, y: number, w: number, d: number } }} [options]
-   *   `region` is the squares to draw (what the top-down view shows); none
-   *   draws the whole map with padding
    */
-  async function exportImage(tiles, { region } = {}) {
+  async function exportImage(tiles) {
     await flush()
     const { id, map: current } = latest.current
     if (!id || !current) return
@@ -424,7 +428,7 @@ export function useBattleMaps({
         map: current,
         tiles,
         api,
-        render: (m, t) => api.renderImage(m, t, { region }),
+        render: (m, t) => api.renderImage(m, t),
         onRender: () => setNote('exporting…'),
       })
       if (!image) return
@@ -443,6 +447,32 @@ export function useBattleMaps({
     } catch (e) {
       setNote('')
       setError(`Could not export the map: ${e.message}`)
+    }
+  }
+
+  /**
+   * Export a screenshot of the 45° view to the image library as a new
+   * "<name> View" picture (numbered past the ones there); the map does not
+   * remember it.
+   *
+   * @param {{ captureCanvas: () => HTMLCanvasElement }} view - map-view.mjs
+   */
+  async function exportView(view) {
+    const { id, map: current } = latest.current
+    if (!id || !current || !view) return
+    try {
+      const image = await exportViewImage({
+        id,
+        map: current,
+        api,
+        render: () => api.renderView(view),
+        onRender: () => setNote('exporting…'),
+      })
+      setError('')
+      setNote(`exported to images/${image}`)
+    } catch (e) {
+      setNote('')
+      setError(`Could not export the view: ${e.message}`)
     }
   }
 
@@ -497,6 +527,7 @@ export function useBattleMaps({
     rename,
     remove,
     exportImage,
+    exportView,
     keepSaved,
     overwrite,
     saveCopy,
