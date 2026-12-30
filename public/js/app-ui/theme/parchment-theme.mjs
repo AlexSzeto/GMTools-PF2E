@@ -108,7 +108,7 @@ export const parchmentTheme = {
   typography: {
     ...themes.light.typography,
     fontFamily: '"Barlow Condensed", "Figtree", sans-serif',
-    headingFontFamily: '"Cinzel", "Barlow Condensed", serif',
+    headingFontFamily: '"Uncial Antiqua", "Cinzel", "Barlow Condensed", serif',
   },
   colors: parchmentColors,
 }

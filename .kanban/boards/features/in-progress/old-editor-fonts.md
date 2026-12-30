@@ -36,6 +36,10 @@ In the Parchment theme the editor uses the old editor's fonts — Taroca for hea
   - Headings: Cinzel Black (900) in `public/fonts/cinzel/` with its `OFL.txt`.
   - `public/css/fonts.css` declares them; `parchmentTheme.typography.fontFamily` is `"Barlow Condensed", "Figtree", sans-serif` and `headingFontFamily` is `"Cinzel", "Barlow Condensed", serif`.
   - `public/fonts/ff-good-pro-cond/` and `public/fonts/taroca/` are removed.
+- [x] Try Uncial Antiqua as the heading font
+  - Uncial Antiqua (Google Fonts, SIL OFL 1.1, one weight) in `public/fonts/uncial-antiqua/` with its `OFL.txt`, declared in `public/css/fonts.css` for weights 400–900 so headings drawn at the theme's bold use it as is rather than a synthesised bold.
+  - `headingFontFamily` is `"Uncial Antiqua", "Cinzel", "Barlow Condensed", serif`.
+  - Cinzel Black stays in `public/fonts/cinzel/` until Alex picks one; the other is deleted then.
 
 ## Implementation Details
 
