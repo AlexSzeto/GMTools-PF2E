@@ -16,7 +16,11 @@ export const TOP_MENU = Object.freeze([
     id: 'assets',
     label: 'Assets',
     icon: 'image',
-    items: [{ entry: 'images' }, { entry: 'sound', label: 'Audio' }],
+    items: [
+      { entry: 'images' },
+      { entry: 'sound', label: 'Audio' },
+      { entry: 'map-editor' },
+    ],
   },
   {
     id: 'reference',

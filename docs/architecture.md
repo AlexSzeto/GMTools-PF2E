@@ -25,8 +25,9 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
   - `player-display` — what the players' screen shows (`display` in GM data), with a Server-Sent Events stream of changes.
   - `images` — the campaign image library: image files under `images/` with their label, subtype and tags from the `images` list of `data.json`, and uploads.
   - `tiles` — the campaign's map tiles for the map editor: each tile is `tiles/<id>.glb` (its simplified model) beside `tiles/<id>.json` (its info, `server/resource/schemas/tile-info.schema.json`). See [map-editor.md](map-editor.md).
+  - `battle-maps` — the campaign's battle maps for the map editor, one `battle-maps/<id>.json` each (`server/resource/schemas/battle-map.schema.json`): a name and the placed tiles. See [map-editor.md](map-editor.md#maps-and-saving).
   - `image-generation` — images made by AnyTale (formerly YAAIIC) on another machine: the text-to-image workflows, generation jobs with a Server-Sent Events stream, finished images staged in `server/database/generated/`, and the keep step that imports one into the image library. Every AnyTale call is in `anytale-client.mjs`.
-  - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the pf2e-drakonis-data layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`, `cards/`, `tiles/`, `data.json`). Missing folders are created; existing files are never rewritten.
+  - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the pf2e-drakonis-data layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`, `cards/`, `tiles/`, `battle-maps/`, `data.json`). Missing folders are created; existing files are never rewritten.
 - Default port: `3290` (`server/config.default.json`).
 
 ## Data versioning

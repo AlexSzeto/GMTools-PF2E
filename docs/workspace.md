@@ -52,7 +52,7 @@ The campaign's name, at the left, opens the **Campaigns** modal; its description
 
 - **Shortcuts**: a button that opens its modal.
 - **System**: Settings, Statistics.
-- **Assets**: Images, Audio.
+- **Assets**: Images, Audio, Map Editor (opens the [map editor](map-editor.md) page in the same tab).
 - **Reference**: Search Documents, Search Rules, Rulebook, Card Grid (opens the Card Grid docked, or focuses it), New Document…, New Homebrew….
 - **Table**: Visuals (the player display), Mixer, Initiative, Party.
 

@@ -71,8 +71,8 @@ A full page where the GM builds a battle map from the campaign's tiles on a top-
 
 ### Phase 5 — Reaching the page
 
-- [/] Complete initial implementation
-  - `public/js/app-ui/map-editor/index.mjs`: `registerMapEditor(state)` registers the workspace menu entry `map-editor` ("Map Editor", icon `grid`), which opens `/map-editor` in the same tab; called where the workspace registers its features (`public/js/app.mjs`).
+- [x] Complete initial implementation
+  - `public/js/app-ui/map-editor/index.mjs`: `mapEditorFor({ state, go })`, named like the other features' `xFor` registrations, registers the workspace menu entry `map-editor` ("Map Editor", icon `grid`), which opens `/map-editor` in the same tab; called with the other features in `public/js/app.mjs`. It does not import the page, so the workspace does not load Three.js.
   - `public/js/app-ui/workspace/menu-layout.mjs`: `{ entry: 'map-editor' }` in the Assets group, after Audio.
   - `docs/map-editor.md` (page, editing, maps, saving), `docs/workspace.md` (the menu entry), `docs/architecture.md` (the battle-maps domain) updated; `.claude/rules/client.md`'s Navigation Registration lists the map editor page.
   - Tests assert: the Assets menu holds Map Editor, and its click goes to `/map-editor`.
