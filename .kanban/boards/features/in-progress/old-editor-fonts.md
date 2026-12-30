@@ -53,6 +53,10 @@ In the Parchment theme the editor uses the old editor's fonts — Taroca for hea
   - `public/js/app-ui/theme/theme-settings.mjs`: while Parchment is the theme, Settings › Appearance shows a **Heading Font** select under Theme (`#settings-heading-font`).
   - Tests in `parchment-theme.test.mjs`: picking a heading font switches `currentTheme`'s heading font and stores it; the field only shows with Parchment.
   - Temporary: removed, with the fonts not chosen, once Alex picks. Alex (2026-12-30): "put all the font choices on a temporary dropdown select inside the settings modal, including Taroca, so I can compare the choices live". Taroca is commercial, so its option, declaration and file stay an uncommitted change in the working folder on Jarvis only.
+- [x] Keep Cinzel Black as the heading font
+  - Alex (2026-12-30): "We keep Cinzel Black. You can delete the rest of the fonts, commit, and push."
+  - `public/fonts/cormorant-sc/`, `public/fonts/cinzel-decorative/` and `public/fonts/uncial-antiqua/` and their declarations in `public/css/fonts.css` are removed, and so is the temporary Heading Font picker (`HEADING_FONT_CHOICES`, `setParchmentHeadingFont` and the Settings field); `headingFontFamily` is `"Cinzel", "Barlow Condensed", serif` again.
+  - The uncommitted Taroca comparison is removed from the working folder; no commit on the branch holds a commercial font.
 
 ## Implementation Details
 
