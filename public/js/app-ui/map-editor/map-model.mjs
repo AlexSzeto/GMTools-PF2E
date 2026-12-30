@@ -119,3 +119,110 @@ export function usage(map, tiles) {
     })
     .sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/** A copy of `map` with `tiles` in place of its tiles. */
+function withTiles(map, tiles) {
+  return { ...map, tiles }
+}
+
+/** Place one tile with its top-left corner on `cell`. */
+export function placeTile(map, tileId, cell, rotation = 0) {
+  return withTiles(map, [
+    ...map.tiles,
+    { tile: tileId, x: cell.x, y: cell.y, rotation },
+  ])
+}
+
+/**
+ * Fill `box` with copies of a tile laid edge to edge from its top-left
+ * corner, at `rotation` or 90° from it, whichever fits more (the given one
+ * on a tie). When none fits, one copy goes at the corner.
+ *
+ * @returns {{ map: object, added: number[] }} The new map and the new tiles' indexes
+ */
+export function fillBox(map, tiles, box, tileId, rotation = 0) {
+  const tile = libraryById(tiles).get(tileId)
+  const turned = (rotation + 90) % 360
+  const fits = (r) => {
+    const { w, d } = footprint(tile, r)
+    const across = Math.floor(box.w / w)
+    const down = Math.floor(box.d / d)
+    return { r, w, d, across, down, count: across * down }
+  }
+  const a = fits(rotation)
+  const b = fits(turned)
+  const best = b.count > a.count ? b : a
+  const placed = []
+  if (best.count === 0) {
+    placed.push({ tile: tileId, x: box.x, y: box.y, rotation })
+  } else {
+    for (let j = 0; j < best.down; j++) {
+      for (let i = 0; i < best.across; i++) {
+        placed.push({
+          tile: tileId,
+          x: box.x + i * best.w,
+          y: box.y + j * best.d,
+          rotation: best.r,
+        })
+      }
+    }
+  }
+  const start = map.tiles.length
+  return {
+    map: withTiles(map, [...map.tiles, ...placed]),
+    added: placed.map((_, i) => start + i),
+  }
+}
+
+/**
+ * Move the tiles at `indexes` by `dx`, `dy` squares; moved tiles go to the
+ * top (the end of the list), keeping their order.
+ *
+ * @returns {{ map: object, indexes: number[] }} The new map and the moved tiles' new indexes
+ */
+export function moveTiles(map, indexes, dx, dy) {
+  const moving = new Set(indexes)
+  const stay = map.tiles.filter((_, i) => !moving.has(i))
+  const moved = map.tiles
+    .filter((_, i) => moving.has(i))
+    .map((placed) => ({ ...placed, x: placed.x + dx, y: placed.y + dy }))
+  return {
+    map: withTiles(map, [...stay, ...moved]),
+    indexes: moved.map((_, i) => stay.length + i),
+  }
+}
+
+/**
+ * Turn the tiles at `indexes` 90° clockwise, each in its own place: the
+ * footprint stays on the grid, and four turns bring a tile back where it
+ * started.
+ */
+export function rotateTiles(map, tiles, indexes) {
+  const lib = libraryById(tiles)
+  const turning = new Set(indexes)
+  return withTiles(
+    map,
+    map.tiles.map((placed, i) => {
+      if (!turning.has(i)) return placed
+      const tile = lib.get(placed.tile) ?? MISSING
+      const before = footprint(tile, placed.rotation)
+      const rotation = (placed.rotation + 90) % 360
+      const after = footprint(tile, rotation)
+      return {
+        ...placed,
+        rotation,
+        x: placed.x + Math.trunc((before.w - after.w) / 2),
+        y: placed.y + Math.trunc((before.d - after.d) / 2),
+      }
+    }),
+  )
+}
+
+/** Take the tiles at `indexes` off the map. */
+export function deleteTiles(map, indexes) {
+  const gone = new Set(indexes)
+  return withTiles(
+    map,
+    map.tiles.filter((_, i) => !gone.has(i)),
+  )
+}

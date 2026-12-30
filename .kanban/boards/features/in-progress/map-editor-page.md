@@ -54,16 +54,16 @@ A full page where the GM builds a battle map from the campaign's tiles on a top-
 
 ### Phase 3 — Editing
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `map-model.mjs`: `placeTile`, `fillBox(box, tile, rotation)` (the rotation, of the given one and the one 90° from it, that fits more copies; copies laid edge to edge from the box's top-left corner; one copy at the corner when none fits), `moveTiles(map, indexes, dx, dy)` (moved tiles go to the top), `rotateTiles(map, tiles, indexes)` (+90° about each tile's own centre, kept on the grid), `deleteTiles`.
   - `public/js/app-ui/map-editor/history.mjs`: `createHistory(limit = 50)` with `push(map)`, `undo()`, `redo()`, `canUndo`, `canRedo`; a push equal to the last is skipped.
-  - `map-canvas.mjs` input (the canvas takes focus on click): left-click selects the tile under the pointer, left-drag on a selected tile moves the selection, left-drag on empty space selects by box; right-click places the drawing tile, right-drag fills the box with it; a translucent ghost shows the drawing tile's footprint under the pointer (and the box while filling); `R` rotates the selection, or else the tile under the pointer, or else the drawing rotation; `D` and Delete delete the selection; Escape clears it; Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo.
+  - `public/js/app-ui/map-editor/map-editing.mjs` (`EditableMap`, wrapping `MapCanvas`) input (the canvas takes focus on click): left-click selects the tile under the pointer, left-drag on a selected tile moves the selection, left-drag on empty space selects by box; right-click places the drawing tile, right-drag fills the box with it; a translucent ghost shows the drawing tile's footprint under the pointer (and the box while filling); `R` rotates the selection, or else the tile under the pointer, or else the drawing rotation; `D` and Delete delete the selection; Escape clears it; Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo.
   - `map-editor-page.mjs`: an overlay line at the top of the map area names the drawing tile and its rotation ("drawing Castle Floor E, 90°" or "pick a tile in the library to draw with"), with lowercase hints.
   - Tests assert: `fillBox` with a 2×1 tile in a 4×3 box places 6 tiles in the better rotation, and one tile when the box is smaller; `moveTiles` keeps relative offsets; `rotateTiles` turns a 2×1 tile to 1×2 about its centre; the history undoes and redoes and drops the oldest past 50; pressing `D` with a selection removes it (component test with a fake view).
 
 ### Phase 4 — Maps panel, saving and placed tiles
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - `public/js/app-ui/workspace/columns.mjs`: `DockedColumn` gains `side` (`'left'` default, `'right'` puts the drag bar on its left edge and drags the other way).
   - `public/js/app-ui/map-editor/maps-panel.mjs`: `MapsPanel` in a `DockedColumn` docked at the right ("Maps", width kept as `gmtools.mapEditor.mapsWidth`): the maps by name, the open one highlighted with the workspace list highlight; a click opens a map. Menu (backgroundless): **New Map** (asks the name with `showTextPrompt`). Right-click on a map: **Rename** and **Delete** (`showDialog` confirmation). Under the list, **Placed Tiles**: each tile on the open map with "used 4 of 6" and "short 2" when used is more than owned.
   - `map-editor-page.mjs`: the open map's id is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened on the next visit; every edit saves the map after 600ms of quiet (`saveMap`), and the top bar's left side shows "saving…", "saved" or the error. With no map open, the map area says to create or open one.
@@ -81,6 +81,7 @@ A full page where the GM builds a battle map from the campaign's tiles on a top-
 
 - **Units.** One grid square is one inch (one OpenLOCK square), the unit tiles are modelled in. A placed tile is `{ tile, x, y, rotation }`: `tile` the library id, `x` and `y` the grid square of its footprint's top-left corner after rotation, `rotation` clockwise seen from above. Its centre in the scene is `(x + w/2, 0, y + d/2)` with `w × d` its rotated footprint, turned by `-rotation` about Y. The colour is not stored on the map; it comes from the library, so a recolour shows on every map.
 - **Missing tiles.** A placed tile whose id is not in the library is drawn as a grey box of 1×1 with a "missing" note in the placed-tile list; it is kept on the map so a re-import brings it back.
+- **Turning in place.** `rotateTiles` moves the corner by `trunc((before - after) / 2)` on each axis, so a tile turns about its middle where it can and four turns return it exactly to where it was.
 - **Draw order.** Later tiles in the list are on top (selection, hit testing); moved tiles go to the end.
 - **Saving.** The whole map is sent each time. A failed save keeps the edits in the page and shows the error; the next edit tries again.
 - **No new packages.** Three.js and meshoptimizer are already vendored.

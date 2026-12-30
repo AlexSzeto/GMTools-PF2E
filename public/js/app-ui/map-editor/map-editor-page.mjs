@@ -15,7 +15,7 @@ import { createStore } from '../workspace/store.mjs'
 import { TopMenu } from '../workspace/top-menu.mjs'
 import { MIN_COLUMN_WIDTH } from '../workspace/workspace-state.mjs'
 import { ImportTilesModal } from './import-tiles-modal.mjs'
-import { MapCanvas } from './map-canvas.mjs'
+import { EditableMap } from './map-editing.mjs'
 import { TileLibraryPanel } from './tile-library.mjs'
 import { listTiles } from './tiles-api.mjs'
 
@@ -82,7 +82,8 @@ export function MapEditorPage({
   const [tableMode, setTableMode] = useState(null)
   const [picked, setPicked] = useState(null)
   const [width, setWidth] = useState(() => savedLibraryWidth())
-  const [map] = useState(() => ({ name: '', tiles: [] }))
+  const [map, setMap] = useState(() => ({ name: '', tiles: [] }))
+  const [drawRotation, setDrawRotation] = useState(0)
 
   const refresh = useCallback(() => {
     load()
@@ -158,9 +159,13 @@ export function MapEditorPage({
             onPick=${(tile) => setPicked(tile.id)}
           />
         <//>
-        <${MapCanvas}
+        <${EditableMap}
           map=${map}
           tiles=${tiles ?? []}
+          onChange=${setMap}
+          drawTile=${picked}
+          drawRotation=${drawRotation}
+          onDrawRotation=${setDrawRotation}
           createView=${createView}
         />
       </div>

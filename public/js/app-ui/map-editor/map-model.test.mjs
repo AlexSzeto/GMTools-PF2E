@@ -57,3 +57,90 @@ describe('map model', () => {
     ])
   })
 })
+
+describe('map editing', () => {
+  const lib = [
+    { id: 'wall', name: 'Wall', width: 2, depth: 1, owned: 6 },
+    { id: 'big', name: 'Big', width: 4, depth: 2, owned: 1 },
+  ]
+  const empty = { name: 'E', tiles: [] }
+
+  test('fillBox lays the better rotation edge to edge', async () => {
+    const { fillBox } = await import('./map-model.mjs')
+    // 4 wide, 3 deep: 2×1 fits 2×3 = 6, 1×2 fits 4×1 = 4.
+    const { map, added } = fillBox(
+      empty,
+      lib,
+      { x: 1, y: 1, w: 4, d: 3 },
+      'wall',
+      0,
+    )
+    expect(added).toEqual([0, 1, 2, 3, 4, 5])
+    expect(map.tiles.map((t) => [t.x, t.y, t.rotation])).toEqual([
+      [1, 1, 0],
+      [3, 1, 0],
+      [1, 2, 0],
+      [3, 2, 0],
+      [1, 3, 0],
+      [3, 3, 0],
+    ])
+    // 1 wide, 3 deep: only the turned tile fits.
+    const turned = fillBox(empty, lib, { x: 0, y: 0, w: 1, d: 3 }, 'wall', 0)
+    expect(turned.map.tiles).toEqual([
+      { tile: 'wall', x: 0, y: 0, rotation: 90 },
+    ])
+  })
+
+  test('fillBox puts one copy at the corner when none fits', async () => {
+    const { fillBox } = await import('./map-model.mjs')
+    const { map } = fillBox(empty, lib, { x: 5, y: 5, w: 1, d: 1 }, 'wall', 0)
+    expect(map.tiles).toEqual([{ tile: 'wall', x: 5, y: 5, rotation: 0 }])
+  })
+
+  test('moveTiles keeps relative offsets and puts the moved tiles on top', async () => {
+    const { moveTiles } = await import('./map-model.mjs')
+    const start = {
+      tiles: [
+        { tile: 'wall', x: 0, y: 0, rotation: 0 },
+        { tile: 'wall', x: 5, y: 5, rotation: 0 },
+        { tile: 'wall', x: 2, y: 1, rotation: 0 },
+      ],
+    }
+    const { map, indexes } = moveTiles(start, [0, 2], 3, -1)
+    expect(map.tiles).toEqual([
+      { tile: 'wall', x: 5, y: 5, rotation: 0 },
+      { tile: 'wall', x: 3, y: -1, rotation: 0 },
+      { tile: 'wall', x: 5, y: 0, rotation: 0 },
+    ])
+    expect(indexes).toEqual([1, 2])
+  })
+
+  test('rotateTiles turns a tile in its place, and four turns bring it back', async () => {
+    const { rotateTiles } = await import('./map-model.mjs')
+    let map = { tiles: [{ tile: 'wall', x: 0, y: 0, rotation: 0 }] }
+    map = rotateTiles(map, lib, [0])
+    expect(map.tiles[0]).toEqual({ tile: 'wall', x: 0, y: 0, rotation: 90 })
+    for (const id of ['wall', 'big']) {
+      let m = { tiles: [{ tile: id, x: 3, y: 4, rotation: 0 }] }
+      for (let i = 0; i < 4; i++) m = rotateTiles(m, lib, [0])
+      expect(m.tiles[0]).toEqual({ tile: id, x: 3, y: 4, rotation: 0 })
+    }
+    const big = rotateTiles(
+      { tiles: [{ tile: 'big', x: 0, y: 0, rotation: 0 }] },
+      lib,
+      [0],
+    )
+    expect(big.tiles[0]).toMatchObject({ x: 1, y: -1, rotation: 90 })
+  })
+
+  test('deleteTiles takes the given tiles off', async () => {
+    const { deleteTiles } = await import('./map-model.mjs')
+    const map = {
+      tiles: [
+        { tile: 'a', x: 0, y: 0, rotation: 0 },
+        { tile: 'b', x: 0, y: 0, rotation: 0 },
+      ],
+    }
+    expect(deleteTiles(map, [0]).tiles.map((t) => t.tile)).toEqual(['b'])
+  })
+})
