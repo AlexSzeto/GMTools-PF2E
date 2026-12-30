@@ -83,3 +83,24 @@ describe('the Theme setting', () => {
     ).toContain('Parchment')
   })
 })
+
+describe('monospace fonts', () => {
+  test('Light and Dark use Google Sans Code, Parchment Source Code Pro', () => {
+    expect(themes.light.monotype.fontFamily).toMatch(/^"Google Sans Code",/)
+    expect(themes.dark.monotype.fontFamily).toMatch(/^"Google Sans Code",/)
+    expect(parchmentTheme.monotype.fontFamily).toMatch(/^"Source Code Pro",/)
+  })
+
+  test('monospace sizes stay as they were', () => {
+    expect(themes.light.monotype.fontSize).toEqual({
+      small: '11px',
+      medium: '13px',
+    })
+    expect(themes.dark.monotype.fontSize).toEqual(
+      themes.light.monotype.fontSize,
+    )
+    expect(parchmentTheme.monotype.fontSize).toEqual(
+      themes.light.monotype.fontSize,
+    )
+  })
+})

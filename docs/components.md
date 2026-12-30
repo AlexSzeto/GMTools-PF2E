@@ -98,7 +98,7 @@ currentTheme.value = currentTheme.value.name === 'dark' ? lightTheme : darkTheme
 
 ### Registered themes and optional tokens
 
-`registerTheme(name, theme)` adds a theme beside `light` and `dark`, so `setTheme(name)` can choose it; if the saved `theme` cookie names it, it becomes current when it registers (an unknown saved name is kept, not overwritten, until then). GM Tools registers **Parchment** this way (`app-ui/theme/parchment-theme.mjs`), and Settings › Appearance › Theme picks among the three.
+`registerTheme(name, theme)` adds a theme beside `light` and `dark`, so `setTheme(name)` can choose it; if the saved `theme` cookie names it, it becomes current when it registers (an unknown saved name is kept, not overwritten, until then). GM Tools registers **Parchment** this way (`app-ui/theme/parchment-theme.mjs`), and Settings › Appearance › Theme picks among the three. The same module gives Light and Dark the monospace font Google Sans Code (custom-ui's own default stays Courier New); Parchment uses Source Code Pro.
 
 A registered theme may set optional tokens that the built-in themes leave out; each falls back to the old look when absent:
 

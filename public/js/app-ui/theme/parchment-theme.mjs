@@ -1,8 +1,9 @@
 // The parchment theme: the old DM tools' look (dark-brown controls on a tiled
-// parchment page, its condensed body font and its Pathfinder title font),
+// parchment page, a condensed body font and a Pathfinder-style title font),
 // registered beside custom-ui's light and dark themes. It is the light theme
 // with colours and fonts replaced, so every size, spacing, radius and shadow
-// is the light theme's and layouts do not move.
+// is the light theme's and layouts do not move. This module also sets the
+// monospace font GMTools uses in Light and Dark.
 import { registerTheme, themes } from '../../custom-ui/theme.mjs'
 
 /** The tiled page image, from the old DM tools. */
@@ -104,6 +105,23 @@ export const parchmentColors = {
   },
 }
 
+/** GMTools' monospace font in Light and Dark (custom-ui's default is Courier New). */
+export const LIGHT_DARK_MONOSPACE =
+  '"Google Sans Code", "Courier New", Courier, monospace'
+
+/** Parchment's monospace font. */
+export const PARCHMENT_MONOSPACE =
+  '"Source Code Pro", "Courier New", Courier, monospace'
+
+// Light and Dark are custom-ui's; the app gives them its monospace font here,
+// before anything renders, rather than editing the shared default.
+for (const name of ['light', 'dark']) {
+  themes[name].monotype = {
+    ...themes[name].monotype,
+    fontFamily: LIGHT_DARK_MONOSPACE,
+  }
+}
+
 /** The parchment theme: the light theme's sizes with the old look. */
 export const parchmentTheme = {
   ...themes.light,
@@ -112,6 +130,7 @@ export const parchmentTheme = {
     fontFamily: '"Barlow Condensed", "Figtree", sans-serif',
     headingFontFamily: '"Cinzel", "Barlow Condensed", serif',
   },
+  monotype: { ...themes.light.monotype, fontFamily: PARCHMENT_MONOSPACE },
   colors: parchmentColors,
 }
 
