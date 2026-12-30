@@ -93,6 +93,10 @@ const Sections = styled('div')`
   & > section {
     margin-bottom: ${() => currentTheme.value.spacing.large.gap};
   }
+  /* Settings' headings stand a little apart from the fields under them. */
+  &[data-settings] > section > h2 {
+    margin-bottom: ${() => currentTheme.value.spacing.medium.gap};
+  }
 `
 Sections.className = 'sections'
 

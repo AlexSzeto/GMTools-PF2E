@@ -186,6 +186,13 @@ describe('Shortcuts, Settings and Statistics', () => {
     for (const section of statisticsRoot.querySelectorAll('section')) {
       expect(getComputedStyle(section).marginBottom).toBe('16px')
     }
+    // Settings' headings stand 8px above their fields; Statistics' do not move.
+    for (const heading of settingsRoot.querySelectorAll('section > h2')) {
+      expect(getComputedStyle(heading).marginBottom).toBe('8px')
+    }
+    for (const heading of statisticsRoot.querySelectorAll('section > h2')) {
+      expect(getComputedStyle(heading).marginBottom).not.toBe('8px')
+    }
     vi.unstubAllGlobals()
   })
 })
