@@ -55,6 +55,39 @@ describe('the tilted view, diagonal and in perspective', () => {
   })
 })
 
+describe('the tilted view turned by R', () => {
+  test('each quarter turn goes south-east, north-east, north-west, then back', () => {
+    const at = (turn) => {
+      const view = tiltedCamera({ ...tilted, turn })
+      return [0, 2].map((i) =>
+        Math.sign(Math.round(view.position[i] - view.target[i])),
+      )
+    }
+    expect(at(0)).toEqual([-1, 1])
+    expect(at(1)).toEqual([1, 1])
+    expect(at(2)).toEqual([1, -1])
+    expect(at(3)).toEqual([-1, -1])
+    expect(tiltedCamera({ ...tilted, turn: 4 })).toEqual(tiltedCamera(tilted))
+    expect(tiltedCamera({ ...tilted, turn: -1 })).toEqual(
+      tiltedCamera({ ...tilted, turn: 3 }),
+    )
+  })
+
+  test('the middle of the canvas stays the view centre at every turn', () => {
+    for (const turn of [0, 1, 2, 3]) {
+      const p = groundAt({ ...tilted, turn }, 100, 50)
+      expect(p.x).toBeCloseTo(5)
+      expect(p.z).toBeCloseTo(3)
+    }
+  })
+
+  test('turned once, right of the middle lies to the north-east, so the map turned clockwise', () => {
+    const right = groundAt({ ...tilted, turn: 1 }, 150, 50)
+    expect(right.x - 5).toBeGreaterThan(0)
+    expect(right.z - 3).toBeCloseTo(-(right.x - 5))
+  })
+})
+
 describe('orbitCamera', () => {
   const length = (p, t) => Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2])
 

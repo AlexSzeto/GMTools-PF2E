@@ -4,7 +4,8 @@
  * Top down: orthographic, looking along -y, north (-z) up the screen.
  * Tilted: a perspective camera south-west of the view centre, looking down
  * 45° and diagonally across the grid towards the north-east, like an
- * isometric angle but in perspective.
+ * isometric angle but in perspective. `turn` quarter turns move it round
+ * the centre: 1 from the south-east, 2 the north-east, 3 the north-west.
  */
 
 /** The tilted camera's vertical field of view, in degrees: narrow enough
@@ -13,25 +14,37 @@ export const TILT_FOV = 30
 
 const HALF = Math.SQRT1_2
 
-/** From the view centre to the tilted camera: up 45° and to the south-west. */
-const BACK = [-0.5, HALF, 0.5]
+/** From the view centre to the unturned camera: up 45° and to the south-west. */
+const BACK_SW = [-0.5, HALF, 0.5]
 
-/** The tilted camera's forward, right and up vectors (unit length). */
+/** The unturned camera's forward, right and up vectors (unit length). */
 const FORWARD = [0.5, -HALF, -0.5]
 const RIGHT = [HALF, 0, HALF]
 const UP = [0.5, HALF, -0.5]
 
 /**
+ * `v` turned `turn` quarter turns around the vertical axis, each taking
+ * the south-west to the south-east: seen from the camera, the map turns
+ * clockwise on screen, as R turns a tile.
+ */
+function turned(v, turn) {
+  let [x, y, z] = v
+  for (let i = 0; i < ((turn % 4) + 4) % 4; i++) [x, z] = [z, -x]
+  return [x, y, z]
+}
+
+/**
  * The tilted camera for a view: where it stands and which way it looks.
  * It stands at the distance where the view centre shows `scale` pixels per
- * square up the screen.
+ * square up the screen, turned `turn` quarter turns round the centre.
  *
- * @param {{ centerX: number, centerZ: number, scale: number, height: number }} camera
+ * @param {{ centerX: number, centerZ: number, scale: number, height: number, turn?: number }} camera
  * @returns {{ position: number[], target: number[], forward: number[], right: number[], up: number[], distance: number, fov: number }}
  */
-export function tiltedCamera({ centerX, centerZ, scale, height }) {
+export function tiltedCamera({ centerX, centerZ, scale, height, turn = 0 }) {
   const halfTan = Math.tan(((TILT_FOV / 2) * Math.PI) / 180)
   const distance = height / (2 * scale * halfTan)
+  const BACK = turned(BACK_SW, turn)
   return {
     position: [
       centerX + BACK[0] * distance,
@@ -39,9 +52,9 @@ export function tiltedCamera({ centerX, centerZ, scale, height }) {
       centerZ + BACK[2] * distance,
     ],
     target: [centerX, 0, centerZ],
-    forward: FORWARD,
-    right: RIGHT,
-    up: UP,
+    forward: turned(FORWARD, turn),
+    right: turned(RIGHT, turn),
+    up: turned(UP, turn),
     distance,
     fov: TILT_FOV,
   }
@@ -51,7 +64,7 @@ export function tiltedCamera({ centerX, centerZ, scale, height }) {
  * The ground point `{ x, z }` under a canvas point, in grid squares, or
  * `null` when the point looks above the horizon (tilted only).
  *
- * @param {{ centerX: number, centerZ: number, scale: number, width: number, height: number, tilted?: boolean }} camera
+ * @param {{ centerX: number, centerZ: number, scale: number, width: number, height: number, tilted?: boolean, turn?: number }} camera
  *   `scale` is pixels per square (at the view centre when tilted)
  * @param {number} px - CSS pixels from the canvas's left edge
  * @param {number} py - CSS pixels from the canvas's top edge

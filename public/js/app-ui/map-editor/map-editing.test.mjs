@@ -182,6 +182,18 @@ describe('EditableMap', () => {
       fireEvent.pointerUp(canvas, { button: 0, clientX: 35, clientY: 28 })
       expect(view.calls.pan).toEqual([[15, 8]])
     })
+
+    test('tilted, R turns the view and Shift+R turns it back, changing no tile', () => {
+      const { view, canvas, seen, toggle } = tiltedSetup([wall])
+      fireEvent.keyDown(canvas, { key: 'r' })
+      expect(view.calls.turn).toEqual([])
+      expect(seen).toHaveLength(0)
+      toggle()
+      fireEvent.keyDown(canvas, { key: 'r' })
+      fireEvent.keyDown(canvas, { key: 'R', shiftKey: true })
+      expect(view.calls.turn).toEqual([1, -1])
+      expect(seen).toEqual([])
+    })
   })
 
   test('a box drag shows a dashed outline, and the tiles it covers are selected as it grows', () => {

@@ -11,6 +11,7 @@ export function fakeMapView() {
     pan: [],
     zoom: [],
     tilted: [],
+    turn: [],
   }
   const view = {
     calls,
@@ -34,6 +35,7 @@ export function fakeMapView() {
     panBy: (dx, dy) => calls.pan.push([dx, dy]),
     zoomAt: (x, y, factor) => calls.zoom.push([x, y, factor]),
     setTilted: (tilted) => calls.tilted.push(tilted),
+    turnView: (by) => calls.turn.push(by),
     centerOn: () => {},
     resize: () => {},
     dispose: () => {},

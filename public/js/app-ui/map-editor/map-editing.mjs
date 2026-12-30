@@ -8,7 +8,7 @@
  * Alt+click on a tile makes it the drawing tile. R turns the selection (or the tile under the pointer, or
  * else the drawing tile), D or Delete deletes the selection, Escape clears
  * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. The 45° View button
- * (or V) tilts the view; tilted, the map is view only and left-drag pans.
+ * (or V) tilts the view; tilted, the map is view only, left-drag pans and R turns it.
  */
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -314,8 +314,14 @@ export function EditableMap({
       onTilted(!tilted)
       return
     }
-    // Tilted, the map is view only.
-    if (tilted) return
+    // Tilted, the map is view only; R turns the view (Shift+R back).
+    if (tilted) {
+      if (key === 'r' && !ctrl && !e.altKey) {
+        e.preventDefault()
+        view.current?.turnView?.(e.shiftKey ? -1 : 1)
+      }
+      return
+    }
     if (ctrl && key === 'z' && !e.shiftKey) {
       e.preventDefault()
       undoRedo('undo')
@@ -410,7 +416,7 @@ export function EditableMap({
         <div data-drawing-line>
           ${
             tilted
-              ? '45° view · drag to pan, the wheel zooms · Top Down to edit'
+              ? '45° view · drag to pan, the wheel zooms, r turns it · Top Down to edit'
               : drawing
                 ? html`drawing <strong>${drawing.name}</strong>,
                     ${drawRotation}° · right-click places, right-drag fills, r

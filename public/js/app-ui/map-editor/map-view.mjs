@@ -195,6 +195,8 @@ export function createMapView(
   let width = 1
   let height = 1
   let tilted = false
+  // Quarter turns of the tilted camera round the view centre.
+  let turn = 0
 
   const geometries = new Map()
   const loading = new Set()
@@ -254,7 +256,7 @@ export function createMapView(
   }
 
   function cameraState() {
-    return { centerX, centerZ, scale, width, height, tilted }
+    return { centerX, centerZ, scale, width, height, tilted, turn }
   }
 
   function placeCamera() {
@@ -447,6 +449,15 @@ export function createMapView(
       tilted = Boolean(next)
       if (tilted) ghost.visible = false
       rebuildGhostTiles()
+      placeCamera()
+    },
+    /**
+     * Turn the tilted camera `by` quarter turns round the point in the
+     * canvas middle (1: the map turns clockwise on screen), without
+     * panning or zooming. The lights stay fixed to the map.
+     */
+    turnView(by = 1) {
+      turn = (((turn + by) % 4) + 4) % 4
       placeCamera()
     },
     /** Centre the view on a box of squares. */
