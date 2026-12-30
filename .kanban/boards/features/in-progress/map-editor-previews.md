@@ -56,6 +56,7 @@ The map editor previews what an action will do before it happens (selection box,
   - `public/js/app-ui/map-editor/tile-library.mjs`: a right-click on a tile opens a context menu with **Orbit View**, which opens the modal.
   - Tests assert: `orbitCamera` puts the camera at `distance` from the target at the given angles and clamps elevation between 5° and 89°; the tile's context menu opens the modal with the tile's name.
   - Docs: `docs/map-editor.md` (editing, export, Maps, status bar, orbit view).
+- [x] Reverse the left-right drag in Orbit View: dragging right now turns the tile the other way (`orbitDrag` in `view-math.mjs` adds `dx` to the azimuth); up-down is unchanged. A test asserts a drag right raises the azimuth and a drag down raises the camera.
 
 ## Implementation Details
 

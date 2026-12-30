@@ -110,3 +110,21 @@ export function orbitCamera({
     elevation: up,
   }
 }
+
+/** Degrees the orbit view turns per pixel dragged. */
+export const ORBIT_DEGREES_PER_PIXEL = 0.5
+
+/**
+ * The orbit after a drag of `dx`, `dy` pixels: right turns the azimuth up
+ * (the camera goes round to the west, so the tile turns the way the drag
+ * goes), down raises the camera.
+ *
+ * @param {{ azimuth: number, elevation: number }} orbit
+ * @returns {{ azimuth: number, elevation: number }}
+ */
+export function orbitDrag({ azimuth, elevation }, dx, dy) {
+  return {
+    azimuth: azimuth + dx * ORBIT_DEGREES_PER_PIXEL,
+    elevation: elevation + dy * ORBIT_DEGREES_PER_PIXEL,
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { groundAt, orbitCamera, tiltedCamera } from './view-math.mjs'
+import { groundAt, orbitCamera, orbitDrag, tiltedCamera } from './view-math.mjs'
 
 const camera = { centerX: 5, centerZ: 3, scale: 20, width: 200, height: 100 }
 const tilted = { ...camera, tilted: true }
@@ -87,5 +87,18 @@ describe('orbitCamera', () => {
     expect(
       orbitCamera({ azimuth: 0, elevation: -40, distance: 1 }).elevation,
     ).toBe(5)
+  })
+})
+
+describe('orbitDrag', () => {
+  test('a drag right raises the azimuth; a drag down raises the camera', () => {
+    expect(orbitDrag({ azimuth: 45, elevation: 35 }, 20, 0)).toEqual({
+      azimuth: 55,
+      elevation: 35,
+    })
+    expect(orbitDrag({ azimuth: 45, elevation: 35 }, 0, 10)).toEqual({
+      azimuth: 45,
+      elevation: 40,
+    })
   })
 })

@@ -19,10 +19,7 @@ import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { addTileLights } from './tile-lighting.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
-import { orbitCamera } from './view-math.mjs'
-
-/** Degrees the camera turns per pixel dragged. */
-const DEGREES_PER_PIXEL = 0.5
+import { orbitCamera, orbitDrag } from './view-math.mjs'
 
 /** How much one wheel notch zooms. */
 const ZOOM_STEP = 1.15
@@ -69,8 +66,7 @@ export function createOrbitView(canvas, geometry, color) {
 
   return {
     orbit(dx, dy) {
-      state.azimuth -= dx * DEGREES_PER_PIXEL
-      state.elevation += dy * DEGREES_PER_PIXEL
+      Object.assign(state, orbitDrag(state, dx, dy))
       draw()
     },
     zoom(factor) {
