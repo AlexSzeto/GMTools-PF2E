@@ -102,19 +102,67 @@ export const parchmentColors = {
   },
 }
 
+// TEMPORARY: the heading font candidates, offered in Settings so Alex can
+// compare them live. The list and its picker go once one is chosen.
+
+/** The heading fonts on trial, in Settings' order. */
+export const HEADING_FONT_CHOICES = [
+  { value: '"Cormorant SC"', label: 'Cormorant SC Bold' },
+  { value: '"Cinzel Decorative"', label: 'Cinzel Decorative Black' },
+  { value: '"Cinzel"', label: 'Cinzel Black' },
+  { value: '"Uncial Antiqua"', label: 'Uncial Antiqua' },
+]
+
+/** Where the browser keeps the picked heading font. */
+export const HEADING_FONT_KEY = 'parchment-heading-font'
+
+/** A heading font stack: the picked font, then the interface font. */
+export function headingFontFamily(font) {
+  return `${font}, "Barlow Condensed", serif`
+}
+
 /** The parchment theme: the light theme's sizes with the old look. */
 export const parchmentTheme = {
   ...themes.light,
   typography: {
     ...themes.light.typography,
     fontFamily: '"Barlow Condensed", "Figtree", sans-serif',
-    headingFontFamily:
-      '"Cormorant SC", "Cinzel Decorative", "Cinzel", "Uncial Antiqua", "Barlow Condensed", serif',
+    headingFontFamily: headingFontFamily('"Cormorant SC"'),
   },
   colors: parchmentColors,
 }
 
 registerTheme('parchment', parchmentTheme)
+
+/**
+ * Draws Parchment's headings in `font` (a `HEADING_FONT_CHOICES` value),
+ * live when Parchment is showing, and keeps the choice for the next visit.
+ *
+ * @param {string} font
+ * @param {Storage | undefined} storage
+ */
+export function setParchmentHeadingFont(
+  font,
+  storage = globalThis.localStorage,
+) {
+  if (!HEADING_FONT_CHOICES.some((choice) => choice.value === font)) return
+  registerTheme('parchment', {
+    ...parchmentTheme,
+    typography: {
+      ...parchmentTheme.typography,
+      headingFontFamily: headingFontFamily(font),
+    },
+  })
+  storage?.setItem(HEADING_FONT_KEY, font)
+}
+
+/** The heading font Parchment is using now. */
+export function parchmentHeadingFont() {
+  return themes.parchment.typography.headingFontFamily.split(', ')[0]
+}
+
+const savedHeadingFont = globalThis.localStorage?.getItem(HEADING_FONT_KEY)
+if (savedHeadingFont) setParchmentHeadingFont(savedHeadingFont)
 
 /** The themes Settings offers, in order. */
 export const THEME_CHOICES = [

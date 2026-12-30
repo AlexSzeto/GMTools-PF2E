@@ -48,6 +48,11 @@ In the Parchment theme the editor uses the old editor's fonts — Taroca for hea
   - Cormorant SC (Google Fonts, SIL OFL 1.1) in its Bold (700) weight in `public/fonts/cormorant-sc/` with its `OFL.txt`, declared in `public/css/fonts.css`.
   - `headingFontFamily` is `"Cormorant SC", "Cinzel Decorative", "Cinzel", "Uncial Antiqua", "Barlow Condensed", serif`.
   - Cinzel Black, Cinzel Decorative Black and Uncial Antiqua stay in `public/fonts/` until Alex picks one of the four; the others are deleted then.
+- [x] Temporary heading font picker in Settings
+  - `public/js/app-ui/theme/parchment-theme.mjs`: `HEADING_FONT_CHOICES` lists the candidates (Cormorant SC Bold, Cinzel Decorative Black, Cinzel Black, Uncial Antiqua); `setParchmentHeadingFont(value)` re-registers the Parchment theme with that heading font (switching it live when Parchment is showing) and keeps the choice in `localStorage` (`parchment-heading-font`), read back on load. Cormorant SC stays the default.
+  - `public/js/app-ui/theme/theme-settings.mjs`: while Parchment is the theme, Settings › Appearance shows a **Heading Font** select under Theme (`#settings-heading-font`).
+  - Tests in `parchment-theme.test.mjs`: picking a heading font switches `currentTheme`'s heading font and stores it; the field only shows with Parchment.
+  - Temporary: removed, with the fonts not chosen, once Alex picks. Alex (2026-12-30): "put all the font choices on a temporary dropdown select inside the settings modal, including Taroca, so I can compare the choices live". Taroca is commercial, so its option, declaration and file stay an uncommitted change in the working folder on Jarvis only.
 
 ## Implementation Details
 
