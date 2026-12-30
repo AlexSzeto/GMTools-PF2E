@@ -45,15 +45,16 @@ A full page where the GM builds a battle map from the campaign's tiles on a top-
 
 ### Phase 2 — The map view
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/map-model.mjs` (no Three.js): `footprint(tile, rotation)` (width and depth swap at 90 and 270), `placedRect(placed, tiles)`, `tileAt(map, tiles, cell)` (the topmost placed tile covering a cell: the last in the list), `tilesInBox`, `mapBounds`, `usage(map, tiles)` (`[{ tile, used, owned }]`).
   - `public/js/app-ui/map-editor/map-view.mjs`: `createMapView(canvas)`: a `WebGLRenderer`, an orthographic camera straight down (+x right, +z down the screen), the grid (lines every square, stronger every 2), and one `InstancedMesh` per tile id with instance colours (the tile's colour, tinted for selection). `setMap(map, tiles, selection)`, `setGhost(rect, ok)`, `screenToCell(x, y)`, `panBy(dx, dy)`, `zoomAt(x, y, factor)` (8 to 120 pixels per square), `resize()`, `dispose()`. It draws only after a change. Models load once per tile id (`loadTileGeometry`).
   - `public/js/app-ui/map-editor/map-canvas.mjs`: `MapCanvas({ map, tiles, selection, ... })` fills the map area; middle-drag pans and the wheel zooms toward the pointer. Without WebGL it shows an `ErrorPanel`.
+  - `public/js/app-ui/map-editor/fake-map-view.mjs`: a stand-in view for tests (no WebGL in jsdom), 10 pixels per square.
   - Tests assert: `footprint` swaps at 90 and 270; `tileAt` finds the topmost tile and nothing in an empty cell; `tilesInBox` keeps tiles overlapping the box; `usage` counts used and owned per tile, with tiles not in the library counted as owned 0.
 
 ### Phase 3 — Editing
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - `map-model.mjs`: `placeTile`, `fillBox(box, tile, rotation)` (the rotation, of the given one and the one 90° from it, that fits more copies; copies laid edge to edge from the box's top-left corner; one copy at the corner when none fits), `moveTiles(map, indexes, dx, dy)` (moved tiles go to the top), `rotateTiles(map, tiles, indexes)` (+90° about each tile's own centre, kept on the grid), `deleteTiles`.
   - `public/js/app-ui/map-editor/history.mjs`: `createHistory(limit = 50)` with `push(map)`, `undo()`, `redo()`, `canUndo`, `canRedo`; a push equal to the last is skipped.
   - `map-canvas.mjs` input (the canvas takes focus on click): left-click selects the tile under the pointer, left-drag on a selected tile moves the selection, left-drag on empty space selects by box; right-click places the drawing tile, right-drag fills the box with it; a translucent ghost shows the drawing tile's footprint under the pointer (and the box while filling); `R` rotates the selection, or else the tile under the pointer, or else the drawing rotation; `D` and Delete delete the selection; Escape clears it; Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo.

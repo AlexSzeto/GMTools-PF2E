@@ -2,6 +2,7 @@ import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { render, waitFor, cleanup, fireEvent } from '@testing-library/preact'
 import { MapEditorPage } from './map-editor-page.mjs'
+import { fakeMapView } from './fake-map-view.mjs'
 
 afterEach(cleanup)
 
@@ -22,7 +23,11 @@ describe('MapEditorPage', () => {
       },
     ]
     const view = render(
-      html`<${MapEditorPage} load=${load} loadCampaign=${campaign} />`,
+      html`<${MapEditorPage}
+        createView=${fakeMapView().createView}
+        load=${load}
+        loadCampaign=${campaign}
+      />`,
     )
     await waitFor(() => view.getByText('Heavy Wall A'))
     const tile = document.querySelector(
@@ -36,6 +41,7 @@ describe('MapEditorPage', () => {
   test('an empty library says how to start it', async () => {
     const view = render(
       html`<${MapEditorPage}
+        createView=${fakeMapView().createView}
         load=${async () => []}
         loadCampaign=${campaign}
       />`,
@@ -49,7 +55,11 @@ describe('MapEditorPage', () => {
       throw new Error('HTTP 500')
     }
     const view = render(
-      html`<${MapEditorPage} load=${load} loadCampaign=${campaign} />`,
+      html`<${MapEditorPage}
+        createView=${fakeMapView().createView}
+        load=${load}
+        loadCampaign=${campaign}
+      />`,
     )
     await waitFor(() => view.getByRole('alert'))
     expect(view.getByRole('alert').textContent).toMatch(/HTTP 500/)
@@ -60,6 +70,7 @@ describe('MapEditorPage', () => {
     const goHome = () => (home += 1)
     const view = render(
       html`<${MapEditorPage}
+        createView=${fakeMapView().createView}
         load=${async () => []}
         loadCampaign=${campaign}
         goHome=${goHome}
@@ -98,7 +109,11 @@ describe('MapEditorPage', () => {
       },
     ]
     const view = render(
-      html`<${MapEditorPage} load=${load} loadCampaign=${campaign} />`,
+      html`<${MapEditorPage}
+        createView=${fakeMapView().createView}
+        load=${load}
+        loadCampaign=${campaign}
+      />`,
     )
     await waitFor(() => view.getByText('Heavy Wall A'))
     fireEvent.click(document.querySelector('[data-library-menu]'))

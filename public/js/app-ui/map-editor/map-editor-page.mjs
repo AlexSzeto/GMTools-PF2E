@@ -7,7 +7,6 @@ import { html } from 'htm/preact'
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption } from '../../custom-ui/themed-base.mjs'
 import { fetchCampaign } from '../workspace/campaign-api.mjs'
 import { DockedColumn } from '../workspace/columns.mjs'
 import { ContextMenuHost } from '../workspace/context-menu.mjs'
@@ -16,6 +15,7 @@ import { createStore } from '../workspace/store.mjs'
 import { TopMenu } from '../workspace/top-menu.mjs'
 import { MIN_COLUMN_WIDTH } from '../workspace/workspace-state.mjs'
 import { ImportTilesModal } from './import-tiles-modal.mjs'
+import { MapCanvas } from './map-canvas.mjs'
 import { TileLibraryPanel } from './tile-library.mjs'
 import { listTiles } from './tiles-api.mjs'
 
@@ -45,17 +45,6 @@ function shellClass() {
   `
 }
 
-function mapAreaClass(theme) {
-  return css`
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: ${theme.border.radius.medium};
-  `
-}
-
 /** Go back to the workspace. */
 function openWorkspace() {
   window.location.assign('/')
@@ -76,12 +65,14 @@ export function mapEditorMenuState(goHome = openWorkspace) {
 }
 
 /**
- * @param {{ load?: () => Promise<object[]>, loadCampaign?: () => Promise<{ name: string, description?: string }>, goHome?: () => void }} props
+ * @param {{ load?: () => Promise<object[]>, loadCampaign?: () => Promise<{ name: string, description?: string }>, goHome?: () => void, createView?: Function }} props
+ *   `createView` makes the 3D map view (a stand-in in tests).
  */
 export function MapEditorPage({
   load = listTiles,
   loadCampaign = fetchCampaign,
   goHome = openWorkspace,
+  createView,
 }) {
   const menu = useMemo(() => mapEditorMenuState(goHome), [goHome])
   const theme = currentTheme.value
@@ -91,6 +82,7 @@ export function MapEditorPage({
   const [tableMode, setTableMode] = useState(null)
   const [picked, setPicked] = useState(null)
   const [width, setWidth] = useState(() => savedLibraryWidth())
+  const [map] = useState(() => ({ name: '', tiles: [] }))
 
   const refresh = useCallback(() => {
     load()
@@ -166,9 +158,11 @@ export function MapEditorPage({
             onPick=${(tile) => setPicked(tile.id)}
           />
         <//>
-        <div class=${mapAreaClass(theme)} data-map-area>
-          <${Caption}>The map editor comes with the next story.<//>
-        </div>
+        <${MapCanvas}
+          map=${map}
+          tiles=${tiles ?? []}
+          createView=${createView}
+        />
       </div>
       <${ImportTilesModal}
         isOpen=${tableMode !== null}
