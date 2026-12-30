@@ -57,6 +57,9 @@ In the Parchment theme the editor uses the old editor's fonts — Taroca for hea
   - Alex (2026-12-30): "We keep Cinzel Black. You can delete the rest of the fonts, commit, and push."
   - `public/fonts/cormorant-sc/`, `public/fonts/cinzel-decorative/` and `public/fonts/uncial-antiqua/` and their declarations in `public/css/fonts.css` are removed, and so is the temporary Heading Font picker (`HEADING_FONT_CHOICES`, `setParchmentHeadingFont` and the Settings field); `headingFontFamily` is `"Cinzel", "Barlow Condensed", serif` again.
   - The uncommitted Taroca comparison is removed from the working folder; no commit on the branch holds a commercial font.
+- [x] Experiment: regular Barlow Condensed text at weight 500
+  - Alex (2026-12-30): "as an experiment, change Barlow Condensed's regular font weight from 400 to 500, just to see if it improves readability at lower zooms."
+  - `public/css/fonts.css`: the two regular (400, latin and latin-ext) Barlow Condensed faces load the 500 files, so all regular Parchment text draws at 500; medium (500) and bold (600, 700) are unchanged, and 400 italic stays. The 400 files stay in `public/fonts/barlow-condensed/`, so switching back is pointing the two faces at them again.
 
 ## Implementation Details
 

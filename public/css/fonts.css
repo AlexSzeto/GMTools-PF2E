@@ -113,12 +113,14 @@
     U+2215, U+FEFF, U+FFFD;
 }
 /* latin-ext */
+/* Experiment: regular text drawn with the 500 file, for readability at low
+   zoom. The 400 file stays beside it; point src back to switch. */
 @font-face {
   font-family: 'Barlow Condensed';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/barlow-condensed/barlow-condensed-400-latin-ext.woff2)
+  src: url(/fonts/barlow-condensed/barlow-condensed-500-latin-ext.woff2)
     format('woff2');
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
@@ -126,12 +128,14 @@
     U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 /* latin */
+/* Experiment: regular text drawn with the 500 file, for readability at low
+   zoom. The 400 file stays beside it; point src back to switch. */
 @font-face {
   font-family: 'Barlow Condensed';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/barlow-condensed/barlow-condensed-400-latin.woff2)
+  src: url(/fonts/barlow-condensed/barlow-condensed-500-latin.woff2)
     format('woff2');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,

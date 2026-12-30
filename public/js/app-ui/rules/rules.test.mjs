@@ -1016,6 +1016,7 @@ describe('Search panel', () => {
     expect(remaster.type).toBe('checkbox')
     expect(remaster.checked).toBe(true)
     expect(panel.querySelector('.toggle-switch-track')).toBe(null)
+    expect(remaster.closest('[data-remaster]').style.marginBottom).toBe('8px')
     fireEvent.input(panel.querySelector('#rules-search-query'), {
       target: { value: 'fire' },
     })

@@ -234,13 +234,15 @@ export function RulesSearch({
           onChange=${setKinds}
         />
       </div>
-      <${Checkbox}
-        id=${`${idPrefix}-remaster`}
-        size="small"
-        label="Remaster only"
-        checked=${remaster}
-        onChange=${(e) => setRemaster(e.target.checked)}
-      />
+      <div data-remaster style=${{ marginBottom: '8px' }}>
+        <${Checkbox}
+          id=${`${idPrefix}-remaster`}
+          size="small"
+          label="Remaster only"
+          checked=${remaster}
+          onChange=${(e) => setRemaster(e.target.checked)}
+        />
+      </div>
     <//>
     <${ErrorPanel} error=${error ?? homebrewError} />
     ${nothing && html`<${Caption}>${nothing}<//>`}

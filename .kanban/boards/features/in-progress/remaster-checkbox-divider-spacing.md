@@ -31,6 +31,9 @@ Rules search's "Remaster only" filter is a checkbox rather than a toggle, and th
   - `public/js/app-ui/workspace/columns.mjs`: `Divider` (between columns) and `RowDivider` (between the rows of a split column) go from `flex: 0 0 8px` to `flex: 0 0 4px; margin: 2px`, so each still takes 8px but its hover and drop highlight is 4px wide with 2px of space on each side.
   - Test in `public/js/app-ui/rules/rules.test.mjs`: the Remaster only field is a checkbox (`input[type=checkbox]`, no switch role) and unchecking it searches without `remaster`.
   - Checked in the Light, Dark and Parchment themes on the review server.
+- [x] Center the Remaster only checkbox on the Kind field
+  - Alex (2026-12-30): "Looks like both the toggle and checkbox has the same alignment issue. Keep the checkbox for \"Remaster only\", but add an 8px bottom margin to it for it to center align with the input next to it."
+  - `public/js/app-ui/rules/rules-search.mjs`: the checkbox sits in a wrapper with an 8px bottom margin (`data-remaster`), so in the bottom-aligned row it centres on the Kind select.
 
 ## Implementation Details
 
