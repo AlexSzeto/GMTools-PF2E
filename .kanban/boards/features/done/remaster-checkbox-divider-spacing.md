@@ -2,16 +2,16 @@
 version: 1
 id: 'remaster-checkbox-divider-spacing'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'low'
 assignee: null
 dueDate: null
 created: '2026-12-30T01:34:47Z'
-modified: '2026-12-30T01:34:47Z'
+modified: '2026-12-30T04:00:19.742Z'
 completedAt: null
 labels: ['polish']
 attachments: []
-order: 'a0VVb'
+order: 'a0VVVV'
 metadata:
   feature: 'parchment-theme'
 ---

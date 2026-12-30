@@ -2,16 +2,16 @@
 version: 1
 id: 'monospace-fonts'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'low'
 assignee: null
 dueDate: null
 created: '2026-12-30T03:05:37Z'
-modified: '2026-12-30T03:05:37Z'
+modified: '2026-12-30T04:00:19.608Z'
 completedAt: null
 labels: ['polish']
 attachments: []
-order: 'a0VVd'
+order: 'a0'
 metadata:
   feature: 'parchment-theme'
 ---

@@ -2,16 +2,16 @@
 version: 1
 id: 'old-editor-fonts'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'medium'
 assignee: null
 dueDate: null
 created: '2026-12-29T23:55:00Z'
-modified: '2026-12-30T00:06:52.831Z'
+modified: '2026-12-30T04:00:19.640Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'a0VV'
+order: 'a0V'
 metadata:
   feature: 'parchment-theme'
 ---

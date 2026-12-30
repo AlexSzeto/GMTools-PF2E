@@ -22,13 +22,13 @@ The GM Tools editor looks like the old DM tools again: the old editor's fonts, i
 
 ## Stories
 
-- [ ] `parchment-theme-colors.md` — Parchment Theme Colors
-- [ ] `old-editor-fonts.md` — Old Editor Fonts
-- [ ] `parchment-background.md` — Parchment Background
-- [ ] `sidebar-open-row-gap.md` — Sidebar Open Row Gap
-- [ ] `remaster-checkbox-divider-spacing.md` — Remaster Checkbox and Divider Spacing
-- [ ] `monospace-fonts.md` — Monospace Fonts
-- [ ] `settings-spacing.md` — Settings Spacing
+- [x] `parchment-theme-colors.md` — Parchment Theme Colors
+- [x] `old-editor-fonts.md` — Old Editor Fonts
+- [x] `parchment-background.md` — Parchment Background
+- [x] `sidebar-open-row-gap.md` — Sidebar Open Row Gap
+- [x] `remaster-checkbox-divider-spacing.md` — Remaster Checkbox and Divider Spacing
+- [x] `monospace-fonts.md` — Monospace Fonts
+- [x] `settings-spacing.md` — Settings Spacing
 
 ## Tickets
 

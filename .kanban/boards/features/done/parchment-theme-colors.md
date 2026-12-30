@@ -2,16 +2,16 @@
 version: 1
 id: 'parchment-theme-colors'
 boardId: 'features'
-status: 'in-progress'
+status: 'done'
 priority: 'medium'
 assignee: null
 dueDate: null
 created: '2026-12-29T23:55:00Z'
-modified: '2026-12-30T00:06:52.786Z'
+modified: '2026-12-30T04:00:19.708Z'
 completedAt: null
 labels: ['story']
 attachments: []
-order: 'a0V'
+order: 'a0VVV'
 metadata:
   feature: 'parchment-theme'
 ---
