@@ -34,10 +34,15 @@ The map editor can show the map from a fixed 45° angle, so the GM sees how the 
   - `public/js/app-ui/map-editor/map-editor-page.mjs`: holds `tilted` for the page, so it stays when another map is opened.
   - Tests assert: `groundAt` top down maps 10px to `10 / scale` squares both ways; tilted, 10px down is `10√2 / scale` squares and 10px across `10 / scale`; the toggle calls the view's `setTilted(true)` and back; tilted, a right-click places nothing, `D` deletes nothing, and a left-drag calls `panBy`.
   - `docs/map-editor.md`: a "45° view" section.
+- [x] Diagonal perspective camera (Alex: also turn 45° around the vertical axis, like an isometric angle, but drawn in perspective)
+  - `view-math.mjs`: `TILT_FOV = 30` and `tiltedCamera(camera)`: the perspective camera's position and its forward, right and up vectors for a view centre, looking down 45° and towards the north-east from the south-west of the centre, at the distance where the centre shows `scale` pixels per square. `groundAt(camera, px, py)`: top down as before; tilted, the ground point where the ray through the pixel meets `y = 0` (`null` above the horizon).
+  - `map-view.mjs`: tilted, it draws with a `PerspectiveCamera` (30° field of view, placed by `tiltedCamera`) instead of the orthographic one; top down is unchanged. Zoom moves the camera nearer or farther, keeping the ground point under the pointer still; pan moves the centre by the ground between the canvas middle and the middle moved by the drag. The grid lines are built from 10-square pieces (`GRID_PIECE`): a line reaching far behind the perspective camera was dropped whole by SwiftShader, so the tilted view showed no grid.
+  - Tests assert: tilted, the canvas middle is the view centre; a pixel right of the middle lies towards the south-east (`x` and `z` grow equally); one below the middle lies towards the south-west; the same pixel step covers more ground above the middle than below (perspective); a doubled scale halves the distance.
+  - `docs/map-editor.md`: the 45° view is diagonal and in perspective.
 
 ## Implementation Details
 
-- **Fixed view.** One direction (from the south) and one angle (45°), orthographic: Alex asked for a view that pans but does not rotate or tilt, and an orthographic camera keeps the pan and zoom exactly as in top-down.
+- **Fixed view.** One direction and one angle: from the south-west, looking down 45° and diagonally across the grid towards the north-east, like an isometric angle but drawn in perspective (Alex, 2026-12-30). The user cannot turn or tilt it; pan and zoom work as in top-down. The field of view is 30°, narrow enough that squares at the top and bottom of the screen differ only mildly in size at battle-map scale. The first version (orthographic, from the south) was replaced on Alex's request.
 - **View only.** Picking cells through a tilted view would hit wall tops rather than the floor they stand on; editing stays top-down, and the preview is for seeing how the walls stand.
 - **Walls in front** are drawn as they are. A tall wall can hide the row of squares behind it; cutting or fading near walls is a possible follow-up if Alex finds it gets in the way.
 
@@ -55,4 +60,4 @@ Researched 2026-12-29 at `9993e26`.
 
 ## Decisions
 
-Groomed 2026-12-30 by the agent under Alex's go-ahead to continue the feature without stopping: orthographic; one fixed direction, from the south; a toggle (button and `V`) in the map area rather than a second pane; view only; walls in front left as they are.
+Groomed 2026-12-30 by the agent under Alex's go-ahead to continue the feature without stopping: orthographic; one fixed direction, from the south (both since replaced on Alex's request by a diagonal view in perspective); a toggle (button and `V`) in the map area rather than a second pane; view only; walls in front left as they are.

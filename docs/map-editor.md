@@ -70,7 +70,7 @@ Tiles may overlap (walls stand on floors); later tiles are drawn on top and move
 
 ## 45° view
 
-**45° View** at the top right of the map (or `V` on the map) tilts the view to look down and north at 45°, so the walls show their height; **Top Down** (or `V` again) goes back. The camera stays orthographic and pointed the same way: it only pans (left- or middle-drag) and zooms (the wheel). The tilted view is view only, since picking squares through it would hit wall tops rather than the floor under them, so editing stays top down. The choice stays when another map is opened. `view-math.mjs`'s `groundAt` maps canvas points to the ground for both cameras: tilted, a pixel up the screen covers √2 times the ground of a pixel across.
+**45° View** at the top right of the map (or `V` on the map) shows the map from a fixed angle, so the walls show their height; **Top Down** (or `V` again) goes back. The tilted view is a perspective camera south-west of the view centre, looking down 45° and diagonally across the grid towards the north-east, like an isometric angle but in perspective, with a 30° field of view so near and far squares differ only mildly in size. It never turns or tilts: it only pans (left- or middle-drag) and zooms (the wheel, which moves the camera nearer or farther, keeping the point under the pointer still). The tilted view is view only, since picking squares through it would hit wall tops rather than the floor under them, so editing stays top down. The choice stays when another map is opened. `view-math.mjs` holds both cameras' maths: `tiltedCamera` places the tilted one, and `groundAt` finds the ground under a canvas point for either.
 
 Walls near the camera are drawn as they are and can hide the squares just behind them.
 

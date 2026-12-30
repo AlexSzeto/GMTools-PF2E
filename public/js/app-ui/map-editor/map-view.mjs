@@ -2,7 +2,8 @@
  * The map editor's 3D view: the grid and the placed tiles seen straight down
  * through an orthographic camera (+x to the right, +z down the screen, one
  * unit per half-inch grid square; tile models, in inches, are scaled up), or
- * tilted to look down and north at 45° (`setTilted`). Each tile kind is one InstancedMesh, so a map of
+ * tilted (`setTilted`): a perspective camera looking down 45° and diagonally
+ * across the grid from the south-west, like an isometric angle. Each tile kind is one InstancedMesh, so a map of
  * hundreds of tiles is a handful of draws. It draws only after a change.
  */
 import {
@@ -21,6 +22,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   OrthographicCamera,
+  PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
   Scene,
@@ -29,7 +31,7 @@ import {
 } from 'three'
 import { SQUARES_PER_INCH, footprint, libraryById } from './map-model.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
-import { groundAt } from './view-math.mjs'
+import { groundAt, tiltedCamera } from './view-math.mjs'
 
 /** Pixels per grid square: the least, the most and at first. */
 export const MIN_SCALE = 4
@@ -50,11 +52,21 @@ const SELECTED_MIX = 0.55
 
 const UP = new Vector3(0, 1, 0)
 
+/**
+ * Grid lines are cut into pieces this many squares long: a line reaching
+ * far behind the tilted perspective camera is dropped by some GPUs
+ * (SwiftShader drew no grid at all), while short pieces clip cleanly.
+ */
+const GRID_PIECE = 10
+
 function gridLines(every, color, opacity) {
   const points = []
   for (let i = -GRID_REACH; i <= GRID_REACH; i += every) {
-    points.push(i, 0, -GRID_REACH, i, 0, GRID_REACH)
-    points.push(-GRID_REACH, 0, i, GRID_REACH, 0, i)
+    for (let a = -GRID_REACH; a < GRID_REACH; a += GRID_PIECE) {
+      const b = Math.min(GRID_REACH, a + GRID_PIECE)
+      points.push(i, 0, a, i, 0, b)
+      points.push(a, 0, i, b, 0, i)
+    }
   }
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
@@ -180,9 +192,9 @@ export function createMapView(
   major.position.y = -0.01
   scene.add(minor, major)
 
-  // Near and far reach well past the map, so a tilted view clips nothing.
-  const camera = new OrthographicCamera(-1, 1, 1, -1, -2000, 2000)
-  camera.up.set(0, 0, -1)
+  const flat = new OrthographicCamera(-1, 1, 1, -1, -2000, 2000)
+  flat.up.set(0, 0, -1)
+  const angled = new PerspectiveCamera(30, 1, 1, 10000)
   let scale = START_SCALE
   let centerX = 0
   let centerZ = 0
@@ -216,7 +228,7 @@ export function createMapView(
     if (frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      renderer.render(scene, camera)
+      renderer.render(scene, tilted ? angled : flat)
     })
   }
 
@@ -225,17 +237,28 @@ export function createMapView(
   }
 
   function placeCamera() {
-    const halfW = width / 2 / scale
-    const halfH = height / 2 / scale
-    camera.left = -halfW
-    camera.right = halfW
-    camera.top = halfH
-    camera.bottom = -halfH
     minor.visible = scale >= MINOR_LINES_FROM
-    // Tilted: above and south of the centre by the same amount, so 45°.
-    camera.position.set(centerX, 200, centerZ + (tilted ? 200 : 0))
-    camera.lookAt(centerX, 0, centerZ)
-    camera.updateProjectionMatrix()
+    if (tilted) {
+      const view = tiltedCamera(cameraState())
+      angled.fov = view.fov
+      angled.aspect = width / height
+      angled.near = view.distance / 100
+      angled.far = view.distance * 50
+      angled.position.set(...view.position)
+      angled.up.set(0, 1, 0)
+      angled.lookAt(...view.target)
+      angled.updateProjectionMatrix()
+    } else {
+      const halfW = width / 2 / scale
+      const halfH = height / 2 / scale
+      flat.left = -halfW
+      flat.right = halfW
+      flat.top = halfH
+      flat.bottom = -halfH
+      flat.position.set(centerX, 200, centerZ)
+      flat.lookAt(centerX, 0, centerZ)
+      flat.updateProjectionMatrix()
+    }
     draw()
   }
 
@@ -303,13 +326,15 @@ export function createMapView(
     },
     /** The grid square under a point of the canvas, in CSS pixels. */
     screenToCell(px, py) {
-      const { x, z } = groundAt(cameraState(), px, py)
-      return { x: Math.floor(x), y: Math.floor(z) }
+      const point = groundAt(cameraState(), px, py)
+      return point && { x: Math.floor(point.x), y: Math.floor(point.z) }
     },
     /** Move the view by a pointer drag of `dx`, `dy` pixels. */
     panBy(dx, dy) {
-      const from = groundAt(cameraState(), 0, 0)
-      const to = groundAt(cameraState(), dx, dy)
+      // The ground the middle of the canvas would cross, moved by the drag.
+      const from = groundAt(cameraState(), width / 2, height / 2)
+      const to = groundAt(cameraState(), width / 2 + dx, height / 2 + dy)
+      if (!from || !to) return
       centerX -= to.x - from.x
       centerZ -= to.z - from.z
       placeCamera()
@@ -319,11 +344,13 @@ export function createMapView(
       const before = groundAt(cameraState(), px, py)
       scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * factor))
       const after = groundAt(cameraState(), px, py)
-      centerX += before.x - after.x
-      centerZ += before.z - after.z
+      if (before && after) {
+        centerX += before.x - after.x
+        centerZ += before.z - after.z
+      }
       placeCamera()
     },
-    /** Look straight down (false) or down and north at 45° (true). */
+    /** Look straight down (false) or down 45° and diagonally, in perspective (true). */
     setTilted(next) {
       tilted = Boolean(next)
       if (tilted) ghost.visible = false

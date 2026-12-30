@@ -1,27 +1,77 @@
 /**
- * Where a point of the map canvas lands on the ground, for the map view's
- * two cameras, free of Three.js so it can be tested. Both look along -y
- * (top down) or down and north at 45° (tilted), with north up the screen.
+ * The map view's two cameras, free of Three.js so they can be tested.
+ *
+ * Top down: orthographic, looking along -y, north (-z) up the screen.
+ * Tilted: a perspective camera south-west of the view centre, looking down
+ * 45° and diagonally across the grid towards the north-east, like an
+ * isometric angle but in perspective.
  */
 
-/** Ground squares per vertical pixel, over squares per horizontal pixel, when tilted. */
-export const TILT_STRETCH = Math.SQRT2
+/** The tilted camera's vertical field of view, in degrees: narrow enough
+ * that near and far squares differ only mildly in size. */
+export const TILT_FOV = 30
+
+const HALF = Math.SQRT1_2
+
+/** From the view centre to the tilted camera: up 45° and to the south-west. */
+const BACK = [-0.5, HALF, 0.5]
+
+/** The tilted camera's forward, right and up vectors (unit length). */
+const FORWARD = [0.5, -HALF, -0.5]
+const RIGHT = [HALF, 0, HALF]
+const UP = [0.5, HALF, -0.5]
 
 /**
- * The ground point `{ x, z }` under a canvas point, in grid squares.
- * Tilted at 45°, the ground is foreshortened by cos 45° up the screen, so a
- * vertical pixel covers √2 times the ground of a horizontal one.
+ * The tilted camera for a view: where it stands and which way it looks.
+ * It stands at the distance where the view centre shows `scale` pixels per
+ * square up the screen.
+ *
+ * @param {{ centerX: number, centerZ: number, scale: number, height: number }} camera
+ * @returns {{ position: number[], target: number[], forward: number[], right: number[], up: number[], distance: number, fov: number }}
+ */
+export function tiltedCamera({ centerX, centerZ, scale, height }) {
+  const halfTan = Math.tan(((TILT_FOV / 2) * Math.PI) / 180)
+  const distance = height / (2 * scale * halfTan)
+  return {
+    position: [
+      centerX + BACK[0] * distance,
+      BACK[1] * distance,
+      centerZ + BACK[2] * distance,
+    ],
+    target: [centerX, 0, centerZ],
+    forward: FORWARD,
+    right: RIGHT,
+    up: UP,
+    distance,
+    fov: TILT_FOV,
+  }
+}
+
+/**
+ * The ground point `{ x, z }` under a canvas point, in grid squares, or
+ * `null` when the point looks above the horizon (tilted only).
  *
  * @param {{ centerX: number, centerZ: number, scale: number, width: number, height: number, tilted?: boolean }} camera
- *   `scale` is pixels per square across the screen
+ *   `scale` is pixels per square (at the view centre when tilted)
  * @param {number} px - CSS pixels from the canvas's left edge
  * @param {number} py - CSS pixels from the canvas's top edge
  */
 export function groundAt(camera, px, py) {
   const { centerX, centerZ, scale, width, height, tilted = false } = camera
-  const down = tilted ? TILT_STRETCH : 1
-  return {
-    x: centerX + (px - width / 2) / scale,
-    z: centerZ + ((py - height / 2) / scale) * down,
+  if (!tilted) {
+    return {
+      x: centerX + (px - width / 2) / scale,
+      z: centerZ + (py - height / 2) / scale,
+    }
   }
+  const { position, forward, right, up } = tiltedCamera(camera)
+  const halfTan = Math.tan(((TILT_FOV / 2) * Math.PI) / 180)
+  const across = ((px / width) * 2 - 1) * halfTan * (width / height)
+  const along = (1 - (py / height) * 2) * halfTan
+  const ray = [0, 1, 2].map(
+    (i) => forward[i] + right[i] * across + up[i] * along,
+  )
+  if (ray[1] >= 0) return null
+  const s = -position[1] / ray[1]
+  return { x: position[0] + ray[0] * s, z: position[2] + ray[2] * s }
 }
