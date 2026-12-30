@@ -5,9 +5,7 @@
 import { html } from 'htm/preact'
 import { useEffect, useRef } from 'preact/hooks'
 import {
-  AmbientLight,
   Color,
-  DirectionalLight,
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
@@ -15,19 +13,17 @@ import {
   WebGLRenderer,
 } from 'three'
 import { log } from '../../custom-ui/logger.mjs'
+import { addTileLights } from './tile-lighting.mjs'
 
 /**
  * Draw `geometry` in `color` with `renderer`, seen from above at an angle
- * and framed to fit. `background` null leaves it transparent.
+ * and framed to fit, in the tiles' light (tile-lighting.mjs). `background` null leaves it transparent.
  * @returns {import('three').Material} The material, for the caller to dispose
  */
 export function renderTile(renderer, geometry, color, background, aspect) {
   const scene = new Scene()
   if (background) scene.background = new Color(background)
-  scene.add(new AmbientLight(0xffffff, 1.2))
-  const sun = new DirectionalLight(0xffffff, 2)
-  sun.position.set(2, 5, 3)
-  scene.add(sun)
+  addTileLights(scene)
   const material = new MeshStandardMaterial({ color, flatShading: true })
   scene.add(new Mesh(geometry, material))
 
@@ -48,7 +44,9 @@ export function renderTile(renderer, geometry, color, background, aspect) {
     100,
   )
   const middleY = (box.max.y + box.min.y) / 2
-  camera.position.set(size, middleY + size, size)
+  // From the south-west, as the map's 45° view looks: the west faces are
+  // in the light and the south faces in shade.
+  camera.position.set(-size, middleY + size, size)
   camera.lookAt(0, middleY, 0)
   renderer.render(scene, camera)
   return material

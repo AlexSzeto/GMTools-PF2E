@@ -7,11 +7,9 @@
  * hundreds of tiles is a handful of draws. It draws only after a change.
  */
 import {
-  AmbientLight,
   BoxGeometry,
   BufferGeometry,
   Color,
-  DirectionalLight,
   DoubleSide,
   Float32BufferAttribute,
   InstancedMesh,
@@ -30,6 +28,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { SQUARES_PER_INCH, footprint, libraryById } from './map-model.mjs'
+import { addTileLights } from './tile-lighting.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 import { groundAt, tiltedCamera } from './view-math.mjs'
 
@@ -74,15 +73,6 @@ function gridLines(every, color, opacity) {
     geometry,
     new LineBasicMaterial({ color, transparent: true, opacity }),
   )
-}
-
-/** The map's light: even fill, and a sun from the south-west so the south
- * faces the tilted view shows are lit. */
-export function addMapLights(scene) {
-  scene.add(new AmbientLight(0xffffff, 1.3))
-  const sun = new DirectionalLight(0xffffff, 1.8)
-  sun.position.set(-4, 10, 6)
-  scene.add(sun)
 }
 
 /** The box drawn for a placed tile no longer in the library: one square. */
@@ -183,7 +173,7 @@ export function createMapView(
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
   const scene = new Scene()
-  addMapLights(scene)
+  addTileLights(scene)
 
   // Every half-inch square faintly, every 2 inches (an OpenLOCK tile) more.
   const minor = gridLines(1, colors.line, 0.18)

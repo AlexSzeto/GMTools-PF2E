@@ -74,6 +74,10 @@ Tiles may overlap (walls stand on floors); later tiles are drawn on top and move
 
 Walls near the camera are drawn as they are and can hide the squares just behind them.
 
+## Lighting
+
+Every tile drawing (the top-down and 45° views, library thumbnails, the import preview and Export Image) uses one light, `addTileLights` in `tile-lighting.mjs`: a white sun from the north-west (the upper left of a top-down map), 45° above the table, and a soft hemisphere fill, white from above and grey from below, so shaded sides stay readable. The sun's strength is set so a face looking straight up comes out in the tile's own library colour; the light adds light and shade without tinting the tiles. Thumbnails and the import preview look from the south-west, as the 45° view does, so they show a lit west side and a shaded south side. There are no cast shadows.
+
 ## Maps and saving
 
 A campaign's maps live in its `battle-maps/` folder, one `battle-maps/<id>.json` each: `{ version, name, image?, tiles: [{ tile, x, y, rotation }] }` (`server/resource/schemas/battle-map.schema.json`). `x` and `y` are the grid square of the tile's top-left corner after turning, and `rotation` is 0, 90, 180 or 270 clockwise. Colours are not stored on the map, so a recolour in the library shows on every map. `image` is the picture the map was last [exported](#export) to, as a path under `images/`.

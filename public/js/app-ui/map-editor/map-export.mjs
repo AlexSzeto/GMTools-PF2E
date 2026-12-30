@@ -11,11 +11,11 @@
 import { OrthographicCamera, Scene, WebGLRenderer } from 'three'
 import { libraryById, mapBounds } from './map-model.mjs'
 import {
-  addMapLights,
   createMissingGeometry,
   createTileMaterial,
   tileMeshes,
 } from './map-view.mjs'
+import { addTileLights } from './tile-lighting.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 
 /** Pixels per half-inch square in an exported picture (60 per inch). */
@@ -95,7 +95,7 @@ export async function renderMapImage(
     renderer.setClearColor(0x000000, 1)
 
     const scene = new Scene()
-    addMapLights(scene)
+    addTileLights(scene)
     meshes.push(
       ...tileMeshes({
         map,
