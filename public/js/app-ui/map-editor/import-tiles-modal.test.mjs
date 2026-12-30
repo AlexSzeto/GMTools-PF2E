@@ -1,0 +1,142 @@
+import { describe, test, expect, vi, afterEach } from 'vitest'
+import { html } from 'htm/preact'
+import { render, fireEvent, waitFor, cleanup } from '@testing-library/preact'
+import { ImportTilesModal, editRows } from './import-tiles-modal.mjs'
+
+const file = (name) => new File(['x'], name)
+
+/** A stand-in for the browser pipeline: footprint from the name's code. */
+async function readModel(f) {
+  const wall = f.name.startsWith('A-')
+  return {
+    model: {
+      geometry: null,
+      width: 2,
+      depth: wall ? 1 : 2,
+      height: 1,
+      triangles: 100,
+      sourceTriangles: 500,
+    },
+    glb: new ArrayBuffer(8),
+  }
+}
+
+function open(props = {}) {
+  const view = render(html`
+    <${ImportTilesModal}
+      isOpen=${true}
+      onClose=${() => {}}
+      readModel=${readModel}
+      ...${props}
+    />
+  `)
+  const drop = (...names) =>
+    fireEvent.drop(document.querySelector('[data-drop-tiles]'), {
+      dataTransfer: { files: names.map(file) },
+    })
+  const rows = () => [...document.querySelectorAll('tr[data-row]')]
+  return { view, drop, rows }
+}
+
+afterEach(cleanup)
+
+describe('ImportTilesModal', () => {
+  test('STL files become rows and other files are skipped', async () => {
+    const { view, drop, rows } = open()
+    drop('A-TRP-HeavyWall-v3.5.stl', 'E-TRP-RoughStoneFloor.STL', 'preview.png')
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    expect(view.getByText(/1 file skipped/)).toBeTruthy()
+    const names = rows().map(
+      (row) => row.querySelector('input[aria-label="name"]').value,
+    )
+    expect(names).toEqual(['Heavy Wall A', 'Rough Stone Floor E'])
+  })
+
+  test('a tile already in the campaign keeps its details and says so', async () => {
+    const { drop, rows } = open({
+      existing: [
+        {
+          id: 'a-trp-heavywall-v3-5',
+          name: 'Big Wall',
+          set: 'TRP',
+          category: 'Walls',
+          colors: ['#112233'],
+          owned: 7,
+        },
+      ],
+    })
+    drop('A-TRP-HeavyWall-v3.5.stl')
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(rows()[0].querySelector('input[aria-label="name"]').value).toBe(
+      'Big Wall',
+    )
+    expect(rows()[0].querySelector('[data-notes]').textContent).toBe('replaces')
+  })
+
+  test('Save Tiles sends each row with its edits, then closes', async () => {
+    const save = vi.fn(async (id, glb, info) => ({ id, ...info }))
+    const onSaved = vi.fn()
+    const onClose = vi.fn()
+    const { view, drop, rows } = open({ save, onSaved, onClose })
+    drop('A-TRP-HeavyWall-v3.5.stl', 'E-TRP-RoughStoneFloor.stl')
+    await waitFor(() => expect(rows()).toHaveLength(2))
+
+    const name = rows()[1].querySelector('input[aria-label="name"]')
+    fireEvent.input(name, { target: { value: 'Rough Floor' } })
+    fireEvent.change(name, { target: { value: 'Rough Floor' } })
+    fireEvent.click(view.getByText('Save Tiles'))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(save.mock.calls.map(([id, , info]) => [id, info.name])).toEqual([
+      ['a-trp-heavywall-v3-5', 'Heavy Wall A'],
+      ['e-trp-roughstonefloor', 'Rough Floor'],
+    ])
+    expect(save.mock.calls[0][2]).toMatchObject({
+      sourceName: 'A-TRP-HeavyWall-v3.5.stl',
+      set: 'TRP',
+      category: 'Walls',
+      width: 2,
+      depth: 1,
+      colors: ['#8c8c8c'],
+      owned: 1,
+      triangles: 100,
+      sourceTriangles: 500,
+    })
+    expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
+  test('a tile that fails to save keeps its row and shows why', async () => {
+    const save = vi.fn(async (id, glb, info) => {
+      if (id.startsWith('e-')) throw new Error('disk full')
+      return { id, ...info }
+    })
+    const { view, drop, rows } = open({ save })
+    drop('A-TRP-HeavyWall-v3.5.stl', 'E-TRP-RoughStoneFloor.stl')
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    fireEvent.click(view.getByText('Save Tiles'))
+    await waitFor(() => expect(view.getByRole('alert')).toBeTruthy())
+    expect(view.getByRole('alert').textContent).toMatch(
+      /1 of 2 tiles .*disk full/,
+    )
+    expect(rows().map((row) => row.dataset.row)).toEqual([
+      'e-trp-roughstonefloor',
+    ])
+  })
+})
+
+describe('editRows', () => {
+  test('a batch edit changes only the rows it picks', () => {
+    const rows = [
+      { key: 'a', selected: true, info: { colors: ['#000000'], owned: 1 } },
+      { key: 'b', selected: false, info: { colors: ['#000000'], owned: 1 } },
+    ]
+    const next = editRows(rows, (row) => row.selected, {
+      colors: ['#ff0000'],
+    })
+    expect(next.map((row) => row.info.colors[0])).toEqual([
+      '#ff0000',
+      '#000000',
+    ])
+    expect(next[1]).toBe(rows[1])
+  })
+})

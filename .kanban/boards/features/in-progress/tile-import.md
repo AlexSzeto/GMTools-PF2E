@@ -46,7 +46,7 @@ The GM drops a batch of OpenLOCK STL files on an Import Tiles screen. The browse
 
 ### Phase 3 — Import Tiles screen
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New page `public/map-editor.html` and `public/js/map-editor.mjs` (theme, `Page`, tooltips), not yet linked from the workspace: the Tiles view lists the campaign's tiles in a table (name, category, set, footprint, colour, owned) with an **Import Tiles** button.
   - `public/js/app-ui/map-editor/import-tiles-modal.mjs`: drop or pick STL files; other files are skipped and counted; each STL is read and simplified in turn with progress shown; then the review table, one row per tile, with a checkbox, name, category, set, footprint (width × height), colour and owned count, all editable; selected rows take a batch edit of category, colour or owned; the selected row's simplified model shows in a small 3D preview in its colour; **Save Tiles** uploads each row and reports failures in an `ErrorPanel`.
   - A tile id already in the campaign is marked "replaces" in its row; its stored name, colour and owned count fill the row.

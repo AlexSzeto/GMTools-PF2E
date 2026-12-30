@@ -4,7 +4,7 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
 
 ## Client (`public/`)
 
-- **No build step.** Pages are static HTML in `public/` that load ES modules through an import map (`public/index.html`). Vendored libraries live in `public/lib/` and are fetched by `npm run libs` (`scripts/download-libs.mjs`, configured by `scripts/lib.config.json`): Preact, Preact hooks/compat/signals, htm, goober, and boxicons. Fonts land in `public/fonts/` with `public/css/fonts.css`.
+- **No build step.** Pages are static HTML in `public/` that load ES modules through an import map (`public/index.html`). Vendored libraries live in `public/lib/` and are fetched by `npm run libs` (`scripts/download-libs.mjs`, configured by `scripts/lib.config.json`): Preact, Preact hooks/compat/signals, htm, goober, boxicons, and for the map editor Three.js (with its STL, glTF and geometry addons) and meshoptimizer's simplifier. The client tests resolve `three`, `three/addons/…` and `meshoptimizer` to those files (`vitest.config.mjs`). Fonts land in `public/fonts/` with `public/css/fonts.css`.
 - **Components.** `public/js/custom-ui/` is the shared component library (see `docs/components.md`), frozen against rework — additive changes only (see `.claude/rules/client.md`). Project-specific components go in `public/js/app-ui/`; `app-ui/result-list.mjs` is the clickable result list shared by searches, and `app-ui/error-panel.mjs` is how every panel, form and view shows an error (custom-ui's `FormStatusPanel`, announced as an alert).
 - **Workspace.** `public/js/app-ui/workspace/` holds the document-first shell: top menu, file browser, columns, footer, floating and full-sized panels, and the link model. See `docs/workspace.md`.
 - **Images.** `public/js/app-ui/images/` holds image links, the image preview modal and the Images panel. See `docs/images.md`.
@@ -24,8 +24,9 @@ GMTools is an Express 5 server plus a build-free Preact client. The scaffold (se
   - `gm-data` — the GM's own state in `server/database/gm-data.json`: which campaign to load, the workspace layout, favorites and the player display.
   - `player-display` — what the players' screen shows (`display` in GM data), with a Server-Sent Events stream of changes.
   - `images` — the campaign image library: image files under `images/` with their label, subtype and tags from the `images` list of `data.json`, and uploads.
+  - `tiles` — the campaign's map tiles for the map editor: each tile is `tiles/<id>.glb` (its simplified model) beside `tiles/<id>.json` (its info, `server/resource/schemas/tile-info.schema.json`). See [map-editor.md](map-editor.md).
   - `image-generation` — images made by AnyTale (formerly YAAIIC) on another machine: the text-to-image workflows, generation jobs with a Server-Sent Events stream, finished images staged in `server/database/generated/`, and the keep step that imports one into the image library. Every AnyTale call is in `anytale-client.mjs`.
-  - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the pf2e-drakonis-data layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`, `cards/`, `data.json`). Missing folders are created; existing files are never rewritten.
+  - `campaign` — the campaign folder `<campaignsRoot>/<campaign>/`, read in place in the pf2e-drakonis-data layout (`docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`, `cards/`, `tiles/`, `data.json`). Missing folders are created; existing files are never rewritten.
 - Default port: `3290` (`server/config.default.json`).
 
 ## Data versioning
