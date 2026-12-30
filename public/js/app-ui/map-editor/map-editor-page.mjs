@@ -155,6 +155,7 @@ export function MapEditorPage({
           actions=${html`<${PanelMenuButton}
             label="tile library actions"
             items=${menuItems}
+            color="transparent"
             data-library-menu
           />`}
         >

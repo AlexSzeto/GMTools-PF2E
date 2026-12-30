@@ -84,22 +84,26 @@ function panelClass(theme) {
       gap: ${theme.spacing.tiny.gap};
       width: 100%;
       padding: ${theme.spacing.small.padding};
-      border: 2px solid transparent;
+      border: none;
       border-radius: ${theme.border.radius.small};
-      background: ${theme.colors.background.secondary};
+      background: transparent;
       cursor: pointer;
       font-family: inherit;
       font-size: ${theme.typography.fontSize.small};
-      color: ${theme.colors.text.primary};
+      color: ${theme.colors.text.secondary};
       text-align: left;
     }
-    & .pick:hover,
-    & .pick:focus {
-      border-color: ${theme.colors.border.focus};
-      outline: none;
-    }
+    /* The workspace's list highlight (the documents list): tertiary when
+       picked, the hover background under the pointer. */
     & .pick[aria-pressed='true'] {
-      border-color: ${theme.colors.primary.background};
+      color: ${theme.colors.text.primary};
+      background: ${theme.colors.background.tertiary};
+    }
+    & .pick:hover,
+    & .pick:focus-visible {
+      color: ${theme.colors.text.primary};
+      background: ${theme.colors.background.hover};
+      outline: none;
     }
     & .pick .name,
     & .pick .summary {
@@ -122,7 +126,11 @@ function panelClass(theme) {
       aspect-ratio: 1;
       object-fit: contain;
       border-radius: ${theme.border.radius.tiny};
-      background: ${theme.colors.background.tertiary};
+    }
+    /* A square still drawing, or with no WebGL, shows as a faint block. */
+    & .thumb[data-thumb-pending] {
+      display: block;
+      background: ${theme.colors.background.secondary};
     }
   `
 }
