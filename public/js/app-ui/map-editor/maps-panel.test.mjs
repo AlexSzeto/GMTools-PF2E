@@ -117,8 +117,8 @@ describe('maps in the page', () => {
     fireEvent.click(document.querySelector('[data-maps-menu]'))
     fireEvent.click(await waitFor(() => view.getByText('Export Image')))
     await waitFor(() =>
-      expect(document.querySelector('[data-map-note]')?.textContent).toBe(
-        'exported',
+      expect(document.querySelector('[data-status-bar]').textContent).toBe(
+        'exported to images/battlemap-cave.jpg',
       ),
     )
     expect(api.calls.uploadImage.map((c) => c.name)).toEqual([
@@ -348,5 +348,45 @@ describe('maps in the page', () => {
       expect(api.store.get('cave').tiles).toEqual([cave.tiles[1]]),
     )
     await waitFor(() => expect(view.queryByText('Undo Restore')).toBeNull())
+  })
+
+  test("the open map's row shows the save icon left of its name", async () => {
+    const api = fakeMapsApi([cave, { id: 'keep', name: 'Keep', tiles: [] }])
+    await openCave(api)
+    const row = document.querySelector('[data-map="cave"]')
+    const icon = row.querySelector('[data-save-status]')
+    expect(icon.getAttribute('data-save-status')).toBe('saved')
+    expect(row.querySelector('.title').firstElementChild).toBe(icon)
+    expect(
+      document.querySelector('[data-map="keep"] [data-save-status]'),
+    ).toBeNull()
+    expect(
+      document.querySelector('[data-maps-column] header [data-save-status]'),
+    ).toBeNull()
+  })
+
+  test('Export Image top down exports what the view shows; in the 45° view, the whole map', async () => {
+    const api = fakeMapsApi([cave], ['Replace'])
+    const view = await openCave(api)
+    fireEvent.click(document.querySelector('[data-maps-menu]'))
+    fireEvent.click(await waitFor(() => view.getByText('Export Image')))
+    await waitFor(() => expect(api.calls.renderImage).toHaveLength(1))
+    expect(api.calls.renderImage[0].region).toEqual({
+      x: -3,
+      y: -2,
+      w: 50,
+      d: 40,
+    })
+    await waitFor(() =>
+      expect(document.querySelector('[data-status-bar]').textContent).toMatch(
+        /exported/,
+      ),
+    )
+    fireEvent.click(document.querySelector('[data-tilt-toggle]'))
+    fireEvent.click(document.querySelector('[data-maps-menu]'))
+    fireEvent.click(await waitFor(() => view.getByText('Export Image')))
+    // The picture exists now, so the export asks before replacing it.
+    await waitFor(() => expect(api.calls.renderImage).toHaveLength(2))
+    expect(api.calls.renderImage[1].region).toBeUndefined()
   })
 })

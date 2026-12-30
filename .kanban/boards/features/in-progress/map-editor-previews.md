@@ -39,19 +39,19 @@ The map editor previews what an action will do before it happens (selection box,
 
 ### Phase 2 — Save icon by the name, a status bar, export on parchment
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/maps-panel.mjs`: the open map's row shows `SaveStatusIcon` left of its name, as a document column shows it left of its title (`saveStatus` prop); `map-editor-page.mjs` no longer shows it in the Maps header.
-  - `public/js/app-ui/map-editor/map-editor-page.mjs`: a status bar along the bottom of the page (`[data-status-bar]`, a `Caption` on the panel background with a top border) shows the map editor's messages: "exporting…", "exported to images/<path>", and the export's error; `use-battle-maps.mjs`'s `note` feeds it.
+  - `public/js/app-ui/map-editor/map-editor-page.mjs`: a status bar along the bottom of the page (`[data-status-bar]`, a `Caption` on the panel background with a top border) shows the map editor's messages, "exporting…" and "exported to images/<path>", from `use-battle-maps.mjs`'s `note`. Errors stay in the Maps column's `ErrorPanel`, as the editor rules ask.
   - `public/js/app-ui/map-editor/map-export.mjs`:
     - `renderMapImage(map, tiles, { region })` draws `region` (squares, `{ x, y, w, d }`); without one it is the map's tiles plus `EXPORT_PADDING` (2) empty squares on every side.
     - The picture is drawn over the parchment page image (`PARCHMENT_IMAGE` from `theme/parchment-theme.mjs`, tiled at its own size) whatever the theme, never the grid.
   - `public/js/app-ui/map-editor/map-view.mjs`: `visibleRect()` gives the squares the top-down view shows.
   - Export Image: in the top-down view it exports what the view shows (`visibleRect()`), on parchment without the grid; in the 45° view it exports the whole map with the padding (the request names only the top-down case, and the 45° view's perspective is not a map picture).
-  - Tests assert: the open map's row holds the save icon before its name; export messages show in `[data-status-bar]`; `exportRegion` pads the tiles' bounds by 2 squares; the top-down export passes the view's `visibleRect()` and the 45° export passes none.
+  - Tests assert: the open map's row holds the save icon before its name (and no other row or header does); export messages show in `[data-status-bar]`; `exportRegion` pads the tiles' bounds by 2 squares; the top-down export passes the view's `visibleRect()` and the 45° export passes none.
 
 ### Phase 3 — Orbit view of a library tile
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - `public/js/app-ui/map-editor/tile-orbit-modal.mjs` (new): a custom-ui `Modal` titled with the tile's name holding a canvas: the tile's model in its colour and the tiles' light (`addTileLights`); drag orbits it, the wheel zooms. A small orbit control of our own (`orbitCamera({ azimuth, elevation, distance })` in `view-math.mjs`), since the vendored Three.js has no OrbitControls and nothing new is installed.
   - `public/js/app-ui/map-editor/tile-library.mjs`: a right-click on a tile opens a context menu with **Orbit View**, which opens the modal.
   - Tests assert: `orbitCamera` puts the camera at `distance` from the target at the given angles and clamps elevation between 5° and 89°; the tile's context menu opens the modal with the tile's name.

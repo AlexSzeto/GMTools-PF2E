@@ -1,14 +1,17 @@
 /**
  * Exporting a battle map as a picture in the campaign's image library, where
  * it is a map image like any other and can go on the player display. The
- * picture is the map top down, framed to its tiles, black around them, with
- * no grid or selection.
+ * picture is the map top down on the parchment page image, whatever the
+ * theme, with no grid or selection: framed to its tiles with
+ * `EXPORT_PADDING` empty squares around them, or to a given region (what the
+ * top-down view shows).
  *
  * A map remembers the picture its export made (`map.image`) and only ever
  * replaces that one: the campaign already holds hand-made pictures named
  * `battlemap-<name>.jpg`, which an export by name could overwrite.
  */
 import { OrthographicCamera, Scene, WebGLRenderer } from 'three'
+import { PARCHMENT_IMAGE } from '../theme/parchment-theme.mjs'
 import { libraryById, mapBounds } from './map-model.mjs'
 import {
   createMissingGeometry,
@@ -23,6 +26,32 @@ export const EXPORT_PX_PER_SQUARE = 30
 
 /** The longest side an exported picture may have, GPU allowing. */
 export const MAX_EXPORT_SIDE = 8192
+
+/** Empty squares around a map's tiles in an exported picture. */
+export const EXPORT_PADDING = 2
+
+/**
+ * The squares a whole-map picture shows: the tiles' bounds and
+ * `EXPORT_PADDING` on every side, or null for a map with no tiles.
+ */
+export function exportRegion(map, tiles) {
+  const bounds = mapBounds(map, tiles)
+  if (!bounds) return null
+  return {
+    x: bounds.x - EXPORT_PADDING,
+    y: bounds.y - EXPORT_PADDING,
+    w: bounds.w + 2 * EXPORT_PADDING,
+    d: bounds.d + 2 * EXPORT_PADDING,
+  }
+}
+
+/** The parchment page image, loaded. */
+export async function loadParchment() {
+  const image = new Image()
+  image.src = PARCHMENT_IMAGE
+  await image.decode()
+  return image
+}
 
 /** JPEG quality of an exported picture. */
 const JPEG_QUALITY = 0.9
@@ -50,21 +79,31 @@ export function exportSize(
 }
 
 /**
- * Draw a map top down on an offscreen canvas and return it as a JPEG.
- * Every tile model is loaded first, so the picture is never missing one.
+ * Draw a map top down over the parchment image on an offscreen canvas and
+ * return it as a JPEG. Every tile model is loaded first, so the picture is
+ * never missing one.
  *
  * @param {{ tiles: object[] }} map
  * @param {object[]} tiles - The tile library
- * @param {{ loadGeometry?: (id: string) => Promise<import('three').BufferGeometry> }} [options]
+ * @param {{
+ *   region?: { x: number, y: number, w: number, d: number },
+ *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
+ *   loadBackground?: () => Promise<CanvasImageSource>,
+ * }} [options] - `region` is the squares to draw; by default the whole
+ *   map with padding (`exportRegion`)
  * @returns {Promise<Blob>}
  */
 export async function renderMapImage(
   map,
   tiles,
-  { loadGeometry = loadTileGeometry } = {},
+  {
+    region = null,
+    loadGeometry = loadTileGeometry,
+    loadBackground = loadParchment,
+  } = {},
 ) {
-  const bounds = mapBounds(map, tiles)
-  if (!bounds) throw new Error('The map has no tiles to export')
+  if (!map.tiles.length) throw new Error('The map has no tiles to export')
+  const bounds = region ?? exportRegion(map, tiles)
   const lib = libraryById(tiles)
   const ids = [...new Set(map.tiles.map((placed) => placed.tile))].filter(
     (id) => lib.has(id),
@@ -72,11 +111,13 @@ export async function renderMapImage(
   const geometries = new Map(
     await Promise.all(ids.map(async (id) => [id, await loadGeometry(id)])),
   )
+  const background = await loadBackground()
 
   const canvas = document.createElement('canvas')
   const renderer = new WebGLRenderer({
     canvas,
     antialias: true,
+    alpha: true,
     preserveDrawingBuffer: true,
   })
   const material = createTileMaterial()
@@ -92,7 +133,7 @@ export async function renderMapImage(
     const { width, height } = exportSize(bounds, { maxSide })
     renderer.setPixelRatio(1)
     renderer.setSize(width, height, false)
-    renderer.setClearColor(0x000000, 1)
+    renderer.setClearColor(0x000000, 0)
 
     const scene = new Scene()
     addTileLights(scene)
@@ -123,8 +164,17 @@ export async function renderMapImage(
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
 
+    // The tiles over the parchment, tiled at its own size.
+    const picture = document.createElement('canvas')
+    picture.width = width
+    picture.height = height
+    const context = picture.getContext('2d')
+    context.fillStyle = context.createPattern(background, 'repeat')
+    context.fillRect(0, 0, width, height)
+    context.drawImage(canvas, 0, 0)
+
     return await new Promise((resolve, reject) =>
-      canvas.toBlob(
+      picture.toBlob(
         (blob) =>
           blob
             ? resolve(blob)

@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { exportMapImage, exportSize } from './map-export.mjs'
+import {
+  EXPORT_PADDING,
+  exportMapImage,
+  exportRegion,
+  exportSize,
+} from './map-export.mjs'
 import { fakeMapsApi } from './fake-map-view.mjs'
 
 const tiles = [{ id: 'floor', name: 'Floor', width: 4, depth: 4, owned: 2 }]
@@ -22,6 +27,14 @@ describe('exportSize', () => {
     expect(size.width).toBe(4096)
     expect(size.height).toBe(1024)
     expect(size.pxPerSquare).toBeCloseTo(10.24)
+  })
+})
+
+describe('exportRegion', () => {
+  test('the tiles and 2 empty squares on every side', () => {
+    expect(EXPORT_PADDING).toBe(2)
+    expect(exportRegion(cave, tiles)).toEqual({ x: -2, y: -2, w: 8, d: 8 })
+    expect(exportRegion({ tiles: [] }, tiles)).toBeNull()
   })
 })
 

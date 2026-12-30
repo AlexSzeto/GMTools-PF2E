@@ -97,7 +97,7 @@ export function useBattleMaps({
   const [generation, setGeneration] = useState(0)
   const [error, setError] = useState('')
   const [saveStatus, setSaveStatus] = useState(SAVED)
-  // Export progress, shown beside the save status.
+  // The latest message for the page's status bar (export progress).
   const [note, setNote] = useState('')
   // A refused save: `{ name, map, revision }` of the map saved elsewhere.
   const [conflict, setConflict] = useState(null)
@@ -410,8 +410,11 @@ export function useBattleMaps({
    * replaces its earlier picture), then remember the picture on the map.
    *
    * @param {object[]} tiles - The tile library
+   * @param {{ region?: { x: number, y: number, w: number, d: number } }} [options]
+   *   `region` is the squares to draw (what the top-down view shows); none
+   *   draws the whole map with padding
    */
-  async function exportImage(tiles) {
+  async function exportImage(tiles, { region } = {}) {
     await flush()
     const { id, map: current } = latest.current
     if (!id || !current) return
@@ -421,7 +424,7 @@ export function useBattleMaps({
         map: current,
         tiles,
         api,
-        render: api.renderImage,
+        render: (m, t) => api.renderImage(m, t, { region }),
         onRender: () => setNote('exporting…'),
       })
       if (!image) return
@@ -436,7 +439,7 @@ export function useBattleMaps({
         }
       }
       setError('')
-      setNote('exported')
+      setNote(`exported to images/${image}`)
     } catch (e) {
       setNote('')
       setError(`Could not export the map: ${e.message}`)

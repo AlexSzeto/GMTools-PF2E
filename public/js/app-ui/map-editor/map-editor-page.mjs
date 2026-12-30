@@ -15,7 +15,6 @@ import { PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { createStore } from '../workspace/store.mjs'
 import { TopMenu } from '../workspace/top-menu.mjs'
 import { MIN_COLUMN_WIDTH } from '../workspace/workspace-state.mjs'
-import { SaveStatusIcon } from '../documents/save-status.mjs'
 import { ImportTilesModal } from './import-tiles-modal.mjs'
 import { MapConflictModal } from './map-conflict-modal.mjs'
 import { EditableMap } from './map-editing.mjs'
@@ -73,6 +72,22 @@ function shellClass() {
       min-height: 0;
       display: flex;
       align-items: stretch;
+    }
+  `
+}
+
+// The status line along the bottom of the page.
+function statusBarClass(theme) {
+  return css`
+    flex: none;
+    min-height: 1.6em;
+    display: flex;
+    align-items: center;
+    padding: ${theme.spacing.tiny.padding} ${theme.spacing.medium.padding};
+    border-top: 1px solid ${theme.colors.border.secondary};
+    background: ${theme.colors.background.panel ?? theme.colors.background.secondary};
+    & > * {
+      margin: 0;
     }
   `
 }
@@ -248,52 +263,46 @@ export function MapEditorPage({
           width=${mapsWidth}
           onResize=${resizeMaps}
           data-maps-column
-          actions=${html`${
-              maps.note &&
-              html`<${Caption} style=${{ margin: 0 }} data-map-note
-                >${maps.note}<//
-              >`
-            }
-            ${
-              maps.map &&
-              html`<${SaveStatusIcon}
-                status=${maps.saveStatus.status}
-                message=${maps.saveStatus.message}
-              />`
-            }
-            <${PanelMenuButton}
-              label="map actions"
-              items=${[
-                {
-                  id: 'new-map',
-                  label: 'New Map',
-                  icon: 'file-plus',
-                  run: maps.create,
-                },
-                ...(maps.map
-                  ? [
-                      {
-                        id: 'export-image',
-                        label: 'Export Image',
-                        icon: 'image',
-                        run: () => maps.exportImage(tiles ?? []),
-                      },
-                      {
-                        id: 'history',
-                        label: 'History…',
-                        icon: 'time',
-                        run: () =>
-                          setHistoryOf({
-                            id: maps.openId,
-                            name: maps.map.name,
-                          }),
-                      },
-                    ]
-                  : []),
-              ]}
-              color="transparent"
-              data-maps-menu
-            />`}
+          actions=${html`<${PanelMenuButton}
+            label="map actions"
+            items=${[
+              {
+                id: 'new-map',
+                label: 'New Map',
+                icon: 'file-plus',
+                run: maps.create,
+              },
+              ...(maps.map
+                ? [
+                    {
+                      id: 'export-image',
+                      label: 'Export Image',
+                      icon: 'image',
+                      // Top down, the picture is what the view shows;
+                      // in the 45° view, the whole map.
+                      run: () =>
+                        maps.exportImage(tiles ?? [], {
+                          region: tilted
+                            ? undefined
+                            : mapView.current?.visibleRect?.(),
+                        }),
+                    },
+                    {
+                      id: 'history',
+                      label: 'History…',
+                      icon: 'time',
+                      run: () =>
+                        setHistoryOf({
+                          id: maps.openId,
+                          name: maps.map.name,
+                        }),
+                    },
+                  ]
+                : []),
+            ]}
+            color="transparent"
+            data-maps-menu
+          />`}
         >
           <${MapsPanel}
             maps=${maps.maps}
@@ -301,6 +310,7 @@ export function MapEditorPage({
             onOpen=${maps.open}
             onRename=${maps.rename}
             onDelete=${maps.remove}
+            saveStatus=${maps.saveStatus}
             onHistory=${(entry) =>
               setHistoryOf({ id: entry.id, name: entry.name })}
             usage=${placed}
@@ -319,6 +329,14 @@ export function MapEditorPage({
           refresh()
         }}
       />
+      <div
+        class=${statusBarClass(theme)}
+        role="status"
+        aria-live="polite"
+        data-status-bar
+      >
+        <${Caption}>${maps.note}<//>
+      </div>
       <${MapConflictModal} maps=${maps} />
       <${MapHistoryModal}
         entry=${historyOf}

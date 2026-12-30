@@ -7,6 +7,7 @@ import { html } from 'htm/preact'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H3, VerticalLayout } from '../../custom-ui/themed-base.mjs'
+import { SaveStatusIcon } from '../documents/save-status.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 
@@ -42,6 +43,12 @@ function listClass(theme) {
       color: ${theme.colors.text.primary};
       background: ${theme.colors.background.hover};
       outline: none;
+    }
+    & .title {
+      display: flex;
+      align-items: center;
+      gap: ${theme.spacing.tiny.gap};
+      min-width: 0;
     }
     & .count {
       font-size: ${theme.typography.fontSize.small};
@@ -88,10 +95,12 @@ export function usageNote(row) {
  *   onRename: (map: object) => void,
  *   onDelete: (map: object) => void,
  *   onHistory?: (map: object) => void,
+ *   saveStatus?: { status: string, message?: string },
  *   usage?: object[],
  *   error?: string,
  * }} props - `maps` null while they load; `usage` is the open map's
- *   (`usage()` in map-model.mjs).
+ *   (`usage()` in map-model.mjs); `saveStatus` is the open map's, shown
+ *   left of its name as a document column shows it left of its title.
  */
 export function MapsPanel({
   maps,
@@ -100,6 +109,7 @@ export function MapsPanel({
   onRename,
   onDelete,
   onHistory,
+  saveStatus = null,
   usage = [],
   error = '',
 }) {
@@ -158,7 +168,17 @@ export function MapsPanel({
                   onClick=${() => onOpen(map.id)}
                   onContextMenu=${(e) => menu(e, map)}
                 >
-                  <span>${map.name}</span>
+                  <span class="title">
+                    ${
+                      map.id === openId &&
+                      saveStatus &&
+                      html`<${SaveStatusIcon}
+                        status=${saveStatus.status}
+                        message=${saveStatus.message}
+                      />`
+                    }
+                    <span>${map.name}</span>
+                  </span>
                   <span class="count">${map.tileCount} tiles</span>
                 </button>
               </li>`,

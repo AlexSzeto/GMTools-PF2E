@@ -168,8 +168,8 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
       calls.replaceImage.push({ path, blob })
       return library.find((image) => image.path === path)
     },
-    renderImage: async (map) => {
-      calls.renderImage.push(map)
+    renderImage: async (map, tiles, options = {}) => {
+      calls.renderImage.push({ ...map, region: options.region })
       return new Blob(['picture'], { type: 'image/jpeg' })
     },
     prompt: async (...args) => {
