@@ -24,3 +24,50 @@ export function fakeMapView() {
   const createView = () => view
   return { view, createView }
 }
+
+/**
+ * A stand-in for the maps server and dialogs (`DEFAULT_MAPS_API` in
+ * use-battle-maps.mjs), keeping maps in memory. `answers` feeds the prompts
+ * and confirmations in order.
+ */
+export function fakeMapsApi(start = [], answers = []) {
+  const store = new Map(start.map((m) => [m.id, structuredClone(m)]))
+  const calls = { saveMap: [], createMap: [], deleteMap: [], prompts: [] }
+  const entry = (m) => ({ id: m.id, name: m.name, tileCount: m.tiles.length })
+  return {
+    calls,
+    store,
+    listMaps: async () =>
+      [...store.values()]
+        .map(entry)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    loadMap: async (id) => {
+      if (!store.has(id)) throw new Error('No such map')
+      return structuredClone(store.get(id))
+    },
+    createMap: async (name) => {
+      calls.createMap.push(name)
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      store.set(id, { id, name, tiles: [] })
+      return structuredClone(store.get(id))
+    },
+    saveMap: async (id, map) => {
+      calls.saveMap.push({ id, map: structuredClone(map) })
+      store.set(id, { id, name: map.name, tiles: map.tiles })
+      return structuredClone(store.get(id))
+    },
+    deleteMap: async (id) => {
+      calls.deleteMap.push(id)
+      store.delete(id)
+      return { id }
+    },
+    prompt: async (...args) => {
+      calls.prompts.push(args)
+      return answers.shift() ?? null
+    },
+    confirm: async (...args) => {
+      calls.prompts.push(args)
+      return answers.shift() ?? null
+    },
+  }
+}

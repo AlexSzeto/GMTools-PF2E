@@ -842,25 +842,31 @@ export function Columns({
  *   title: string,
  *   width: number,
  *   onResize: (width: number) => void,
+ *   side?: 'left'|'right',
  *   actions?: any,
  *   children?: any,
  * }} props - `width` in px; `onResize` hears every width a drag passes,
- *   never below `MIN_COLUMN_WIDTH`. `actions` go at the header's right.
+ *   never below `MIN_COLUMN_WIDTH`. `side` is the page edge it is docked
+ *   at: the drag bar is on its other edge. `actions` go at the header's right.
  */
 export function DockedColumn({
   title,
   width,
   onResize,
+  side = 'left',
   actions = null,
   children,
   ...rest
 }) {
   const tip = useContext(TooltipContext)
+  const toward = side === 'right' ? -1 : 1
   function start(event) {
     event.preventDefault()
     const startX = event.clientX
     const move = (e) =>
-      onResize(Math.max(MIN_COLUMN_WIDTH, width + e.clientX - startX))
+      onResize(
+        Math.max(MIN_COLUMN_WIDTH, width + toward * (e.clientX - startX)),
+      )
     const stop = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', stop)
@@ -868,30 +874,26 @@ export function DockedColumn({
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', stop)
   }
-  return html`
-    <${Fragment}>
-      <section
-        class=${frameClass(currentTheme.value, false, false, false)}
-        style=${{ width: `${width}px` }}
-        data-docked-column
-        ...${rest}
-      >
-        <${Header} style=${{ cursor: 'default' }}>
-          <${Title}>${title}<//>
-          ${actions}
-        <//>
-        <${Body}>${children}<//>
-      </section>
-      <${Divider}
-        role="separator"
-        aria-orientation="vertical"
-        data-docked-resize
-        ...${tooltipHandlers(
-          tip,
-          `drag to resize (at least ${MIN_COLUMN_WIDTH}px)`,
-        )}
-        onPointerDown=${start}
-      />
+  const frame = html`<section
+    class=${frameClass(currentTheme.value, false, false, false)}
+    style=${{ width: `${width}px` }}
+    data-docked-column
+    ...${rest}
+  >
+    <${Header} style=${{ cursor: 'default' }}>
+      <${Title}>${title}<//>
+      ${actions}
     <//>
+    <${Body}>${children}<//>
+  </section>`
+  const bar = html`<${Divider}
+    role="separator"
+    aria-orientation="vertical"
+    data-docked-resize
+    ...${tooltipHandlers(tip, `drag to resize (at least ${MIN_COLUMN_WIDTH}px)`)}
+    onPointerDown=${start}
+  />`
+  return html`
+    <${Fragment}>${side === 'right' ? [bar, frame] : [frame, bar]}<//>
   `
 }

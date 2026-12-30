@@ -63,15 +63,15 @@ A full page where the GM builds a battle map from the campaign's tiles on a top-
 
 ### Phase 4 — Maps panel, saving and placed tiles
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/columns.mjs`: `DockedColumn` gains `side` (`'left'` default, `'right'` puts the drag bar on its left edge and drags the other way).
   - `public/js/app-ui/map-editor/maps-panel.mjs`: `MapsPanel` in a `DockedColumn` docked at the right ("Maps", width kept as `gmtools.mapEditor.mapsWidth`): the maps by name, the open one highlighted with the workspace list highlight; a click opens a map. Menu (backgroundless): **New Map** (asks the name with `showTextPrompt`). Right-click on a map: **Rename** and **Delete** (`showDialog` confirmation). Under the list, **Placed Tiles**: each tile on the open map with "used 4 of 6" and "short 2" when used is more than owned.
-  - `map-editor-page.mjs`: the open map's id is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened on the next visit; every edit saves the map after 600ms of quiet (`saveMap`), and the top bar's left side shows "saving…", "saved" or the error. With no map open, the map area says to create or open one.
+  - `map-editor-page.mjs`: the open map's id is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened on the next visit; every edit saves the map after 600ms of quiet (`saveMap`), and the Maps column's header shows "saving…" from the edit until the save lands, then "saved", beside its menu, with a failed save's error in an `ErrorPanel` above the map list (the top bar has no place for it without changing `TopMenu` again). With no map open, the map area says to create or open one.
   - Tests assert: New Map calls `createMap` with the typed name and opens it; Delete asks first; an edit saves once after the quiet time; the placed tiles show "used 2 of 1" and "short 1" for an over-used tile.
 
 ### Phase 5 — Reaching the page
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - `public/js/app-ui/map-editor/index.mjs`: `registerMapEditor(state)` registers the workspace menu entry `map-editor` ("Map Editor", icon `grid`), which opens `/map-editor` in the same tab; called where the workspace registers its features (`public/js/app.mjs`).
   - `public/js/app-ui/workspace/menu-layout.mjs`: `{ entry: 'map-editor' }` in the Assets group, after Audio.
   - `docs/map-editor.md` (page, editing, maps, saving), `docs/workspace.md` (the menu entry), `docs/architecture.md` (the battle-maps domain) updated; `.claude/rules/client.md`'s Navigation Registration lists the map editor page.

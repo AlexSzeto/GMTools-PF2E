@@ -2,7 +2,7 @@ import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { render, waitFor, cleanup, fireEvent } from '@testing-library/preact'
 import { MapEditorPage } from './map-editor-page.mjs'
-import { fakeMapView } from './fake-map-view.mjs'
+import { fakeMapView, fakeMapsApi } from './fake-map-view.mjs'
 
 afterEach(cleanup)
 
@@ -25,6 +25,7 @@ describe('MapEditorPage', () => {
     const view = render(
       html`<${MapEditorPage}
         createView=${fakeMapView().createView}
+        mapsApi=${fakeMapsApi()}
         load=${load}
         loadCampaign=${campaign}
       />`,
@@ -42,6 +43,7 @@ describe('MapEditorPage', () => {
     const view = render(
       html`<${MapEditorPage}
         createView=${fakeMapView().createView}
+        mapsApi=${fakeMapsApi()}
         load=${async () => []}
         loadCampaign=${campaign}
       />`,
@@ -57,6 +59,7 @@ describe('MapEditorPage', () => {
     const view = render(
       html`<${MapEditorPage}
         createView=${fakeMapView().createView}
+        mapsApi=${fakeMapsApi()}
         load=${load}
         loadCampaign=${campaign}
       />`,
@@ -71,6 +74,7 @@ describe('MapEditorPage', () => {
     const view = render(
       html`<${MapEditorPage}
         createView=${fakeMapView().createView}
+        mapsApi=${fakeMapsApi()}
         load=${async () => []}
         loadCampaign=${campaign}
         goHome=${goHome}
@@ -111,6 +115,7 @@ describe('MapEditorPage', () => {
     const view = render(
       html`<${MapEditorPage}
         createView=${fakeMapView().createView}
+        mapsApi=${fakeMapsApi()}
         load=${load}
         loadCampaign=${campaign}
       />`,

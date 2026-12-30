@@ -1,12 +1,13 @@
 /**
  * The map editor page (/map-editor): the workspace's top bar, the tile
- * library docked at the left in a resizable column, and the map area, which
- * the map editor story fills.
+ * library docked at the left and the maps docked at the right, each in a
+ * resizable column, and the open map between them.
  */
 import { html } from 'htm/preact'
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { Caption } from '../../custom-ui/themed-base.mjs'
 import { fetchCampaign } from '../workspace/campaign-api.mjs'
 import { DockedColumn } from '../workspace/columns.mjs'
 import { ContextMenuHost } from '../workspace/context-menu.mjs'
@@ -16,6 +17,9 @@ import { TopMenu } from '../workspace/top-menu.mjs'
 import { MIN_COLUMN_WIDTH } from '../workspace/workspace-state.mjs'
 import { ImportTilesModal } from './import-tiles-modal.mjs'
 import { EditableMap } from './map-editing.mjs'
+import { usage } from './map-model.mjs'
+import { MapsPanel } from './maps-panel.mjs'
+import { useBattleMaps } from './use-battle-maps.mjs'
 import { TileLibraryPanel } from './tile-library.mjs'
 import { listTiles } from './tiles-api.mjs'
 
@@ -25,10 +29,35 @@ export const LIBRARY_WIDTH_KEY = 'gmtools.mapEditor.libraryWidth'
 /** The library column's width on a first visit. */
 export const DEFAULT_LIBRARY_WIDTH = 360
 
+/** Where the maps column's width is kept between visits. */
+export const MAPS_WIDTH_KEY = 'gmtools.mapEditor.mapsWidth'
+
+/** The maps column's width on a first visit. */
+export const DEFAULT_MAPS_WIDTH = 300
+
+/** A saved column width, or `fallback`. */
+export function savedWidth(key, fallback, storage = globalThis.localStorage) {
+  let n = NaN
+  try {
+    n = Number(storage?.getItem?.(key))
+  } catch {
+    // No storage: the default width.
+  }
+  return Number.isFinite(n) && n >= MIN_COLUMN_WIDTH ? n : fallback
+}
+
 /** The saved library width, or the default. */
 export function savedLibraryWidth(storage = globalThis.localStorage) {
-  const n = Number(storage?.getItem?.(LIBRARY_WIDTH_KEY))
-  return Number.isFinite(n) && n >= MIN_COLUMN_WIDTH ? n : DEFAULT_LIBRARY_WIDTH
+  return savedWidth(LIBRARY_WIDTH_KEY, DEFAULT_LIBRARY_WIDTH, storage)
+}
+
+/** Keep a column width for the next visit. */
+function keepWidth(key, width) {
+  try {
+    localStorage.setItem(key, String(Math.round(width)))
+  } catch {
+    // Private browsing can refuse storage; the width still applies now.
+  }
 }
 
 function shellClass() {
@@ -42,6 +71,17 @@ function shellClass() {
       display: flex;
       align-items: stretch;
     }
+  `
+}
+
+function emptyMapClass() {
+  return css`
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
   `
 }
 
@@ -66,13 +106,15 @@ export function mapEditorMenuState(goHome = openWorkspace) {
 
 /**
  * @param {{ load?: () => Promise<object[]>, loadCampaign?: () => Promise<{ name: string, description?: string }>, goHome?: () => void, createView?: Function }} props
- *   `createView` makes the 3D map view (a stand-in in tests).
+ *   `createView` makes the 3D map view and `mapsApi` stands in for the
+ *   server and dialogs (`DEFAULT_MAPS_API` in use-battle-maps.mjs) in tests.
  */
 export function MapEditorPage({
   load = listTiles,
   loadCampaign = fetchCampaign,
   goHome = openWorkspace,
   createView,
+  mapsApi,
 }) {
   const menu = useMemo(() => mapEditorMenuState(goHome), [goHome])
   const theme = currentTheme.value
@@ -82,8 +124,15 @@ export function MapEditorPage({
   const [tableMode, setTableMode] = useState(null)
   const [picked, setPicked] = useState(null)
   const [width, setWidth] = useState(() => savedLibraryWidth())
-  const [map, setMap] = useState(() => ({ name: '', tiles: [] }))
+  const [mapsWidth, setMapsWidth] = useState(() =>
+    savedWidth(MAPS_WIDTH_KEY, DEFAULT_MAPS_WIDTH),
+  )
   const [drawRotation, setDrawRotation] = useState(0)
+  const maps = useBattleMaps(mapsApi ? { api: mapsApi } : undefined)
+  const placed = useMemo(
+    () => (maps.map ? usage(maps.map, tiles ?? []) : []),
+    [maps.map, tiles],
+  )
 
   const refresh = useCallback(() => {
     load()
@@ -105,11 +154,11 @@ export function MapEditorPage({
 
   const resize = (next) => {
     setWidth(next)
-    try {
-      localStorage.setItem(LIBRARY_WIDTH_KEY, String(Math.round(next)))
-    } catch {
-      // Private browsing can refuse storage; the width still applies now.
-    }
+    keepWidth(LIBRARY_WIDTH_KEY, next)
+  }
+  const resizeMaps = (next) => {
+    setMapsWidth(next)
+    keepWidth(MAPS_WIDTH_KEY, next)
   }
 
   const menuItems = [
@@ -159,15 +208,58 @@ export function MapEditorPage({
             onPick=${(tile) => setPicked(tile.id)}
           />
         <//>
-        <${EditableMap}
-          map=${map}
-          tiles=${tiles ?? []}
-          onChange=${setMap}
-          drawTile=${picked}
-          drawRotation=${drawRotation}
-          onDrawRotation=${setDrawRotation}
-          createView=${createView}
-        />
+        ${
+          maps.map
+            ? html`<${EditableMap}
+                key=${maps.openId}
+                map=${maps.map}
+                tiles=${tiles ?? []}
+                onChange=${maps.edit}
+                drawTile=${picked}
+                drawRotation=${drawRotation}
+                onDrawRotation=${setDrawRotation}
+                createView=${createView}
+              />`
+            : html`<div class=${emptyMapClass()} data-no-map>
+                <${Caption}
+                  >Open a map from the list on the right, or start one with New
+                  Map in its menu.<//
+                >
+              </div>`
+        }
+        <${DockedColumn}
+          title="Maps"
+          side="right"
+          width=${mapsWidth}
+          onResize=${resizeMaps}
+          data-maps-column
+          actions=${html`<${Caption} style=${{ margin: 0 }} data-save-status
+              >${maps.status}<//
+            >
+            <${PanelMenuButton}
+              label="map actions"
+              items=${[
+                {
+                  id: 'new-map',
+                  label: 'New Map',
+                  icon: 'file-plus',
+                  run: maps.create,
+                },
+              ]}
+              color="transparent"
+              data-maps-menu
+            />`}
+        >
+          <${MapsPanel}
+            maps=${maps.maps}
+            openId=${maps.openId}
+            onOpen=${maps.open}
+            onRename=${maps.rename}
+            onDelete=${maps.remove}
+            usage=${placed}
+            error=${maps.error}
+          />
+        <//>
       </div>
       <${ImportTilesModal}
         isOpen=${tableMode !== null}

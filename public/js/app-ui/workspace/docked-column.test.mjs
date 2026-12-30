@@ -28,3 +28,24 @@ describe('DockedColumn', () => {
     expect(widths).toEqual([460, MIN_COLUMN_WIDTH])
   })
 })
+
+describe('DockedColumn on the right', () => {
+  test('its bar is on its left edge and dragging left widens it', () => {
+    const widths = []
+    const view = render(
+      html`<${DockedColumn}
+        title="Maps"
+        side="right"
+        width=${400}
+        onResize=${(w) => widths.push(w)}
+        >body<//
+      >`,
+    )
+    const bar = view.getByRole('separator')
+    expect(bar.nextElementSibling?.matches('[data-docked-column]')).toBe(true)
+    fireEvent.pointerDown(bar, { clientX: 500 })
+    fireEvent.pointerMove(window, { clientX: 450 })
+    fireEvent.pointerUp(window)
+    expect(widths).toEqual([450])
+  })
+})
