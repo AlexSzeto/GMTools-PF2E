@@ -831,3 +831,67 @@ export function Columns({
     <//>
   `
 }
+
+/**
+ * One column frame that a page docks itself, outside the workspace's column
+ * list: the same frame, header and body as a workspace column, with the
+ * column drag bar on its right edge to resize it. It has no close, split,
+ * float or swap; the page owns it (the map editor's tile library).
+ *
+ * @param {{
+ *   title: string,
+ *   width: number,
+ *   onResize: (width: number) => void,
+ *   actions?: any,
+ *   children?: any,
+ * }} props - `width` in px; `onResize` hears every width a drag passes,
+ *   never below `MIN_COLUMN_WIDTH`. `actions` go at the header's right.
+ */
+export function DockedColumn({
+  title,
+  width,
+  onResize,
+  actions = null,
+  children,
+  ...rest
+}) {
+  const tip = useContext(TooltipContext)
+  function start(event) {
+    event.preventDefault()
+    const startX = event.clientX
+    const move = (e) =>
+      onResize(Math.max(MIN_COLUMN_WIDTH, width + e.clientX - startX))
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+  return html`
+    <${Fragment}>
+      <section
+        class=${frameClass(currentTheme.value, false, false, false)}
+        style=${{ width: `${width}px` }}
+        data-docked-column
+        ...${rest}
+      >
+        <${Header} style=${{ cursor: 'default' }}>
+          <${Title}>${title}<//>
+          ${actions}
+        <//>
+        <${Body}>${children}<//>
+      </section>
+      <${Divider}
+        role="separator"
+        aria-orientation="vertical"
+        data-docked-resize
+        ...${tooltipHandlers(
+          tip,
+          `drag to resize (at least ${MIN_COLUMN_WIDTH}px)`,
+        )}
+        onPointerDown=${start}
+      />
+    <//>
+  `
+}

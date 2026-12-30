@@ -37,7 +37,7 @@ The campaign's imported tiles show in a resizable panel docked at the left of th
 
 ### Phase 1 — The library panel, docked and resizable
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/workspace/columns.mjs`: new export `DockedColumn({ title, width, onResize, menu, children })`: one column frame (the same `frameClass`, `Header`, `Title` and `Body` as workspace columns) with the column drag bar (`Divider`) on its right edge; dragging sets the width, never below `MIN_COLUMN_WIDTH`. No close, split, float or swap: the page owns it. Workspace columns are unchanged.
   - `public/js/app-ui/map-editor/tile-thumbs.mjs`: `tileThumb(tile)` returns a promise of a PNG data URL of the tile's model in its colour, drawn by one shared offscreen `WebGLRenderer` (the angled view of `tile-preview.mjs`), loaded with `GLTFLoader` from `tileModelUrl`, one at a time, cached by id, colour and model size. Where WebGL is missing it resolves `null` and the grid shows a plain square.
   - `public/js/app-ui/map-editor/tile-library.mjs`: `filterTiles(tiles, text)` (every word must appear in name, category, set, shape or code; a word that is a category name, like "walls", filters by category), sorted by category in `TILE_CATEGORIES` order, then name; tiles owned 0 last. `TileLibraryPanel({ tiles, picked, onPick, menuItems })`: the filter `Input` ("name, category, set or shape"), an `ErrorPanel`, the empty and no-match captions, and the grid (`ul` of buttons, `aria-pressed` on the picked tile) with name, thumbnail and "2 × 1 · owned 6".
@@ -46,7 +46,7 @@ The campaign's imported tiles show in a resizable panel docked at the left of th
 
 ### Phase 2 — Manage Tiles
 
-- [ ] Complete initial implementation
+- [/] Complete initial implementation
   - `public/js/app-ui/map-editor/tiles-api.mjs`: `saveTileInfo(id, info)` (PUT info only) and `deleteTile(id)` (DELETE, which the server moves to `deleted/tiles`).
   - `public/js/app-ui/map-editor/import-tiles-modal.mjs`: a `manage` prop. Managing, the modal title is "Manage Tiles", the table starts with one row per campaign tile (no model in memory: its preview loads the GLB when the row is shown), a filter line above the table hides rows that do not match (`filterTiles`), and the tick-all box ticks the shown rows only. Rows remember whether they were edited; **Save Tiles** sends info only for edited campaign tiles, and model and info for newly read files. **Delete** (`trash`, danger) deletes the ticked campaign tiles after a `showDialog` confirmation naming how many. The drop zone stays, so new files can be added while managing.
   - `public/js/app-ui/map-editor/map-editor-page.mjs`: the library's menu has **Import Tiles** (`file-plus`) and **Manage Tiles** (`edit`); both reload the library when the modal saves or deletes.

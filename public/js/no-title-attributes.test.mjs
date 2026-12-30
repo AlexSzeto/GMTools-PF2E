@@ -34,6 +34,7 @@ const TITLE_IS_HEADING = new Set([
   'SearchSelectModal',
   'DynamicListItem',
   'WorkspaceLink',
+  'DockedColumn',
 ])
 
 const ROOT = join(process.cwd(), 'public', 'js')

@@ -17,23 +17,13 @@ import {
 import { log } from '../../custom-ui/logger.mjs'
 
 /**
- * Render `geometry` into `canvas`, or do nothing where WebGL is missing.
- * @returns {(() => void)|null} Cleanup
+ * Draw `geometry` in `color` with `renderer`, seen from above at an angle
+ * and framed to fit. `background` null leaves it transparent.
+ * @returns {import('three').Material} The material, for the caller to dispose
  */
-export function drawTile(canvas, geometry, color, background) {
-  let renderer
-  try {
-    renderer = new WebGLRenderer({ canvas, antialias: true })
-  } catch (error) {
-    log('map-editor', 'warn', `No 3D preview: ${error.message}`)
-    return null
-  }
-  const width = canvas.clientWidth || canvas.width
-  const height = canvas.clientHeight || canvas.height
-  renderer.setPixelRatio(window.devicePixelRatio || 1)
-  renderer.setSize(width, height, false)
+export function renderTile(renderer, geometry, color, background, aspect) {
   const scene = new Scene()
-  scene.background = new Color(background)
+  if (background) scene.background = new Color(background)
   scene.add(new AmbientLight(0xffffff, 1.2))
   const sun = new DirectionalLight(0xffffff, 2)
   sun.position.set(2, 5, 3)
@@ -49,7 +39,6 @@ export function drawTile(canvas, geometry, color, background) {
     box.max.z - box.min.z,
   )
   const half = (size * 0.75) / 2 + 0.25
-  const aspect = width / height
   const camera = new OrthographicCamera(
     -half * aspect,
     half * aspect,
@@ -62,6 +51,32 @@ export function drawTile(canvas, geometry, color, background) {
   camera.position.set(size, middleY + size, size)
   camera.lookAt(0, middleY, 0)
   renderer.render(scene, camera)
+  return material
+}
+
+/**
+ * Render `geometry` into `canvas`, or do nothing where WebGL is missing.
+ * @returns {(() => void)|null} Cleanup
+ */
+export function drawTile(canvas, geometry, color, background) {
+  let renderer
+  try {
+    renderer = new WebGLRenderer({ canvas, antialias: true })
+  } catch (error) {
+    log('map-editor', 'warn', `No 3D preview: ${error.message}`)
+    return null
+  }
+  const width = canvas.clientWidth || canvas.width
+  const height = canvas.clientHeight || canvas.height
+  renderer.setPixelRatio(window.devicePixelRatio || 1)
+  renderer.setSize(width, height, false)
+  const material = renderTile(
+    renderer,
+    geometry,
+    color,
+    background,
+    width / height,
+  )
   return () => {
     material.dispose()
     renderer.dispose()

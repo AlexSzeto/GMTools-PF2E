@@ -1,0 +1,220 @@
+/**
+ * The tile library panel of the map editor: a filter line and a square grid
+ * of the campaign's tiles, as the Images panel lays out images. Clicking a
+ * tile picks it to draw with.
+ */
+import { html } from 'htm/preact'
+import { useContext, useEffect, useMemo, useState } from 'preact/hooks'
+import { css } from '../../custom-ui/goober-setup.mjs'
+import { Input } from '../../custom-ui/io/input.mjs'
+import {
+  TooltipContext,
+  tooltipHandlers,
+} from '../../custom-ui/overlays/tooltip.mjs'
+import { currentTheme } from '../../custom-ui/theme.mjs'
+import { Caption } from '../../custom-ui/themed-base.mjs'
+import { ErrorPanel } from '../error-panel.mjs'
+import { TILE_CATEGORIES } from './tile-names.mjs'
+import { tileThumb } from './tile-thumbs.mjs'
+
+/** A grid cell's least width, as the Images panel's (`IMAGE_THUMB_SIZE`). */
+const THUMB_SIZE = '96px'
+
+const CATEGORY_WORDS = new Map(TILE_CATEGORIES.map((c) => [c.toLowerCase(), c]))
+
+/** The category a filter word names ("wall" and "walls" both name Walls). */
+function categoryOfWord(word) {
+  return CATEGORY_WORDS.get(word) ?? CATEGORY_WORDS.get(`${word}s`) ?? null
+}
+
+/**
+ * The tiles a filter line keeps, in library order: by category in
+ * `TILE_CATEGORIES` order, then by name, with tiles owned 0 last. A word
+ * that names a category keeps that category; every other word must appear
+ * in the name, category, set, shape or code.
+ *
+ * @param {object[]} tiles
+ * @param {string} text
+ */
+export function filterTiles(tiles, text = '') {
+  const words = String(text).toLowerCase().split(/\s+/).filter(Boolean)
+  const categories = new Set(words.map(categoryOfWord).filter(Boolean))
+  const terms = words.filter((word) => !categoryOfWord(word))
+  const kept = tiles.filter((tile) => {
+    if (categories.size > 0 && !categories.has(tile.category)) return false
+    const haystack = [tile.name, tile.category, tile.set, tile.shape, tile.code]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+    return terms.every((word) => haystack.includes(word))
+  })
+  const rank = (tile) => {
+    const i = TILE_CATEGORIES.indexOf(tile.category)
+    return i < 0 ? TILE_CATEGORIES.length : i
+  }
+  return kept.sort(
+    (a, b) =>
+      Number(a.owned === 0) - Number(b.owned === 0) ||
+      rank(a) - rank(b) ||
+      String(a.name).localeCompare(String(b.name)),
+  )
+}
+
+/** A tile's footprint and owned count, as the grid shows it. */
+export function tileSummary(tile) {
+  return `${tile.width} × ${tile.depth} · owned ${tile.owned}`
+}
+
+function panelClass(theme) {
+  return css`
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing.medium.gap};
+    & .grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(${THUMB_SIZE}, 1fr));
+      gap: ${theme.spacing.small.gap};
+    }
+    & .pick {
+      display: flex;
+      flex-direction: column;
+      gap: ${theme.spacing.tiny.gap};
+      width: 100%;
+      padding: ${theme.spacing.small.padding};
+      border: 2px solid transparent;
+      border-radius: ${theme.border.radius.small};
+      background: ${theme.colors.background.secondary};
+      cursor: pointer;
+      font-family: inherit;
+      font-size: ${theme.typography.fontSize.small};
+      color: ${theme.colors.text.primary};
+      text-align: left;
+    }
+    & .pick:hover,
+    & .pick:focus {
+      border-color: ${theme.colors.border.focus};
+      outline: none;
+    }
+    & .pick[aria-pressed='true'] {
+      border-color: ${theme.colors.primary.background};
+    }
+    & .pick .name,
+    & .pick .summary {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    & .pick .summary {
+      color: ${theme.colors.text.secondary};
+    }
+    & .pick .thumb-wrap {
+      display: block;
+    }
+    & .pick .unowned {
+      opacity: 0.6;
+    }
+    & .thumb {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: contain;
+      border-radius: ${theme.border.radius.tiny};
+      background: ${theme.colors.background.tertiary};
+    }
+  `
+}
+
+/** A tile's thumbnail, drawn when it is first shown. */
+function TileThumb({ tile }) {
+  const [src, setSrc] = useState(null)
+  useEffect(() => {
+    let live = true
+    tileThumb(tile).then((url) => live && setSrc(url))
+    return () => {
+      live = false
+    }
+  }, [tile.id, tile.colors?.[0], tile.triangles])
+  return src
+    ? html`<img class="thumb" src=${src} alt="" draggable="false" />`
+    : html`<span class="thumb" aria-hidden="true" data-thumb-pending></span>`
+}
+
+/**
+ * @param {{
+ *   tiles: object[]|null,
+ *   picked?: string|null,
+ *   onPick?: (tile: object) => void,
+ *   error?: string,
+ * }} props - `tiles` null while they load; `picked` is the id of the tile
+ *   to draw with.
+ */
+export function TileLibraryPanel({
+  tiles,
+  picked = null,
+  onPick = () => {},
+  error = '',
+}) {
+  const tip = useContext(TooltipContext)
+  const theme = currentTheme.value
+  const [text, setText] = useState('')
+  const shown = useMemo(() => filterTiles(tiles ?? [], text), [tiles, text])
+  return html`
+    <div class=${panelClass(theme)} data-tile-library>
+      <${Input}
+        label="Filter"
+        id="tile-library-filter"
+        widthScale="full"
+        size="small"
+        placeholder="name, category, set or shape"
+        value=${text}
+        onInput=${(e) => setText(e.target.value)}
+      />
+      <${ErrorPanel} error=${error} />
+      ${tiles === null && !error && html`<${Caption}>Loading tiles…<//>`}
+      ${
+        tiles?.length === 0 &&
+        html`<${Caption} data-no-tiles
+          >No tiles yet. Import Tiles in the menu reads OpenLOCK STL files into
+          this campaign.<//
+        >`
+      }
+      ${
+        tiles?.length > 0 &&
+        shown.length === 0 &&
+        html`<${Caption}>No tile matches.<//>`
+      }
+      ${
+        shown.length > 0 &&
+        html`<ul class="grid" aria-label="Tiles">
+          ${shown.map(
+            (tile) =>
+              html`<li key=${tile.id}>
+                <button
+                  type="button"
+                  class="pick"
+                  data-tile=${tile.id}
+                  aria-pressed=${tile.id === picked}
+                  ...${tooltipHandlers(
+                    tip,
+                    `${tile.category}${tile.set ? ` · ${tile.set}` : ''}`,
+                  )}
+                  onClick=${() => onPick(tile)}
+                >
+                  <span class="name">${tile.name}</span>
+                  <span
+                    class=${tile.owned === 0 ? 'thumb-wrap unowned' : 'thumb-wrap'}
+                  >
+                    <${TileThumb} tile=${tile} />
+                  </span>
+                  <span class="summary">${tileSummary(tile)}</span>
+                </button>
+              </li>`,
+          )}
+        </ul>`
+      }
+    </div>
+  `
+}

@@ -1,85 +1,57 @@
 /**
- * The map editor page (/map-editor). So far it holds the campaign's tile
- * library and Import Tiles; the editor itself comes with later stories.
+ * The map editor page (/map-editor): the workspace's top bar, the tile
+ * library docked at the left in a resizable column, and the map area, which
+ * the map editor story fills.
  */
 import { html } from 'htm/preact'
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import {
-  Caption,
-  H1,
-  H2,
-  HorizontalEdgesLayout,
-  VerticalLayout,
-} from '../../custom-ui/themed-base.mjs'
-import { ErrorPanel } from '../error-panel.mjs'
+import { Caption } from '../../custom-ui/themed-base.mjs'
 import { fetchCampaign } from '../workspace/campaign-api.mjs'
+import { DockedColumn } from '../workspace/columns.mjs'
+import { PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { createStore } from '../workspace/store.mjs'
 import { TopMenu } from '../workspace/top-menu.mjs'
+import { MIN_COLUMN_WIDTH } from '../workspace/workspace-state.mjs'
 import { ImportTilesModal } from './import-tiles-modal.mjs'
+import { TileLibraryPanel } from './tile-library.mjs'
 import { listTiles } from './tiles-api.mjs'
 
-function tableClass(theme) {
+/** Where the library column's width is kept between visits. */
+export const LIBRARY_WIDTH_KEY = 'gmtools.mapEditor.libraryWidth'
+
+/** The library column's width on a first visit. */
+export const DEFAULT_LIBRARY_WIDTH = 360
+
+/** The saved library width, or the default. */
+export function savedLibraryWidth(storage = globalThis.localStorage) {
+  const n = Number(storage?.getItem?.(LIBRARY_WIDTH_KEY))
+  return Number.isFinite(n) && n >= MIN_COLUMN_WIDTH ? n : DEFAULT_LIBRARY_WIDTH
+}
+
+function shellClass() {
   return css`
-    border-collapse: collapse;
-    font-size: ${theme.typography.fontSize.medium};
-    & th {
-      text-align: left;
-      font-weight: normal;
-      color: ${theme.colors.text.secondary};
-      padding: 2px ${theme.spacing.small.gap};
-    }
-    & td {
-      padding: 2px ${theme.spacing.small.gap};
-    }
-    & .swatch {
-      display: inline-block;
-      width: 1.2em;
-      height: 1.2em;
-      vertical-align: middle;
-      border-radius: ${theme.border.radius.small};
-      border: 1px solid ${theme.colors.border.primary};
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    & > [data-map-editor] {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: stretch;
     }
   `
 }
 
-/** The campaign's tiles as a table. */
-export function TileTable({ tiles }) {
-  const theme = currentTheme.value
-  return html`
-    <table class=${tableClass(theme)} data-tile-table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Category</th>
-          <th>Set</th>
-          <th>Footprint</th>
-          <th>Colour</th>
-          <th>Owned</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${tiles.map(
-          (tile) => html`
-            <tr key=${tile.id} data-tile=${tile.id}>
-              <td>${tile.name}</td>
-              <td>${tile.category}</td>
-              <td>${tile.set}</td>
-              <td>${tile.width} × ${tile.depth}</td>
-              <td>
-                <span
-                  class="swatch"
-                  style=${{ background: tile.colors[0] }}
-                ></span>
-              </td>
-              <td>${tile.owned}</td>
-            </tr>
-          `,
-        )}
-      </tbody>
-    </table>
+function mapAreaClass(theme) {
+  return css`
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: ${theme.border.radius.medium};
   `
 }
 
@@ -115,6 +87,8 @@ export function MapEditorPage({
   const [tiles, setTiles] = useState(null)
   const [error, setError] = useState('')
   const [importing, setImporting] = useState(false)
+  const [picked, setPicked] = useState(null)
+  const [width, setWidth] = useState(() => savedLibraryWidth())
 
   const refresh = useCallback(() => {
     load()
@@ -134,40 +108,65 @@ export function MapEditorPage({
       .catch(() => {})
   }, [refresh, loadCampaign, menu])
 
+  const resize = (next) => {
+    setWidth(next)
+    try {
+      localStorage.setItem(LIBRARY_WIDTH_KEY, String(Math.round(next)))
+    } catch {
+      // Private browsing can refuse storage; the width still applies now.
+    }
+  }
+
+  const menuItems = [
+    {
+      id: 'import',
+      label: 'Import Tiles',
+      icon: 'file-plus',
+      run: () => setImporting(true),
+    },
+  ]
+
   return html`
-    <${TopMenu}
-      state=${menu}
-      onNameClick=${goHome}
-      nameTooltip="back to the workspace"
-    />
-    <${VerticalLayout}
-      gap="medium"
-      data-map-editor
-      style=${{ padding: theme.spacing.large.padding }}
-    >
-      <${H1} style=${{ margin: 0 }}>Map Editor<//>
-      <${HorizontalEdgesLayout}>
-        <${H2} style=${{ margin: 0 }}>Tiles<//>
-        <${Button} icon="file-plus" onClick=${() => setImporting(true)}
-          >Import Tiles<//
+    <div class=${shellClass()}>
+      <${TopMenu}
+        state=${menu}
+        onNameClick=${goHome}
+        nameTooltip="back to the workspace"
+      />
+      <div
+        data-map-editor
+        style=${{
+          padding: theme.spacing.medium.padding,
+        }}
+      >
+        <${DockedColumn}
+          title="Tiles"
+          width=${width}
+          onResize=${resize}
+          data-library-column
+          actions=${html`<${PanelMenuButton}
+            label="tile library actions"
+            items=${menuItems}
+            data-library-menu
+          />`}
         >
-      <//>
-      <${ErrorPanel} error=${error} />
-      ${
-        tiles &&
-        (tiles.length
-          ? html`<${TileTable} tiles=${tiles} />`
-          : html`<${Caption} style=${{ margin: 0 }} data-no-tiles
-              >No tiles yet. Import Tiles reads OpenLOCK STL files into this
-              campaign.<//
-            >`)
-      }
+          <${TileLibraryPanel}
+            tiles=${tiles}
+            error=${error}
+            picked=${picked}
+            onPick=${(tile) => setPicked(tile.id)}
+          />
+        <//>
+        <div class=${mapAreaClass(theme)} data-map-area>
+          <${Caption}>The map editor comes with the next story.<//>
+        </div>
+      </div>
       <${ImportTilesModal}
         isOpen=${importing}
         existing=${tiles ?? []}
         onClose=${() => setImporting(false)}
         onSaved=${refresh}
       />
-    <//>
+    </div>
   `
 }

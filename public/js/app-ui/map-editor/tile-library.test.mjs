@@ -1,0 +1,78 @@
+import { describe, test, expect, vi, afterEach } from 'vitest'
+import { html } from 'htm/preact'
+import { render, fireEvent, cleanup } from '@testing-library/preact'
+import { filterTiles, TileLibraryPanel } from './tile-library.mjs'
+
+afterEach(cleanup)
+
+const tile = (id, name, category, more = {}) => ({
+  id,
+  name,
+  category,
+  set: 'TRP',
+  shape: name,
+  code: 'A',
+  width: 2,
+  depth: 1,
+  colors: ['#8c8c8c'],
+  owned: 1,
+  triangles: 10,
+  ...more,
+})
+
+const tiles = [
+  tile('w1', 'Heavy Wall', 'Walls', { owned: 6 }),
+  tile('f1', 'Rough Stone Floor', 'Floors', { set: 'DNG' }),
+  tile('f2', 'Castle Floor', 'Floors', { owned: 0 }),
+  tile('d1', 'Door', 'Doors'),
+]
+
+describe('filterTiles', () => {
+  test('orders by category, then name, with unowned tiles last', () => {
+    expect(filterTiles(tiles).map((t) => t.id)).toEqual([
+      'f1',
+      'w1',
+      'd1',
+      'f2',
+    ])
+  })
+
+  test('every word must match name, category, set, shape or code', () => {
+    expect(filterTiles(tiles, 'stone dng').map((t) => t.id)).toEqual(['f1'])
+    expect(filterTiles(tiles, 'stone trp')).toEqual([])
+  })
+
+  test('a category word filters by category', () => {
+    expect(filterTiles(tiles, 'floor').map((t) => t.id)).toEqual(['f1', 'f2'])
+    expect(filterTiles(tiles, 'walls heavy').map((t) => t.id)).toEqual(['w1'])
+  })
+})
+
+describe('TileLibraryPanel', () => {
+  test('shows each tile and picks one on a click', () => {
+    const onPick = vi.fn()
+    const view = render(
+      html`<${TileLibraryPanel} tiles=${tiles} picked="w1" onPick=${onPick} />`,
+    )
+    const wall = document.querySelector('[data-tile="w1"]')
+    expect(wall.textContent).toContain('Heavy Wall')
+    expect(wall.textContent).toContain('2 × 1 · owned 6')
+    expect(wall.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(view.getByText('Door'))
+    expect(onPick).toHaveBeenCalledWith(tiles[3])
+  })
+
+  test('the filter line narrows the grid', () => {
+    const view = render(html`<${TileLibraryPanel} tiles=${tiles} />`)
+    fireEvent.input(view.getByPlaceholderText('name, category, set or shape'), {
+      target: { value: 'door' },
+    })
+    expect(
+      [...document.querySelectorAll('[data-tile]')].map((b) => b.dataset.tile),
+    ).toEqual(['d1'])
+    fireEvent.input(view.getByPlaceholderText('name, category, set or shape'), {
+      target: { value: 'nothing' },
+    })
+    expect(view.getByText('No tile matches.')).toBeTruthy()
+  })
+})

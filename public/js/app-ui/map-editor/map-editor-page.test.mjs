@@ -8,7 +8,7 @@ afterEach(cleanup)
 const campaign = async () => ({ name: 'Shadow of Ashes' })
 
 describe('MapEditorPage', () => {
-  test('lists the campaign tiles with their footprint and owned count', async () => {
+  test('the docked library lists the campaign tiles with their footprint and owned count', async () => {
     const load = async () => [
       {
         id: 'a-trp-heavywall-v3-5',
@@ -25,10 +25,11 @@ describe('MapEditorPage', () => {
       html`<${MapEditorPage} load=${load} loadCampaign=${campaign} />`,
     )
     await waitFor(() => view.getByText('Heavy Wall A'))
-    const cells = [
-      ...document.querySelectorAll('[data-tile="a-trp-heavywall-v3-5"] td'),
-    ].map((td) => td.textContent.trim())
-    expect(cells).toEqual(['Heavy Wall A', 'Walls', 'TRP', '2 × 1', '', '6'])
+    const tile = document.querySelector(
+      '[data-library-column] [data-tile="a-trp-heavywall-v3-5"]',
+    )
+    expect(tile.textContent).toContain('2 × 1 · owned 6')
+    expect(document.querySelector('table')).toBeNull()
     expect(view.getByText('Shadow of Ashes')).toBeTruthy()
   })
 
@@ -40,7 +41,7 @@ describe('MapEditorPage', () => {
       />`,
     )
     await waitFor(() => view.getByText(/No tiles yet/))
-    expect(view.getByText('Import Tiles')).toBeTruthy()
+    expect(document.querySelector('[data-library-menu]')).toBeTruthy()
   })
 
   test('a failed load shows the error', async () => {
@@ -70,5 +71,16 @@ describe('MapEditorPage', () => {
     fireEvent.click(name)
     fireEvent.click(view.getByRole('button', { name: /Workspace/ }))
     expect(home).toBe(2)
+  })
+
+  test('the library width comes back from storage, never below the column minimum', async () => {
+    const { savedLibraryWidth, DEFAULT_LIBRARY_WIDTH, LIBRARY_WIDTH_KEY } =
+      await import('./map-editor-page.mjs')
+    const store = (value) => ({
+      getItem: (key) => (key === LIBRARY_WIDTH_KEY ? value : null),
+    })
+    expect(savedLibraryWidth(store('500'))).toBe(500)
+    expect(savedLibraryWidth(store('100'))).toBe(DEFAULT_LIBRARY_WIDTH)
+    expect(savedLibraryWidth(store(null))).toBe(DEFAULT_LIBRARY_WIDTH)
   })
 })
