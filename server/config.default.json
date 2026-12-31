@@ -61,10 +61,13 @@
       }
     }
   },
-  "version": 2,
+  "version": 3,
   "shortcuts": {
     "menu": {
-      "document-search": "Ctrl+Shift+F"
+      "document-search": "Ctrl+Shift+F",
+      "layer:tiles": "Ctrl+Shift+1",
+      "layer:props": "Ctrl+Shift+2",
+      "layer:labels": "Ctrl+Shift+3"
     }
   },
   "filamentPalette": {

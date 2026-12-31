@@ -338,14 +338,20 @@
       "type": "object",
       "default": {
         "menu": {
-          "document-search": "Ctrl+Shift+F"
+          "document-search": "Ctrl+Shift+F",
+          "layer:tiles": "Ctrl+Shift+1",
+          "layer:props": "Ctrl+Shift+2",
+          "layer:labels": "Ctrl+Shift+3"
         }
       },
       "properties": {
         "menu": {
           "type": "object",
           "default": {
-            "document-search": "Ctrl+Shift+F"
+            "document-search": "Ctrl+Shift+F",
+            "layer:tiles": "Ctrl+Shift+1",
+            "layer:props": "Ctrl+Shift+2",
+            "layer:labels": "Ctrl+Shift+3"
           },
           "additionalProperties": {
             "type": "string"
