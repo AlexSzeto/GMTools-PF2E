@@ -15,7 +15,7 @@ import { Caption, VerticalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { fetchLayouts } from './campaign-api.mjs'
 import { ItemTable, moveBetween } from './item-table.mjs'
-import { PanelActions, PanelMenuButton } from './panel-actions.mjs'
+import { HeaderActions, PanelMenuButton } from './panel-actions.mjs'
 import { panels } from './panel-registry.mjs'
 import { sessionStore, snapshotLayout } from './session-store.mjs'
 import { useStore } from './store.mjs'
@@ -274,7 +274,7 @@ export function LayoutsPanel({
       onMove=${move}
     />`
   return html`<${VerticalLayout} gap="small" data-layouts-panel>
-    <${PanelActions} label="Layout actions">
+    <${HeaderActions} label="Layout actions">
       <${PanelMenuButton}
         label="layouts menu"
         items=${menu}

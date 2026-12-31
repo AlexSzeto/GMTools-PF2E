@@ -13,7 +13,7 @@ import { helpersFor } from './index.mjs'
 
 /** Picks an item from a document column's actions menu. */
 async function chooseAction(view, name) {
-  fireEvent.click(await view.findByRole('button', { name: 'Document actions' }))
+  fireEvent.click(await view.findByRole('button', { name: 'document actions' }))
   fireEvent.click(await view.findByRole('menuitem', { name }))
 }
 

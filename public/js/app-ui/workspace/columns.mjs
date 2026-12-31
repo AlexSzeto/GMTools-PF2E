@@ -37,6 +37,7 @@ import { dockIntoGrid, gridDropAt, gridPointerOver } from './card-grid.mjs'
 import { DROP_AREA_BORDER_WIDTH, dropAreaBorder } from './drop-area.mjs'
 import { placeNear } from './click-point.mjs'
 import { focusRequestedField } from './panel-focus.mjs'
+import { HeaderActionsContext } from './panel-actions.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
@@ -235,6 +236,20 @@ export function setColumnDragImage(event, frame, column, theme) {
 }
 
 /**
+ * Where a panel's own favorite and menu buttons go in its header
+ * (`HeaderActions` portals them here). It lays its children out as header
+ * items (`display: contents`), so it takes no room while empty, and it stays
+ * in a locked layout, which hides only the layout buttons.
+ */
+function HeaderSlot({ onSlot }) {
+  return html`<span
+    data-header-actions
+    style=${{ display: 'contents' }}
+    ref=${onSlot}
+  ></span>`
+}
+
+/**
  * The header button that splits a full column into two rows. Only a full
  * column shows it: once a column has two rows, empty or not, it is hidden.
  */
@@ -275,6 +290,7 @@ function Column({ column, group, state, registry, links, rowStyle }) {
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [slot, setSlot] = useState(null)
   const drop = useDocumentDrop(
     (doc) =>
       state.replaceColumn(
@@ -365,24 +381,29 @@ function Column({ column, group, state, registry, links, rowStyle }) {
         ${
           !locked &&
           html`<${FloatButton} column=${column} state=${state} />
-            <${SplitButton} column=${column} group=${group} state=${state} />
-            <${Button}
-              size="small"
-              icon="x"
-              color="transparent"
-              tooltip="close"
-              data-close-button
-              onClick=${() => state.closeColumn(column.id)}
-            />`
+            <${SplitButton} column=${column} group=${group} state=${state} />`
+        }
+        <${HeaderSlot} onSlot=${setSlot} />
+        ${
+          !locked &&
+          html`<${Button}
+            size="small"
+            icon="x"
+            color="transparent"
+            tooltip="close"
+            data-close-button
+            onClick=${() => state.closeColumn(column.id)}
+          />`
         }
       <//>
       <${Body}
-        ><${View}
-          column=${column}
-          state=${state}
-          registry=${registry}
-          links=${links}
-      /><//>
+        ><${HeaderActionsContext.Provider} value=${slot}
+          ><${View}
+            column=${column}
+            state=${state}
+            registry=${registry}
+            links=${links} /><//
+      ><//>
     </section>
   `
 }
@@ -598,6 +619,7 @@ function FloatingColumn({ panel, index, state, registry, links }) {
       parseFloat(currentTheme.value.spacing.small.gap),
     )
   })
+  const [slot, setSlot] = useState(null)
   const [flashing, setFlashing] = useState(false)
   const request = useStore(state.focusRequest)
 
@@ -695,31 +717,36 @@ function FloatingColumn({ panel, index, state, registry, links }) {
         ${
           !locked &&
           html`<${Button}
-              size="small"
-              icon="dock-bottom-1"
-              color="transparent"
-              data-dock-button
-              aria-label="Dock"
-              tooltip="dock"
-              onClick=${() => state.dockFloating(panel.id)}
-            />
-            <${Button}
-              size="small"
-              icon="x"
-              color="transparent"
-              tooltip="close"
-              aria-label="Close"
-              onClick=${() => state.closeFloating(panel.id)}
-            />`
+            size="small"
+            icon="dock-bottom-1"
+            color="transparent"
+            data-dock-button
+            aria-label="Dock"
+            tooltip="dock"
+            onClick=${() => state.dockFloating(panel.id)}
+          />`
+        }
+        <${HeaderSlot} onSlot=${setSlot} />
+        ${
+          !locked &&
+          html`<${Button}
+            size="small"
+            icon="x"
+            color="transparent"
+            tooltip="close"
+            aria-label="Close"
+            onClick=${() => state.closeFloating(panel.id)}
+          />`
         }
       <//>
       <${Body}
-        ><${View}
-          column=${column}
-          state=${state}
-          registry=${registry}
-          links=${links}
-      /><//>
+        ><${HeaderActionsContext.Provider} value=${slot}
+          ><${View}
+            column=${column}
+            state=${state}
+            registry=${registry}
+            links=${links} /><//
+      ><//>
     </section>
   `
 }

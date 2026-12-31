@@ -22,7 +22,7 @@ import { workspace } from '../workspace/workspace-state.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { HeaderActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { GridCloseButton } from '../workspace/card-grid.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { EntryBlock } from './entry-block.mjs'
@@ -163,7 +163,7 @@ export function RulesView({
   return html`<div class=${viewClass(theme)} data-rules-view=${href}>
     ${
       (actions.length > 0 || column.grid) &&
-      html`<${PanelActions} label="Rules actions">
+      html`<${HeaderActions} label="Rules actions">
         ${
           column.grid
             ? html`<${GridCloseButton} column=${column} state=${state} />`

@@ -5,6 +5,7 @@
 // and Close panel in its right-click menu.
 import { html } from 'htm/preact'
 import { useContext, useEffect, useRef, useState } from 'preact/hooks'
+import { HeaderActionsContext } from './panel-actions.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
@@ -535,12 +536,14 @@ function GridCard({ card, state, registry, links }) {
       )}
   >
     <div class="grid-card-body">
-      <${View}
-        column=${column}
-        state=${state}
-        registry=${registry}
-        links=${links}
-      />
+      <${HeaderActionsContext.Provider} value=${undefined}>
+        <${View}
+          column=${column}
+          state=${state}
+          registry=${registry}
+          links=${links}
+        />
+      <//>
     </div>
   </section>`
 }

@@ -256,7 +256,7 @@ describe('Rulebook favorites', () => {
     fireEvent.click(
       await found('[data-rules-link="rule/flanking"]', doc.container),
     )
-    const heart = await found('[data-rulebook] [data-rulebook-favorite]')
+    const heart = await found('[data-rulebook-favorite]')
     expect(heart.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(heart)
     await waitFor(() => expect(favoritePuts).toEqual([['rules:rule/flanking']]))
@@ -264,7 +264,9 @@ describe('Rulebook favorites', () => {
     await waitFor(() => expect(heart.getAttribute('aria-pressed')).toBe('true'))
 
     // Favorites, from the Rulebook's menu.
-    fireEvent.click(book().querySelector('[data-actions-menu]'))
+    fireEvent.click(
+      book().closest('section').querySelector('[data-actions-menu]'),
+    )
     const item = contextMenu.value.items.find(
       (i) => i.id === 'rulebook-favorites',
     )

@@ -153,9 +153,11 @@ describe('Join Encounter', () => {
       expect(el).toBeTruthy()
       return el
     })
-    // A card floats; its actions are under its menu button.
+    // A card floats; its actions are under its menu button, in the header.
     fireEvent.click(
-      await within(view).findByRole('button', { name: 'homebrew actions' }),
+      await within(view.closest('section')).findByRole('button', {
+        name: 'homebrew actions',
+      }),
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
@@ -193,9 +195,11 @@ describe('Join Encounter', () => {
       expect(el?.textContent).toContain('Elite Abyssal Hound')
       return el
     })
-    // A card floats; its actions are under its menu button.
+    // A card floats; its actions are under its menu button, in the header.
     fireEvent.click(
-      await within(view).findByRole('button', { name: 'homebrew actions' }),
+      await within(view.closest('section')).findByRole('button', {
+        name: 'homebrew actions',
+      }),
     )
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {

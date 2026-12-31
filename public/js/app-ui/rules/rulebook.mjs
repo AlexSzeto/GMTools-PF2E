@@ -16,7 +16,11 @@ import { droppedCardTarget, isRulebookDrag } from '../workspace/card-grid.mjs'
 import { dropAreaBorder } from '../workspace/drop-area.mjs'
 import { isFavorite, toggleFavorite } from '../workspace/favorites.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import {
+  HeaderActions,
+  PanelFavoriteButton,
+  PanelMenuButton,
+} from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { EntryBlock } from './entry-block.mjs'
@@ -264,7 +268,7 @@ export function RulebookView({
     data-drop-over=${dropping ? '' : undefined}
     ...${drop}
   >
-    <${PanelActions} label="Rulebook actions">
+    <${HeaderActions} label="Rulebook actions">
       ${
         entry &&
         html`<${FavoriteHeart}
@@ -308,16 +312,11 @@ function FavoriteHeart({ state, id, name }) {
   useStore(state.favorites)
   const key = `${FAVORITE_PREFIX}${id}`
   const favorite = isFavorite(state, key)
-  return html`<${Button}
-    type="button"
-    size="small"
-    icon="heart"
-    color=${favorite ? 'primary' : 'secondary'}
-    aria-pressed=${favorite}
-    aria-label=${`Favorite ${name}`}
-    tooltip=${favorite ? 'remove from favorites' : 'add to favorites'}
+  return html`<${PanelFavoriteButton}
+    favorite=${favorite}
+    label=${`Favorite ${name}`}
     data-rulebook-favorite
-    onClick=${() => toggleFavorite(state, key, name)}
+    onToggle=${() => toggleFavorite(state, key, name)}
   />`
 }
 

@@ -19,7 +19,7 @@ import {
 
 /** Picks an item from a document column's actions menu. */
 async function chooseAction(view, name) {
-  fireEvent.click(await view.findByRole('button', { name: 'Document actions' }))
+  fireEvent.click(await view.findByRole('button', { name: 'document actions' }))
   fireEvent.click(await view.findByRole('menuitem', { name }))
 }
 
@@ -121,7 +121,7 @@ function typeType(field, value) {
 }
 
 describe('document name and type in the edit form', () => {
-  test('name and type show only while editing, in their own row under the actions', async () => {
+  test('name and type show only while editing, in their own row at the top', async () => {
     const app = createWorkspace({ extensions: [documentsFor] })
     app.state.documents.value = ['iga.md', 'keep.md'].map(details)
     const view = render(
@@ -133,14 +133,14 @@ describe('document name and type in the edit form', () => {
       { kind: 'document', path: 'keep.md' },
       { title: 'Keep' },
     )
-    await view.findByRole('button', { name: 'Document actions' })
+    await view.findByRole('button', { name: 'document actions' })
     expect(view.queryByLabelText('Name')).toBeNull()
     await chooseAction(view, /Edit$/)
     const name = await view.findByLabelText('Name')
     expect(name.value).toBe('Keep')
     const row = name.closest('[data-document-name]')
-    const actions = document.querySelector('[data-document-actions]')
-    expect(actions.nextElementSibling).toBe(row)
+    // The actions are in the header, so the row starts the document.
+    expect(row.parentElement.firstElementChild).toBe(row)
     expect(row.nextElementSibling.getAttribute('aria-label')).toBe(
       'Document markdown',
     )
@@ -196,6 +196,10 @@ describe('document name and type in Edit details', () => {
   test('the Name renames the document', async () => {
     const { registry, state } = await open('keep.md', 'Keep')
     await typeField(registry, 'keep.md')
+    // The modal loads the document's text; take the field once that is done,
+    // as the field can be drawn again while it loads.
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 50))
     const modal = document.querySelector('[data-document-details]')
     const name = within(modal).getByLabelText('Name')
     expect(name.value).toBe('Keep')

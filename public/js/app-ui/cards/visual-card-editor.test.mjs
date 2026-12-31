@@ -136,7 +136,10 @@ const EDITOR_ACTIONS = {
 
 /** Opens the editor's hamburger menu and clicks the item with this id. */
 async function pickEditorAction(el, id) {
-  fireEvent.click(el.querySelector('[data-editor-menu]'))
+  // The menu is in the panel's header.
+  fireEvent.click(
+    (el.closest('[data-column]') ?? el).querySelector('[data-editor-menu]'),
+  )
   fireEvent.click(
     // The item's name starts with its icon's ligature text.
     await within(document.body).findByRole('menuitem', {

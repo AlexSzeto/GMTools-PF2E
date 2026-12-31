@@ -19,7 +19,7 @@ import {
 } from '../../shared/image-subtypes.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { FavoriteButton } from '../workspace/favorite-button.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { HeaderActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
@@ -535,7 +535,7 @@ export function ImagesPanel({
       />
       ${
         !onPick &&
-        html`<${PanelActions} label="Image library actions">
+        html`<${HeaderActions} label="Image library actions">
           <${PanelMenuButton}
             label="image library actions"
             items=${menuItems}

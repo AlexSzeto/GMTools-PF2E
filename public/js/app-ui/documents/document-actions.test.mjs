@@ -50,29 +50,80 @@ async function open() {
 
 /** Opens the actions menu and returns its item labels. */
 async function openMenu(view) {
-  fireEvent.click(view.getByRole('button', { name: 'Document actions' }))
+  fireEvent.click(view.getByRole('button', { name: 'document actions' }))
   await view.findByRole('menu')
   return contextMenu.value.items.map((item) => item.label)
 }
 
 describe('document actions', () => {
-  test('the action row holds only Favorite and the actions menu button', async () => {
+  test('Favorite and the menu sit in the header, between split and close', async () => {
     const { view } = await open()
-    const row = document.querySelector('[data-document-actions]')
-    const buttons = [...row.querySelectorAll('button')]
-    expect(buttons).toHaveLength(2)
+    const header = document.querySelector(
+      '[data-column-handle="document:iga.md"]',
+    )
+    const buttons = [...header.querySelectorAll('button')]
+    const menuButton = view.getByRole('button', { name: 'document actions' })
+    expect(buttons.map((b) => b.textContent.trim())).toEqual([
+      expect.any(String), // float
+      expect.any(String), // split
+      'favorite',
+      'menu',
+      expect.any(String), // close
+    ])
+    expect(buttons[0].hasAttribute('data-float-button')).toBe(true)
+    expect(buttons[1].hasAttribute('data-split-button')).toBe(true)
     // The Favorite button is an icon only, named for assistive technology.
-    expect(buttons[0].getAttribute('aria-label')).toBe('Favorite')
-    expect(buttons[0].textContent.trim()).toBe('favorite')
-    const menuButton = view.getByRole('button', { name: 'Document actions' })
-    expect(buttons[1]).toBe(menuButton)
-    // An icon only: no label beside the menu icon.
-    expect(menuButton.textContent.trim()).toBe('menu')
+    expect(buttons[2].getAttribute('aria-label')).toBe('Favorite')
+    expect(buttons[3]).toBe(menuButton)
+    expect(buttons[4].hasAttribute('data-close-button')).toBe(true)
+    // Nothing is left at the top of the document itself.
+    const body = document.querySelector('[data-document-view]')
+    expect(body.querySelector('[data-panel-actions]')).toBeNull()
+    expect(body.contains(menuButton)).toBe(false)
+  })
+
+  test('a floating document has them between Dock and Close', async () => {
+    const { state, view } = await open()
+    state.floatColumn('document:iga.md')
+    const header = await waitFor(() => {
+      const found = document.querySelector('[data-floating-handle]')
+      expect(found).not.toBeNull()
+      return found
+    })
+    await waitFor(() =>
+      expect(header.querySelectorAll('button')).toHaveLength(4),
+    )
+    const buttons = [...header.querySelectorAll('button')]
+    expect(buttons[0].hasAttribute('data-dock-button')).toBe(true)
+    expect(buttons[1].getAttribute('aria-label')).toBe('Favorite')
+    expect(buttons[2]).toBe(
+      view.getByRole('button', { name: 'document actions' }),
+    )
+    expect(buttons[3].getAttribute('aria-label')).toBe('Close')
+  })
+
+  test('a locked layout keeps Favorite and the menu in the header', async () => {
+    const { state, view } = await open()
+    state.campaignLayout.value = { id: 'l1', name: 'Default', locked: true }
+    const header = document.querySelector(
+      '[data-column-handle="document:iga.md"]',
+    )
+    await waitFor(() =>
+      expect(header.querySelector('[data-close-button]')).toBeNull(),
+    )
+    const buttons = [...header.querySelectorAll('button')]
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Favorite',
+      'document actions',
+    ])
+    expect(view.getByRole('button', { name: 'document actions' })).toBe(
+      buttons[1],
+    )
   })
 
   test('the menu opens under the button, right edges lined up', async () => {
     const { view } = await open()
-    const button = view.getByRole('button', { name: 'Document actions' })
+    const button = view.getByRole('button', { name: 'document actions' })
     vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
       left: 568,
       right: 600,

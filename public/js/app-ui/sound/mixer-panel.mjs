@@ -13,7 +13,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, H3, VerticalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { dropAreaBorder } from '../workspace/drop-area.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { HeaderActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { isAudioDrag, readAudioDrag } from './audio-drag.mjs'
 import { loadSoundIndex, soundIndex } from './sound-index.mjs'
@@ -180,7 +180,7 @@ export function MixerPanel({ player = soundPlayer, onOpen = () => {} }) {
     if (!index) loadSoundIndex()
   }, [])
   return html`<${VerticalLayout} gap="small" data-mixer-panel>
-    <${PanelActions} label="Mixer actions">
+    <${HeaderActions} label="Mixer actions">
       <${PanelMenuButton}
         label="mixer actions"
         items=${[

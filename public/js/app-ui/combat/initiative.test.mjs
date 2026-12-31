@@ -205,7 +205,9 @@ async function pick(button, name) {
   )
 }
 
-const menu = (panel) => panel.querySelector('[data-encounter-menu]')
+// The encounter menu is in the panel's header.
+const menu = (panel) =>
+  (panel.closest('section') ?? panel).querySelector('[data-encounter-menu]')
 const rowMenu = (panel, who) => row(panel, who).querySelector('[data-row-menu]')
 
 /** Opens the HP pop-up on a row and types into it. */

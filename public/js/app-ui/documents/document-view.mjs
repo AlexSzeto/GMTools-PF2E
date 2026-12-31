@@ -3,13 +3,16 @@
 import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Button } from '../../custom-ui/io/button.mjs'
 import { Markdown } from '../../custom-ui/layout/markdown/markdown.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { toggleFavorite } from '../workspace/favorites.mjs'
-import { PanelActions } from '../workspace/panel-actions.mjs'
+import {
+  HeaderActions,
+  PanelFavoriteButton,
+  PanelMenuButton,
+} from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import {
   DocumentNameField,
@@ -551,47 +554,25 @@ export function DocumentView({ column, state, registry, links }) {
       { path, title: `Link Known Names in ${state.documentTitle(path)}` },
       { key: path },
     )
-  const openMenu = (event) => {
-    // Under the button, opening to the left: the button sits at the top
-    // right, so the menu's right edge lines up with the button's.
-    const rect = event.currentTarget.getBoundingClientRect()
-    showContextMenu({
-      x: rect.right,
-      y: rect.bottom + parseFloat(currentTheme.value.spacing.small.gap),
-      align: 'right',
-      items: documentMenuItems({
-        editing: whole,
-        toggleEdit: () => setWhole(!whole),
-        linkNames,
-        history: () => openHistory(registry, column),
-      }),
+  const menuItems = () =>
+    documentMenuItems({
+      editing: whole,
+      toggleEdit: () => setWhole(!whole),
+      linkNames,
+      history: () => openHistory(registry, column),
     })
-  }
   return html`
     <div class=${viewClass()} data-document-view>
-      <${PanelActions}
-        label="Document actions"
-        data-document-actions
-        style=${{ marginBottom: currentTheme.value.spacing.small.gap }}
-      >
-        <${Button}
-          size="small"
-          icon="heart"
-          color=${favorite ? 'primary' : 'secondary'}
-          aria-pressed=${favorite}
-          aria-label="Favorite"
-          tooltip=${favorite ? 'remove from favorites' : 'add to favorites'}
-          onClick=${() => toggleFavorite(state, path)}
+      <${HeaderActions} label="Document actions">
+        <${PanelFavoriteButton}
+          favorite=${favorite}
+          onToggle=${() => toggleFavorite(state, path)}
+          data-document-favorite
         />
-        <${Button}
-          size="small"
-          icon="menu"
-          color="secondary"
-          aria-label="Document actions"
-          aria-haspopup="menu"
-          tooltip="document actions"
+        <${PanelMenuButton}
+          label="document actions"
+          items=${menuItems}
           data-document-menu
-          onClick=${openMenu}
         />
       <//>
       <${BreadcrumbTrail}

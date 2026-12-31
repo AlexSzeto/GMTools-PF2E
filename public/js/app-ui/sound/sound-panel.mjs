@@ -13,7 +13,7 @@ import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { FavoriteButton } from '../workspace/favorite-button.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { HeaderActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -262,7 +262,7 @@ export function SoundPanel({
     />
     ${
       !onPick &&
-      html`<${PanelActions} label="Audio library actions">
+      html`<${HeaderActions} label="Audio library actions">
         <${PanelMenuButton}
           label="audio library actions"
           items=${menuItems}

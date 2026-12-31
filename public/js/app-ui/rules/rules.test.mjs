@@ -591,8 +591,9 @@ describe('rules column', () => {
       'rules:spell/fireball',
     ])
     const card = await waitFor(() => {
+      // Once loaded, a spell that heightens adds its rank (?rank=3).
       const el = document.querySelector(
-        '[data-grid-card="rules:spell/fireball"]',
+        '[data-grid-card^="rules:spell/fireball"]',
       )
       expect(el).toBeTruthy()
       return el
@@ -625,6 +626,37 @@ describe('rules column', () => {
     expect(labels.some((l) => l.endsWith('Open in the Card Grid'))).toBe(true)
     expect(labels.some((l) => l.endsWith('Float'))).toBe(false)
     expect(labels.some((l) => l.endsWith('Close Panel'))).toBe(false)
+  })
+
+  test("a grid card keeps its close button in the card, not in the Card Grid's header", async () => {
+    const { state } = renderApp()
+    state.openInGrid(rulesTarget(GOBLIN.id), { title: GOBLIN.name })
+    const close = await waitFor(() => {
+      const el = document.querySelector('[data-grid-close]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(close.closest('[data-grid-card]')).toBeTruthy()
+    expect(close.closest('header')).toBeNull()
+    expect(
+      document.querySelector(
+        '[data-column-handle^="card-grid"] [data-grid-close]',
+      ),
+    ).toBeNull()
+  })
+
+  test('a rules panel has its actions menu in its header', async () => {
+    const { state } = renderApp()
+    state.openFloating(rulesTarget(GOBLIN.id), { title: GOBLIN.name })
+    const menu = await waitFor(() => {
+      const el = document.querySelector('[data-actions-menu]')
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(menu.closest('[data-floating-handle]')).toBeTruthy()
+    expect(
+      document.querySelector('[data-rules-view] [data-panel-actions]'),
+    ).toBeNull()
   })
 
   test('What Links Here lists the entries that link to it', async () => {
