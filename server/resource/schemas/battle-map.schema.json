@@ -6,8 +6,15 @@
   "required": ["name", "tiles"],
   "additionalProperties": false,
   "properties": {
-    "version": { "type": "integer", "default": 1 },
-    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "version": {
+      "type": "integer",
+      "default": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
     "image": {
       "type": "string",
       "minLength": 1,
@@ -29,9 +36,50 @@
             "maxLength": 120,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
           },
-          "x": { "type": "integer", "minimum": -10000, "maximum": 10000 },
-          "y": { "type": "integer", "minimum": -10000, "maximum": 10000 },
-          "rotation": { "enum": [0, 90, 180, 270] }
+          "x": {
+            "type": "integer",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "y": {
+            "type": "integer",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "rotation": {
+            "enum": [0, 90, 180, 270]
+          }
+        }
+      }
+    },
+    "labels": {
+      "type": "array",
+      "maxItems": 2000,
+      "default": [],
+      "description": "Text labels on the map. x and y are ground coordinates in grid squares (free units: [0.5, 0.5] is the middle of square [0, 0]; whole numbers are grid line crossings).",
+      "items": {
+        "type": "object",
+        "required": ["x", "y", "text", "font"],
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "y": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "font": {
+            "enum": ["header", "content"]
+          }
         }
       }
     }

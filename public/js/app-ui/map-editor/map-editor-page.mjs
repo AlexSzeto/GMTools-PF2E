@@ -18,9 +18,10 @@ import { TopMenu } from '../workspace/top-menu.mjs'
 import { MIN_COLUMN_WIDTH } from '../workspace/workspace-state.mjs'
 import { ImportTilesModal } from './import-tiles-modal.mjs'
 import { MapConflictModal } from './map-conflict-modal.mjs'
+import { LabelsPanel } from './labels-panel.mjs'
 import { EditableMap } from './map-editing.mjs'
 import { MapHistoryModal } from './map-history-modal.mjs'
-import { usage } from './map-model.mjs'
+import { labelsOf, usage } from './map-model.mjs'
 import { MapsSidebar } from './maps-panel.mjs'
 import { PlacedTilesPanel } from './placed-tiles-panel.mjs'
 import { DEFAULT_MAPS_API, useBattleMaps } from './use-battle-maps.mjs'
@@ -32,6 +33,42 @@ export const LIBRARY_WIDTH_KEY = 'gmtools.mapEditor.libraryWidth'
 
 /** The library column's width on a first visit. */
 export const DEFAULT_LIBRARY_WIDTH = 360
+
+/** Where the open layer is kept between visits. */
+export const LAYER_KEY = 'gmtools.mapEditor.layer'
+
+/**
+ * The map's layers: what can be edited, one at a time, and the right-hand
+ * column's title and list for each.
+ */
+export const LAYERS = Object.freeze([
+  { id: 'tiles', label: 'Tiles', icon: 'grid-alt' },
+  { id: 'props', label: 'Props', icon: 'pin' },
+  { id: 'labels', label: 'Labels', icon: 'tag' },
+])
+
+/** The top bar's order: Workspace, Placed Tiles, then the Layers menu. */
+export const MAP_EDITOR_MENU = Object.freeze([
+  { entry: 'workspace' },
+  { entry: 'placed-tiles' },
+  {
+    id: 'layers',
+    label: 'Layers',
+    icon: 'layers',
+    items: LAYERS.map((layer) => ({ entry: `layer:${layer.id}` })),
+  },
+])
+
+/** The saved layer, or Tiles. */
+export function savedLayer(storage = globalThis.localStorage) {
+  let id = null
+  try {
+    id = storage?.getItem?.(LAYER_KEY)
+  } catch {
+    // No storage: the Tiles layer.
+  }
+  return LAYERS.some((layer) => layer.id === id) ? id : 'tiles'
+}
 
 /** Where the Show Edges choice is kept between visits. */
 export const SHOW_EDGES_KEY = 'gmtools.mapEditor.showEdges'
@@ -48,6 +85,11 @@ export function tileInfo({ selected, drawing, rotation }) {
   }
   if (drawing) return `drawing ${drawing.name} @ ${rotation}°`
   return 'no tile selected'
+}
+
+/** The status bar's info in the Labels layer: how many labels. */
+export function labelInfo(count) {
+  return `${count} ${count === 1 ? 'label' : 'labels'} on this map`
 }
 
 /** A saved column width, or `fallback`. */
@@ -138,19 +180,34 @@ function openWorkspace() {
 export function mapEditorMenuState(
   goHome = openWorkspace,
   togglePlacedTiles = () => {},
+  pickLayer = () => {},
+  layer = 'tiles',
 ) {
   return {
     campaign: createStore(null),
-    menuEntries: createStore([
-      { id: 'workspace', label: 'Workspace', icon: 'home', onClick: goHome },
-      {
-        id: 'placed-tiles',
-        label: 'Placed Tiles',
-        icon: 'list-ul',
-        onClick: togglePlacedTiles,
-      },
-    ]),
+    menuEntries: createStore(
+      layerEntries(goHome, togglePlacedTiles, pickLayer, layer),
+    ),
   }
+}
+
+/** The top bar's entries; the open layer's entry is ticked. */
+function layerEntries(goHome, togglePlacedTiles, pickLayer, layer) {
+  return [
+    { id: 'workspace', label: 'Workspace', icon: 'home', onClick: goHome },
+    {
+      id: 'placed-tiles',
+      label: 'Placed Tiles',
+      icon: 'list-ul',
+      onClick: togglePlacedTiles,
+    },
+    ...LAYERS.map((entry) => ({
+      id: `layer:${entry.id}`,
+      label: entry.label,
+      icon: entry.id === layer ? 'check' : entry.icon,
+      onClick: () => pickLayer(entry.id),
+    })),
+  ]
 }
 
 /**
@@ -166,10 +223,34 @@ export function MapEditorPage({
   mapsApi,
 }) {
   const [placedOpen, setPlacedOpen] = useState(false)
+  const [layer, setLayer] = useState(() => savedLayer())
+  const pickLayer = (next) => {
+    setLayer(next)
+    try {
+      localStorage.setItem(LAYER_KEY, next)
+    } catch {
+      // Private browsing can refuse storage; the layer still opens now.
+    }
+  }
   const menu = useMemo(
-    () => mapEditorMenuState(goHome, () => setPlacedOpen((open) => !open)),
+    () =>
+      mapEditorMenuState(
+        goHome,
+        () => setPlacedOpen((open) => !open),
+        pickLayer,
+        layer,
+      ),
     [goHome],
   )
+  // The open layer's entry is ticked in the Layers menu.
+  useEffect(() => {
+    menu.menuEntries.value = menu.menuEntries.value.map((entry) => {
+      const found = LAYERS.find((l) => `layer:${l.id}` === entry.id)
+      return found
+        ? { ...entry, icon: found.id === layer ? 'check' : found.icon }
+        : entry
+    })
+  }, [layer, menu])
   const theme = currentTheme.value
   const [tiles, setTiles] = useState(null)
   const [error, setError] = useState('')
@@ -280,6 +361,7 @@ export function MapEditorPage({
     <div class=${shellClass()}>
       <${TopMenu}
         state=${menu}
+        layout=${MAP_EDITOR_MENU}
         onNameClick=${goHome}
         nameTooltip="back to the workspace"
       />
@@ -318,6 +400,7 @@ export function MapEditorPage({
                   showEdges=${showEdges}
                   onShowEdges=${keepShowEdges}
                   onPickTile=${setPicked}
+                  layer=${layer}
                   onView=${(v) => {
                     mapView.current = v
                   }}
@@ -331,25 +414,47 @@ export function MapEditorPage({
                 </div>`
           }
           <${DockedColumn}
-            title="Tiles"
+            title=${LAYERS.find((l) => l.id === layer).label}
             side="right"
             width=${width}
             onResize=${resize}
             data-library-column
-            actions=${html`<${PanelMenuButton}
-              label="tile library actions"
-              items=${menuItems}
-              color="transparent"
-              data-library-menu
-            />`}
+            data-layer=${layer}
+            actions=${
+              layer === 'tiles' &&
+              html`<${PanelMenuButton}
+                label="tile library actions"
+                items=${menuItems}
+                color="transparent"
+                data-library-menu
+              />`
+            }
           >
-            <${TileLibraryPanel}
-              tiles=${tiles}
-              error=${error}
-              picked=${picked}
-              onPick=${(tile) => setPicked(tile.id)}
-              onLibraryChanged=${refresh}
-            />
+            ${
+              layer === 'tiles'
+                ? html`<${TileLibraryPanel}
+                    tiles=${tiles}
+                    error=${error}
+                    picked=${picked}
+                    onPick=${(tile) => setPicked(tile.id)}
+                    onLibraryChanged=${refresh}
+                  />`
+                : layer === 'labels'
+                  ? html`<${LabelsPanel}
+                      map=${maps.map}
+                      onChange=${maps.edit}
+                      onCenter=${(label) =>
+                        mapView.current?.centerOn({
+                          x: label.x,
+                          y: label.y,
+                          w: 0,
+                          d: 0,
+                        })}
+                    />`
+                  : html`<${Caption} data-props-coming
+                      >Props are coming soon. Their list will be here.<//
+                    >`
+            }
           <//>
         </div>
       </div>
@@ -377,11 +482,18 @@ export function MapEditorPage({
         data-status-bar
       >
         <${Caption} data-tile-info
-          >${tileInfo({
-            selected: maps.map ? selectedCount : 0,
-            drawing: (picked && tiles?.find((t) => t.id === picked)) || null,
-            rotation: drawRotation,
-          })}<//
+          >${
+            layer === 'labels'
+              ? labelInfo(maps.map ? labelsOf(maps.map).length : 0)
+              : layer === 'props'
+                ? 'props layer'
+                : tileInfo({
+                    selected: maps.map ? selectedCount : 0,
+                    drawing:
+                      (picked && tiles?.find((t) => t.id === picked)) || null,
+                    rotation: drawRotation,
+                  })
+          }<//
         >
         <${Caption} data-save-note>${maps.note}<//>
       </div>

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   EXPORT_PADDING,
+  drawLabels,
   exportMapImage,
   exportRegion,
   exportSize,
@@ -128,5 +129,97 @@ describe('exportViewImage', () => {
     ])
     expect(api.calls.replaceImage).toEqual([])
     expect(api.calls.prompts).toEqual([])
+  })
+})
+
+describe('labels in exported pictures', () => {
+  const theme = {
+    typography: {
+      fontFamily: '"Barlow Condensed", sans-serif',
+      headingFontFamily: '"Cinzel", serif',
+    },
+    colors: {
+      text: { primary: '#222222' },
+      background: { primary: '#ffffff' },
+    },
+    border: { radius: { small: '4px' } },
+  }
+
+  /** A 2D context that records what is drawn. */
+  function recorder() {
+    const calls = []
+    const context = {
+      calls,
+      save() {},
+      restore() {},
+      beginPath() {},
+      fill() {
+        calls.push(['fill', this.fillStyle])
+      },
+      roundRect: (...args) => calls.push(['box', ...args]),
+      measureText: (text) => ({ width: text.length * 10 }),
+      fillText(text, x, y) {
+        calls.push(['text', text, x, y, this.font, this.fillStyle])
+      },
+    }
+    return context
+  }
+
+  test('each label is centred on its pixel, in its font, sized by the pixels per square', async () => {
+    const context = recorder()
+    const loaded = []
+    await drawLabels(
+      context,
+      [
+        { x: 3, y: 4, text: 'Gate', font: 'header' },
+        { x: 0, y: 1, text: 'Well', font: 'content' },
+      ],
+      {
+        // 40 pixels per square: twice the editor's first zoom (20).
+        toPixel: (label) => ({
+          left: label.x * 40,
+          top: label.y * 40,
+          scale: 40,
+        }),
+        theme,
+        fonts: { load: async (font) => loaded.push(font) },
+      },
+    )
+    const texts = context.calls.filter((call) => call[0] === 'text')
+    expect(texts).toEqual([
+      ['text', 'Gate', 120, 160, '32px "Cinzel", serif', '#222222'],
+      ['text', 'Well', 0, 40, '28px "Barlow Condensed", sans-serif', '#222222'],
+    ])
+    // Behind each, the background at 50%.
+    expect(context.calls.filter((call) => call[0] === 'fill')[0][1]).toBe(
+      'rgba(255, 255, 255, 0.5)',
+    )
+    expect(loaded).toEqual([
+      '32px "Cinzel", serif',
+      '28px "Barlow Condensed", sans-serif',
+    ])
+  })
+
+  test('a label off the picture (no pixel) is left out', async () => {
+    const context = recorder()
+    await drawLabels(context, [{ x: 0, y: 0, text: 'Far', font: 'header' }], {
+      toPixel: () => null,
+      theme,
+      fonts: null,
+    })
+    expect(context.calls).toEqual([])
+  })
+
+  test('the picture frames labels outside the tiles too', () => {
+    const region = exportRegion(
+      { ...cave, labels: [{ x: 10, y: -3, text: 'Tower', font: 'header' }] },
+      tiles,
+    )
+    expect(region).toEqual({
+      x: -EXPORT_PADDING,
+      y: -3 - EXPORT_PADDING,
+      w: 10 + 2 * EXPORT_PADDING,
+      d: 7 + 2 * EXPORT_PADDING,
+    })
   })
 })

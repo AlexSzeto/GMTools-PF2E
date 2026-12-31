@@ -11,8 +11,10 @@
  * `battlemap-<name>.jpg`, which an export by name could overwrite.
  */
 import { OrthographicCamera, Scene, WebGLRenderer } from 'three'
+import { currentTheme } from '../../custom-ui/theme.mjs'
 import { PARCHMENT_IMAGE, parchmentColors } from '../theme/parchment-theme.mjs'
-import { libraryById, mapBounds } from './map-model.mjs'
+import { labelStyle } from './map-labels.mjs'
+import { labelsOf, libraryById, mapBounds } from './map-model.mjs'
 import {
   createEdgeMaterial,
   createMissingGeometry,
@@ -37,8 +39,16 @@ export const EXPORT_PADDING = 2
  * `EXPORT_PADDING` on every side, or null for a map with no tiles.
  */
 export function exportRegion(map, tiles) {
-  const bounds = mapBounds(map, tiles)
+  let bounds = mapBounds(map, tiles)
   if (!bounds) return null
+  // Labels outside the tiles are in the picture too.
+  for (const label of labelsOf(map)) {
+    const x = Math.min(bounds.x, Math.floor(label.x))
+    const y = Math.min(bounds.y, Math.floor(label.y))
+    const right = Math.max(bounds.x + bounds.w, Math.ceil(label.x))
+    const bottom = Math.max(bounds.y + bounds.d, Math.ceil(label.y))
+    bounds = { x, y, w: right - x, d: bottom - y }
+  }
   return {
     x: bounds.x - EXPORT_PADDING,
     y: bounds.y - EXPORT_PADDING,
@@ -178,7 +188,17 @@ export async function renderMapImage(
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
 
-    return await onParchment(canvas, background)
+    // Labels at their place on the picture, as the editor draws them.
+    const px = width / bounds.w
+    return await onParchment(canvas, background, (context) =>
+      drawLabels(context, labelsOf(map), {
+        toPixel: (label) => ({
+          left: (label.x - bounds.x) * px,
+          top: (label.y - bounds.y) * px,
+          scale: px,
+        }),
+      }),
+    )
   } finally {
     for (const mesh of meshes) {
       if (mesh.userData.ownGeometry) mesh.geometry.dispose()
@@ -194,10 +214,73 @@ export async function renderMapImage(
 }
 
 /**
- * `source` (a canvas, transparent where nothing is drawn) over the
- * parchment, tiled at its own size, as a JPEG.
+ * Draw labels on a 2D canvas as the editor shows them (`labelStyle`): the
+ * text centred on its pixel, on a rounded box of the theme's background at
+ * 50%, in the heading or body font, sized by the pixels per square there.
+ * The fonts are loaded first, so the picture never falls back to another.
+ *
+ * @param {CanvasRenderingContext2D} context
+ * @param {object[]} labels - `{ x, y, text, font }`
+ * @param {{
+ *   toPixel: (label: object) => { left: number, top: number, scale: number }|null,
+ *   theme?: object,
+ *   fonts?: { load: (font: string) => Promise<unknown> }|null,
+ * }} options - `toPixel` places a label's point on the canvas and says how
+ *   many pixels a square is there
  */
-async function onParchment(source, background) {
+export async function drawLabels(
+  context,
+  labels,
+  { toPixel, theme = currentTheme.value, fonts = globalThis.document?.fonts },
+) {
+  const placed = labels
+    .map((label) => {
+      const at = toPixel(label)
+      return at && { label, at, look: labelStyle(theme, label.font, at.scale) }
+    })
+    .filter(Boolean)
+  const css = ({ look }) => `${look.size}px ${look.family}`
+  await Promise.all(
+    [...new Set(placed.map(css))].map((font) =>
+      fonts?.load?.(font).catch(() => {}),
+    ),
+  )
+  context.save()
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  for (const entry of placed) {
+    const { label, at, look } = entry
+    context.font = css(entry)
+    // The same box as the editor's: 0.1em above and below, 0.4em aside.
+    const width = context.measureText(label.text).width + 0.8 * look.size
+    const height = 1.4 * look.size
+    const radius = Math.min(4, height / 2)
+    context.fillStyle = look.background
+    context.beginPath()
+    if (context.roundRect) {
+      context.roundRect(
+        at.left - width / 2,
+        at.top - height / 2,
+        width,
+        height,
+        radius,
+      )
+    } else {
+      context.rect(at.left - width / 2, at.top - height / 2, width, height)
+    }
+    context.fill()
+    context.fillStyle = look.color
+    context.fillText(label.text, at.left, at.top)
+  }
+  context.restore()
+}
+
+/**
+ * `source` (a canvas, transparent where nothing is drawn) over the
+ * parchment, tiled at its own size, as a JPEG. `decorate(context)` draws
+ * over it (the labels) before it is encoded.
+ */
+async function onParchment(source, background, decorate = async () => {}) {
   const { width, height } = source
   const picture = document.createElement('canvas')
   picture.width = width
@@ -206,6 +289,7 @@ async function onParchment(source, background) {
   context.fillStyle = context.createPattern(background, 'repeat')
   context.fillRect(0, 0, width, height)
   context.drawImage(source, 0, 0)
+  await decorate(context)
   return await new Promise((resolve, reject) =>
     picture.toBlob(
       (blob) =>
@@ -223,16 +307,40 @@ async function onParchment(source, background) {
  * (map-view.mjs) draws it without grid lines or ghosts onto a copy, at the
  * canvas's pixel size.
  *
- * @param {{ captureCanvas: () => HTMLCanvasElement }} view
- * @param {{ loadBackground?: () => Promise<CanvasImageSource> }} [options]
+ * `labels` are drawn where the view shows them, over everything, as in the
+ * editor; the canvas is at the device's pixel ratio, so they are scaled to it.
+ *
+ * @param {{ captureCanvas: () => HTMLCanvasElement, pointToScreen?: Function }} view
+ * @param {{
+ *   loadBackground?: () => Promise<CanvasImageSource>,
+ *   labels?: object[],
+ *   pixelRatio?: number,
+ * }} [options]
  * @returns {Promise<Blob>} A JPEG
  */
 export async function renderViewImage(
   view,
-  { loadBackground = loadParchment } = {},
+  {
+    loadBackground = loadParchment,
+    labels = [],
+    pixelRatio = globalThis.devicePixelRatio || 1,
+  } = {},
 ) {
   const background = await loadBackground()
-  return await onParchment(view.captureCanvas(), background)
+  return await onParchment(view.captureCanvas(), background, (context) =>
+    drawLabels(context, labels, {
+      toPixel: (label) => {
+        const at = view.pointToScreen?.(label.x, label.y)
+        return (
+          at && {
+            left: at.left * pixelRatio,
+            top: at.top * pixelRatio,
+            scale: at.scale * pixelRatio,
+          }
+        )
+      },
+    }),
+  )
 }
 
 /** "<name> View", or "<name> View 2", 3… when the library has that label. */

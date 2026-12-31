@@ -1,10 +1,11 @@
 import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
-import { render, fireEvent, cleanup } from '@testing-library/preact'
+import { act, render, fireEvent, cleanup } from '@testing-library/preact'
 import { EditableMap, hintLine } from './map-editing.mjs'
 import { fakeMapView } from './fake-map-view.mjs'
 import { TILE_DRAG_TYPE } from './tile-library.mjs'
+import { contextMenu } from '../workspace/context-menu.mjs'
 
 afterEach(cleanup)
 
@@ -20,11 +21,15 @@ const tiles = [
 ]
 
 /** The editor with its map kept in state, as the page keeps it. */
-function setup(start = [], props = {}) {
+function setup(start = [], props = {}, labels = undefined) {
   const { view, createView } = fakeMapView()
   const seen = []
   function Host() {
-    const [map, setMap] = useState({ name: 'Test', tiles: start })
+    const [map, setMap] = useState({
+      name: 'Test',
+      tiles: start,
+      ...(labels ? { labels } : {}),
+    })
     return html`<${EditableMap}
       map=${map}
       tiles=${tiles}
@@ -443,5 +448,107 @@ describe('the hint line and placing with a selection', () => {
     expect(counts.at(-1)).toBe(0)
     click(4, 4, 2)
     expect(seen.at(-1).tiles).toHaveLength(2)
+  })
+})
+
+describe('the Labels layer', () => {
+  const gate = { x: 3, y: 4, text: 'Gate', font: 'header' }
+  const label = (index = 0) => document.querySelector(`[data-label="${index}"]`)
+  const editor = () => document.querySelector('[data-label-editor] input')
+  // A click on the canvas at a point, in the fake view's 10px squares.
+  const clickAt = (canvas, x, y) => {
+    fireEvent.pointerDown(canvas, {
+      button: 0,
+      clientX: x * 10,
+      clientY: y * 10,
+    })
+    fireEvent.pointerUp(canvas, { button: 0, clientX: x * 10, clientY: y * 10 })
+  }
+
+  test('a click adds a header label at the nearest grid point once text is typed', () => {
+    const { canvas, last, seen } = setup([], { layer: 'labels' })
+    clickAt(canvas, 3.1, 3.8)
+    expect(seen).toEqual([])
+    fireEvent.input(editor(), { target: { value: 'Gate' } })
+    fireEvent.keyDown(editor(), { key: 'Enter' })
+    expect(last().labels).toEqual([gate])
+    // Enter and then the field's blur add it once.
+    expect(seen).toHaveLength(1)
+    expect(label().textContent.trim()).toBe('Gate')
+    expect(label().dataset.font).toBe('header')
+    expect(label().style.left).toBe('30px')
+    expect(label().style.top).toBe('40px')
+  })
+
+  test('Escape, or no text, drops the new label', () => {
+    const { canvas, seen } = setup([], { layer: 'labels' })
+    clickAt(canvas, 1, 1)
+    fireEvent.input(editor(), { target: { value: 'Gone' } })
+    fireEvent.keyDown(editor(), { key: 'Escape' })
+    clickAt(canvas, 2, 2)
+    fireEvent.keyDown(editor(), { key: 'Enter' })
+    expect(seen).toEqual([])
+    expect(editor()).toBeNull()
+  })
+
+  test('a click on a label edits its text', () => {
+    const { last } = setup([], { layer: 'labels' }, [gate])
+    fireEvent.pointerDown(label(), { button: 0, clientX: 30, clientY: 40 })
+    fireEvent.pointerUp(label(), { button: 0, clientX: 30, clientY: 40 })
+    expect(editor().value).toBe('Gate')
+    fireEvent.input(editor(), { target: { value: 'North Gate' } })
+    fireEvent.keyDown(editor(), { key: 'Enter' })
+    expect(last().labels[0].text).toBe('North Gate')
+  })
+
+  test('a drag moves a label from grid point to grid point, as one undo step', () => {
+    const { last, key } = setup([], { layer: 'labels' }, [gate])
+    fireEvent.pointerDown(label(), { button: 0, clientX: 30, clientY: 40 })
+    fireEvent.pointerMove(label(), { clientX: 52, clientY: 61 })
+    expect(label().style.left).toBe('50px')
+    fireEvent.pointerUp(label(), { button: 0, clientX: 52, clientY: 61 })
+    expect(last().labels[0]).toMatchObject({ x: 5, y: 6 })
+    key('z', { ctrlKey: true })
+    expect(last().labels[0]).toMatchObject({ x: 3, y: 4 })
+  })
+
+  test('the right-click menu switches the font and deletes', () => {
+    const { last } = setup([], { layer: 'labels' }, [gate])
+    fireEvent.contextMenu(label(), { clientX: 30, clientY: 40 })
+    const items = () => contextMenu.value.items
+    expect(items().map((item) => item.label)).toEqual([
+      'Use Content Font',
+      'Delete',
+    ])
+    act(() => items()[0].run())
+    expect(last().labels[0].font).toBe('content')
+    fireEvent.contextMenu(label(), { clientX: 30, clientY: 40 })
+    expect(items()[0].label).toBe('Use Header Font')
+    act(() => items()[1].run())
+    expect(last().labels).toEqual([])
+  })
+
+  test('labels follow the camera', () => {
+    const { view } = setup([], { layer: 'labels' }, [gate])
+    view.pointToScreen = (x, y) => ({ left: x * 20, top: y * 20, scale: 20 })
+    view.moveCamera()
+    return Promise.resolve().then(() => {
+      expect(label().style.left).toBe('60px')
+    })
+  })
+
+  test('in the Tiles layer labels show but ignore the pointer, and a click selects tiles', () => {
+    const { canvas, seen } = setup([], {}, [gate])
+    expect(label().hasAttribute('data-interactive')).toBe(false)
+    clickAt(canvas, 1, 1)
+    expect(editor()).toBeNull()
+    expect(seen).toEqual([])
+  })
+
+  test('the hint line says what the layer does', () => {
+    expect(hintLine({ layer: 'labels', selected: 0 })).toMatch(
+      /click the map to add a label/,
+    )
+    expect(hintLine({ layer: 'props', selected: 0 })).toMatch(/props/)
   })
 })

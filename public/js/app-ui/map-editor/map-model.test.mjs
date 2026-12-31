@@ -1,7 +1,13 @@
 import { describe, test, expect } from 'vitest'
 import {
+  addLabel,
   boxBetween,
+  deleteLabel,
   footprint,
+  labelSummary,
+  labelsOf,
+  snapToGridPoint,
+  updateLabel,
   mapBounds,
   tileAt,
   tilesInBox,
@@ -142,5 +148,39 @@ describe('map editing', () => {
       ],
     }
     expect(deleteTiles(map, [0]).tiles.map((t) => t.tile)).toEqual(['b'])
+  })
+})
+
+describe('labels', () => {
+  const map = { name: 'Keep', tiles: [] }
+  const gate = { x: 3, y: 4, text: 'Gate', font: 'header' }
+
+  test('snap to the nearest grid line crossing', () => {
+    expect(snapToGridPoint({ x: 3.4, y: 3.6 })).toEqual({ x: 3, y: 4 })
+    expect(snapToGridPoint({ x: -0.4, y: 0.5 })).toEqual({ x: 0, y: 1 })
+    expect(Object.is(snapToGridPoint({ x: -0.2, y: 0 }).x, 0)).toBe(true)
+  })
+
+  test('a map saved before labels has none', () => {
+    expect(labelsOf(map)).toEqual([])
+  })
+
+  test('add, change and delete, each a new map', () => {
+    const added = addLabel(map, gate)
+    expect(added.labels).toEqual([gate])
+    expect(map.labels).toBeUndefined()
+    const changed = updateLabel(added, 0, { font: 'content', x: 0.5 })
+    expect(changed.labels).toEqual([
+      { x: 0.5, y: 4, text: 'Gate', font: 'content' },
+    ])
+    expect(added.labels[0].font).toBe('header')
+    expect(deleteLabel(changed, 0).labels).toEqual([])
+  })
+
+  test('the list shows the place and font with a dot between', () => {
+    expect(labelSummary(gate)).toBe('(3, 4) · header')
+    expect(labelSummary({ ...gate, x: 0.5, y: 1 / 3, font: 'content' })).toBe(
+      '(0.5, 0.33) · content',
+    )
   })
 })

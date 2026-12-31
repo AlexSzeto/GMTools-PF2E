@@ -132,6 +132,36 @@ describe('battle map routes', () => {
     }
   })
 
+  test('a map keeps its labels; a bad font or empty text is refused', async () => {
+    const { body } = await create('Keep')
+    const labels = [
+      { x: 3, y: 4, text: 'Gate', font: 'header' },
+      { x: 0.5, y: 0.5, text: 'Well', font: 'content' },
+    ]
+    const saved = await put(
+      body.id,
+      { name: 'Keep', tiles: TILES, labels },
+      body.revision,
+    )
+    expect(saved.status).toBe(200)
+    const loaded = await request(app).get(
+      `/api/campaign/battle-maps/${body.id}`,
+    )
+    expect(loaded.body.labels).toEqual(labels)
+    for (const bad of [
+      { ...labels[0], font: 'serif' },
+      { ...labels[0], text: '' },
+      { x: 1, y: 1, text: 'No font' },
+    ]) {
+      const refused = await put(
+        body.id,
+        { name: 'Keep', tiles: TILES, labels: [bad] },
+        saved.body.revision,
+      )
+      expect(refused.status).toBe(400)
+    }
+  })
+
   test('a map bigger than the app-wide body limit still saves', async () => {
     const { body } = await create('Big')
     const tiles = Array.from({ length: 4000 }, (_, i) => ({

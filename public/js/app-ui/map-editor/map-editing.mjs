@@ -22,7 +22,9 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { createHistory } from './history.mjs'
 import { TILE_DRAG_TYPE } from './tile-library.mjs'
 import { MapCanvas } from './map-canvas.mjs'
+import { MapLabels } from './map-labels.mjs'
 import {
+  addLabel,
   boxBetween,
   deleteTiles,
   fillBox,
@@ -31,8 +33,10 @@ import {
   moveTiles,
   placeTile,
   rotateTiles,
+  snapToGridPoint,
   tileAt,
   tilesInBox,
+  updateLabel,
 } from './map-model.mjs'
 
 const NO_SELECTION = new Set()
@@ -85,9 +89,15 @@ function overlayClass(theme) {
  * The instructions over the map for what can be done now: in the 45° view,
  * with tiles selected, with a drawing tile, or with neither.
  */
-export function hintLine({ tilted, drawing, selected }) {
+export function hintLine({ tilted, drawing, selected, layer = 'tiles' }) {
   if (tilted) {
     return '45° view · drag to pan, the wheel zooms, R turns it · Top Down to edit'
+  }
+  if (layer === 'labels') {
+    return 'click the map to add a label, click a label to edit it, drag to move it, right-click for more'
+  }
+  if (layer === 'props') {
+    return 'props are coming soon; pick Tiles or Labels in the Layers menu to edit'
   }
   if (selected > 0) {
     return 'drag to move, R turns, D deletes, clicking outside selection deselects'
@@ -114,6 +124,7 @@ export function hintLine({ tilted, drawing, selected }) {
  *   onSelectionCount?: (count: number) => void,
  *   onView?: (view: object|null) => void,
  *   createView?: Function,
+ *   layer?: 'tiles'|'props'|'labels',
  * }} props - `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
  *   shows the 45° view, which is view only. `showEdges` draws the tiles'
@@ -137,6 +148,7 @@ export function EditableMap({
   onSelectionCount = () => {},
   onView = () => {},
   createView,
+  layer = 'tiles',
 }) {
   const theme = currentTheme.value
   const lib = useMemo(() => libraryById(tiles), [tiles])
@@ -151,6 +163,19 @@ export function EditableMap({
   const alt = useRef(false)
   // The dashed box being dragged: `{ kind: 'select'|'fill', left, top, width, height }`.
   const [outline, setOutline] = useState(null)
+  // The 3D view once made, for the labels drawn over it.
+  const [madeView, setMadeView] = useState(null)
+  // The label being typed: `{ index, x, y, text, font }`, index null for new.
+  const [labelEdit, setLabelEditState] = useState(null)
+  // The same, read at once: Enter and the field's blur both finish typing,
+  // and only the first may keep the label.
+  const labelEditNow = useRef(null)
+  const setLabelEdit = (next) => {
+    const value = typeof next === 'function' ? next(labelEditNow.current) : next
+    labelEditNow.current = value
+    setLabelEditState(value)
+  }
+  const tiling = layer === 'tiles'
 
   useEffect(() => {
     history.push(map)
@@ -218,6 +243,44 @@ export function EditableMap({
     if (tilted) setSelection(NO_SELECTION)
   }, [tilted])
 
+  // Only the open layer's content is edited: leaving Tiles drops the
+  // selection and the drawing tile's preview, leaving Labels the typing.
+  useEffect(() => {
+    if (!tiling) {
+      setSelection(NO_SELECTION)
+      clearGhosts()
+    }
+    if (layer !== 'labels') setLabelEdit(null)
+  }, [layer])
+
+  /** Start typing a label: a new one at a grid point, or the one at `index`. */
+  function editLabel(index, point) {
+    if (index === null) {
+      setLabelEdit({ index: null, ...point, text: '', font: 'header' })
+      return
+    }
+    const label = map.labels?.[index]
+    if (label) setLabelEdit({ index, ...label })
+  }
+
+  /** Finish typing: keep the text (dropping an empty label), or drop it. */
+  function finishLabel(keep) {
+    const current = labelEditNow.current
+    if (!current) return
+    setLabelEdit(null)
+    const text = current.text.trim()
+    if (current.index === null) {
+      if (keep && text) {
+        const { x, y, font } = current
+        commit(addLabel(map, { x, y, text, font }), selection)
+      }
+      return
+    }
+    const label = map.labels?.[current.index]
+    if (!keep || !label || !text || text === label.text) return
+    commit(updateLabel(map, current.index, { text }), selection)
+  }
+
   // Show the edges to match the prop, now and whenever the view is remade.
   useEffect(() => {
     view.current?.setEdges?.(showEdges)
@@ -225,6 +288,7 @@ export function EditableMap({
 
   function onViewReady(v) {
     view.current = v
+    setMadeView(v)
     v?.setTilted?.(tilted)
     v?.setEdges?.(showEdges)
     onView(v)
@@ -245,6 +309,13 @@ export function EditableMap({
       // View only: a left-drag pans.
       if (e.button === 0)
         drag.current = { kind: 'pan', x: e.clientX, y: e.clientY }
+      return
+    }
+    if (!tiling) {
+      // Labels: a click on the map adds one; Props: view only for now.
+      if (layer === 'labels' && e.button === 0) {
+        drag.current = { kind: 'label', x: e.clientX, y: e.clientY }
+      }
       return
     }
     if (e.button === 2) {
@@ -277,7 +348,7 @@ export function EditableMap({
       current.y = e.clientY
       return
     }
-    if (tilted) return
+    if (tilted || !tiling) return
     if (!current) {
       alt.current = e.altKey
       showDrawGhost(cell)
@@ -324,6 +395,17 @@ export function EditableMap({
     const current = drag.current
     drag.current = null
     if (!current || current.kind === 'pan') return
+    if (current.kind === 'label') {
+      // A click (not a drag) adds a label at the nearest grid point.
+      if (Math.hypot(e.clientX - current.x, e.clientY - current.y) > 4) return
+      const rect = e.currentTarget.getBoundingClientRect()
+      const point = view.current?.screenToPoint?.(
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+      )
+      if (point) editLabel(null, snapToGridPoint(point))
+      return
+    }
     setOutline(null)
     clearGhosts()
     if (current.kind === 'move') {
@@ -353,7 +435,8 @@ export function EditableMap({
 
   /** A tile dragged from the Tiles list may drop here, top down. */
   function onDragOver(e) {
-    if (tilted || !e.dataTransfer?.types?.includes(TILE_DRAG_TYPE)) return
+    if (tilted || !tiling || !e.dataTransfer?.types?.includes(TILE_DRAG_TYPE))
+      return
     e.preventDefault()
     e.dataTransfer.dropEffect = 'copy'
   }
@@ -365,7 +448,7 @@ export function EditableMap({
    */
   function onDrop(e) {
     const id = e.dataTransfer?.getData(TILE_DRAG_TYPE)
-    if (tilted || !id || !lib.has(id)) return
+    if (tilted || !tiling || !id || !lib.has(id)) return
     e.preventDefault()
     const cell = cellOf(e)
     if (!cell) return
@@ -401,7 +484,7 @@ export function EditableMap({
     } else if (ctrl && (key === 'y' || (key === 'z' && e.shiftKey))) {
       e.preventDefault()
       undoRedo('redo')
-    } else if (ctrl || e.altKey) {
+    } else if (ctrl || e.altKey || !tiling) {
       return
     } else if (key === 'r') {
       e.preventDefault()
@@ -423,8 +506,8 @@ export function EditableMap({
 
   // A new drawing tile, rotation or selection shows at once under the pointer.
   useEffect(() => {
-    if (!drag.current && !tilted) showDrawGhost(hover.current)
-  }, [drawTile, drawRotation, lib, selection.size > 0])
+    if (!drag.current && !tilted && tiling) showDrawGhost(hover.current)
+  }, [drawTile, drawRotation, lib, selection.size > 0, tiling])
 
   // Pressing or letting go of Alt switches the pointer's preview at once,
   // without waiting for the pointer to move.
@@ -432,7 +515,8 @@ export function EditableMap({
   altChanged.current = (held) => {
     if (alt.current === held) return
     alt.current = held
-    if (!drag.current && !tilted && hover.current) showDrawGhost(hover.current)
+    if (!drag.current && !tilted && tiling && hover.current)
+      showDrawGhost(hover.current)
   }
   useEffect(() => {
     const down = (e) => e.key === 'Alt' && altChanged.current(true)
@@ -486,9 +570,20 @@ export function EditableMap({
           }}
         ></div>`
       }
+      <${MapLabels}
+        view=${madeView}
+        map=${shown}
+        interactive=${layer === 'labels' && !tilted}
+        editing=${labelEdit}
+        onEdit=${(index) => editLabel(index)}
+        onEditText=${(text) =>
+          setLabelEdit((current) => current && { ...current, text })}
+        onEditDone=${finishLabel}
+        onChange=${(next) => commit(next, selection)}
+      />
       <div class=${overlayClass(theme)}>
         <div data-drawing-line>
-          ${hintLine({ tilted, drawing, selected: selection.size })}
+          ${hintLine({ tilted, drawing, selected: selection.size, layer })}
         </div>
         <div data-view-buttons>
           <${Button}

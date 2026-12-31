@@ -392,6 +392,9 @@ export function createMapView(
   const ghostMeshes = []
   let ghostPlaced = []
 
+  // Who hears the camera move (labels drawn over the canvas follow it).
+  const cameraListeners = new Set()
+
   let frame = 0
   function draw() {
     if (frame) return
@@ -436,6 +439,24 @@ export function createMapView(
       flat.updateProjectionMatrix()
     }
     draw()
+    for (const listener of [...cameraListeners]) listener()
+  }
+
+  const projected = new Vector3()
+  /** A ground point's canvas CSS pixel, or null behind the tilted camera. */
+  function groundToScreen(x, z) {
+    if (!tilted) {
+      return {
+        left: (x - centerX) * scale + width / 2,
+        top: (z - centerZ) * scale + height / 2,
+      }
+    }
+    projected.set(x, 0, z).project(angled)
+    if (projected.z > 1) return null
+    return {
+      left: ((projected.x + 1) / 2) * width,
+      top: ((1 - projected.y) / 2) * height,
+    }
   }
 
   function resize() {
@@ -600,6 +621,36 @@ export function createMapView(
       draw()
       return copy
     },
+    /**
+     * Where ground point (`x`, 0, `y`) is on the canvas, in CSS pixels, and
+     * how many pixels a square is there (`{ left, top, scale }`), top down or
+     * tilted; null when it is behind the tilted camera.
+     */
+    pointToScreen(x, y) {
+      const at = groundToScreen(x, y)
+      if (!at) return null
+      if (!tilted) return { ...at, scale }
+      // In perspective a square's size depends on where it is: the mean of
+      // one square's width along both ground axes, on screen.
+      const ax = groundToScreen(x + 1, y)
+      const ay = groundToScreen(x, y + 1)
+      const size = (b) => (b ? Math.hypot(b.left - at.left, b.top - at.top) : 0)
+      return { ...at, scale: (size(ax) + size(ay)) / 2 || scale }
+    },
+    /** The ground point under a canvas point, in squares, not rounded. */
+    screenToPoint(px, py) {
+      const point = groundAt(cameraState(), px, py)
+      return point && { x: point.x, y: point.z }
+    },
+    /** Call `listener` whenever the camera moves; returns a remover. */
+    onCameraChange(listener) {
+      cameraListeners.add(listener)
+      return () => cameraListeners.delete(listener)
+    },
+    /** Whether the view is tilted (45°). */
+    get tilted() {
+      return tilted
+    },
     /** The grid square under a point of the canvas, in CSS pixels. */
     screenToCell(px, py) {
       const point = groundAt(cameraState(), px, py)
@@ -662,6 +713,7 @@ export function createMapView(
     resize,
     dispose() {
       cancelAnimationFrame(frame)
+      cameraListeners.clear()
       for (const mesh of meshes) mesh.dispose()
       for (const mesh of ghostMeshes) mesh.dispose()
       ghostTileMaterial.dispose()

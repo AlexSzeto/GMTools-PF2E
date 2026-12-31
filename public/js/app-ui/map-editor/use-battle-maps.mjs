@@ -467,7 +467,7 @@ export function useBattleMaps({
         id,
         map: current,
         api,
-        render: () => api.renderView(view),
+        render: () => api.renderView(view, { labels: current.labels ?? [] }),
         onRender: () => setNote('exporting…'),
       })
       setError('')

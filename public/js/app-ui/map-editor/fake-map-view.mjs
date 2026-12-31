@@ -13,7 +13,10 @@ export function fakeMapView() {
     tilted: [],
     turn: [],
     edges: [],
+    center: [],
   }
+  const listeners = new Set()
+  let tilted = false
   const view = {
     calls,
     scale: 10,
@@ -35,10 +38,24 @@ export function fakeMapView() {
     }),
     panBy: (dx, dy) => calls.pan.push([dx, dy]),
     zoomAt: (x, y, factor) => calls.zoom.push([x, y, factor]),
-    setTilted: (tilted) => calls.tilted.push(tilted),
+    setTilted: (next) => {
+      tilted = Boolean(next)
+      calls.tilted.push(next)
+    },
+    get tilted() {
+      return tilted
+    },
+    pointToScreen: (x, y) => ({ left: x * 10, top: y * 10, scale: 10 }),
+    screenToPoint: (px, py) => ({ x: px / 10, y: py / 10 }),
+    onCameraChange: (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    /** Tell the camera listeners it moved, as a pan or zoom would. */
+    moveCamera: () => [...listeners].forEach((listener) => listener()),
     turnView: (by) => calls.turn.push(by),
     setEdges: (show) => calls.edges.push(show),
-    centerOn: () => {},
+    centerOn: (rect) => calls.center.push(rect),
     resize: () => {},
     dispose: () => {},
   }
@@ -98,6 +115,7 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
       id,
       name: map.name,
       tiles: structuredClone(map.tiles),
+      ...(map.labels ? { labels: structuredClone(map.labels) } : {}),
       ...(map.image ? { image: map.image } : {}),
       revision: nextRevision(),
     })
@@ -178,11 +196,12 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
         ...map,
         region: options.region,
         edges: options.edges,
+        labels: map.labels,
       })
       return new Blob(['picture'], { type: 'image/jpeg' })
     },
-    renderView: async (view) => {
-      calls.renderView.push(view.captureCanvas())
+    renderView: async (view, options = {}) => {
+      calls.renderView.push({ ...view.captureCanvas(), labels: options.labels })
       return new Blob(['view'], { type: 'image/jpeg' })
     },
     prompt: async (...args) => {

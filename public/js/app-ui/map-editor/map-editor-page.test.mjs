@@ -1,7 +1,8 @@
 import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { render, waitFor, cleanup, fireEvent } from '@testing-library/preact'
-import { MapEditorPage, tileInfo } from './map-editor-page.mjs'
+import { MapEditorPage, labelInfo, tileInfo } from './map-editor-page.mjs'
+import { contextMenu } from '../workspace/context-menu.mjs'
 import { fakeMapView, fakeMapsApi } from './fake-map-view.mjs'
 
 afterEach(cleanup)
@@ -196,5 +197,91 @@ describe('the status bar tile info', () => {
     expect(info()).toBe('no tile selected')
     fireEvent.click(document.querySelector('[data-tile="wall"]'))
     await waitFor(() => expect(info()).toBe('drawing Heavy Wall A @ 0°'))
+  })
+})
+
+describe('layers', () => {
+  test('the Layers menu switches the column between Tiles, Props and Labels', async () => {
+    localStorage.removeItem('gmtools.mapEditor.layer')
+    const { view: mapView, createView } = fakeMapView()
+    const api = fakeMapsApi([
+      {
+        id: 'keep',
+        name: 'Keep',
+        tiles: [],
+        labels: [
+          { x: 3, y: 4, text: 'Gate', font: 'header' },
+          { x: 0, y: 1, text: 'Well', font: 'content' },
+        ],
+      },
+    ])
+    const view = render(
+      html`<${MapEditorPage}
+        createView=${createView}
+        mapsApi=${api}
+        load=${async () => []}
+        loadCampaign=${campaign}
+      />`,
+    )
+    fireEvent.click(await view.findByText('Keep'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-map-canvas]')).not.toBeNull(),
+    )
+    const column = () => document.querySelector('[data-library-column]')
+    const title = () => column().querySelector('h2').textContent
+    expect(title()).toBe('Tiles')
+    expect(column().querySelector('[data-library-menu]')).not.toBeNull()
+
+    const pick = async (name) => {
+      fireEvent.click(document.querySelector('[data-menu-group="layers"]'))
+      const labels = contextMenu.value.items.map((item) => item.label)
+      expect(labels).toEqual(['Tiles', 'Props', 'Labels'])
+      contextMenu.value.items.find((item) => item.label === name).run()
+      await waitFor(() => expect(title()).toBe(name))
+    }
+
+    await pick('Labels')
+    expect(column().querySelector('[data-library-menu]')).toBeNull()
+    const rows = [...column().querySelectorAll('[data-label-row]')]
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('(3, 4) · header'),
+      expect.stringContaining('(0, 1) · content'),
+    ])
+    expect(rows[0].textContent).toContain('Gate')
+    expect(document.querySelector('[data-tile-info]').textContent).toBe(
+      '2 labels on this map',
+    )
+    // The open layer is ticked in the menu, and kept for the next visit.
+    await waitFor(() => {
+      fireEvent.click(document.querySelector('[data-menu-group="layers"]'))
+      expect(contextMenu.value.items.map((item) => item.icon)).toEqual([
+        'grid-alt',
+        'pin',
+        'check',
+      ])
+    })
+    expect(localStorage.getItem('gmtools.mapEditor.layer')).toBe('labels')
+    contextMenu.value = null
+
+    // A click on a row centres the map on the label.
+    fireEvent.click(rows[0])
+    expect(mapView.calls.center.at(-1)).toEqual({ x: 3, y: 4, w: 0, d: 0 })
+
+    // A right-click lists the label's actions; Delete takes it off the map.
+    fireEvent.contextMenu(rows[1])
+    contextMenu.value.items.find((item) => item.label === 'Delete').run()
+    await waitFor(() =>
+      expect(column().querySelectorAll('[data-label-row]')).toHaveLength(1),
+    )
+
+    await pick('Props')
+    expect(column().querySelector('[data-props-coming]')).not.toBeNull()
+    await pick('Tiles')
+    localStorage.removeItem('gmtools.mapEditor.layer')
+  })
+
+  test('the status bar counts the labels', () => {
+    expect(labelInfo(1)).toBe('1 label on this map')
+    expect(labelInfo(0)).toBe('0 labels on this map')
   })
 })

@@ -427,7 +427,11 @@ describe('maps in the page', () => {
       await waitFor(() => expect(api.calls.renderView).toHaveLength(n))
       await waitFor(() => expect(api.calls.uploadImage).toHaveLength(n + 1))
     }
-    expect(api.calls.renderView[0]).toMatchObject({ captured: true })
+    // The view's picture gets the map's labels to draw over it.
+    expect(api.calls.renderView[0]).toMatchObject({
+      captured: true,
+      labels: [],
+    })
     expect(
       api.calls.uploadImage.slice(1).map((c) => [c.name, c.details.label]),
     ).toEqual([

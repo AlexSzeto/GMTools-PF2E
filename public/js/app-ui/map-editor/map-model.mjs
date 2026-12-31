@@ -229,3 +229,51 @@ export function deleteTiles(map, indexes) {
     map.tiles.filter((_, i) => !gone.has(i)),
   )
 }
+
+// Labels: `{ x, y, text, font }` on the map's ground, in free units (squares;
+// [0.5, 0.5] is the middle of square [0, 0] and whole numbers are grid line
+// crossings). `font` is 'header' or 'content'.
+
+/** A label's fonts: the theme's heading font, or its body font. */
+export const LABEL_FONTS = ['header', 'content']
+
+/** The nearest grid line crossing to a ground point: whole numbers. */
+export function snapToGridPoint(point) {
+  // `+ 0` turns -0 into 0, so a label never stores "-0".
+  return { x: Math.round(point.x) + 0, y: Math.round(point.y) + 0 }
+}
+
+/** The map's labels (none on a map saved before labels). */
+export function labelsOf(map) {
+  return map.labels ?? []
+}
+
+/** The map with `label` added last. */
+export function addLabel(map, label) {
+  return { ...map, labels: [...labelsOf(map), label] }
+}
+
+/** The map with the label at `index` changed by `changes`. */
+export function updateLabel(map, index, changes) {
+  return {
+    ...map,
+    labels: labelsOf(map).map((label, i) =>
+      i === index ? { ...label, ...changes } : label,
+    ),
+  }
+}
+
+/** The map without the label at `index`. */
+export function deleteLabel(map, index) {
+  return { ...map, labels: labelsOf(map).filter((_, i) => i !== index) }
+}
+
+/** A coordinate as the labels list shows it: whole, or up to two decimals. */
+function coordinate(n) {
+  return String(Math.round(n * 100) / 100)
+}
+
+/** A label's place and font as the labels list shows it: "(3, 4) · header". */
+export function labelSummary(label) {
+  return `(${coordinate(label.x)}, ${coordinate(label.y)}) · ${label.font}`
+}
