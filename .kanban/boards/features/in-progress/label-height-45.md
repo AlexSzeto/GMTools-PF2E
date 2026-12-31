@@ -32,6 +32,9 @@ In the 45° view each label is centred one tile unit (one grid square) above its
   - Test: the labels and the 45° export ask the view for `LABEL_HEIGHT`.
 - [x] Revert: the labels' position in the 45° view was completely off
   - Alex asked for the revert at once. The intent was a slight lift so labels float just above a floor tile's surface, as props do, in the 45° view only.
+- [x] Redo without the name clash
+  - The cause: `groundToScreen`'s new parameter was named `height`, the same name as the canvas height its top-down branch centres with, so top down every label sat half a canvas too high. The parameter is `lift` now, and only the 45° branch uses it.
+  - `LABEL_HEIGHT` is `PROP_HEIGHT` (map-model.mjs), the height props stand at in the 45° view, so labels float over a floor tile's surface as props do (floor tiles' tops are about 0.7 squares).
 
 ## Implementation Details
 
