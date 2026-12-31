@@ -37,6 +37,9 @@ The map editor previews what an action will do before it happens (selection box,
   - `public/js/app-ui/map-editor/fake-map-view.mjs`: records `setGhostTiles` and answers `cellRectToScreen` at 10px per square.
   - Tests (`map-editing.test.mjs`) assert: a box drag shows `[data-select-box]` at the box's pixels and the covered tiles are selected before the button is let go; the cursor ghost holds the drawing tile at the drawing rotation; a fill drag shows `[data-fill-box]` and ghosts for each tile `fillBox` adds, with their rotation; Alt+click on a tile calls `onPickTile` with its id and changes nothing.
 - [x] Eyedrop preview while Alt is held: the drawing tile's ghost is hidden, and over a placed tile the cursor shows that tile instead (ghost and overlay at the pointer, in the drawing rotation, as it would draw once picked); off a tile nothing shows. Alt pressed or let go updates it at once (window `keydown`/`keyup`), and moving reads `altKey`. Tests assert: with Alt held over a tile the ghost is that tile; over empty space no ghost; letting go of Alt brings back the drawing tile's ghost.
+- [x] Alt+Click reveals the picked tile in the Tiles list (Alex: "when Alt+Clicking to select a tile, the Tiles list should scroll to move that tile into view. If the current filter settings are filtering out the selected tile, clear the filter first.")
+  - `public/js/app-ui/map-editor/tile-library.mjs` `TileLibraryPanel`: when `picked` changes, a filter that hides the picked tile is cleared, then the tile's button is scrolled into view (`scrollIntoView({ block: 'nearest' })`, so a tile already in view does not move). A click in the list picks a tile already in view, so only Alt+Click on the map visibly scrolls.
+  - Tests assert: picking a tile the filter hides clears the filter and scrolls it into view; picking one the filter shows keeps the filter.
 
 ### Phase 2 — Save icon by the name, a status bar, export on parchment
 

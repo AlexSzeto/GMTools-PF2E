@@ -4,7 +4,7 @@
  * tile picks it to draw with.
  */
 import { html } from 'htm/preact'
-import { useContext, useEffect, useMemo, useState } from 'preact/hooks'
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import {
@@ -161,7 +161,8 @@ function TileThumb({ tile }) {
  *   error?: string,
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
  * }} props - `tiles` null while they load; `picked` is the id of the tile
- *   to draw with. A right-click on a tile offers **Orbit View** and
+ *   to draw with; a newly picked tile is scrolled into view, clearing a
+ *   filter that hides it (an Alt+Click on the map). A right-click on a tile offers **Orbit View** and
  *   **Define Edges**; `onEdgesSaved` hears a tile's stored info after
  *   Define Edges saves it. `loadGeometry` loads its model and
  *   `edgesModalProps` go to the Define Edges modal (stand-ins in tests).
@@ -179,6 +180,28 @@ export function TileLibraryPanel({
   const theme = currentTheme.value
   const [text, setText] = useState('')
   const shown = useMemo(() => filterTiles(tiles ?? [], text), [tiles, text])
+  const panel = useRef(null)
+  // The picked tile still to bring into view (an Alt+Click on the map).
+  const reveal = useRef(null)
+
+  // A newly picked tile is shown: a filter that hides it is cleared.
+  useEffect(() => {
+    if (!picked) return
+    reveal.current = picked
+    if (!shown.some((tile) => tile.id === picked)) setText('')
+  }, [picked])
+
+  // Then it is scrolled into view, once it is in the list.
+  useEffect(() => {
+    const id = reveal.current
+    if (!id) return
+    const button = [
+      ...(panel.current?.querySelectorAll('[data-tile]') ?? []),
+    ].find((el) => el.dataset.tile === id)
+    if (!button) return
+    reveal.current = null
+    button.scrollIntoView?.({ block: 'nearest' })
+  }, [picked, shown])
   // The tile in the Orbit View modal, or null.
   const [orbiting, setOrbiting] = useState(null)
   // The tile in the Define Edges modal, or null.
@@ -205,7 +228,7 @@ export function TileLibraryPanel({
     })
   }
   return html`
-    <div class=${panelClass(theme)} data-tile-library>
+    <div class=${panelClass(theme)} ref=${panel} data-tile-library>
       <${Input}
         label="Filter"
         id="tile-library-filter"

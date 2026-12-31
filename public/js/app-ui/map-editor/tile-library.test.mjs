@@ -110,3 +110,33 @@ describe('Orbit View', () => {
     await waitFor(() => expect(loaded).toEqual(['w1']))
   })
 })
+
+describe('a picked tile is brought into view', () => {
+  test('picking a tile the filter hides clears the filter and scrolls to it; one it shows keeps the filter', async () => {
+    const scrolled = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (options) {
+      scrolled.push([this.dataset.tile, options])
+    }
+    try {
+      const view = render(
+        html`<${TileLibraryPanel} tiles=${tiles} picked=${null} />`,
+      )
+      const filter = document.querySelector('#tile-library-filter')
+      fireEvent.input(filter, { target: { value: 'floor' } })
+      expect(document.querySelector('[data-tile="w1"]')).toBeNull()
+      // A floor the filter shows: the filter stays.
+      view.rerender(html`<${TileLibraryPanel} tiles=${tiles} picked="f1" />`)
+      await waitFor(() => expect(scrolled.at(-1)?.[0]).toBe('f1'))
+      expect(filter.value).toBe('floor')
+      // The wall is hidden: the filter clears and the wall comes into view.
+      view.rerender(html`<${TileLibraryPanel} tiles=${tiles} picked="w1" />`)
+      await waitFor(() =>
+        expect(scrolled.at(-1)).toEqual(['w1', { block: 'nearest' }]),
+      )
+      expect(document.querySelector('#tile-library-filter').value).toBe('')
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+})
