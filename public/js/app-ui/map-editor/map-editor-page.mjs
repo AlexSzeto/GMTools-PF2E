@@ -25,6 +25,7 @@ import { labelsOf, usage } from './map-model.mjs'
 import { MapsSidebar } from './maps-panel.mjs'
 import { PlacedTilesPanel } from './placed-tiles-panel.mjs'
 import { DEFAULT_MAPS_API, useBattleMaps } from './use-battle-maps.mjs'
+import { listProps } from './props-api.mjs'
 import { TileLibraryPanel } from './tile-library.mjs'
 import { listTiles } from './tiles-api.mjs'
 
@@ -85,6 +86,20 @@ export function tileInfo({ selected, drawing, rotation }) {
   }
   if (drawing) return `drawing ${drawing.name} @ ${rotation}°`
   return 'no tile selected'
+}
+
+/**
+ * The status bar's info in the Props layer: the selection, else the
+ * drawing prop and its rotation, else that no prop is selected.
+ *
+ * @param {{ selected: number, drawing: object|null, rotation: number }} state
+ */
+export function propInfo({ selected, drawing, rotation }) {
+  if (selected > 0) {
+    return `${selected} ${selected === 1 ? 'prop' : 'props'} selected for editing`
+  }
+  if (drawing) return `drawing ${drawing.name} @ ${rotation}°`
+  return 'no prop selected'
 }
 
 /** The status bar's info in the Labels layer: how many labels. */
@@ -211,12 +226,14 @@ function layerEntries(goHome, togglePlacedTiles, pickLayer, layer) {
 }
 
 /**
- * @param {{ load?: () => Promise<object[]>, loadCampaign?: () => Promise<{ name: string, description?: string }>, goHome?: () => void, createView?: Function }} props
+ * @param {{ load?: () => Promise<object[]>, loadProps?: () => Promise<object[]>, loadCampaign?: () => Promise<{ name: string, description?: string }>, goHome?: () => void, createView?: Function }} props
+ *   `load` and `loadProps` list the tile and props libraries.
  *   `createView` makes the 3D map view and `mapsApi` stands in for the
  *   server and dialogs (`DEFAULT_MAPS_API` in use-battle-maps.mjs) in tests.
  */
 export function MapEditorPage({
   load = listTiles,
+  loadProps = listProps,
   loadCampaign = fetchCampaign,
   goHome = openWorkspace,
   createView,
@@ -257,6 +274,13 @@ export function MapEditorPage({
   // Which window of the tile table is open: 'import', 'manage' or null.
   const [tableMode, setTableMode] = useState(null)
   const [picked, setPicked] = useState(null)
+  // The props library, as the tiles: the list, the drawing prop, its
+  // rotation in degrees, and which window of the props table is open.
+  const [props, setProps] = useState(null)
+  const [propsError, setPropsError] = useState('')
+  const [propTableMode, setPropTableMode] = useState(null)
+  const [pickedProp, setPickedProp] = useState(null)
+  const [propRotation, setPropRotation] = useState(0)
   const [width, setWidth] = useState(() => savedLibraryWidth())
   const [drawRotation, setDrawRotation] = useState(0)
   // How many tiles are selected on the open map (for the status bar).
@@ -298,6 +322,19 @@ export function MapEditorPage({
       .catch((e) => setError(`Could not load the tiles: ${e.message}`))
   }, [load])
 
+  const refreshProps = useCallback(() => {
+    loadProps()
+      .then((list) => {
+        setProps(list)
+        setPropsError('')
+      })
+      .catch((e) => setPropsError(`Could not load the props: ${e.message}`))
+  }, [loadProps])
+
+  useEffect(() => {
+    refreshProps()
+  }, [refreshProps])
+
   useEffect(() => {
     refresh()
     loadCampaign()
@@ -324,6 +361,21 @@ export function MapEditorPage({
       label: 'Manage Tiles',
       icon: 'edit',
       run: () => setTableMode('manage'),
+    },
+  ]
+
+  const propItems = [
+    {
+      id: 'import',
+      label: 'Import Props',
+      icon: 'file-plus',
+      run: () => setPropTableMode('import'),
+    },
+    {
+      id: 'manage',
+      label: 'Manage Props',
+      icon: 'edit',
+      run: () => setPropTableMode('manage'),
     },
   ]
 
@@ -390,8 +442,13 @@ export function MapEditorPage({
                   key=${`${maps.openId}:${maps.generation}`}
                   map=${maps.map}
                   tiles=${tiles ?? []}
+                  props=${props ?? []}
                   onChange=${maps.edit}
                   drawTile=${picked}
+                  drawProp=${pickedProp}
+                  drawPropRotation=${propRotation}
+                  onDrawPropRotation=${setPropRotation}
+                  onPickProp=${setPickedProp}
                   drawRotation=${drawRotation}
                   onSelectionCount=${setSelectedCount}
                   onDrawRotation=${setDrawRotation}
@@ -421,13 +478,20 @@ export function MapEditorPage({
             data-library-column
             data-layer=${layer}
             actions=${
-              layer === 'tiles' &&
-              html`<${PanelMenuButton}
-                label="tile library actions"
-                items=${menuItems}
-                color="transparent"
-                data-library-menu
-              />`
+              (layer === 'tiles' &&
+                html`<${PanelMenuButton}
+                  label="tile library actions"
+                  items=${menuItems}
+                  color="transparent"
+                  data-library-menu
+                />`) ||
+              (layer === 'props' &&
+                html`<${PanelMenuButton}
+                  label="props library actions"
+                  items=${propItems}
+                  color="transparent"
+                  data-library-menu
+                />`)
             }
           >
             ${
@@ -451,9 +515,14 @@ export function MapEditorPage({
                           d: 0,
                         })}
                     />`
-                  : html`<${Caption} data-props-coming
-                      >Props are coming soon. Their list will be here.<//
-                    >`
+                  : html`<${TileLibraryPanel}
+                      kind="props"
+                      tiles=${props}
+                      error=${propsError}
+                      picked=${pickedProp}
+                      onPick=${(prop) => setPickedProp(prop.id)}
+                      onLibraryChanged=${refreshProps}
+                    />`
             }
           <//>
         </div>
@@ -475,6 +544,18 @@ export function MapEditorPage({
           refresh()
         }}
       />
+      <${ImportTilesModal}
+        kind="props"
+        isOpen=${propTableMode !== null}
+        manage=${propTableMode === 'manage'}
+        existing=${props ?? []}
+        onClose=${() => setPropTableMode(null)}
+        onSaved=${refreshProps}
+        onDeleted=${(ids) => {
+          if (ids.includes(pickedProp)) setPickedProp(null)
+          refreshProps()
+        }}
+      />
       <div
         class=${statusBarClass(theme)}
         role="status"
@@ -486,7 +567,13 @@ export function MapEditorPage({
             layer === 'labels'
               ? labelInfo(maps.map ? labelsOf(maps.map).length : 0)
               : layer === 'props'
-                ? 'props layer'
+                ? propInfo({
+                    selected: maps.map ? selectedCount : 0,
+                    drawing:
+                      (pickedProp && props?.find((p) => p.id === pickedProp)) ||
+                      null,
+                    rotation: propRotation,
+                  })
                 : tileInfo({
                     selected: maps.map ? selectedCount : 0,
                     drawing:

@@ -5,6 +5,9 @@ import { BoxGeometry } from 'three'
 import { ContextMenuHost } from '../workspace/context-menu.mjs'
 import {
   filterTiles,
+  PROP_DRAG_TYPE,
+  propCategories,
+  propSummary,
   TILE_DRAG_TYPE,
   TileLibraryPanel,
   tileSummary,
@@ -260,5 +263,73 @@ describe('the results scroll, the filter stays', () => {
       scroll[0].contains(document.querySelector('#tile-library-filter')),
     ).toBe(false)
     expect(document.querySelector('#tile-library-filter')).toBeTruthy()
+  })
+})
+
+describe('the Props list', () => {
+  const prop = (id, name, category, more = {}) => ({
+    id,
+    name,
+    category,
+    set: '',
+    width: 1.2,
+    depth: 0.8,
+    scale: 100,
+    colors: ['#8b5a2b'],
+    owned: 1,
+    triangles: 10,
+    ...more,
+  })
+  const props = [
+    prop('barrel', 'Barrel', 'Tavern', { scale: 250 }),
+    prop('chair', 'Chair', 'Furniture'),
+    prop('altar', 'Altar', ''),
+  ]
+
+  test('filters by a free-text category word, ordered by category, then name', () => {
+    expect(
+      filterTiles(props, '', propCategories(props)).map((p) => p.id),
+    ).toEqual(['chair', 'barrel', 'altar'])
+    expect(
+      filterTiles(props, 'tavern', propCategories(props)).map((p) => p.id),
+    ).toEqual(['barrel'])
+  })
+
+  test('summarizes the footprint at the scale, then the scale', () => {
+    expect(propSummary(props[0])).toBe('3 × 2 · 250%')
+    expect(propSummary(props[1])).toBe('1 × 1 · 100%')
+  })
+
+  test('shows the props, drags them as props, and offers Orbit View and Delete but no Define Edges', async () => {
+    const picked = []
+    const view = render(
+      html`<${TileLibraryPanel}
+          kind="props"
+          tiles=${props}
+          onPick=${(p) => picked.push(p.id)}
+          loadGeometry=${async () => new BoxGeometry(1, 1, 1)}
+        />
+        <${ContextMenuHost} />`,
+    )
+    const barrel = document.querySelector('[data-prop="barrel"]')
+    expect(barrel.textContent).toContain('3 × 2 · 250%')
+    expect(document.querySelector('[data-tile]')).toBeNull()
+    fireEvent.click(barrel)
+    expect(picked).toEqual(['barrel'])
+    const data = new Map()
+    fireEvent.dragStart(barrel, {
+      dataTransfer: { setData: (type, value) => data.set(type, value) },
+    })
+    expect(data.get(PROP_DRAG_TYPE)).toBe('barrel')
+    expect(data.has(TILE_DRAG_TYPE)).toBe(false)
+    fireEvent.contextMenu(barrel, { clientX: 20, clientY: 20 })
+    await waitFor(() => view.getByText('Orbit View'))
+    expect(view.getByText('Delete')).toBeTruthy()
+    expect(view.queryByText('Define Edges')).toBeNull()
+  })
+
+  test('an empty props library says how to start it', () => {
+    const view = render(html`<${TileLibraryPanel} kind="props" tiles=${[]} />`)
+    expect(view.getByText(/No props yet\. Import Props/)).toBeTruthy()
   })
 })

@@ -50,7 +50,7 @@ From the Labels story, which this follows: props snap to grid line crossings lik
 
 ### Phase 2 — The Props list, and Import / Manage Props
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/map-model.mjs`, new functions:
     - `propFootprint(prop)`: `{ w, d }`, the scaled footprint in squares (`width × scale / 100`), exact.
     - `propSize(prop)`: the scaled footprint as the list shows it, `"2 × 1"`, each side rounded to whole squares (at least 1).

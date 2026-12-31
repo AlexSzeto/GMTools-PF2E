@@ -2,7 +2,9 @@
  * The tile library panel of the map editor: a filter line and a square grid
  * of the campaign's tiles, as the Images panel lays out images. Clicking a
  * tile picks it to draw with, and dragging it onto the map places one copy
- * (`TILE_DRAG_TYPE`).
+ * (`TILE_DRAG_TYPE`). The Props list is the same panel over the props
+ * library (`kind="props"`, `LIBRARY_KINDS`): no Define Edges, and its
+ * summary shows the scaled footprint and the scale.
  */
 import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -19,39 +21,59 @@ import { showContextMenu } from '../workspace/context-menu.mjs'
 import { edgeShape } from './tile-edges.mjs'
 import { TileEdgesModal } from './tile-edges-modal.mjs'
 import { TileOrbitModal } from './tile-orbit-modal.mjs'
+import { propSize } from './map-model.mjs'
+import { deleteProp } from './props-api.mjs'
 import { TILE_CATEGORIES } from './tile-names.mjs'
 import { deleteTile } from './tiles-api.mjs'
-import { tileThumb } from './tile-thumbs.mjs'
+import {
+  loadPropGeometry,
+  loadTileGeometry,
+  tileThumb,
+} from './tile-thumbs.mjs'
 import { SearchInput } from '../search-input.mjs'
 
 /** The drag data type a tile dragged from the list carries: its id. */
 export const TILE_DRAG_TYPE = 'application/x-gmtools-tile'
 
+/** The drag data type a prop dragged from the Props list carries: its id. */
+export const PROP_DRAG_TYPE = 'application/x-gmtools-prop'
+
 /** A grid cell's least width, as the Images panel's (`IMAGE_THUMB_SIZE`). */
 const THUMB_SIZE = '96px'
 
-const CATEGORY_WORDS = new Map(TILE_CATEGORIES.map((c) => [c.toLowerCase(), c]))
+/**
+ * A lookup from a filter word to the category it names ("wall" and
+ * "walls" both name Walls).
+ */
+function categoryWords(categories) {
+  const words = new Map(categories.map((c) => [c.toLowerCase(), c]))
+  return (word) => words.get(word) ?? words.get(`${word}s`) ?? null
+}
 
-/** The category a filter word names ("wall" and "walls" both name Walls). */
-function categoryOfWord(word) {
-  return CATEGORY_WORDS.get(word) ?? CATEGORY_WORDS.get(`${word}s`) ?? null
+/** The props' own categories, by name: props type theirs freely. */
+export function propCategories(props) {
+  return [
+    ...new Set(props.map((p) => p.category?.trim()).filter(Boolean)),
+  ].sort((a, b) => a.localeCompare(b))
 }
 
 /**
  * The tiles a filter line keeps, in library order: by category in
- * `TILE_CATEGORIES` order, then by name, with tiles owned 0 last. A word
- * that names a category keeps that category; every other word must appear
- * in the name, category, set, shape or code.
+ * `categories` order (`TILE_CATEGORIES` for tiles), then by name, with
+ * tiles owned 0 last. A word that names a category keeps that category;
+ * every other word must appear in the name, category, set, shape or code.
  *
  * @param {object[]} tiles
  * @param {string} text
+ * @param {string[]} [categories] - for props, `propCategories(props)`
  */
-export function filterTiles(tiles, text = '') {
+export function filterTiles(tiles, text = '', categories = TILE_CATEGORIES) {
+  const categoryOfWord = categoryWords(categories)
   const words = String(text).toLowerCase().split(/\s+/).filter(Boolean)
-  const categories = new Set(words.map(categoryOfWord).filter(Boolean))
+  const wanted = new Set(words.map(categoryOfWord).filter(Boolean))
   const terms = words.filter((word) => !categoryOfWord(word))
   const kept = tiles.filter((tile) => {
-    if (categories.size > 0 && !categories.has(tile.category)) return false
+    if (wanted.size > 0 && !wanted.has(tile.category)) return false
     const haystack = [tile.name, tile.category, tile.set, tile.shape, tile.code]
       .filter(Boolean)
       .join(' ')
@@ -59,8 +81,8 @@ export function filterTiles(tiles, text = '') {
     return terms.every((word) => haystack.includes(word))
   })
   const rank = (tile) => {
-    const i = TILE_CATEGORIES.indexOf(tile.category)
-    return i < 0 ? TILE_CATEGORIES.length : i
+    const i = categories.indexOf(tile.category)
+    return i < 0 ? categories.length : i
   }
   return kept.sort(
     (a, b) =>
@@ -76,6 +98,52 @@ export function tileSummary(tile) {
   const shape = edgeShape(tile.edges)
   return shape ? `${size} · ${shape}` : size
 }
+
+/** A prop's footprint at its scale and the scale: "2 × 1 · 150%". */
+export function propSummary(prop) {
+  return `${propSize(prop)} · ${prop.scale ?? 100}%`
+}
+
+/**
+ * What differs between the tile library and the props library in the list
+ * and its menu.
+ */
+export const LIBRARY_KINDS = Object.freeze({
+  tiles: {
+    noun: 'tile',
+    plural: 'tiles',
+    title: 'Tile',
+    folder: 'tiles',
+    dragType: TILE_DRAG_TYPE,
+    edges: true,
+    summary: tileSummary,
+    categories: () => TILE_CATEGORIES,
+    remove: deleteTile,
+    loadGeometry: loadTileGeometry,
+    thumbPrefix: '',
+    filterId: 'tile-library-filter',
+    placeholder: 'name, category, set or shape',
+    empty:
+      'No tiles yet. Import Tiles in the menu reads OpenLOCK STL files into this campaign.',
+  },
+  props: {
+    noun: 'prop',
+    plural: 'props',
+    title: 'Prop',
+    folder: 'props',
+    dragType: PROP_DRAG_TYPE,
+    edges: false,
+    summary: propSummary,
+    categories: propCategories,
+    remove: deleteProp,
+    loadGeometry: loadPropGeometry,
+    thumbPrefix: 'prop:',
+    filterId: 'prop-library-filter',
+    placeholder: 'name, category or set',
+    empty:
+      'No props yet. Import Props in the menu reads STL files into this campaign.',
+  },
+})
 
 function panelClass(theme) {
   return css`
@@ -160,12 +228,12 @@ function panelClass(theme) {
   `
 }
 
-/** A tile's thumbnail, drawn when it is first shown. */
-function TileThumb({ tile }) {
+/** A tile's (or prop's) thumbnail, drawn when it is first shown. */
+function TileThumb({ tile, loadGeometry, prefix }) {
   const [src, setSrc] = useState(null)
   useEffect(() => {
     let live = true
-    tileThumb(tile).then((url) => live && setSrc(url))
+    tileThumb(tile, loadGeometry, prefix).then((url) => live && setSrc(url))
     return () => {
       live = false
     }
@@ -185,7 +253,9 @@ function TileThumb({ tile }) {
  *   onLibraryChanged?: (info?: object) => void,
  *   removeTile?: (id: string) => Promise<void>,
  *   edgesModalProps?: object,
- * }} props - `tiles` null while they load; `picked` is the id of the tile
+ *   kind?: 'tiles'|'props',
+ * }} props - `kind` picks the library (`LIBRARY_KINDS`): for props, `tiles`
+ *   is the props and `picked` the drawing prop. `tiles` null while they load; `picked` is the id of the tile
  *   to draw with; a newly picked tile is scrolled into view, clearing a
  *   filter that hides it (an Alt+Click on the map). A right-click on a tile
  *   offers **Orbit View**, **Define Edges** and **Delete** (after asking);
@@ -200,13 +270,20 @@ export function TileLibraryPanel({
   error = '',
   loadGeometry,
   onLibraryChanged = () => {},
-  removeTile = deleteTile,
+  removeTile,
   edgesModalProps = {},
+  kind = 'tiles',
 }) {
   const tip = useContext(TooltipContext)
   const theme = currentTheme.value
+  const look = LIBRARY_KINDS[kind]
+  const remover = removeTile ?? look.remove
+  const thumbLoader = loadGeometry ?? look.loadGeometry
   const [text, setText] = useState('')
-  const shown = useMemo(() => filterTiles(tiles ?? [], text), [tiles, text])
+  const shown = useMemo(
+    () => filterTiles(tiles ?? [], text, look.categories(tiles ?? [])),
+    [tiles, text, kind],
+  )
   const panel = useRef(null)
   // The picked tile still to bring into view (an Alt+Click on the map).
   const reveal = useRef(null)
@@ -223,8 +300,8 @@ export function TileLibraryPanel({
     const id = reveal.current
     if (!id) return
     const button = [
-      ...(panel.current?.querySelectorAll('[data-tile]') ?? []),
-    ].find((el) => el.dataset.tile === id)
+      ...(panel.current?.querySelectorAll('[data-entry]') ?? []),
+    ].find((el) => el.dataset.entry === id)
     if (!button) return
     reveal.current = null
     button.scrollIntoView?.({ block: 'nearest' })
@@ -238,14 +315,14 @@ export function TileLibraryPanel({
 
   async function remove(tile) {
     const choice = await showDialog(
-      `Delete ${tile.name}? It leaves the library, and the files move to the campaign's deleted/tiles folder. Maps that use it show it as missing.`,
-      'Delete Tile',
+      `Delete ${tile.name}? It leaves the library, and the files move to the campaign's deleted/${look.folder} folder. Maps that use it show it as missing.`,
+      `Delete ${look.title}`,
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return
     setDeleteError('')
     try {
-      await removeTile(tile.id)
+      await remover(tile.id)
       onLibraryChanged()
     } catch (e) {
       setDeleteError(`Could not delete ${tile.name}: ${e.message}`)
@@ -263,12 +340,16 @@ export function TileLibraryPanel({
           icon: 'eye',
           run: () => setOrbiting(tile),
         },
-        {
-          id: 'edges',
-          label: 'Define Edges',
-          icon: 'border-outer',
-          run: () => setEdging(tile),
-        },
+        ...(look.edges
+          ? [
+              {
+                id: 'edges',
+                label: 'Define Edges',
+                icon: 'border-outer',
+                run: () => setEdging(tile),
+              },
+            ]
+          : []),
         {
           id: 'delete',
           label: 'Delete',
@@ -279,50 +360,61 @@ export function TileLibraryPanel({
     })
   }
   return html`
-    <div class=${panelClass(theme)} ref=${panel} data-tile-library>
+    <div
+      class=${panelClass(theme)}
+      ref=${panel}
+      data-tile-library
+      data-library-kind=${kind}
+    >
       <${SearchInput}
         label="Filter"
-        id="tile-library-filter"
+        id=${look.filterId}
         widthScale="full"
         size="small"
-        placeholder="name, category, set or shape"
+        placeholder=${look.placeholder}
         value=${text}
         onInput=${(e) => setText(e.target.value)}
         onClear=${() => setText('')}
       />
       <${ErrorPanel} error=${error || deleteError} />
-      ${tiles === null && !error && html`<${Caption}>Loading tiles…<//>`}
       ${
-        tiles?.length === 0 &&
-        html`<${Caption} data-no-tiles
-          >No tiles yet. Import Tiles in the menu reads OpenLOCK STL files into
-          this campaign.<//
-        >`
+        tiles === null &&
+        !error &&
+        html`<${Caption}>Loading ${look.plural}…<//>`
+      }
+      ${
+        tiles?.length === 0 && html`<${Caption} data-no-tiles>${look.empty}<//>`
       }
       ${
         tiles?.length > 0 &&
         shown.length === 0 &&
-        html`<${Caption}>No tile matches.<//>`
+        html`<${Caption}>No ${look.noun} matches.<//>`
       }
       ${
         shown.length > 0 &&
-        html`<ul class="grid" data-results-scroll aria-label="Tiles">
+        html`<ul
+          class="grid"
+          data-results-scroll
+          aria-label=${kind === 'props' ? 'Props' : 'Tiles'}
+        >
           ${shown.map(
             (tile) =>
               html`<li key=${tile.id}>
                 <button
                   type="button"
                   class="pick"
-                  data-tile=${tile.id}
+                  data-entry=${tile.id}
+                  data-tile=${kind === 'tiles' ? tile.id : undefined}
+                  data-prop=${kind === 'props' ? tile.id : undefined}
                   aria-pressed=${tile.id === picked}
                   draggable="true"
                   onDragStart=${(e) => {
-                    e.dataTransfer?.setData(TILE_DRAG_TYPE, tile.id)
+                    e.dataTransfer?.setData(look.dragType, tile.id)
                     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy'
                   }}
                   ...${tooltipHandlers(
                     tip,
-                    `${tile.category}${tile.set ? ` · ${tile.set}` : ''}`,
+                    [tile.category, tile.set].filter(Boolean).join(' · '),
                   )}
                   onClick=${() => onPick(tile)}
                   onContextMenu=${(e) => menu(e, tile)}
@@ -331,9 +423,13 @@ export function TileLibraryPanel({
                   <span
                     class=${tile.owned === 0 ? 'thumb-wrap unowned' : 'thumb-wrap'}
                   >
-                    <${TileThumb} tile=${tile} />
+                    <${TileThumb}
+                      tile=${tile}
+                      loadGeometry=${thumbLoader}
+                      prefix=${look.thumbPrefix}
+                    />
                   </span>
-                  <span class="summary">${tileSummary(tile)}</span>
+                  <span class="summary">${look.summary(tile)}</span>
                 </button>
               </li>`,
           )}
@@ -342,11 +438,15 @@ export function TileLibraryPanel({
       <${TileOrbitModal}
         tile=${orbiting}
         onClose=${() => setOrbiting(null)}
-        onEdges=${() => {
-          setEdging(orbiting)
-          setOrbiting(null)
-        }}
-        ...${loadGeometry ? { loadGeometry } : {}}
+        onEdges=${
+          look.edges
+            ? () => {
+                setEdging(orbiting)
+                setOrbiting(null)
+              }
+            : null
+        }
+        loadGeometry=${thumbLoader}
       />
       ${
         edging &&

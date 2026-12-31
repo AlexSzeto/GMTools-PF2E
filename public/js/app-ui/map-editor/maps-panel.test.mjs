@@ -44,6 +44,7 @@ function page(api) {
   const result = render(
     html`<${MapEditorPage}
       load=${async () => tiles}
+      loadProps=${async () => []}
       loadCampaign=${async () => ({ name: 'Shadow of Ashes' })}
       createView=${createView}
       mapsApi=${api}

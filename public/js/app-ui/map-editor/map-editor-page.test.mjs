@@ -1,7 +1,12 @@
 import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { render, waitFor, cleanup, fireEvent } from '@testing-library/preact'
-import { MapEditorPage, labelInfo, tileInfo } from './map-editor-page.mjs'
+import {
+  MapEditorPage,
+  labelInfo,
+  propInfo,
+  tileInfo,
+} from './map-editor-page.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 import { fakeMapView, fakeMapsApi } from './fake-map-view.mjs'
 
@@ -28,6 +33,7 @@ describe('MapEditorPage', () => {
         createView=${fakeMapView().createView}
         mapsApi=${fakeMapsApi()}
         load=${load}
+        loadProps=${async () => []}
         loadCampaign=${campaign}
       />`,
     )
@@ -47,6 +53,7 @@ describe('MapEditorPage', () => {
         createView=${fakeMapView().createView}
         mapsApi=${fakeMapsApi()}
         load=${async () => []}
+        loadProps=${async () => []}
         loadCampaign=${async () => ({ name: 'Shadow of Ashes' })}
       />`,
     )
@@ -65,6 +72,7 @@ describe('MapEditorPage', () => {
         createView=${fakeMapView().createView}
         mapsApi=${fakeMapsApi()}
         load=${async () => []}
+        loadProps=${async () => []}
         loadCampaign=${campaign}
       />`,
     )
@@ -81,6 +89,7 @@ describe('MapEditorPage', () => {
         createView=${fakeMapView().createView}
         mapsApi=${fakeMapsApi()}
         load=${load}
+        loadProps=${async () => []}
         loadCampaign=${campaign}
       />`,
     )
@@ -96,6 +105,7 @@ describe('MapEditorPage', () => {
         createView=${fakeMapView().createView}
         mapsApi=${fakeMapsApi()}
         load=${async () => []}
+        loadProps=${async () => []}
         loadCampaign=${campaign}
         goHome=${goHome}
       />`,
@@ -137,6 +147,7 @@ describe('MapEditorPage', () => {
         createView=${fakeMapView().createView}
         mapsApi=${fakeMapsApi()}
         load=${load}
+        loadProps=${async () => []}
         loadCampaign=${campaign}
       />`,
     )
@@ -186,6 +197,7 @@ describe('the status bar tile info', () => {
         createView=${fakeMapView().createView}
         mapsApi=${fakeMapsApi()}
         load=${load}
+        loadProps=${async () => []}
         loadCampaign=${campaign}
       />`,
     )
@@ -199,6 +211,19 @@ describe('the status bar tile info', () => {
     await waitFor(() => expect(info()).toBe('drawing Heavy Wall A @ 0°'))
   })
 })
+
+const BARREL = {
+  id: 'barrel',
+  name: 'Barrel',
+  category: 'Furniture',
+  set: '',
+  width: 1.2,
+  depth: 1.2,
+  scale: 150,
+  colors: ['#8b5a2b'],
+  owned: 2,
+}
+const CHAIR = { ...BARREL, id: 'chair', name: 'Chair', scale: 100 }
 
 describe('layers', () => {
   test('the Layers menu switches the column between Tiles, Props and Labels', async () => {
@@ -220,6 +245,7 @@ describe('layers', () => {
         createView=${createView}
         mapsApi=${api}
         load=${async () => []}
+        loadProps=${async () => [BARREL, CHAIR]}
         loadCampaign=${campaign}
       />`,
     )
@@ -274,10 +300,41 @@ describe('layers', () => {
       expect(column().querySelectorAll('[data-label-row]')).toHaveLength(1),
     )
 
+    // Props: the props list with its own menu, and the prop status line.
     await pick('Props')
-    expect(column().querySelector('[data-props-coming]')).not.toBeNull()
+    const barrel = column().querySelector('[data-prop="barrel"]')
+    expect(barrel.textContent).toContain('Barrel')
+    expect(barrel.textContent).toContain('2 × 2 · 150%')
+    expect(column().querySelector('[data-tile]')).toBeNull()
+    fireEvent.click(column().querySelector('[data-library-menu]'))
+    expect(contextMenu.value.items.map((item) => item.label)).toEqual([
+      'Import Props',
+      'Manage Props',
+    ])
+    contextMenu.value = null
+    expect(document.querySelector('[data-tile-info]').textContent).toBe(
+      'no prop selected',
+    )
+    fireEvent.click(barrel)
+    await waitFor(() =>
+      expect(document.querySelector('[data-tile-info]').textContent).toBe(
+        'drawing Barrel @ 0°',
+      ),
+    )
     await pick('Tiles')
     localStorage.removeItem('gmtools.mapEditor.layer')
+  })
+
+  test('the status bar names the props selection or the drawing prop', () => {
+    expect(propInfo({ selected: 2, drawing: BARREL, rotation: 45 })).toBe(
+      '2 props selected for editing',
+    )
+    expect(propInfo({ selected: 0, drawing: BARREL, rotation: 45 })).toBe(
+      'drawing Barrel @ 45°',
+    )
+    expect(propInfo({ selected: 0, drawing: null, rotation: 0 })).toBe(
+      'no prop selected',
+    )
   })
 
   test('the status bar counts the labels', () => {

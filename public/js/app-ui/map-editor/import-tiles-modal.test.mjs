@@ -4,6 +4,7 @@ import { render, fireEvent, waitFor, cleanup } from '@testing-library/preact'
 import {
   ImportTilesModal,
   editRows,
+  propRowFor,
   TILE_LIST_MAX_HEIGHT,
   triangleCount,
 } from './import-tiles-modal.mjs'
@@ -305,5 +306,128 @@ describe('editRows', () => {
       ['#ff0000', '#111111'],
       ['#ff0000'],
     ])
+  })
+})
+
+describe('Import Props', () => {
+  /** A prop model 0.6 inches across and 0.4 deep: 1.2 × 0.8 squares. */
+  async function readProp() {
+    return {
+      model: {
+        geometry: null,
+        width: 1,
+        depth: 1,
+        height: 1,
+        size: { x: 0.6, y: 1, z: 0.4 },
+        triangles: 100,
+        sourceTriangles: 500,
+      },
+      glb: new ArrayBuffer(8),
+    }
+  }
+
+  test('a prop row keeps the exact footprint, an empty category and a scale of 100', () => {
+    const row = propRowFor(
+      file('wooden-table-long.stl'),
+      { width: 1, depth: 1, size: { x: 0.6, y: 1, z: 0.4 } },
+      null,
+    )
+    expect(row.info).toMatchObject({
+      name: 'Wooden Table Long',
+      category: '',
+      set: '',
+      width: 1.2,
+      depth: 0.8,
+      scale: 100,
+    })
+    expect(row.info.edges).toBeUndefined()
+  })
+
+  test('a re-import keeps the stored name, category, set, colour, owned and scale', () => {
+    const row = propRowFor(
+      file('barrel.stl'),
+      { width: 1, depth: 1, size: { x: 0.5, y: 1, z: 0.5 } },
+      null,
+      {
+        id: 'barrel',
+        name: 'Ale Barrel',
+        category: 'Tavern',
+        set: 'Pack 2',
+        colors: ['#112233'],
+        owned: 3,
+        scale: 150,
+      },
+    )
+    expect(row.info).toMatchObject({
+      name: 'Ale Barrel',
+      category: 'Tavern',
+      set: 'Pack 2',
+      colors: ['#112233'],
+      owned: 3,
+      scale: 150,
+      width: 1,
+    })
+    expect(row.replaces).toBe(true)
+  })
+
+  test('category is free text, and a scale change on a ticked row scales every ticked row and its footprint', async () => {
+    const saved = []
+    const view = render(html`
+      <${ImportTilesModal}
+        kind="props"
+        isOpen=${true}
+        onClose=${() => {}}
+        readModel=${readProp}
+        save=${async (id, glb, info) => {
+          saved.push({ id, info })
+          return { id, ...info }
+        }}
+      />
+    `)
+    expect(view.getByText('Import Props')).toBeTruthy()
+    fireEvent.drop(document.querySelector('[data-drop-tiles]'), {
+      dataTransfer: {
+        files: ['barrel.stl', 'chair.stl', 'altar.stl'].map(file),
+      },
+    })
+    const rows = () => [...document.querySelectorAll('tr[data-row]')]
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    const field = (row, label) =>
+      row.querySelector(`input[aria-label="${label}"]`)
+    expect(field(rows()[0], 'category').value).toBe('')
+    expect(field(rows()[0], 'width in half-inch squares')).toBeNull()
+    expect(rows()[0].querySelector('[data-footprint]').textContent).toBe(
+      '1 × 1',
+    )
+
+    fireEvent.change(field(rows()[0], 'category'), {
+      target: { value: 'Tavern Furniture' },
+    })
+    expect(field(rows()[0], 'category').value).toBe('Tavern Furniture')
+
+    for (const row of rows().slice(0, 2)) {
+      fireEvent.click(row.querySelector('input[type="checkbox"]'))
+    }
+    expect(field(rows()[2], 'scale in percent').disabled).toBe(true)
+    fireEvent.change(field(rows()[1], 'scale in percent'), {
+      target: { value: '250' },
+    })
+    expect(rows().map((row) => field(row, 'scale in percent').value)).toEqual([
+      '250',
+      '250',
+      '100',
+    ])
+    expect(
+      rows().map((row) => row.querySelector('[data-footprint]').textContent),
+    ).toEqual(['3 × 2', '3 × 2', '1 × 1'])
+
+    fireEvent.click(view.getByText('Save Props'))
+    await waitFor(() => expect(saved).toHaveLength(3))
+    expect(saved[0].info).toMatchObject({
+      category: 'Tavern Furniture',
+      scale: 250,
+      width: 1.2,
+      depth: 0.8,
+    })
   })
 })

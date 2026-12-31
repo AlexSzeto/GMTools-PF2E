@@ -61,9 +61,10 @@ function compact(index, positions) {
  *
  * @param {ArrayBuffer} buffer - The STL file (binary or text)
  * @param {{ keep?: number, maxError?: number }} [options]
- * @returns {Promise<{ geometry: BufferGeometry, width: number, depth: number, height: number, triangles: number, sourceTriangles: number }>}
+ * @returns {Promise<{ geometry: BufferGeometry, width: number, depth: number, height: number, size: { x: number, y: number, z: number }, triangles: number, sourceTriangles: number }>}
  *   `width` and `depth` are the footprint in whole half-inch grid squares
- *   (at least 1); `height` is in inches.
+ *   (at least 1); `height` is in inches, and `size` the model's exact size
+ *   in inches (x across, y up, z front to back), which props keep.
  */
 export async function stlToTile(
   buffer,
@@ -117,6 +118,7 @@ export async function stlToTile(
     width: Math.max(1, Math.round(size.x * SQUARES_PER_INCH)),
     depth: Math.max(1, Math.round(size.z * SQUARES_PER_INCH)),
     height: size.y,
+    size: { x: size.x, y: size.y, z: size.z },
     triangles: small.index.length / 3,
     sourceTriangles,
   }

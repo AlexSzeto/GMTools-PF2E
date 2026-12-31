@@ -8,6 +8,7 @@ import { WebGLRenderer } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { log } from '../../custom-ui/logger.mjs'
 import { renderTile } from './tile-preview.mjs'
+import { propModelUrl } from './props-api.mjs'
 import { tileModelUrl } from './tiles-api.mjs'
 
 /** Side of a thumbnail in pixels (drawn at twice the grid's 96px cell). */
@@ -18,9 +19,12 @@ let queue = Promise.resolve()
 let renderer
 let noWebGl = false
 
-/** What a thumbnail is drawn from: a recolour or a re-import draws again. */
-export function thumbKey(tile) {
-  return `${tile.id}|${tile.colors?.[0] ?? ''}|${tile.triangles ?? ''}`
+/**
+ * What a thumbnail is drawn from: a recolour or a re-import draws again.
+ * `prefix` keeps a prop's thumbnail apart from a tile's with the same id.
+ */
+export function thumbKey(tile, prefix = '') {
+  return `${prefix}${tile.id}|${tile.colors?.[0] ?? ''}|${tile.triangles ?? ''}`
 }
 
 /** The first mesh's geometry in a loaded glTF scene. */
@@ -32,12 +36,22 @@ export function firstGeometry(scene) {
   return geometry
 }
 
-/** Load a tile's model and return its geometry. */
-export async function loadTileGeometry(id) {
-  const gltf = await new GLTFLoader().loadAsync(tileModelUrl(id))
+/** Load a model (a tile's or a prop's) and return its geometry. */
+export async function loadModelGeometry(url) {
+  const gltf = await new GLTFLoader().loadAsync(url)
   const geometry = firstGeometry(gltf.scene)
   if (!geometry) throw new Error('the model has no mesh')
   return geometry
+}
+
+/** Load a tile's model and return its geometry. */
+export function loadTileGeometry(id) {
+  return loadModelGeometry(tileModelUrl(id))
+}
+
+/** Load a prop's model and return its geometry. */
+export function loadPropGeometry(id) {
+  return loadModelGeometry(propModelUrl(id))
 }
 
 function sharedRenderer() {
@@ -81,11 +95,17 @@ async function draw(tile, loadGeometry) {
  * A PNG data URL of `tile`, or null where WebGL is missing or the model
  * cannot be read.
  *
- * @param {object} tile - A library tile (`id`, `colors`, `triangles`)
+ * @param {object} tile - A library tile or prop (`id`, `colors`, `triangles`)
+ * @param {(id: string) => Promise<object>} [loadGeometry]
+ * @param {string} [keyPrefix] - 'prop:' for a prop
  * @returns {Promise<string|null>}
  */
-export function tileThumb(tile, loadGeometry = loadTileGeometry) {
-  const key = thumbKey(tile)
+export function tileThumb(
+  tile,
+  loadGeometry = loadTileGeometry,
+  keyPrefix = '',
+) {
+  const key = thumbKey(tile, keyPrefix)
   if (!cache.has(key)) {
     const job = queue.then(() =>
       draw(tile, loadGeometry).catch((error) => {

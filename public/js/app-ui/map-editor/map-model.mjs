@@ -277,3 +277,24 @@ function coordinate(n) {
 export function labelSummary(label) {
   return `(${coordinate(label.x)}, ${coordinate(label.y)}) · ${label.font}`
 }
+
+// Props: `{ prop, x, y, rotation }` on the map, x and y the prop's centre in
+// free units (as labels'), rotation in degrees clockwise seen from above. A
+// library prop's `width` and `depth` are its model's own footprint in
+// squares; `scale` (percent) sizes every copy of it.
+
+/** The footprint of a library prop at its scale, in squares, exact. */
+export function propFootprint(prop) {
+  const factor = (prop?.scale ?? 100) / 100
+  return {
+    w: Math.max(0.01, (prop?.width ?? 1) * factor),
+    d: Math.max(0.01, (prop?.depth ?? 1) * factor),
+  }
+}
+
+/** A prop's scaled footprint as lists show it: "2 × 1", whole squares. */
+export function propSize(prop) {
+  const { w, d } = propFootprint(prop)
+  const whole = (n) => Math.max(1, Math.round(n))
+  return `${whole(w)} × ${whole(d)}`
+}

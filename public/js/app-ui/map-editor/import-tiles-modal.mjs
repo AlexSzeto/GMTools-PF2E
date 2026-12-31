@@ -10,6 +10,10 @@
  * Managing (`manage`), the same table starts with the campaign's tiles and
  * gains a filter and Delete: Save Tiles sends the edited tiles' info, and
  * any newly read file's model and info.
+ *
+ * Import Props and Manage Props are the same table over the props library
+ * (`kind="props"`): category is free text, a Scale column is mass edited
+ * like category, and the footprint is read only, the model's at its scale.
  */
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -31,9 +35,11 @@ import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { dropAreaHint } from '../workspace/drop-area.mjs'
 import { parseTileFileName, TILE_CATEGORIES } from './tile-names.mjs'
 import { stlToTile, tileToGlb } from './tile-model.mjs'
-import { filterTiles } from './tile-library.mjs'
+import { propSize, SQUARES_PER_INCH } from './map-model.mjs'
+import { deleteProp, saveProp, savePropInfo } from './props-api.mjs'
+import { filterTiles, propCategories } from './tile-library.mjs'
 import { TilePreview } from './tile-preview.mjs'
-import { loadTileGeometry } from './tile-thumbs.mjs'
+import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import { deleteTile, saveTile, saveTileInfo } from './tiles-api.mjs'
 import { SearchInput } from '../search-input.mjs'
 
@@ -92,6 +98,98 @@ export function rowFor(file, model, glb, existing) {
     },
   }
 }
+
+/** Rounded to two decimals. */
+function twoDecimals(n) {
+  return Math.round(n * 100) / 100
+}
+
+/** "wooden table long" → "Wooden Table Long". */
+function capitalized(text) {
+  return text.replace(
+    /(^|\s)(\p{Ll})/gu,
+    (_, space, ch) => space + ch.toUpperCase(),
+  )
+}
+
+/**
+ * The review row for one read prop file. A prop already in the campaign
+ * keeps its stored name, category, set, colour, owned count and scale; the
+ * footprint is always the model's own, unscaled, to two decimals.
+ */
+export function propRowFor(file, model, glb, existing) {
+  const parsed = parseTileFileName(file.name)
+  const size = model.size ?? {
+    x: model.width / SQUARES_PER_INCH,
+    z: model.depth / SQUARES_PER_INCH,
+  }
+  return {
+    key: parsed.id,
+    id: parsed.id,
+    recognized: true,
+    replaces: Boolean(existing),
+    geometry: model.geometry,
+    glb,
+    selected: false,
+    error: '',
+    info: {
+      name: existing?.name ?? capitalized(parsed.name),
+      sourceName: parsed.sourceName,
+      code: parsed.recognized ? parsed.code : '',
+      set: existing?.set ?? (parsed.recognized ? parsed.set : ''),
+      shape: parsed.recognized ? parsed.shape : '',
+      category: existing?.category ?? '',
+      width: Math.max(0.01, twoDecimals(size.x * SQUARES_PER_INCH)),
+      depth: Math.max(0.01, twoDecimals(size.z * SQUARES_PER_INCH)),
+      colors: existing?.colors ?? [DEFAULT_TILE_COLOR],
+      scale: existing?.scale ?? 100,
+      owned: existing?.owned ?? 1,
+      triangles: model.triangles,
+      sourceTriangles: model.sourceTriangles,
+    },
+  }
+}
+
+/** A percentage from a field, kept between 1 and 1000, to two decimals. */
+function percent(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return 100
+  return Math.min(1000, Math.max(1, twoDecimals(n)))
+}
+
+/** What differs between Import / Manage Tiles and Import / Manage Props. */
+export const TABLE_KINDS = Object.freeze({
+  tiles: {
+    noun: 'tile',
+    plural: 'tiles',
+    title: 'Tiles',
+    folder: 'tiles',
+    rowFor,
+    save: saveTile,
+    saveInfo: saveTileInfo,
+    remove: deleteTile,
+    loadGeometry: loadTileGeometry,
+    categories: () => TILE_CATEGORIES,
+    filterId: 'manage-tiles-filter',
+    placeholder: 'name, category, set or shape',
+    shared: 'category, set, colour or owned',
+  },
+  props: {
+    noun: 'prop',
+    plural: 'props',
+    title: 'Props',
+    folder: 'props',
+    rowFor: propRowFor,
+    save: saveProp,
+    saveInfo: savePropInfo,
+    remove: deleteProp,
+    loadGeometry: loadPropGeometry,
+    categories: propCategories,
+    filterId: 'manage-props-filter',
+    placeholder: 'name, category or set',
+    shared: 'category, set, colour, scale or owned',
+  },
+})
 
 /** The table row for a tile already in the campaign (managing). */
 export function rowForTile(tile) {
@@ -219,7 +317,10 @@ const CONTROLS = 'input, button, label, [role="combobox"], [role="listbox"]'
  *   remove?: (id: string) => Promise<object>,
  *   onDeleted?: (ids: string[]) => void,
  *   loadGeometry?: (id: string) => Promise<object>,
+ *   kind?: 'tiles'|'props',
  * }} props
+ *   `kind` picks the library (`TABLE_KINDS`); for props `existing` is the
+ *   campaign's props and the save, delete and load calls default to theirs.
  *   `existing` is the campaign's tiles, so a re-import keeps their details.
  *   `readModel` and `save` default to the browser pipeline and the server.
  *   With `manage` the table starts with `existing` (Manage Tiles); `saveInfo`,
@@ -231,13 +332,19 @@ export function ImportTilesModal({
   existing = [],
   onSaved = () => {},
   readModel = readStlModel,
-  save = saveTile,
+  save,
   manage = false,
-  saveInfo = saveTileInfo,
-  remove = deleteTile,
+  saveInfo,
+  remove,
   onDeleted = () => {},
-  loadGeometry = loadTileGeometry,
+  loadGeometry,
+  kind = 'tiles',
 }) {
+  const look = TABLE_KINDS[kind]
+  save ??= look.save
+  saveInfo ??= look.saveInfo
+  remove ??= look.remove
+  loadGeometry ??= look.loadGeometry
   const theme = currentTheme.value
   const [rows, setRows] = useState([])
   const [progress, setProgress] = useState('')
@@ -259,6 +366,7 @@ export function ImportTilesModal({
       filterTiles(
         list.map((row) => ({ ...row.info, id: row.key })),
         text,
+        look.categories(list.map((row) => row.info)),
       ).map((tile) => tile.id),
     )
   const shownKeys = useMemo(
@@ -312,7 +420,7 @@ export function ImportTilesModal({
       try {
         const { model, glb } = await readModel(file)
         const id = parseTileFileName(file.name).id
-        const row = rowFor(
+        const row = look.rowFor(
           file,
           model,
           glb,
@@ -381,7 +489,7 @@ export function ImportTilesModal({
     if (saved.length) onSaved(saved)
     if (left.length) {
       setError(
-        `${left.length} of ${saved.length + left.length} tiles could not be saved: ${left
+        `${left.length} of ${saved.length + left.length} ${look.plural} could not be saved: ${left
           .map((row) => `${row.info.name} (${row.error})`)
           .join('; ')}`,
       )
@@ -393,10 +501,12 @@ export function ImportTilesModal({
   async function deleteTicked() {
     const count = deletable.length
     const choice = await showDialog(
-      `Delete ${count === 1 ? deletable[0].info.name : `${count} tiles`}? ${
+      `Delete ${count === 1 ? deletable[0].info.name : `${count} ${look.plural}`}? ${
         count === 1 ? 'It leaves' : 'They leave'
-      } the library, and the files move to the campaign's deleted/tiles folder.`,
-      count === 1 ? 'Delete Tile' : 'Delete Tiles',
+      } the library, and the files move to the campaign's deleted/${look.folder} folder.`,
+      count === 1
+        ? `Delete ${look.title.slice(0, -1)}`
+        : `Delete ${look.title}`,
       ['Delete', 'Cancel'],
     )
     if (choice !== 'Delete') return
@@ -434,7 +544,7 @@ export function ImportTilesModal({
     <${Modal}
       isOpen=${isOpen}
       onClose=${close}
-      title=${manage ? 'Manage Tiles' : 'Import Tiles'}
+      title=${manage ? `Manage ${look.title}` : `Import ${look.title}`}
       size="full"
     >
       <${VerticalLayout} gap="medium" data-import-tiles>
@@ -500,10 +610,10 @@ export function ImportTilesModal({
                   manage &&
                   html`<${SearchInput}
                     label="Filter"
-                    id="manage-tiles-filter"
+                    id=${look.filterId}
                     widthScale="full"
                     size="small"
-                    placeholder="name, category, set or shape"
+                    placeholder=${look.placeholder}
                     value=${filter}
                     data-manage-filter
                     onInput=${(e) => applyFilter(e.target.value)}
@@ -513,8 +623,8 @@ export function ImportTilesModal({
                 <${Caption} style=${{ margin: 0 }} data-mass-edit-hint>
                   ${
                     selected.length
-                      ? `editing ${selected.length} ticked ${selected.length === 1 ? 'tile' : 'tiles'}: a change to category, set, colour or owned applies to all of them`
-                      : 'tick rows to change their category, set, colour or owned count together'
+                      ? `editing ${selected.length} ticked ${selected.length === 1 ? look.noun : look.plural}: a change to ${look.shared} applies to all of them`
+                      : `tick rows to change their ${look.shared.replace(/ or owned$/, ' or owned count')} together`
                   }
                 <//>
                 <div
@@ -532,7 +642,7 @@ export function ImportTilesModal({
                               shown.length > 0 &&
                               shown.every((row) => row.selected)
                             }
-                            aria-label="select every tile"
+                            aria-label=${`select every ${look.noun}`}
                             onChange=${(e) => select(null, e.target.checked)}
                           />
                         </th>
@@ -541,6 +651,7 @@ export function ImportTilesModal({
                         <th>Set</th>
                         <th>Footprint</th>
                         <th>Colour</th>
+                        ${kind === 'props' && html`<th>Scale</th>`}
                         <th>Owned</th>
                         <th>Triangles</th>
                         <th></th>
@@ -557,6 +668,7 @@ export function ImportTilesModal({
                             massEdit=${selected.length > 0}
                             editFrom=${editFrom}
                             select=${select}
+                            kind=${kind}
                           />`,
                       )}
                     </tbody>
@@ -589,7 +701,7 @@ export function ImportTilesModal({
             icon="save"
             disabled=${!rows.length || reading || saving}
             onClick=${saveAll}
-            >Save Tiles<//
+            >Save ${look.title}<//
           >
           <${Button} onClick=${close} disabled=${saving}>Cancel<//>
           ${
@@ -624,8 +736,10 @@ function ImportRow({
   massEdit,
   editFrom,
   select,
+  kind = 'tiles',
 }) {
   const { info } = row
+  const props = kind === 'props'
   // While rows are ticked, an unticked row is read only (but for its tick
   // box), and the columns each tile has its own value in (name, footprint)
   // are read only in every row.
@@ -665,14 +779,26 @@ function ImportRow({
         />
       </td>
       <td>
-        <${Select}
-          size="small"
-          widthScale="compact"
-          options=${CATEGORY_OPTIONS}
-          value=${info.category}
-          disabled=${unticked}
-          onChange=${(e) => change({ category: e.target.value })}
-        />
+        ${
+          props
+            ? html`<${Input}
+                size="small"
+                widthScale="compact"
+                value=${info.category}
+                placeholder="category"
+                aria-label="category"
+                disabled=${unticked}
+                onChange=${(e) => change({ category: e.target.value.trim() })}
+              />`
+            : html`<${Select}
+                size="small"
+                widthScale="compact"
+                options=${CATEGORY_OPTIONS}
+                value=${info.category}
+                disabled=${unticked}
+                onChange=${(e) => change({ category: e.target.value })}
+              />`
+        }
       </td>
       <td>
         <${Input}
@@ -686,29 +812,15 @@ function ImportRow({
         />
       </td>
       <td>
-        <${HorizontalLayout} gap="tiny" alignItems="center">
-          <${Input}
-            size="small"
-            widthScale="compact"
-            type="number"
-            min="1"
-            value=${info.width}
-            aria-label="width in half-inch squares"
-            disabled=${ownColumn}
-            onChange=${(e) => change({ width: wholeNumber(e.target.value, 1, 48) })}
-          />
-          ×
-          <${Input}
-            size="small"
-            widthScale="compact"
-            type="number"
-            min="1"
-            value=${info.depth}
-            aria-label="depth in half-inch squares"
-            disabled=${ownColumn}
-            onChange=${(e) => change({ depth: wholeNumber(e.target.value, 1, 48) })}
-          />
-        <//>
+        ${
+          props
+            ? html`<span class="note" data-footprint>${propSize(info)}</span>`
+            : html`<${TileFootprint}
+                info=${info}
+                disabled=${ownColumn}
+                change=${change}
+              />`
+        }
       </td>
       <td>
         <${Input}
@@ -724,6 +836,22 @@ function ImportRow({
           }}
         />
       </td>
+      ${
+        props &&
+        html`<td>
+          <${Input}
+            size="small"
+            widthScale="compact"
+            type="number"
+            min="1"
+            max="1000"
+            value=${info.scale ?? 100}
+            aria-label="scale in percent"
+            disabled=${unticked}
+            onChange=${(e) => change({ scale: percent(e.target.value) })}
+          />
+        </td>`
+      }
       <td>
         <${Input}
           size="small"
@@ -740,6 +868,33 @@ function ImportRow({
       <td class="note" data-notes>${notes.join(', ')}</td>
     </tr>
   `
+}
+
+/** A tile's footprint fields, width × depth in whole squares. */
+function TileFootprint({ info, disabled, change }) {
+  return html`<${HorizontalLayout} gap="tiny" alignItems="center">
+    <${Input}
+      size="small"
+      widthScale="compact"
+      type="number"
+      min="1"
+      value=${info.width}
+      aria-label="width in half-inch squares"
+      disabled=${disabled}
+      onChange=${(e) => change({ width: wholeNumber(e.target.value, 1, 48) })}
+    />
+    ×
+    <${Input}
+      size="small"
+      widthScale="compact"
+      type="number"
+      min="1"
+      value=${info.depth}
+      aria-label="depth in half-inch squares"
+      disabled=${disabled}
+      onChange=${(e) => change({ depth: wholeNumber(e.target.value, 1, 48) })}
+    />
+  <//>`
 }
 
 /** Read and simplify one STL file in the browser. */
