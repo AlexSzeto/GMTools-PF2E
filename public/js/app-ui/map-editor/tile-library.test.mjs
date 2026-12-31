@@ -2,7 +2,7 @@ import { describe, test, expect, vi, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact'
 import { BoxGeometry } from 'three'
-import { ContextMenuHost } from '../workspace/context-menu.mjs'
+import { ContextMenuHost, contextMenu } from '../workspace/context-menu.mjs'
 import {
   filterTiles,
   PROP_DRAG_TYPE,
@@ -198,6 +198,12 @@ describe('Delete in the right-click menu', () => {
   test('asks first: Cancel deletes nothing, Delete deletes the tile and refreshes the library', async () => {
     const removed = []
     const { view, changed } = open(async (id) => removed.push(id))
+    // Delete is the menu's last item, under a divider.
+    await waitFor(() => expect(contextMenu.value).not.toBeNull())
+    expect(contextMenu.value.items.at(-1)).toMatchObject({
+      id: 'delete',
+      dividerBefore: true,
+    })
     fireEvent.click(await waitFor(() => view.getByText('Delete')))
     await waitFor(() => expect(view.getByText('Delete Tile')).toBeTruthy())
     fireEvent.click(view.getByText('Cancel'))

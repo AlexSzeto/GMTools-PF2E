@@ -54,6 +54,21 @@ export const IMAGE_THUMB_SIZE = '96px'
 const HIDDEN_ACTIONS = new Set(['edit-details'])
 
 /**
+ * Asks before an image is deleted; true when Delete is chosen. The details
+ * modal's Delete and the list's right-click Delete ask the same.
+ *
+ * @param {{ path: string, label?: string }} image
+ */
+export async function confirmImageDelete(image) {
+  const choice = await showDialog(
+    `Delete ${image.label || image.path}? It leaves the library, and its file moves to the campaign's deleted/images folder.`,
+    'Delete Image',
+    ['Delete', 'Cancel'],
+  )
+  return choice === 'Delete'
+}
+
+/**
  * Shows an image's actions in the context menu at the pointer.
  *
  * @param {MouseEvent} event
@@ -335,12 +350,7 @@ export function ImageDetailsModal({
   const viewAction = actions.find((action) => action.id === 'view')
 
   const remove = async () => {
-    const choice = await showDialog(
-      `Delete ${image.label || image.path}? It leaves the library, and its file moves to the campaign's deleted/images folder.`,
-      'Delete Image',
-      ['Delete', 'Cancel'],
-    )
-    if (choice !== 'Delete') return
+    if (!(await confirmImageDelete(image))) return
     setDeleting(true)
     try {
       await deleteImage(image.path)
@@ -507,6 +517,18 @@ export function ImagesPanel({
     announceLibraryChange()
   }
 
+  // The list's right-click Delete: asked first, as in the details modal.
+  const removeImage = async (image) => {
+    if (!(await confirmImageDelete(image))) return
+    setError(null)
+    try {
+      await deleteImage(image.path)
+      deleted(image.path)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   const actions = current
     ? links
         .getLinkActions(imageTarget(current.path))
@@ -590,10 +612,21 @@ export function ImagesPanel({
                   onClick=${() =>
                     onPick ? onPick(image) : setSelected(image.path)}
                   onContextMenu=${(event) =>
-                    imageMenu(
-                      event,
-                      links.getLinkActions(imageTarget(image.path)),
-                    )}
+                    imageMenu(event, [
+                      ...links.getLinkActions(imageTarget(image.path)),
+                      // Not while picking: a pick list is for choosing.
+                      ...(onPick
+                        ? []
+                        : [
+                            {
+                              id: 'delete',
+                              label: 'Delete',
+                              icon: 'trash',
+                              dividerBefore: true,
+                              run: () => removeImage(image),
+                            },
+                          ]),
+                    ])}
                 >
                   <span class="name" ...${tooltipHandlers(tip, image.label)}
                     >${image.label}</span

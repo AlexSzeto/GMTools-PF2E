@@ -406,7 +406,27 @@ describe('Sound column', () => {
       'Play in Channel 2',
       'Play in Channel 3',
       'Edit Details',
+      'Delete',
     ])
+    expect(contextMenu.value.items.at(-1).dividerBefore).toBe(true)
+  })
+
+  test("a track's right-click Delete asks first, then takes it out of the list", async () => {
+    const view = await open()
+    fireEvent.contextMenu(view.getByText('En Garde or Die'))
+    contextMenu.value.items.find((i) => i.id === 'delete').run()
+    const confirm = await waitFor(() => {
+      expect(document.body.textContent).toMatch(/deleted\/audio folder/)
+      return within(document.body)
+        .getAllByRole('button', { name: /Delete$/ })
+        .at(-1)
+    })
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(rows(view)).toEqual(['market-day.mp3', 'rain.ogg']),
+    )
+    const del = requests.find((r) => r.method === 'DELETE')
+    expect(del.url.searchParams.get('path')).toBe('bgm-engarde-or-die.mp3')
   })
 
   test('upload sends the file and opens the new track’s details', async () => {

@@ -25,6 +25,21 @@ import {
 } from './sound-library.mjs'
 import { MusicTypeSelect } from './music-type-select.mjs'
 
+/**
+ * Asks before a track is deleted; true when Delete is chosen. The details
+ * modal's Delete and the Audio list's right-click Delete ask the same.
+ *
+ * @param {{ path: string, label?: string }} track
+ */
+export async function confirmTrackDelete(track) {
+  const choice = await showDialog(
+    `Delete ${track.label || track.path}? It leaves the library, and its file moves to the campaign's deleted/audio folder.`,
+    'Delete Track',
+    ['Delete', 'Cancel'],
+  )
+  return choice === 'Delete'
+}
+
 /** The Type choices: music, or ambience (a brew). */
 const KIND_OPTIONS = [
   { label: KIND_LABELS.music, value: 'music' },
@@ -131,12 +146,7 @@ export function TrackDetailsModal({
   }
 
   const remove = async () => {
-    const choice = await showDialog(
-      `Delete ${track.label || track.path}? It leaves the library, and its file moves to the campaign's deleted/audio folder.`,
-      'Delete Track',
-      ['Delete', 'Cancel'],
-    )
-    if (choice !== 'Delete') return
+    if (!(await confirmTrackDelete(track))) return
     setDeleting(true)
     try {
       await deleteTrack(track.path)

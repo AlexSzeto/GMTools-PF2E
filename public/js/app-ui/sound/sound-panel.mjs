@@ -23,6 +23,7 @@ import {
 import { MUSIC_PREVIEW_SIZE, MusicPreview } from './music-preview.mjs'
 import {
   announceSoundLibraryChange,
+  deleteTrack,
   fetchSoundLibrary,
   filterTracks,
   musicTarget,
@@ -33,7 +34,10 @@ import {
 } from './sound-library.mjs'
 import { endAudioDrag, startAudioDrag } from './audio-drag.mjs'
 import { audioUrl } from './sound-player.mjs'
-import { TrackDetailsModal } from './track-details-modal.mjs'
+import {
+  TrackDetailsModal,
+  confirmTrackDelete,
+} from './track-details-modal.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
@@ -198,6 +202,18 @@ export function SoundPanel({
     announceSoundLibraryChange()
   }
 
+  // The list's right-click Delete: asked first, as in the details modal.
+  const removeTrack = async (track) => {
+    if (!(await confirmTrackDelete(track))) return
+    setError(null)
+    try {
+      await deleteTrack(track.path)
+      deleted(track.path)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   // Upload opens the file browser at once. The chosen file is uploaded
   // straight away with a name and category guessed from its file name, then
   // its properties open.
@@ -237,7 +253,21 @@ export function SoundPanel({
     showContextMenu({
       x: event.clientX,
       y: event.clientY,
-      items: links.getLinkActions(musicTarget(track.path)),
+      items: [
+        ...links.getLinkActions(musicTarget(track.path)),
+        // Not while picking: a pick list is for choosing.
+        ...(onPick
+          ? []
+          : [
+              {
+                id: 'delete',
+                label: 'Delete',
+                icon: 'trash',
+                dividerBefore: true,
+                run: () => removeTrack(track),
+              },
+            ]),
+      ],
     })
   }
 

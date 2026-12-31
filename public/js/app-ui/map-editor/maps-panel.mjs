@@ -197,6 +197,7 @@ export function MapsSidebar({
           id: 'delete',
           label: 'Delete',
           icon: 'trash',
+          dividerBefore: true,
           run: () => onDelete(map),
         },
       ],

@@ -76,6 +76,13 @@ function previewClass(theme, size, background, fullWidth, padding) {
     & .time {
       color: ${theme.colors.text.secondary};
     }
+    /* Parchment's previews take the dark background, under its dark text:
+       every line is white there instead. */
+    ${
+      theme.name === 'parchment'
+        ? `&, & .names .category, & .time { color: ${theme.colors.overImageText ?? '#ffffff'}; }`
+        : ''
+    }
     & .time {
       font-family: monospace;
       text-align: right;

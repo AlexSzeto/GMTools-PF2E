@@ -279,6 +279,13 @@ describe('maps in the page', () => {
       expect(document.querySelector('[data-map-canvas]')).toBeTruthy(),
     )
     fireEvent.contextMenu(document.querySelector('[data-map="cave"]'))
+    // Delete sits under a divider: a horizontal rule right before it.
+    const rule = await waitFor(() => {
+      const found = document.querySelector('[role="menu"] [role="separator"]')
+      expect(found).toBeTruthy()
+      return found
+    })
+    expect(rule.nextElementSibling.textContent).toContain('Delete')
     fireEvent.click(await waitFor(() => view.getByText('Delete')))
     await waitFor(() => expect(api.calls.deleteMap).toEqual(['cave']))
     expect(api.calls.prompts[0][1]).toBe('Delete Map')

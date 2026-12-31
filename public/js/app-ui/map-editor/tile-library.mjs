@@ -354,6 +354,7 @@ export function TileLibraryPanel({
           id: 'delete',
           label: 'Delete',
           icon: 'trash',
+          dividerBefore: true,
           run: () => remove(tile),
         },
       ],

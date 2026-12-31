@@ -61,7 +61,7 @@ Deleting and renaming image files is not in the column yet; do that in the campa
 
 The player display adds **Show as Background**, **Show on the Left** and **Show on the Right** (see [player-display.md](player-display.md)).
 
-Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu, including a right-click in the Images column.
+Other features add image actions with `links.registerLinkAction('image', …)`; they show in the context menu, including a right-click in the Images column, where, outside pick mode, **Delete** follows under a divider and asks first as the properties' Delete does (`confirmImageDelete` in `images-panel.mjs`).
 
 ## Images in the UI
 
