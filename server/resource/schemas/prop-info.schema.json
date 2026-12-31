@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Prop info",
-  "description": "One map prop in a campaign's props/ folder: props/<id>.json beside its model, props/<id>.glb. The body of PUT /api/campaign/props/:id. Like a tile's info, without edges, with free-text category and set, and a scale.",
+  "description": "One map prop in a campaign's props/ folder: props/<id>.json beside its model, props/<id>.glb. The body of PUT /api/campaign/props/:id. Like a tile's info, without edges, with free-text category and set, a scale and a base rotation.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "width", "depth"],
@@ -49,13 +49,13 @@
       "type": "number",
       "exclusiveMinimum": 0,
       "maximum": 400,
-      "description": "The model's own footprint across, in half-inch grid squares, unscaled (to two decimals)"
+      "description": "The footprint across of the model as it stands (after baseRotation), in half-inch grid squares, unscaled (to two decimals)"
     },
     "depth": {
       "type": "number",
       "exclusiveMinimum": 0,
       "maximum": 400,
-      "description": "The model's own footprint front to back, in half-inch grid squares, unscaled (to two decimals)"
+      "description": "The footprint front to back of the model as it stands (after baseRotation), in half-inch grid squares, unscaled (to two decimals)"
     },
     "colors": {
       "type": "array",
@@ -93,6 +93,17 @@
       "maximum": 1000,
       "default": 100,
       "description": "Percent: every copy of the prop draws at this size, and its footprint is width and depth times scale / 100"
+    },
+    "baseRotation": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "default": [0, 0, 0],
+      "description": "How the model stands: degrees about x, y and z, applied in XYZ order, in quarter turns. Every copy of the prop stands this way, and a placed prop's own rotation turns it further",
+      "items": {
+        "type": "integer",
+        "enum": [0, 90, 180, 270]
+      }
     },
     "owned": {
       "type": "integer",

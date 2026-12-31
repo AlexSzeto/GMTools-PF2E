@@ -299,6 +299,13 @@ export function propSize(prop) {
   return `${whole(w)} × ${whole(d)}`
 }
 
+/** A prop's scale from a field: a percentage from 1 to 1000, to two decimals. */
+export function scalePercent(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return 100
+  return Math.min(1000, Math.max(1, Math.round(n * 100) / 100))
+}
+
 /** How far R turns a prop, in degrees clockwise. */
 export const PROP_ROTATION_STEP = 45
 

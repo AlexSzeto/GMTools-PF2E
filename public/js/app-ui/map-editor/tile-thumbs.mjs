@@ -7,6 +7,7 @@
 import { WebGLRenderer } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { log } from '../../custom-ui/logger.mjs'
+import { orientGeometry } from './prop-orientation.mjs'
 import { renderTile } from './tile-preview.mjs'
 import { propModelUrl } from './props-api.mjs'
 import { tileModelUrl } from './tiles-api.mjs'
@@ -21,10 +22,12 @@ let noWebGl = false
 
 /**
  * What a thumbnail is drawn from: a recolour or a re-import draws again.
- * `prefix` keeps a prop's thumbnail apart from a tile's with the same id.
+ * `prefix` keeps a prop's thumbnail apart from a tile's with the same id;
+ * a prop's base rotation draws it again too.
  */
 export function thumbKey(tile, prefix = '') {
-  return `${prefix}${tile.id}|${tile.colors?.[0] ?? ''}|${tile.triangles ?? ''}`
+  const turn = tile.baseRotation ? `|${tile.baseRotation.join(',')}` : ''
+  return `${prefix}${tile.id}|${tile.colors?.[0] ?? ''}|${tile.triangles ?? ''}${turn}`
 }
 
 /** The first mesh's geometry in a loaded glTF scene. */
@@ -84,6 +87,7 @@ async function draw(tile, loadGeometry) {
   const target = sharedRenderer()
   if (!target) return null
   const geometry = await loadGeometry(tile.id)
+  if (tile.baseRotation) orientGeometry(geometry, tile.baseRotation)
   const material = renderTile(
     target,
     geometry,

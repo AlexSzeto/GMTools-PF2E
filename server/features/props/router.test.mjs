@@ -84,6 +84,7 @@ describe('props library routes', () => {
         depth: 1.2,
         colors: ['#8b5a2b'],
         scale: 100,
+        baseRotation: [0, 0, 0],
         owned: 4,
         triangles: 1200,
         sourceTriangles: 6000,
@@ -103,6 +104,22 @@ describe('props library routes', () => {
       const res = await request(app)
         .put('/api/campaign/props/barrel')
         .send({ ...INFO, scale })
+      expect(res.status).toBe(400)
+    }
+  })
+
+  test('a base rotation is kept, and one off the quarter turns is refused', async () => {
+    await putModel('barrel')
+    const turned = await request(app)
+      .put('/api/campaign/props/barrel')
+      .send({ ...INFO, baseRotation: [90, 0, 270] })
+    expect(turned.status).toBe(200)
+    const list = await request(app).get('/api/campaign/props')
+    expect(list.body[0].baseRotation).toEqual([90, 0, 270])
+    for (const baseRotation of [[45, 0, 0], [0, 0], 'up']) {
+      const res = await request(app)
+        .put('/api/campaign/props/barrel')
+        .send({ ...INFO, baseRotation })
       expect(res.status).toBe(400)
     }
   })

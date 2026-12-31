@@ -35,7 +35,8 @@ import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { dropAreaHint } from '../workspace/drop-area.mjs'
 import { parseTileFileName, TILE_CATEGORIES } from './tile-names.mjs'
 import { stlToTile, tileToGlb } from './tile-model.mjs'
-import { propSize, SQUARES_PER_INCH } from './map-model.mjs'
+import { propSize, scalePercent, SQUARES_PER_INCH } from './map-model.mjs'
+import { NO_ROTATION, orientedSize } from './prop-orientation.mjs'
 import { deleteProp, saveProp, savePropInfo } from './props-api.mjs'
 import { filterTiles, propCategories } from './tile-library.mjs'
 import { TilePreview } from './tile-preview.mjs'
@@ -119,15 +120,20 @@ function capitalized(text) {
 
 /**
  * The review row for one read prop file. A prop already in the campaign
- * keeps its stored name, category, set, colour, owned count and scale; the
- * footprint is always the model's own, unscaled, to two decimals.
+ * keeps its stored name, category, set, colour, owned count, scale and
+ * base rotation; the footprint is always the model's own as it stands
+ * (after the base rotation), unscaled, to two decimals.
  */
 export function propRowFor(file, model, glb, existing) {
   const parsed = parseTileFileName(file.name)
-  const size = model.size ?? {
-    x: model.width / SQUARES_PER_INCH,
-    z: model.depth / SQUARES_PER_INCH,
-  }
+  const baseRotation = existing?.baseRotation ?? NO_ROTATION
+  // The footprint is the model's as it stands, after its base rotation.
+  const size = model.size
+    ? orientedSize(baseRotation, model.size)
+    : {
+        x: model.width / SQUARES_PER_INCH,
+        z: model.depth / SQUARES_PER_INCH,
+      }
   return {
     key: parsed.id,
     id: parsed.id,
@@ -151,18 +157,12 @@ export function propRowFor(file, model, glb, existing) {
         ? { paletteColors: existing.paletteColors }
         : {}),
       scale: existing?.scale ?? 100,
+      baseRotation: [...baseRotation],
       owned: existing?.owned ?? 1,
       triangles: model.triangles,
       sourceTriangles: model.sourceTriangles,
     },
   }
-}
-
-/** A percentage from a field, kept between 1 and 1000, to two decimals. */
-function percent(value) {
-  const n = Number(value)
-  if (!Number.isFinite(n)) return 100
-  return Math.min(1000, Math.max(1, twoDecimals(n)))
 }
 
 /** What differs between Import / Manage Tiles and Import / Manage Props. */
@@ -726,16 +726,18 @@ export function ImportTilesModal({
           style=${MODAL_ACTIONS_STYLE}
         >
           <${Button}
+            size="small"
             color="primary"
             icon="save"
             disabled=${!rows.length || reading || saving}
             onClick=${saveAll}
             >Save ${look.title}<//
           >
-          <${Button} onClick=${close} disabled=${saving}>Cancel<//>
+          <${Button} size="small" onClick=${close} disabled=${saving}>Cancel<//>
           ${
             manage &&
             html`<${Button}
+              size="small"
               color="danger"
               icon="trash"
               disabled=${!deletable.length || reading || saving}
@@ -878,7 +880,7 @@ function ImportRow({
             value=${info.scale ?? 100}
             aria-label="scale in percent"
             disabled=${unticked}
-            onChange=${(e) => change({ scale: percent(e.target.value) })}
+            onChange=${(e) => change({ scale: scalePercent(e.target.value) })}
           />
         </td>`
       }

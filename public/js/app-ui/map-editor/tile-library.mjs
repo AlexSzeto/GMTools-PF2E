@@ -20,6 +20,7 @@ import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { edgeShape } from './tile-edges.mjs'
 import { TileEdgesModal } from './tile-edges-modal.mjs'
+import { PropPropertiesModal } from './prop-properties-modal.mjs'
 import { TileOrbitModal } from './tile-orbit-modal.mjs'
 import { propSize } from './map-model.mjs'
 import { deleteProp } from './props-api.mjs'
@@ -116,6 +117,7 @@ export const LIBRARY_KINDS = Object.freeze({
     folder: 'tiles',
     dragType: TILE_DRAG_TYPE,
     edges: true,
+    properties: false,
     summary: tileSummary,
     categories: () => TILE_CATEGORIES,
     remove: deleteTile,
@@ -133,6 +135,7 @@ export const LIBRARY_KINDS = Object.freeze({
     folder: 'props',
     dragType: PROP_DRAG_TYPE,
     edges: false,
+    properties: true,
     summary: propSummary,
     categories: propCategories,
     remove: deleteProp,
@@ -237,7 +240,7 @@ function TileThumb({ tile, loadGeometry, prefix }) {
     return () => {
       live = false
     }
-  }, [tile.id, tile.colors?.[0], tile.triangles])
+  }, [tile.id, tile.colors?.[0], tile.triangles, tile.baseRotation?.join()])
   return src
     ? html`<img class="thumb" src=${src} alt="" draggable="false" />`
     : html`<span class="thumb" aria-hidden="true" data-thumb-pending></span>`
@@ -253,15 +256,18 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   onLibraryChanged?: (info?: object) => void,
  *   removeTile?: (id: string) => Promise<void>,
  *   edgesModalProps?: object,
+ *   propertiesModalProps?: object,
  *   kind?: 'tiles'|'props',
  * }} props - `kind` picks the library (`LIBRARY_KINDS`): for props, `tiles`
  *   is the props and `picked` the drawing prop. `tiles` null while they load; `picked` is the id of the tile
  *   to draw with; a newly picked tile is scrolled into view, clearing a
  *   filter that hides it (an Alt+Click on the map). A right-click on a tile
- *   offers **Orbit View**, **Define Edges** and **Delete** (after asking);
- *   `onLibraryChanged` hears a Define Edges save (with the stored info) or
- *   a delete. `loadGeometry` loads a model, `removeTile` deletes a tile and
- *   `edgesModalProps` go to the Define Edges modal (stand-ins in tests).
+ *   offers **Orbit View**, **Define Edges** (a prop: **Edit Properties**)
+ *   and **Delete** (after asking); `onLibraryChanged` hears a Define Edges
+ *   or Edit Properties save (with the stored info) or a delete.
+ *   `loadGeometry` loads a model, `removeTile` deletes a tile, and
+ *   `edgesModalProps` and `propertiesModalProps` go to the Define Edges and
+ *   Edit Properties modals (stand-ins in tests).
  */
 export function TileLibraryPanel({
   tiles,
@@ -272,6 +278,7 @@ export function TileLibraryPanel({
   onLibraryChanged = () => {},
   removeTile,
   edgesModalProps = {},
+  propertiesModalProps = {},
   kind = 'tiles',
 }) {
   const tip = useContext(TooltipContext)
@@ -310,6 +317,8 @@ export function TileLibraryPanel({
   const [orbiting, setOrbiting] = useState(null)
   // The tile in the Define Edges modal, or null.
   const [edging, setEdging] = useState(null)
+  // The prop in the Edit Properties modal, or null.
+  const [editing, setEditing] = useState(null)
   // A delete that failed.
   const [deleteError, setDeleteError] = useState('')
 
@@ -347,6 +356,16 @@ export function TileLibraryPanel({
                 label: 'Define Edges',
                 icon: 'border-outer',
                 run: () => setEdging(tile),
+              },
+            ]
+          : []),
+        ...(look.properties
+          ? [
+              {
+                id: 'properties',
+                label: 'Edit Properties',
+                icon: 'edit',
+                run: () => setEditing(tile),
               },
             ]
           : []),
@@ -447,6 +466,14 @@ export function TileLibraryPanel({
               }
             : null
         }
+        onProperties=${
+          look.properties
+            ? () => {
+                setEditing(orbiting)
+                setOrbiting(null)
+              }
+            : null
+        }
         loadGeometry=${thumbLoader}
       />
       ${
@@ -462,6 +489,21 @@ export function TileLibraryPanel({
           }}
           ...${loadGeometry ? { loadGeometry } : {}}
           ...${edgesModalProps}
+        />`
+      }
+      ${
+        editing &&
+        html`<${PropPropertiesModal}
+          key=${editing.id}
+          prop=${editing}
+          onClose=${() => setEditing(null)}
+          onSaved=${onLibraryChanged}
+          onOrbit=${() => {
+            setOrbiting(editing)
+            setEditing(null)
+          }}
+          loadGeometry=${thumbLoader}
+          ...${propertiesModalProps}
         />`
       }
     </div>

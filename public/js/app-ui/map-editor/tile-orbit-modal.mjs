@@ -1,11 +1,13 @@
 /**
  * The Orbit View of a library tile: its model in its colour and the tiles'
  * light, which a drag turns around (orbits) and the wheel zooms. **Define
- * Edges** switches to the tile's Define Edges modal.
+ * Edges** switches to a tile's Define Edges modal, **Edit Properties** to a
+ * prop's Edit Properties modal.
  */
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import {
+  Box3,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -20,6 +22,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
+import { baseMatrix } from './prop-orientation.mjs'
 import { addTileLights } from './tile-lighting.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 import { orbitCamera, orbitDrag } from './view-math.mjs'
@@ -28,12 +31,14 @@ import { orbitCamera, orbitDrag } from './view-math.mjs'
 const ZOOM_STEP = 1.15
 
 /**
- * Show `geometry` on `canvas`, orbiting with the pointer. Throws where
- * WebGL is missing.
+ * Show `geometry` on `canvas`, orbiting with the pointer. `rotation` is a
+ * prop's base rotation (`prop-orientation.mjs`), which stands the model
+ * before it is shown; `orient` stands it another way. Throws where WebGL is
+ * missing.
  *
- * @returns {{ orbit: (dx: number, dy: number) => void, zoom: (factor: number) => void, dispose: () => void }}
+ * @returns {{ orbit: (dx: number, dy: number) => void, zoom: (factor: number) => void, orient: (rotation: number[]) => void, dispose: () => void }}
  */
-export function createOrbitView(canvas, geometry, color) {
+export function createOrbitView(canvas, geometry, color, rotation = null) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
   renderer.setPixelRatio(window.devicePixelRatio || 1)
@@ -41,11 +46,26 @@ export function createOrbitView(canvas, geometry, color) {
   const scene = new Scene()
   addTileLights(scene)
   const material = new MeshStandardMaterial({ color, flatShading: true })
-  scene.add(new Mesh(geometry, material))
+  const mesh = new Mesh(geometry, material)
+  mesh.matrixAutoUpdate = false
+  scene.add(mesh)
 
   geometry.computeBoundingBox()
-  const center = geometry.boundingBox.getCenter(new Vector3())
-  const size = geometry.boundingBox.getSize(new Vector3()).length()
+  const box = geometry.boundingBox.clone()
+  // A turn moves the model's sides, not its diagonal: the camera keeps its
+  // distance and aims at the middle of the model as it stands.
+  const size = box.getSize(new Vector3()).length()
+  const center = new Vector3()
+  function stand(turn) {
+    if (turn) {
+      mesh.matrix.copy(baseMatrix(turn, box))
+    } else {
+      mesh.matrix.identity()
+    }
+    mesh.matrixWorldNeedsUpdate = true
+    new Box3().copy(box).applyMatrix4(mesh.matrix).getCenter(center)
+  }
+  stand(rotation)
   const camera = new PerspectiveCamera(
     30,
     (canvas.clientWidth || 480) / (canvas.clientHeight || 360),
@@ -72,6 +92,10 @@ export function createOrbitView(canvas, geometry, color) {
       Object.assign(state, orbitDrag(state, dx, dy))
       draw()
     },
+    orient(turn) {
+      stand(turn)
+      draw()
+    },
     zoom(factor) {
       state.distance = Math.min(
         size * 10,
@@ -92,15 +116,19 @@ export function createOrbitView(canvas, geometry, color) {
  *   tile: object|null,
  *   onClose: () => void,
  *   onEdges?: () => void,
+ *   onProperties?: () => void,
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
- * }} props - `tile` is the library tile shown (null when closed);
- *   `onEdges`, when given, adds a **Define Edges** action that switches to
- *   the tile's Define Edges modal
+ * }} props - `tile` is the library tile or prop shown (null when closed),
+ *   standing by its `baseRotation` when it has one; `onEdges`, when given,
+ *   adds a **Define Edges** action that switches to the tile's Define Edges
+ *   modal, and `onProperties` an **Edit Properties** action that switches
+ *   to a prop's Edit Properties modal
  */
 export function TileOrbitModal({
   tile,
   onClose,
   onEdges = null,
+  onProperties = null,
   loadGeometry = loadTileGeometry,
 }) {
   const canvas = useRef(null)
@@ -121,6 +149,7 @@ export function TileOrbitModal({
             canvas.current,
             geometry,
             tile.colors?.[0] ?? '#8c8c8c',
+            tile.baseRotation,
           )
         } catch (e) {
           geometry.dispose()
@@ -178,15 +207,32 @@ export function TileOrbitModal({
       <${Caption}>drag to turn it around, the wheel zooms<//>
       <${ErrorPanel} error=${error} />
       ${
-        onEdges &&
+        (onEdges || onProperties) &&
         html`<${HorizontalLayout}
           gap="small"
           justifyContent="flex-end"
           style=${MODAL_ACTIONS_STYLE}
         >
-          <${Button} icon="border-outer" onClick=${onEdges} data-switch-edges
-            >Define Edges<//
-          >
+          ${
+            onEdges &&
+            html`<${Button}
+              size="small"
+              icon="border-outer"
+              onClick=${onEdges}
+              data-switch-edges
+              >Define Edges<//
+            >`
+          }
+          ${
+            onProperties &&
+            html`<${Button}
+              size="small"
+              icon="edit"
+              onClick=${onProperties}
+              data-switch-properties
+              >Edit Properties<//
+            >`
+          }
         <//>`
       }
     </div>

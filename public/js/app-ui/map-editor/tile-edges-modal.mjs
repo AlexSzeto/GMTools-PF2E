@@ -341,6 +341,7 @@ export function TileEdgesModal({
         ${
           onOrbit &&
           html`<${Button}
+            size="small"
             icon="eye"
             onClick=${orbit}
             disabled=${saving}
@@ -349,6 +350,7 @@ export function TileEdgesModal({
           >`
         }
         <${Button}
+          size="small"
           color="primary"
           icon="save"
           disabled=${saving}
@@ -356,7 +358,7 @@ export function TileEdgesModal({
           data-save-edges
           >Save<//
         >
-        <${Button} onClick=${onClose} disabled=${saving}>Cancel<//>
+        <${Button} size="small" onClick=${onClose} disabled=${saving}>Cancel<//>
       <//>
     <//>
   <//>`

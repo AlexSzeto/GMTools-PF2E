@@ -48,6 +48,7 @@ import {
   placeEntranceCircle,
 } from './tile-edges.mjs'
 import { addTileLights } from './tile-lighting.mjs'
+import { baseMatrix } from './prop-orientation.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import { groundAt, tiltedCamera } from './view-math.mjs'
 
@@ -188,8 +189,9 @@ export function tileMeshes({
 
 /**
  * One InstancedMesh per prop kind on `map`, each prop centred on its point
- * with its bottom at `PROP_HEIGHT`, turned, scaled from inches to squares
- * and by its library `scale`, and coloured (tinted toward `selectedColor`
+ * with its bottom at `PROP_HEIGHT`, stood by its library `baseRotation`,
+ * turned, scaled from inches to squares and by its library `scale`, and
+ * coloured (tinted toward `selectedColor`
  * when its index is in `selection`). A kind whose model `geometryFor` does
  * not have yet is left out; a prop not in the library is drawn with
  * `missingGeometry`.
@@ -234,12 +236,19 @@ export function propMeshes({
     const prop = id === null ? null : lib.get(id)
     const factor = prop ? (SQUARES_PER_INCH * (prop.scale ?? 100)) / 100 : 1
     size.set(factor, factor, factor)
+    // The library prop's base rotation stands the model; the map's turn of
+    // each copy applies on top of it.
+    if (prop && !geometry.boundingBox) geometry.computeBoundingBox()
+    const base = prop
+      ? baseMatrix(prop.baseRotation, geometry.boundingBox)
+      : null
     const mesh = new InstancedMesh(geometry, material, indexes.length)
     indexes.forEach((index, i) => {
       const placed = placedProps[index]
       place.set(placed.x, PROP_HEIGHT, placed.y)
       turn.setFromAxisAngle(UP, (-(placed.rotation ?? 0) * Math.PI) / 180)
       matrix.compose(place, turn, size)
+      if (base) matrix.multiply(base)
       mesh.setMatrixAt(i, matrix)
       tint.set(prop?.colors?.[0] ?? '#8c8c8c')
       if (selectedColor && selection.has(index)) {

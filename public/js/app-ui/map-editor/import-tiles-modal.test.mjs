@@ -375,6 +375,19 @@ describe('Import Props', () => {
     expect(row.info.edges).toBeUndefined()
   })
 
+  test("a re-import keeps the base rotation, and the footprint is the turned model's", () => {
+    const row = propRowFor(
+      file('plank.stl'),
+      { width: 1, depth: 1, size: { x: 2, y: 0.5, z: 1 } },
+      null,
+      { id: 'plank', name: 'Plank', baseRotation: [0, 0, 90] },
+    )
+    expect(row.info.baseRotation).toEqual([0, 0, 90])
+    // Stood on end: 0.5 inches across, 1 front to back.
+    expect(row.info.width).toBe(1)
+    expect(row.info.depth).toBe(2)
+  })
+
   test('a re-import keeps the stored name, category, set, colour, owned and scale', () => {
     const row = propRowFor(
       file('barrel.stl'),
