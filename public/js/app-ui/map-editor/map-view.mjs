@@ -5,6 +5,11 @@
  * tilted (`setTilted`): a perspective camera looking down 45° and diagonally
  * across the grid from the south-west, like an isometric angle. Each tile kind is one InstancedMesh, so a map of
  * hundreds of tiles is a handful of draws. It draws only after a change.
+ *
+ * Props (`setMap`'s fourth argument) stand centred on their point with their
+ * bottom one square up. Top down they are drawn in a second pass over the
+ * tiles, so no wall ever covers one; tilted they share the tiles' scene, so
+ * walls can hide them.
  */
 import {
   BoxGeometry,
@@ -29,7 +34,12 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { SQUARES_PER_INCH, footprint, libraryById } from './map-model.mjs'
+import {
+  PROP_HEIGHT,
+  SQUARES_PER_INCH,
+  footprint,
+  libraryById,
+} from './map-model.mjs'
 import {
   edgeLines,
   entranceCircle,
@@ -38,7 +48,7 @@ import {
   placeEntranceCircle,
 } from './tile-edges.mjs'
 import { addTileLights } from './tile-lighting.mjs'
-import { loadTileGeometry } from './tile-thumbs.mjs'
+import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import { groundAt, tiltedCamera } from './view-math.mjs'
 
 /** Pixels per grid square: the least, the most and at first. */
@@ -157,6 +167,74 @@ export function tileMeshes({
       matrix.compose(place, turn, id === null ? one : inches)
       mesh.setMatrixAt(i, matrix)
       tint.set(tile?.colors?.[0] ?? '#8c8c8c')
+      if (selectedColor && selection.has(index)) {
+        tint.lerp(selectedColor, SELECTED_MIX)
+      }
+      mesh.setColorAt(i, tint)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    meshes.push(mesh)
+  }
+  return meshes
+}
+
+/**
+ * One InstancedMesh per prop kind on `map`, each prop centred on its point
+ * with its bottom at `PROP_HEIGHT`, turned, scaled from inches to squares
+ * and by its library `scale`, and coloured (tinted toward `selectedColor`
+ * when its index is in `selection`). A kind whose model `geometryFor` does
+ * not have yet is left out; a prop not in the library is drawn with
+ * `missingGeometry`.
+ *
+ * @param {{
+ *   map: { props?: object[] },
+ *   props: object[],
+ *   geometryFor: (id: string) => import('three').BufferGeometry|undefined,
+ *   material: import('three').Material,
+ *   missingGeometry: import('three').BufferGeometry,
+ *   selection?: Set<number>,
+ *   selectedColor?: import('three').Color,
+ * }} options
+ * @returns {InstancedMesh[]}
+ */
+export function propMeshes({
+  map,
+  props,
+  geometryFor,
+  material,
+  missingGeometry,
+  selection = new Set(),
+  selectedColor = null,
+}) {
+  const matrix = new Matrix4()
+  const turn = new Quaternion()
+  const place = new Vector3()
+  const size = new Vector3()
+  const tint = new Color()
+  const lib = libraryById(props)
+  const placedProps = map.props ?? []
+  const groups = new Map()
+  placedProps.forEach((placed, index) => {
+    const key = lib.has(placed.prop) ? placed.prop : null
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(index)
+  })
+  const meshes = []
+  for (const [id, indexes] of groups) {
+    const geometry = id === null ? missingGeometry : geometryFor(id)
+    if (!geometry) continue
+    const prop = id === null ? null : lib.get(id)
+    const factor = prop ? (SQUARES_PER_INCH * (prop.scale ?? 100)) / 100 : 1
+    size.set(factor, factor, factor)
+    const mesh = new InstancedMesh(geometry, material, indexes.length)
+    indexes.forEach((index, i) => {
+      const placed = placedProps[index]
+      place.set(placed.x, PROP_HEIGHT, placed.y)
+      turn.setFromAxisAngle(UP, (-(placed.rotation ?? 0) * Math.PI) / 180)
+      matrix.compose(place, turn, size)
+      mesh.setMatrixAt(i, matrix)
+      tint.set(prop?.colors?.[0] ?? '#8c8c8c')
       if (selectedColor && selection.has(index)) {
         tint.lerp(selectedColor, SELECTED_MIX)
       }
@@ -309,13 +387,19 @@ export function createEdgeMaterial(color, opacity = 1) {
  * @param {{
  *   colors: { line: string, selected: string, ok: string, bad: string, edge?: string },
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
+ *   loadPropModel?: (id: string) => Promise<import('three').BufferGeometry>,
  *   onError?: (message: string) => void,
- * }} options
+ * }} options - `loadGeometry` loads a tile's model, `loadPropModel` a prop's
  * @returns {object} The view; throws where WebGL is missing
  */
 export function createMapView(
   canvas,
-  { colors, loadGeometry = loadTileGeometry, onError = () => {} },
+  {
+    colors,
+    loadGeometry = loadTileGeometry,
+    loadPropModel = loadPropGeometry,
+    onError = () => {},
+  },
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
@@ -356,7 +440,22 @@ export function createMapView(
   const meshes = []
   const missingGeometry = createMissingGeometry()
   const tileMaterial = createTileMaterial()
-  let current = { map: { tiles: [] }, tiles: [], selection: new Set() }
+  let current = {
+    map: { tiles: [] },
+    tiles: [],
+    selection: new Set(),
+    props: [],
+    propSelection: new Set(),
+  }
+
+  // Props: their models (kept apart from tiles', whose ids may match), and
+  // their meshes, in their own scene top down and in the tiles' tilted.
+  const propGeometries = new Map()
+  const propLoading = new Set()
+  const propScene = new Scene()
+  addTileLights(propScene)
+  const propMeshList = []
+  const propMaterial = createTileMaterial()
 
   const ghostMaterial = new MeshBasicMaterial({
     color: colors.ok,
@@ -391,23 +490,36 @@ export function createMapView(
   })
   const ghostMeshes = []
   let ghostPlaced = []
+  // Props about to be placed, drawn like the ghost tiles.
+  let ghostPropsPlaced = []
 
   // Who hears the camera move (labels drawn over the canvas follow it).
   const cameraListeners = new Set()
+
+  /**
+   * Draw the map: the tiles (with the props, tilted), then top down the
+   * props over them with the depth cleared, and the ghosts last.
+   */
+  function render(camera, { ghosts = true } = {}) {
+    renderer.render(scene, camera)
+    renderer.autoClear = false
+    if (!tilted && propMeshList.length) {
+      renderer.clearDepth()
+      renderer.render(propScene, camera)
+    }
+    if (ghosts && (ghost.visible || ghostMeshes.length)) {
+      renderer.clearDepth()
+      renderer.render(ghostScene, camera)
+    }
+    renderer.autoClear = true
+  }
 
   let frame = 0
   function draw() {
     if (frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      const camera = tilted ? angled : flat
-      renderer.render(scene, camera)
-      if (ghost.visible || ghostMeshes.length) {
-        renderer.autoClear = false
-        renderer.clearDepth()
-        renderer.render(ghostScene, camera)
-        renderer.autoClear = true
-      }
+      render(tilted ? angled : flat)
     })
   }
 
@@ -481,6 +593,46 @@ export function createMapView(
 
   const selectedColor = new Color(colors.selected)
 
+  function ensurePropGeometry(id) {
+    if (propGeometries.has(id) || propLoading.has(id)) return
+    propLoading.add(id)
+    loadPropModel(id)
+      .then((geometry) => {
+        propGeometries.set(id, geometry)
+        rebuildProps()
+        rebuildGhostTiles()
+      })
+      .catch((error) => onError(`Could not load prop ${id}: ${error.message}`))
+      .finally(() => propLoading.delete(id))
+  }
+
+  function propGeometryFor(id) {
+    ensurePropGeometry(id)
+    return propGeometries.get(id)
+  }
+
+  /** Draw the placed props again from `current`, in the scene for the view. */
+  function rebuildProps() {
+    for (const mesh of propMeshList.splice(0)) {
+      mesh.parent?.remove(mesh)
+      mesh.dispose()
+    }
+    const target = tilted ? scene : propScene
+    for (const mesh of propMeshes({
+      map: current.map,
+      props: current.props,
+      geometryFor: propGeometryFor,
+      material: propMaterial,
+      missingGeometry,
+      selection: current.propSelection,
+      selectedColor,
+    })) {
+      propMeshList.push(mesh)
+      target.add(mesh)
+    }
+    draw()
+  }
+
   /** Draw the placed tiles again from `current`. */
   function rebuild() {
     for (const mesh of meshes.splice(0)) {
@@ -512,6 +664,7 @@ export function createMapView(
       scene.add(mesh)
     }
     showEdgeLines()
+    rebuildProps()
     rebuildGhostTiles()
   }
 
@@ -563,14 +716,50 @@ export function createMapView(
         }
       }
     }
+    if (ghostPropsPlaced.length && !tilted) {
+      const passes = [
+        [ghostDepthMaterial, 8],
+        [ghostTileMaterial, 9],
+      ]
+      for (const [material, order] of passes) {
+        for (const mesh of propMeshes({
+          map: { props: ghostPropsPlaced },
+          props: current.props,
+          geometryFor: propGeometryFor,
+          material,
+          missingGeometry,
+        })) {
+          mesh.renderOrder = order
+          ghostMeshes.push(mesh)
+          ghostScene.add(mesh)
+        }
+      }
+    }
     draw()
   }
 
   return {
-    /** Show `map` with the `tiles` library; `selection` is a Set of indexes. */
-    setMap(map, tiles, selection = new Set()) {
-      current = { map, tiles, selection }
+    /**
+     * Show `map` with the `tiles` library; `selection` is a Set of tile
+     * indexes. `props` is the props library and `propSelection` a Set of
+     * prop indexes.
+     */
+    setMap(
+      map,
+      tiles,
+      selection = new Set(),
+      { props = [], propSelection = new Set() } = {},
+    ) {
+      current = { map, tiles, selection, props, propSelection }
       rebuild()
+    },
+    /**
+     * Show props about to be placed (`[{ prop, x, y, rotation }]`) at low
+     * opacity, or none with an empty list.
+     */
+    setGhostProps(placed = []) {
+      ghostPropsPlaced = placed
+      rebuildGhostTiles()
     },
     /** Show a translucent box over squares (`{ x, y, w, d }`), or hide it. */
     setGhost(rect, ok = true) {
@@ -612,7 +801,7 @@ export function createMapView(
       const shown = [minor.visible, major.visible]
       minor.visible = false
       major.visible = false
-      renderer.render(scene, tilted ? angled : flat)
+      render(tilted ? angled : flat, { ghosts: false })
       const copy = document.createElement('canvas')
       copy.width = canvas.width
       copy.height = canvas.height
@@ -682,6 +871,7 @@ export function createMapView(
       tilted = Boolean(next)
       if (tilted) ghost.visible = false
       showEdgeLines()
+      rebuildProps()
       rebuildGhostTiles()
       placeCamera()
     },
@@ -715,7 +905,10 @@ export function createMapView(
       cancelAnimationFrame(frame)
       cameraListeners.clear()
       for (const mesh of meshes) mesh.dispose()
+      for (const mesh of propMeshList) mesh.dispose()
       for (const mesh of ghostMeshes) mesh.dispose()
+      for (const geometry of propGeometries.values()) geometry.dispose()
+      propMaterial.dispose()
       ghostTileMaterial.dispose()
       ghostDepthMaterial.dispose()
       for (const geometry of geometries.values()) geometry.dispose()

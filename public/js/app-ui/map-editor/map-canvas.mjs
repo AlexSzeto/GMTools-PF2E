@@ -10,6 +10,9 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { createMapView } from './map-view.mjs'
 
+const NO_PROPS = []
+const NO_SELECTION = new Set()
+
 /** How much one wheel notch zooms. */
 const ZOOM_STEP = 1.15
 
@@ -52,11 +55,14 @@ function areaClass() {
  *   map: { tiles: object[] },
  *   tiles: object[],
  *   selection?: Set<number>,
+ *   props?: object[],
+ *   propSelection?: Set<number>,
  *   createView?: typeof createMapView,
  *   onViewReady?: (view: object|null) => void,
  *   canvasProps?: object,
  *   children?: any,
- * }} props - `createView` makes the 3D view (a stand-in in tests);
+ * }} props - `props` is the props library and `propSelection` the
+ *   selected props' indexes. `createView` makes the 3D view (a stand-in in tests);
  *   `onViewReady` hears it once made; `canvasProps` adds handlers to the
  *   canvas; `children` overlay the map area.
  */
@@ -64,6 +70,8 @@ export function MapCanvas({
   map,
   tiles,
   selection = new Set(),
+  props = NO_PROPS,
+  propSelection = NO_SELECTION,
   createView = createMapView,
   onViewReady = () => {},
   canvasProps = {},
@@ -104,8 +112,8 @@ export function MapCanvas({
   }, [theme])
 
   useEffect(() => {
-    view.current?.setMap(map, tiles, selection)
-  }, [map, tiles, selection, theme])
+    view.current?.setMap(map, tiles, selection, { props, propSelection })
+  }, [map, tiles, selection, props, propSelection, theme])
 
   const pan = useRef(null)
   function onPointerDown(e) {

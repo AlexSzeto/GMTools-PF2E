@@ -77,7 +77,7 @@ From the Labels story, which this follows: props snap to grid line crossings lik
 
 ### Phase 3 — Props on the map
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/map-model.mjs`, new functions:
     - `propsOf(map)`, and `placeProp(map, id, point, rotation)`.
     - `propAt(map, props, point)`: the topmost placed prop whose turned, scaled footprint holds the exact ground point.

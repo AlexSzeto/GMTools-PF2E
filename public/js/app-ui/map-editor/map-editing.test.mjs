@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks'
 import { act, render, fireEvent, cleanup } from '@testing-library/preact'
 import { EditableMap, hintLine } from './map-editing.mjs'
 import { fakeMapView } from './fake-map-view.mjs'
-import { TILE_DRAG_TYPE } from './tile-library.mjs'
+import { PROP_DRAG_TYPE, TILE_DRAG_TYPE } from './tile-library.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
 
 afterEach(cleanup)
@@ -561,6 +561,215 @@ describe('the Labels layer', () => {
     expect(hintLine({ layer: 'labels', selected: 0 })).toMatch(
       /click the map to add a label/,
     )
-    expect(hintLine({ layer: 'props', selected: 0 })).toMatch(/props/)
+    expect(hintLine({ layer: 'props', selected: 0 })).toMatch(/pick a prop/)
+  })
+})
+
+describe('the Props layer', () => {
+  const propLibrary = [
+    { id: 'table', name: 'Table', width: 4, depth: 2, scale: 100 },
+    { id: 'barrel', name: 'Barrel', width: 1, depth: 1, scale: 100 },
+  ]
+
+  /** The editor in the Props layer with `placed` props on the map. */
+  function setupProps(placed = [], extra = {}, tilesOnMap = []) {
+    const { view, createView } = fakeMapView()
+    const seen = []
+    const picked = []
+    const turns = []
+    function Host() {
+      const [map, setMap] = useState({
+        name: 'Hall',
+        tiles: tilesOnMap,
+        props: placed,
+      })
+      const [rotation, setRotation] = useState(0)
+      return html`<${EditableMap}
+        map=${map}
+        tiles=${tiles}
+        props=${propLibrary}
+        layer="props"
+        drawPropRotation=${rotation}
+        onDrawPropRotation=${(r) => {
+          turns.push(r)
+          setRotation(r)
+        }}
+        onPickProp=${(id) => picked.push(id)}
+        onChange=${(next) => {
+          seen.push(next)
+          setMap(next)
+        }}
+        createView=${createView}
+        ...${extra}
+      />`
+    }
+    render(html`<${Host} />`)
+    const canvas = document.querySelector('[data-map-canvas]')
+    // A ground point in the fake view's 10px squares.
+    const at = (x, y) => ({ clientX: x * 10, clientY: y * 10 })
+    const press = (x, y, button = 0, more = {}) =>
+      fireEvent.pointerDown(canvas, { button, ...at(x, y), ...more })
+    const release = (x, y, button = 0, more = {}) =>
+      fireEvent.pointerUp(canvas, { button, ...at(x, y), ...more })
+    const click = (x, y, button = 0, more = {}) => {
+      press(x, y, button, more)
+      release(x, y, button, more)
+    }
+    const key = (k) => fireEvent.keyDown(canvas, { key: k })
+    const shownSelection = () => [...view.calls.setMap.at(-1).propSelection]
+    return {
+      view,
+      canvas,
+      seen,
+      picked,
+      turns,
+      at,
+      press,
+      release,
+      click,
+      key,
+      shownSelection,
+      last: () => seen.at(-1),
+    }
+  }
+
+  const TABLE = { prop: 'table', x: 4, y: 4, rotation: 0 }
+  const BARREL = { prop: 'barrel', x: 10, y: 2, rotation: 0 }
+
+  test('a right-click places the drawing prop at the nearest crossing, turned as drawn', () => {
+    const { click, key, last, view } = setupProps([], { drawProp: 'barrel' })
+    key('r')
+    click(3.4, 5.6, 2)
+    expect(last().props).toEqual([{ prop: 'barrel', x: 3, y: 6, rotation: 45 }])
+    expect(view.calls.setMap.at(-1).props).toBe(propLibrary)
+  })
+
+  test('a right-drag places one prop, where it is let go; no fill', () => {
+    const { canvas, press, release, at, last } = setupProps([], {
+      drawProp: 'barrel',
+    })
+    press(1, 1, 2)
+    fireEvent.pointerMove(canvas, at(6, 6))
+    release(6, 6, 2)
+    expect(last().props).toEqual([{ prop: 'barrel', x: 6, y: 6, rotation: 0 }])
+  })
+
+  test('the drawing prop shows see-through under the pointer', () => {
+    const { canvas, at, view } = setupProps([], { drawProp: 'table' })
+    fireEvent.pointerMove(canvas, at(2.2, 2.9))
+    expect(view.calls.ghostProps.at(-1)).toEqual([
+      { prop: 'table', x: 2, y: 3, rotation: 0 },
+    ])
+  })
+
+  test('a click selects a prop; while one is selected a right-click places nothing', () => {
+    const { click, seen, shownSelection } = setupProps([TABLE, BARREL], {
+      drawProp: 'barrel',
+    })
+    click(5.5, 4.5)
+    expect(shownSelection()).toEqual([0])
+    expect(document.querySelector('[data-drawing-line]').textContent).toMatch(
+      /R turns 45°/,
+    )
+    click(0, 0, 2)
+    expect(seen).toEqual([])
+    // A click on empty ground deselects.
+    click(0, 9)
+    expect(shownSelection()).toEqual([])
+  })
+
+  test('a drag moves the selection in whole squares, as one undo step', () => {
+    const { canvas, press, release, at, last, seen, key } = setupProps([
+      TABLE,
+      BARREL,
+    ])
+    press(4, 4)
+    fireEvent.pointerMove(canvas, at(5.2, 4.4))
+    fireEvent.pointerMove(canvas, at(6.4, 2.8))
+    release(6.4, 2.8)
+    expect(seen).toHaveLength(1)
+    expect(last().props).toEqual([BARREL, { ...TABLE, x: 6, y: 3 }])
+    fireEvent.keyDown(canvas, { key: 'z', ctrlKey: true })
+    expect(last().props).toEqual([TABLE, BARREL])
+  })
+
+  test('a drag on empty ground selects the props its box covers', () => {
+    const { canvas, press, release, at, shownSelection } = setupProps([
+      TABLE,
+      BARREL,
+    ])
+    press(0.5, 0.5)
+    fireEvent.pointerMove(canvas, at(3.5, 3.5))
+    expect(document.querySelector('[data-select-box]')).not.toBeNull()
+    release(3.5, 3.5)
+    expect(shownSelection()).toEqual([0])
+  })
+
+  test('R turns the selection 45°, or the drawing prop with none; D deletes', () => {
+    const { click, key, last, turns } = setupProps([TABLE, BARREL])
+    key('r')
+    expect(turns).toEqual([45])
+    click(10, 2)
+    key('r')
+    key('r')
+    expect(last().props[1].rotation).toBe(90)
+    key('d')
+    expect(last().props).toEqual([TABLE])
+  })
+
+  test('Alt+Click on a placed prop picks it to draw with', () => {
+    const { click, picked, seen } = setupProps([TABLE, BARREL])
+    click(10.2, 2.3, 0, { altKey: true })
+    expect(picked).toEqual(['barrel'])
+    expect(seen).toEqual([])
+  })
+
+  test('a prop dropped from the Props list is placed at the crossing; a tile is not', () => {
+    const { canvas, last, seen } = setupProps([], {})
+    // Built by hand, as the tile drops above: the test DOM drops a
+    // `dataTransfer` given to fireEvent's drag events.
+    const drag = (type, kind, id) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clientX', { value: 31 })
+      Object.defineProperty(event, 'clientY', { value: 48 })
+      Object.defineProperty(event, 'dataTransfer', {
+        value: {
+          types: [kind],
+          getData: (asked) => (asked === kind ? id : ''),
+          dropEffect: 'none',
+        },
+      })
+      return canvas.dispatchEvent(event)
+    }
+    const drop = (kind, id) => drag('drop', kind, id)
+    // Only a prop may drop in the Props layer.
+    expect(drag('dragover', TILE_DRAG_TYPE, 'wall')).toBe(true)
+    expect(drag('dragover', PROP_DRAG_TYPE, 'table')).toBe(false)
+    drop(TILE_DRAG_TYPE, 'wall')
+    expect(seen).toEqual([])
+    drop(PROP_DRAG_TYPE, 'table')
+    expect(last().props).toEqual([{ prop: 'table', x: 3, y: 5, rotation: 0 }])
+  })
+
+  test('tiles ignore the pointer in the Props layer, and props in the Tiles layer', () => {
+    const wall = { tile: 'wall', x: 0, y: 0, rotation: 0 }
+    const props = setupProps([TABLE], {}, [wall])
+    props.click(0.5, 0.5)
+    expect([...props.view.calls.setMap.at(-1).selection]).toEqual([])
+    props.key('d')
+    expect(props.seen).toEqual([])
+    cleanup()
+    const tilesLayer = setupProps([TABLE], { layer: 'tiles' }, [wall])
+    tilesLayer.click(5.5, 4.5)
+    expect(tilesLayer.shownSelection()).toEqual([])
+    tilesLayer.click(10, 2, 0, { altKey: true })
+    expect(tilesLayer.picked).toEqual([])
+  })
+
+  test('the hint line says what the Props layer does', () => {
+    expect(hintLine({ layer: 'props', selected: 0 })).toMatch(/pick a prop/)
+    expect(hintLine({ layer: 'props', selected: 0, drawing: {} })).toMatch(
+      /right-click places, R turns it 45°/,
+    )
   })
 })

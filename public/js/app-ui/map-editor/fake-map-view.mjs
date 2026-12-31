@@ -8,6 +8,7 @@ export function fakeMapView() {
     setMap: [],
     ghost: [],
     ghostTiles: [],
+    ghostProps: [],
     pan: [],
     zoom: [],
     tilted: [],
@@ -20,11 +21,19 @@ export function fakeMapView() {
   const view = {
     calls,
     scale: 10,
-    setMap: (map, tiles, selection) =>
-      calls.setMap.push({ map, tiles, selection }),
+    setMap: (map, tiles, selection, extra = {}) =>
+      calls.setMap.push({
+        map,
+        tiles,
+        selection,
+        props: extra.props ?? [],
+        propSelection: extra.propSelection ?? new Set(),
+      }),
     setGhost: (rect, ok) => calls.ghost.push(rect ? { ...rect, ok } : null),
     setGhostTiles: (placed = []) =>
       calls.ghostTiles.push(placed.map((p) => ({ ...p }))),
+    setGhostProps: (placed = []) =>
+      calls.ghostProps.push(placed.map((p) => ({ ...p }))),
     cellRectToScreen: (rect) => ({
       left: rect.x * 10,
       top: rect.y * 10,
@@ -116,6 +125,7 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
       name: map.name,
       tiles: structuredClone(map.tiles),
       ...(map.labels ? { labels: structuredClone(map.labels) } : {}),
+      ...(map.props ? { props: structuredClone(map.props) } : {}),
       ...(map.image ? { image: map.image } : {}),
       revision: nextRevision(),
     })

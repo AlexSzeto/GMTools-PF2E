@@ -12,6 +12,16 @@ import {
   tileAt,
   tilesInBox,
   usage,
+  deleteProps,
+  moveProps,
+  placeProp,
+  propAt,
+  propBounds,
+  propFootprint,
+  propSize,
+  propsInBox,
+  propsOf,
+  rotateProps,
 } from './map-model.mjs'
 
 const tiles = [
@@ -182,5 +192,85 @@ describe('labels', () => {
     expect(labelSummary({ ...gate, x: 0.5, y: 1 / 3, font: 'content' })).toBe(
       '(0.5, 0.33) · content',
     )
+  })
+})
+
+describe('props', () => {
+  const props = [
+    { id: 'table', width: 4, depth: 2, scale: 100 },
+    { id: 'barrel', width: 1, depth: 1, scale: 200 },
+  ]
+  const map = {
+    tiles: [],
+    props: [
+      { prop: 'table', x: 4, y: 4, rotation: 0 },
+      { prop: 'barrel', x: 10, y: 2, rotation: 0 },
+    ],
+  }
+
+  test('the footprint follows the scale', () => {
+    expect(propFootprint(props[1])).toEqual({ w: 2, d: 2 })
+    expect(propSize({ width: 1.2, depth: 0.4, scale: 100 })).toBe('1 × 1')
+  })
+
+  test('a point is on a prop inside its scaled, turned footprint', () => {
+    expect(propAt(map, props, { x: 5.9, y: 4.9 })).toBe(0)
+    expect(propAt(map, props, { x: 4.5, y: 5.5 })).toBe(-1)
+    // Turned 90°, the 4 × 2 table is 2 across and 4 down.
+    const turned = rotateProps(rotateProps(map, [0]), [0])
+    expect(turned.props[0].rotation).toBe(90)
+    expect(propAt(turned, props, { x: 4.5, y: 5.5 })).toBe(0)
+    expect(propAt(turned, props, { x: 5.9, y: 4.9 })).toBe(-1)
+    // Scaled 200%, the barrel reaches a square from its centre.
+    expect(propAt(map, props, { x: 10.9, y: 2.9 })).toBe(1)
+    expect(propAt(map, props, { x: 11.1, y: 2 })).toBe(-1)
+  })
+
+  test('a prop with no library entry is one square', () => {
+    const lost = {
+      tiles: [],
+      props: [{ prop: 'gone', x: 0, y: 0, rotation: 0 }],
+    }
+    expect(propAt(lost, [], { x: 0.4, y: -0.4 })).toBe(0)
+    expect(propAt(lost, [], { x: 0.6, y: 0 })).toBe(-1)
+  })
+
+  test('a box selects the props its squares overlap, turned bounds included', () => {
+    expect(propsInBox(map, props, { x: 0, y: 0, w: 3, d: 4 })).toEqual([0])
+    expect(propsInBox(map, props, { x: 0, y: 0, w: 2, d: 2 })).toEqual([])
+    // At 45° the table's bounds grow to about 4.24 squares each way.
+    const turned = rotateProps(map, [0])
+    expect(propBounds(turned.props[0], props).w).toBeCloseTo(4.243, 3)
+    expect(propsInBox(turned, props, { x: 1, y: 1, w: 1, d: 1 })).toEqual([0])
+  })
+
+  test('placing and moving keep whole squares; moved props go on top', () => {
+    const placed = placeProp(map, 'barrel', { x: 1, y: 1 }, 45)
+    expect(placed.props.at(-1)).toEqual({
+      prop: 'barrel',
+      x: 1,
+      y: 1,
+      rotation: 45,
+    })
+    const moved = moveProps(placed, [0], 2, -1)
+    expect(moved.indexes).toEqual([2])
+    expect(moved.map.props[2]).toEqual({
+      prop: 'table',
+      x: 6,
+      y: 3,
+      rotation: 0,
+    })
+    expect(
+      placeProp({ tiles: [] }, 'barrel', { x: 0, y: 0 }).props,
+    ).toHaveLength(1)
+  })
+
+  test('eight turns bring a prop back; delete takes it off', () => {
+    let turned = map
+    for (let i = 0; i < 8; i++) turned = rotateProps(turned, [1])
+    expect(turned.props[1].rotation).toBe(0)
+    expect(rotateProps(map, [1], -45).props[1].rotation).toBe(315)
+    expect(deleteProps(map, [0]).props).toEqual([map.props[1]])
+    expect(propsOf({ tiles: [] })).toEqual([])
   })
 })

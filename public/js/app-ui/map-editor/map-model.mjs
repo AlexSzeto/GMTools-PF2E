@@ -298,3 +298,130 @@ export function propSize(prop) {
   const whole = (n) => Math.max(1, Math.round(n))
   return `${whole(w)} × ${whole(d)}`
 }
+
+/** How far R turns a prop, in degrees clockwise. */
+export const PROP_ROTATION_STEP = 45
+
+/** The height of a prop's bottom: one square, a little above a floor tile. */
+export const PROP_HEIGHT = 1
+
+/** The footprint of a placed prop whose library entry is gone. */
+const MISSING_PROP = { width: 1, depth: 1, scale: 100 }
+
+/** The map's props (none on a map saved before props). */
+export function propsOf(map) {
+  return map.props ?? []
+}
+
+/** A copy of `map` with `props` in place of its props. */
+function withProps(map, props) {
+  return { ...map, props }
+}
+
+/** The library entry of a placed prop, or the missing prop's footprint. */
+function libraryProp(lib, placed) {
+  return lib.get(placed.prop) ?? MISSING_PROP
+}
+
+/** Place one prop centred on `point`, turned `rotation` degrees. */
+export function placeProp(map, propId, point, rotation = 0) {
+  return withProps(map, [
+    ...propsOf(map),
+    { prop: propId, x: point.x, y: point.y, rotation },
+  ])
+}
+
+/**
+ * Whether ground point `point` is on a placed prop: inside its footprint,
+ * scaled and turned with it.
+ */
+export function propContains(placed, prop, point) {
+  const { w, d } = propFootprint(prop)
+  const turn = ((placed.rotation ?? 0) * Math.PI) / 180
+  const dx = point.x - placed.x
+  const dy = point.y - placed.y
+  // Undo the turn (clockwise seen from above, y down the screen).
+  const along = dx * Math.cos(turn) + dy * Math.sin(turn)
+  const across = -dx * Math.sin(turn) + dy * Math.cos(turn)
+  return Math.abs(along) <= w / 2 && Math.abs(across) <= d / 2
+}
+
+/** The box a placed prop's turned footprint spans, in squares. */
+export function propBounds(placed, props) {
+  const { w, d } = propFootprint(libraryProp(libraryById(props), placed))
+  const turn = ((placed.rotation ?? 0) * Math.PI) / 180
+  const cos = Math.abs(Math.cos(turn))
+  const sin = Math.abs(Math.sin(turn))
+  const across = w * cos + d * sin
+  const down = w * sin + d * cos
+  return {
+    x: placed.x - across / 2,
+    y: placed.y - down / 2,
+    w: across,
+    d: down,
+  }
+}
+
+/** The index of the topmost placed prop under `point` (later on top), or -1. */
+export function propAt(map, props, point) {
+  const lib = libraryById(props)
+  const placedProps = propsOf(map)
+  for (let i = placedProps.length - 1; i >= 0; i--) {
+    const placed = placedProps[i]
+    if (propContains(placed, libraryProp(lib, placed), point)) return i
+  }
+  return -1
+}
+
+/** The indexes of the placed props whose turned footprint overlaps `box`. */
+export function propsInBox(map, props, box) {
+  const found = []
+  propsOf(map).forEach((placed, i) => {
+    if (overlaps(propBounds(placed, props), box)) found.push(i)
+  })
+  return found
+}
+
+/**
+ * Move the props at `indexes` by `dx`, `dy` squares; moved props go to the
+ * top (the end of the list), keeping their order.
+ *
+ * @returns {{ map: object, indexes: number[] }} The new map and the moved props' new indexes
+ */
+export function moveProps(map, indexes, dx, dy) {
+  const moving = new Set(indexes)
+  const all = propsOf(map)
+  const stay = all.filter((_, i) => !moving.has(i))
+  const moved = all
+    .filter((_, i) => moving.has(i))
+    .map((placed) => ({ ...placed, x: placed.x + dx, y: placed.y + dy }))
+  return {
+    map: withProps(map, [...stay, ...moved]),
+    indexes: moved.map((_, i) => stay.length + i),
+  }
+}
+
+/** Turn the props at `indexes` by `by` degrees clockwise, each in place. */
+export function rotateProps(map, indexes, by = PROP_ROTATION_STEP) {
+  const turning = new Set(indexes)
+  return withProps(
+    map,
+    propsOf(map).map((placed, i) =>
+      turning.has(i)
+        ? {
+            ...placed,
+            rotation: ((((placed.rotation ?? 0) + by) % 360) + 360) % 360,
+          }
+        : placed,
+    ),
+  )
+}
+
+/** Take the props at `indexes` off the map. */
+export function deleteProps(map, indexes) {
+  const gone = new Set(indexes)
+  return withProps(
+    map,
+    propsOf(map).filter((_, i) => !gone.has(i)),
+  )
+}

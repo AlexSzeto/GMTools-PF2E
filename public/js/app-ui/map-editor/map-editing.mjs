@@ -13,6 +13,12 @@
  * placed tile that is not selected), D or Delete deletes the selection, Escape clears
  * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. The 45° View button
  * (or V) tilts the view; tilted, the map is view only, left-drag pans and R turns it.
+ *
+ * Only the open layer's content takes the pointer. In the Props layer the
+ * same moves work on props, which centre on grid line crossings: right-click
+ * places the drawing prop (never a fill), left-click selects, left-drag
+ * moves in whole squares or selects by box, R turns 45°, D deletes and
+ * Alt+Click picks a placed prop to draw with.
  */
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -20,18 +26,26 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { createHistory } from './history.mjs'
-import { TILE_DRAG_TYPE } from './tile-library.mjs'
+import { PROP_DRAG_TYPE, TILE_DRAG_TYPE } from './tile-library.mjs'
 import { MapCanvas } from './map-canvas.mjs'
 import { MapLabels } from './map-labels.mjs'
 import {
   addLabel,
   boxBetween,
+  deleteProps,
   deleteTiles,
   fillBox,
   footprint,
   libraryById,
+  moveProps,
   moveTiles,
+  placeProp,
   placeTile,
+  PROP_ROTATION_STEP,
+  propAt,
+  propsInBox,
+  propsOf,
+  rotateProps,
   rotateTiles,
   snapToGridPoint,
   tileAt,
@@ -40,6 +54,7 @@ import {
 } from './map-model.mjs'
 
 const NO_SELECTION = new Set()
+const NO_PROPS = []
 
 // A selection or fill box: a dashed outline in the theme's colour, no fill.
 function outlineClass(theme) {
@@ -97,7 +112,13 @@ export function hintLine({ tilted, drawing, selected, layer = 'tiles' }) {
     return 'click the map to add a label, click a label to edit it, drag to move it, right-click for more'
   }
   if (layer === 'props') {
-    return 'props are coming soon; pick Tiles or Labels in the Layers menu to edit'
+    if (selected > 0) {
+      return 'drag to move, R turns 45°, D deletes, clicking outside selection deselects'
+    }
+    if (drawing) {
+      return 'right-click places, R turns it 45°, Alt+Click to pick another prop'
+    }
+    return 'pick a prop in the list to place, or Alt+Click a prop to place copies of it'
   }
   if (selected > 0) {
     return 'drag to move, R turns, D deletes, clicking outside selection deselects'
@@ -125,7 +146,15 @@ export function hintLine({ tilted, drawing, selected, layer = 'tiles' }) {
  *   onView?: (view: object|null) => void,
  *   createView?: Function,
  *   layer?: 'tiles'|'props'|'labels',
- * }} props - `onChange` hears every edit, undo and redo. Mount it again
+ *   props?: object[],
+ *   drawProp?: string|null,
+ *   drawPropRotation?: number,
+ *   onDrawPropRotation?: (rotation: number) => void,
+ *   onPickProp?: (id: string) => void,
+ * }} props - `props` is the props library, `drawProp` the prop a
+ *   right-click places in the Props layer at `drawPropRotation` degrees,
+ *   and `onPickProp` hears Alt+Click on a placed prop.
+ *   `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
  *   shows the 45° view, which is view only. `showEdges` draws the tiles'
  *   wall edges over them top down (never in the 45° view, where the Show
@@ -149,9 +178,15 @@ export function EditableMap({
   onView = () => {},
   createView,
   layer = 'tiles',
+  props = NO_PROPS,
+  drawProp = null,
+  drawPropRotation = 0,
+  onDrawPropRotation = () => {},
+  onPickProp = () => {},
 }) {
   const theme = currentTheme.value
   const lib = useMemo(() => libraryById(tiles), [tiles])
+  const propLib = useMemo(() => libraryById(props), [props])
   const view = useRef(null)
   const history = useMemo(() => createHistory(), [])
   const [selection, setSelection] = useState(NO_SELECTION)
@@ -159,6 +194,8 @@ export function EditableMap({
   const [preview, setPreview] = useState(null)
   const drag = useRef(null)
   const hover = useRef(null)
+  // The exact ground point under the pointer (props centre on crossings).
+  const hoverPoint = useRef(null)
   // Whether Alt (the eyedropper) is held.
   const alt = useRef(false)
   // The dashed box being dragged: `{ kind: 'select'|'fill', left, top, width, height }`.
@@ -176,6 +213,7 @@ export function EditableMap({
     setLabelEditState(value)
   }
   const tiling = layer === 'tiles'
+  const propping = layer === 'props'
 
   useEffect(() => {
     history.push(map)
@@ -201,9 +239,40 @@ export function EditableMap({
     )
   }
 
+  /** The exact ground point under a pointer event, in squares. */
+  function pointOf(e) {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return view.current?.screenToPoint?.(
+      e.clientX - rect.left,
+      e.clientY - rect.top,
+    )
+  }
+
   function clearGhosts() {
     view.current?.setGhost(null)
     view.current?.setGhostTiles?.([])
+    view.current?.setGhostProps?.([])
+  }
+
+  /**
+   * The drawing prop see-through at the crossing nearest the pointer, at
+   * its rotation; while Alt is held, the placed prop under the pointer as
+   * it would place once picked. Nothing while props are selected.
+   */
+  function showPropGhost(point) {
+    let id = drawProp
+    if (selection.size && !alt.current) id = null
+    if (alt.current) {
+      const index = point ? propAt(map, propLib, point) : -1
+      id = index >= 0 ? propsOf(map)[index].prop : null
+    }
+    if (!id || !point || !propLib.has(id)) {
+      clearGhosts()
+      return
+    }
+    view.current?.setGhostProps?.([
+      { prop: id, ...snapToGridPoint(point), rotation: drawPropRotation },
+    ])
   }
 
   /**
@@ -243,13 +312,12 @@ export function EditableMap({
     if (tilted) setSelection(NO_SELECTION)
   }, [tilted])
 
-  // Only the open layer's content is edited: leaving Tiles drops the
-  // selection and the drawing tile's preview, leaving Labels the typing.
+  // Only the open layer's content is edited: another layer drops the
+  // selection (tiles' or props') and the drawing preview, leaving Labels
+  // the typing.
   useEffect(() => {
-    if (!tiling) {
-      setSelection(NO_SELECTION)
-      clearGhosts()
-    }
+    setSelection(NO_SELECTION)
+    clearGhosts()
     if (layer !== 'labels') setLabelEdit(null)
   }, [layer])
 
@@ -298,6 +366,10 @@ export function EditableMap({
     const cell = cellOf(e)
     if (!cell) return
     e.currentTarget.focus?.()
+    if (propping && !tilted) {
+      propPointerDown(e, cell)
+      return
+    }
     // Alt+Click picks the tile under the pointer to draw with (Tiles layer
     // only: other layers leave the tiles alone).
     if (e.button === 0 && e.altKey && tiling) {
@@ -313,7 +385,7 @@ export function EditableMap({
       return
     }
     if (!tiling) {
-      // Labels: a click on the map adds one; Props: view only for now.
+      // Labels: a click on the map adds one.
       if (layer === 'labels' && e.button === 0) {
         drag.current = { kind: 'label', x: e.clientX, y: e.clientY }
       }
@@ -338,10 +410,78 @@ export function EditableMap({
     }
   }
 
+  /**
+   * The Props layer: Alt+Click picks, right-click places (on release, one
+   * prop, nothing while props are selected), left-click selects and starts a
+   * move, and on empty ground starts a box.
+   */
+  function propPointerDown(e, cell) {
+    const point = pointOf(e)
+    if (!point) return
+    if (e.button === 0 && e.altKey) {
+      const index = propAt(map, propLib, point)
+      if (index >= 0) onPickProp(propsOf(map)[index].prop)
+      return
+    }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    if (e.button === 2) {
+      if (selection.size === 0) drag.current = { kind: 'place-prop' }
+      return
+    }
+    if (e.button !== 0) return
+    const index = propAt(map, propLib, point)
+    if (index >= 0) {
+      const picked = selection.has(index) ? selection : new Set([index])
+      setSelection(picked)
+      drag.current = {
+        kind: 'move',
+        prop: true,
+        start: point,
+        picked,
+        dx: 0,
+        dy: 0,
+      }
+    } else {
+      setSelection(NO_SELECTION)
+      drag.current = { kind: 'box', prop: true, start: cell, end: cell }
+    }
+  }
+
+  /** The Props layer: the preview, a move in whole squares, or a box. */
+  function propPointerMove(e, cell, current) {
+    const point = pointOf(e)
+    if (!point) return
+    if (!current) {
+      alt.current = e.altKey
+      showPropGhost(point)
+      return
+    }
+    if (current.kind === 'move') {
+      const dx = Math.round(point.x - current.start.x)
+      const dy = Math.round(point.y - current.start.y)
+      if (dx === current.dx && dy === current.dy) return
+      current.dx = dx
+      current.dy = dy
+      const moved = moveProps(map, [...current.picked], dx, dy)
+      current.result = moved
+      setPreview(moved.map)
+      setSelection(new Set(moved.indexes))
+      return
+    }
+    if (current.kind === 'box') {
+      current.end = cell
+      const box = boxBetween(current.start, cell)
+      showOutline('select', box)
+      const found = propsInBox(map, propLib, box)
+      setSelection(found.length ? new Set(found) : NO_SELECTION)
+    }
+  }
+
   function onPointerMove(e) {
     const cell = cellOf(e)
     if (!cell) return
     hover.current = cell
+    hoverPoint.current = pointOf(e)
     const current = drag.current
     if (current?.kind === 'pan') {
       view.current?.panBy(e.clientX - current.x, e.clientY - current.y)
@@ -349,7 +489,12 @@ export function EditableMap({
       current.y = e.clientY
       return
     }
-    if (tilted || !tiling) return
+    if (tilted) return
+    if (propping) {
+      propPointerMove(e, cell, current)
+      return
+    }
+    if (!tiling) return
     if (!current) {
       alt.current = e.altKey
       showDrawGhost(cell)
@@ -407,6 +552,12 @@ export function EditableMap({
       if (point) editLabel(null, snapToGridPoint(point))
       return
     }
+    if (current.kind === 'place-prop') {
+      const point = pointOf(e)
+      if (!point || !drawProp || !propLib.has(drawProp)) return
+      commit(placeProp(map, drawProp, snapToGridPoint(point), drawPropRotation))
+      return
+    }
     setOutline(null)
     clearGhosts()
     if (current.kind === 'move') {
@@ -420,7 +571,9 @@ export function EditableMap({
     }
     const box = boxBetween(current.start, current.end)
     if (current.kind === 'box') {
-      const found = tilesInBox(map, lib, box)
+      const found = current.prop
+        ? propsInBox(map, propLib, box)
+        : tilesInBox(map, lib, box)
       setSelection(found.length ? new Set(found) : NO_SELECTION)
       return
     }
@@ -434,10 +587,13 @@ export function EditableMap({
     showDrawGhost(cellOf(e))
   }
 
-  /** A tile dragged from the Tiles list may drop here, top down. */
+  /**
+   * A tile dragged from the Tiles list may drop here, top down, in the
+   * Tiles layer; a prop from the Props list in the Props layer.
+   */
   function onDragOver(e) {
-    if (tilted || !tiling || !e.dataTransfer?.types?.includes(TILE_DRAG_TYPE))
-      return
+    const type = tiling ? TILE_DRAG_TYPE : propping ? PROP_DRAG_TYPE : null
+    if (tilted || !type || !e.dataTransfer?.types?.includes(type)) return
     e.preventDefault()
     e.dataTransfer.dropEffect = 'copy'
   }
@@ -448,6 +604,19 @@ export function EditableMap({
    * added last, so the selected indexes still hold).
    */
   function onDrop(e) {
+    if (propping) {
+      // One copy of the prop at the crossing nearest the pointer.
+      const id = e.dataTransfer?.getData(PROP_DRAG_TYPE)
+      if (tilted || !id || !propLib.has(id)) return
+      e.preventDefault()
+      const point = pointOf(e)
+      if (!point) return
+      commit(
+        placeProp(map, id, snapToGridPoint(point), drawPropRotation),
+        selection,
+      )
+      return
+    }
     const id = e.dataTransfer?.getData(TILE_DRAG_TYPE)
     if (tilted || !tiling || !id || !lib.has(id)) return
     e.preventDefault()
@@ -485,7 +654,11 @@ export function EditableMap({
     } else if (ctrl && (key === 'y' || (key === 'z' && e.shiftKey))) {
       e.preventDefault()
       undoRedo('redo')
-    } else if (ctrl || e.altKey || !tiling) {
+    } else if (ctrl || e.altKey) {
+      return
+    } else if (propping) {
+      propKey(e, key)
+    } else if (!tiling) {
       return
     } else if (key === 'r') {
       e.preventDefault()
@@ -505,6 +678,31 @@ export function EditableMap({
     }
   }
 
+  /** The Props layer's keys: R turns 45°, D or Delete deletes, Escape deselects. */
+  function propKey(e, key) {
+    if (key === 'r') {
+      e.preventDefault()
+      if (selection.size) {
+        commit(rotateProps(map, [...selection]), selection)
+      } else {
+        onDrawPropRotation((drawPropRotation + PROP_ROTATION_STEP) % 360)
+      }
+    } else if (
+      (key === 'd' || key === 'delete' || key === 'backspace') &&
+      selection.size
+    ) {
+      e.preventDefault()
+      commit(deleteProps(map, [...selection]))
+    } else if (key === 'escape') {
+      setSelection(NO_SELECTION)
+    }
+  }
+
+  // A new drawing prop, rotation or selection shows at once under the pointer.
+  useEffect(() => {
+    if (!drag.current && !tilted && propping) showPropGhost(hoverPoint.current)
+  }, [drawProp, drawPropRotation, propLib, selection.size > 0, propping])
+
   // A new drawing tile, rotation or selection shows at once under the pointer.
   useEffect(() => {
     if (!drag.current && !tilted && tiling) showDrawGhost(hover.current)
@@ -518,6 +716,8 @@ export function EditableMap({
     alt.current = held
     if (!drag.current && !tilted && tiling && hover.current)
       showDrawGhost(hover.current)
+    if (!drag.current && !tilted && propping && hoverPoint.current)
+      showPropGhost(hoverPoint.current)
   }
   useEffect(() => {
     const down = (e) => e.key === 'Alt' && altChanged.current(true)
@@ -533,12 +733,18 @@ export function EditableMap({
     }
   }, [])
 
-  const drawing = drawTile ? lib.get(drawTile) : null
+  const drawing = propping
+    ? (drawProp && propLib.get(drawProp)) || null
+    : drawTile
+      ? lib.get(drawTile)
+      : null
   return html`
     <${MapCanvas}
       map=${shown}
       tiles=${tiles}
-      selection=${selection}
+      selection=${tiling ? selection : NO_SELECTION}
+      props=${props}
+      propSelection=${propping ? selection : NO_SELECTION}
       createView=${createView}
       onViewReady=${onViewReady}
       canvasProps=${{
