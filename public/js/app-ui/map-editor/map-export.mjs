@@ -2,9 +2,10 @@
  * Exporting a battle map as a picture in the campaign's image library, where
  * it is a map image like any other and can go on the player display. The
  * picture is the map top down on the parchment page image, whatever the
- * theme, with no grid or selection: framed to its tiles with
+ * theme, with no grid or selection: framed to its tiles and props with
  * `EXPORT_PADDING` empty squares around them, or to a given region (what the
- * top-down view shows).
+ * top-down view shows). Props are drawn over the tiles and labels over both,
+ * as the editor shows them top down.
  *
  * A map remembers the picture its export made (`map.image`) and only ever
  * replaces that one: the campaign already holds hand-made pictures named
@@ -14,16 +15,23 @@ import { OrthographicCamera, Scene, WebGLRenderer } from 'three'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { PARCHMENT_IMAGE, parchmentColors } from '../theme/parchment-theme.mjs'
 import { labelStyle } from './map-labels.mjs'
-import { labelsOf, libraryById, mapBounds } from './map-model.mjs'
+import {
+  labelsOf,
+  libraryById,
+  mapBounds,
+  propBounds,
+  propsOf,
+} from './map-model.mjs'
 import {
   createEdgeMaterial,
   createMissingGeometry,
   createTileMaterial,
   edgeMeshes,
+  propMeshes,
   tileMeshes,
 } from './map-view.mjs'
 import { addTileLights } from './tile-lighting.mjs'
-import { loadTileGeometry } from './tile-thumbs.mjs'
+import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 
 /** Pixels per half-inch square in an exported picture (60 per inch). */
 export const EXPORT_PX_PER_SQUARE = 30
@@ -34,12 +42,32 @@ export const MAX_EXPORT_SIDE = 8192
 /** Empty squares around a map's tiles in an exported picture. */
 export const EXPORT_PADDING = 2
 
+/** `bounds` grown to hold `box` (both `{ x, y, w, d }`), in whole squares. */
+function grow(bounds, box) {
+  const x = Math.floor(Math.min(bounds?.x ?? Infinity, box.x))
+  const y = Math.floor(Math.min(bounds?.y ?? Infinity, box.y))
+  const right = Math.ceil(
+    Math.max(bounds ? bounds.x + bounds.w : -Infinity, box.x + box.w),
+  )
+  const bottom = Math.ceil(
+    Math.max(bounds ? bounds.y + bounds.d : -Infinity, box.y + box.d),
+  )
+  return { x, y, w: right - x, d: bottom - y }
+}
+
 /**
- * The squares a whole-map picture shows: the tiles' bounds and
- * `EXPORT_PADDING` on every side, or null for a map with no tiles.
+ * The squares a whole-map picture shows: the tiles' and props' bounds and
+ * `EXPORT_PADDING` on every side, or null for a map with neither.
+ *
+ * @param {object} map
+ * @param {object[]} tiles - The tile library
+ * @param {object[]} [props] - The props library
  */
-export function exportRegion(map, tiles) {
+export function exportRegion(map, tiles, props = []) {
   let bounds = mapBounds(map, tiles)
+  for (const placed of propsOf(map)) {
+    bounds = grow(bounds, propBounds(placed, props))
+  }
   if (!bounds) return null
   // Labels outside the tiles are in the picture too.
   for (const label of labelsOf(map)) {
@@ -95,14 +123,17 @@ export function exportSize(
  * return it as a JPEG. Every tile model is loaded first, so the picture is
  * never missing one.
  *
- * @param {{ tiles: object[] }} map
+ * @param {{ tiles: object[], props?: object[] }} map
  * @param {object[]} tiles - The tile library
  * @param {{
  *   region?: { x: number, y: number, w: number, d: number },
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
+ *   loadPropModel?: (id: string) => Promise<import('three').BufferGeometry>,
  *   loadBackground?: () => Promise<CanvasImageSource>,
  *   edges?: boolean,
- * }} [options] - `region` is the squares to draw; by default the whole
+ *   props?: object[],
+ * }} [options] - `props` is the props library, drawn over the tiles.
+ *   `region` is the squares to draw; by default the whole
  *   map with padding (`exportRegion`). `edges` draws the tiles' wall edges
  *   over them (as the map shows them), in the parchment theme's primary
  *   colour, since the picture is parchment whatever the theme.
@@ -114,18 +145,30 @@ export async function renderMapImage(
   {
     region = null,
     loadGeometry = loadTileGeometry,
+    loadPropModel = loadPropGeometry,
     loadBackground = loadParchment,
     edges = false,
+    props = [],
   } = {},
 ) {
-  if (!map.tiles.length) throw new Error('The map has no tiles to export')
-  const bounds = region ?? exportRegion(map, tiles)
+  const placedProps = propsOf(map)
+  if (!map.tiles.length && !placedProps.length) {
+    throw new Error('The map has no tiles or props to export')
+  }
+  const bounds = region ?? exportRegion(map, tiles, props)
   const lib = libraryById(tiles)
   const ids = [...new Set(map.tiles.map((placed) => placed.tile))].filter(
     (id) => lib.has(id),
   )
   const geometries = new Map(
     await Promise.all(ids.map(async (id) => [id, await loadGeometry(id)])),
+  )
+  const propLib = libraryById(props)
+  const propIds = [...new Set(placedProps.map((placed) => placed.prop))].filter(
+    (id) => propLib.has(id),
+  )
+  const propGeometries = new Map(
+    await Promise.all(propIds.map(async (id) => [id, await loadPropModel(id)])),
   )
   const background = await loadBackground()
 
@@ -171,6 +214,18 @@ export async function renderMapImage(
       }
     }
     for (const mesh of meshes) scene.add(mesh)
+    // Props in their own scene, drawn over the tiles as the editor does.
+    const propScene = new Scene()
+    addTileLights(propScene)
+    const propList = propMeshes({
+      map,
+      props,
+      geometryFor: (id) => propGeometries.get(id),
+      material,
+      missingGeometry,
+    })
+    meshes.push(...propList)
+    for (const mesh of propList) propScene.add(mesh)
 
     const camera = new OrthographicCamera(
       -bounds.w / 2,
@@ -187,6 +242,12 @@ export async function renderMapImage(
     camera.lookAt(cx, 0, cz)
     camera.updateProjectionMatrix()
     renderer.render(scene, camera)
+    if (propList.length) {
+      renderer.autoClear = false
+      renderer.clearDepth()
+      renderer.render(propScene, camera)
+      renderer.autoClear = true
+    }
 
     // Labels at their place on the picture, as the editor draws them.
     const px = width / bounds.w
@@ -205,6 +266,7 @@ export async function renderMapImage(
       mesh.dispose()
     }
     for (const geometry of geometries.values()) geometry.dispose()
+    for (const geometry of propGeometries.values()) geometry.dispose()
     missingGeometry.dispose()
     material.dispose()
     edgeMaterial.dispose()

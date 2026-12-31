@@ -397,7 +397,10 @@ export function MapEditorPage({
             run: () =>
               tilted
                 ? maps.exportView(mapView.current)
-                : maps.exportImage(tiles ?? [], { edges: showEdges }),
+                : maps.exportImage(tiles ?? [], {
+                    edges: showEdges,
+                    props: props ?? [],
+                  }),
           },
           {
             id: 'history',
@@ -588,6 +591,7 @@ export function MapEditorPage({
       <${MapHistoryModal}
         entry=${historyOf}
         tiles=${tiles ?? []}
+        props=${props ?? []}
         api=${mapsApi ?? DEFAULT_MAPS_API}
         history=${maps.history}
         restore=${maps.restoreVersion}

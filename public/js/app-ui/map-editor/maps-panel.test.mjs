@@ -39,12 +39,12 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function page(api) {
+function page(api, propLibrary = []) {
   const { view, createView } = fakeMapView()
   const result = render(
     html`<${MapEditorPage}
       load=${async () => tiles}
-      loadProps=${async () => []}
+      loadProps=${async () => propLibrary}
       loadCampaign=${async () => ({ name: 'Shadow of Ashes' })}
       createView=${createView}
       mapsApi=${api}
@@ -395,6 +395,28 @@ describe('maps in the page', () => {
       expect(api.store.get('cave').tiles).toEqual([cave.tiles[1]]),
     )
     await waitFor(() => expect(view.queryByText('Undo Restore')).toBeNull())
+  })
+
+  test('Export Image draws with the props library', async () => {
+    const barrel = { id: 'barrel', name: 'Barrel', width: 1, depth: 1 }
+    const withProps = {
+      ...cave,
+      props: [{ prop: 'barrel', x: 2, y: 2, rotation: 45 }],
+    }
+    const api = fakeMapsApi([withProps])
+    const view = page(api, [barrel])
+    fireEvent.click(await view.findByText('Cave'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-map-canvas]')).not.toBeNull(),
+    )
+    await waitFor(() =>
+      expect(view.view.calls.setMap.at(-1).props).toEqual([barrel]),
+    )
+    fireEvent.click(document.querySelector('[data-maps-menu]'))
+    fireEvent.click(await waitFor(() => view.getByText('Export Image')))
+    await waitFor(() => expect(api.calls.renderImage).toHaveLength(1))
+    expect(api.calls.renderImage[0].propLibrary).toEqual([barrel])
+    expect(api.calls.renderImage[0].props).toEqual(withProps.props)
   })
 
   test('the save icon sits left of the "Maps" title, and on no row', async () => {

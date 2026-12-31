@@ -29,15 +29,18 @@ export function mapHistoryDetail(entry) {
  * @param {{
  *   entry: { id: string, name: string } | null,
  *   tiles: object[],
+ *   props?: object[],
  *   api: { loadMapVersion: Function, renderImage: Function },
  *   history: (id: string) => Promise<object[]>,
  *   restore: (id: string, versionId: string) => Promise<{ undo: string }>,
  *   onClose: () => void,
- * }} props - `entry` is the map whose history is open (null when closed)
+ * }} props - `entry` is the map whose history is open (null when closed);
+ *   `tiles` and `props` are the libraries its previews are drawn with
  */
 export function MapHistoryModal({
   entry,
   tiles,
+  props = [],
   api,
   history,
   restore,
@@ -56,8 +59,8 @@ export function MapHistoryModal({
 
   const loadPreview = async (version) => {
     const map = await api.loadMapVersion(entry.id, version.id)
-    if (!map.tiles.length) return { empty: true }
-    const blob = await api.renderImage(map, tiles)
+    if (!map.tiles.length && !map.props?.length) return { empty: true }
+    const blob = await api.renderImage(map, tiles, { props })
     const url = URL.createObjectURL(blob)
     urls.current.push(url)
     return { url }
@@ -65,7 +68,8 @@ export function MapHistoryModal({
 
   const renderPreview = (preview, version) => {
     if (!preview) return html`<${Caption}>Drawing the map…<//>`
-    if (preview.empty) return html`<p data-history-preview>No tiles.</p>`
+    if (preview.empty)
+      return html`<p data-history-preview>No tiles or props.</p>`
     return html`<img
       src=${preview.url}
       alt=${`${entry.name}, version from ${new Date(version.savedAt).toLocaleString()}`}

@@ -207,6 +207,7 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
         region: options.region,
         edges: options.edges,
         labels: map.labels,
+        propLibrary: options.props,
       })
       return new Blob(['picture'], { type: 'image/jpeg' })
     },

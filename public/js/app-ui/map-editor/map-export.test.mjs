@@ -41,6 +41,37 @@ describe('exportRegion', () => {
   })
 })
 
+describe('exportRegion with props', () => {
+  const props = [{ id: 'table', width: 4, depth: 2, scale: 100 }]
+
+  test('the frame grows to cover a prop outside the tiles, turned and scaled', () => {
+    const map = {
+      ...cave,
+      props: [{ prop: 'table', x: 10, y: 1, rotation: 90 }],
+    }
+    // Turned 90° the table spans x 9 to 11 and y -1 to 3.
+    expect(exportRegion(map, tiles, props)).toEqual({
+      x: -2,
+      y: -3,
+      w: 15,
+      d: 9,
+    })
+  })
+
+  test('a map with props and no tiles is framed to its props', () => {
+    const map = {
+      tiles: [],
+      props: [{ prop: 'table', x: 0.5, y: 0.5, rotation: 0 }],
+    }
+    expect(exportRegion(map, tiles, props)).toEqual({
+      x: -4,
+      y: -3,
+      w: 9,
+      d: 7,
+    })
+  })
+})
+
 describe('exportMapImage', () => {
   const run = (api, map = cave) =>
     exportMapImage({ id: 'cave', map, tiles, api, render: api.renderImage })

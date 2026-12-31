@@ -112,14 +112,18 @@ From the Labels story, which this follows: props snap to grid line crossings lik
 
 ### Phase 4 — Export and docs
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/map-export.mjs`:
     - `renderMapImage(map, tiles, { props, loadPropGeometry })` draws the props over the tiles (depth cleared), then the labels.
     - `exportRegion(map, tiles, props)` includes the props' bounds.
     - A map with props but no tiles can be exported.
     - `use-battle-maps.mjs` `exportImage` passes the props library, and the 45° View screenshot shows them as the view does.
   - Docs: `docs/map-editor.md` (Layers; a new Props section: the library, import and manage, scale and footprint, placing, drawing order; the map file's `props`; export) and `docs/architecture.md` (the campaign's `props/` folder).
-  - Tests assert: an export with props loads their models and draws them; the export region grows to cover a prop outside the tiles.
+  - The History modal's previews draw the props too (`map-history-modal.mjs` passes the props library), and a version with props but no tiles has a preview.
+  - Tests assert:
+    - Export Image passes the props library and the map's props to the renderer (`maps-panel.test.mjs`).
+    - The export region grows to cover a turned prop outside the tiles, and frames a map with props but no tiles (`map-export.test.mjs`).
+    - `renderMapImage` itself needs WebGL, which the test DOM lacks, so its drawing is checked in the browser on the review server.
 
 ## Implementation Details
 
