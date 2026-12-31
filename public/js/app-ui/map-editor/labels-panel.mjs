@@ -1,7 +1,9 @@
 /**
  * The Labels layer's list, in the map editor's right-hand column: every
  * label on the open map, its text over "(x, y) · font". A click centres the
- * map on the label; a right-click lists its actions, as on the map.
+ * map on the label; a right-click lists its actions, as on the map. While
+ * labels are hidden (Visibility) the list is read only: it still centres
+ * the map, but offers no actions.
  */
 import { html } from 'htm/preact'
 import { css } from '../../custom-ui/goober-setup.mjs'
@@ -25,10 +27,11 @@ function panelClass() {
  *   map: object|null,
  *   onChange: (map: object) => void,
  *   onCenter: (label: object) => void,
+ *   hidden?: boolean,
  * }} props - `onChange` hears a font change or a delete; `onCenter` is
- *   asked to centre the map on a label.
+ *   asked to centre the map on a label; `hidden` says labels are hidden.
  */
-export function LabelsPanel({ map, onChange, onCenter }) {
+export function LabelsPanel({ map, onChange, onCenter, hidden = false }) {
   if (!map) {
     return html`<${Caption}>Open a map to see its labels.<//>`
   }
@@ -39,6 +42,12 @@ export function LabelsPanel({ map, onChange, onCenter }) {
     >`
   }
   return html`<div class=${panelClass()} data-labels-panel>
+    ${
+      hidden &&
+      html`<${Caption} data-labels-hidden
+        >Labels are hidden. Show them in Visibility to edit them.<//
+      >`
+    }
     <${ResultList} label="Labels" fill>
       ${labels.map(
         (label, index) =>
@@ -49,6 +58,7 @@ export function LabelsPanel({ map, onChange, onCenter }) {
             onClick=${() => onCenter(label)}
             onContextMenu=${(event) => {
               event.preventDefault()
+              if (hidden) return
               showContextMenu({
                 x: event.clientX,
                 y: event.clientY,

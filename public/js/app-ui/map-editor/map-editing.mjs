@@ -19,6 +19,10 @@
  * places the drawing prop (never a fill), left-click selects, left-drag
  * moves in whole squares or selects by box, R turns 45°, D deletes and
  * Alt+Click picks a placed prop to draw with.
+ *
+ * The Visibility button opens a panel that shows or hides the tiles' edges,
+ * the props and the labels, in both views. While the open layer's content
+ * is hidden the map takes no edits for it (the layer counts as no layer).
  */
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -29,6 +33,7 @@ import { createHistory } from './history.mjs'
 import { PROP_DRAG_TYPE, TILE_DRAG_TYPE } from './tile-library.mjs'
 import { MapCanvas } from './map-canvas.mjs'
 import { MapLabels } from './map-labels.mjs'
+import { layerHidden, visibleMap, VisibilityPanel } from './visibility.mjs'
 import {
   addLabel,
   boxBetween,
@@ -55,6 +60,7 @@ import {
 
 const NO_SELECTION = new Set()
 const NO_PROPS = []
+const ALL_VISIBLE = Object.freeze({ edges: false, props: true, labels: true })
 
 // A selection or fill box: a dashed outline in the theme's colour, no fill.
 function outlineClass(theme) {
@@ -104,9 +110,18 @@ function overlayClass(theme) {
  * The instructions over the map for what can be done now: in the 45° view,
  * with tiles selected, with a drawing tile, or with neither.
  */
-export function hintLine({ tilted, drawing, selected, layer = 'tiles' }) {
+export function hintLine({
+  tilted,
+  drawing,
+  selected,
+  layer = 'tiles',
+  hidden = null,
+}) {
   if (tilted) {
     return '45° view · drag to pan, the wheel zooms, R turns it · Top Down to edit'
+  }
+  if (hidden) {
+    return `${hidden} are hidden · show them in Visibility to edit them`
   }
   if (layer === 'labels') {
     return 'click the map to add a label, click a label to edit it, drag to move it, right-click for more'
@@ -139,8 +154,8 @@ export function hintLine({ tilted, drawing, selected, layer = 'tiles' }) {
  *   onDrawRotation?: (rotation: number) => void,
  *   tilted?: boolean,
  *   onTilted?: (tilted: boolean) => void,
- *   showEdges?: boolean,
- *   onShowEdges?: (show: boolean) => void,
+ *   visibility?: { edges: boolean, props: boolean, labels: boolean },
+ *   onVisibility?: (next: object) => void,
  *   onPickTile?: (id: string) => void,
  *   onSelectionCount?: (count: number) => void,
  *   onView?: (view: object|null) => void,
@@ -156,9 +171,9 @@ export function hintLine({ tilted, drawing, selected, layer = 'tiles' }) {
  *   and `onPickProp` hears Alt+Click on a placed prop.
  *   `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
- *   shows the 45° view, which is view only. `showEdges` draws the tiles'
- *   wall edges over them top down (never in the 45° view, where the Show
- *   Edges button is disabled). `onPickTile` hears Alt+Click
+ *   shows the 45° view, which is view only. `visibility` says whether the
+ *   tiles' wall edges, the props and the labels show (`onVisibility` hears
+ *   the Visibility panel change it). `onPickTile` hears Alt+Click
  *   on a placed tile; `onSelectionCount` hears how many tiles are selected
  *   whenever that changes; `onView` hears the 3D view once made.
  */
@@ -171,13 +186,13 @@ export function EditableMap({
   onDrawRotation = () => {},
   tilted = false,
   onTilted = () => {},
-  showEdges = false,
-  onShowEdges = () => {},
+  visibility = ALL_VISIBLE,
+  onVisibility = () => {},
   onPickTile = () => {},
   onSelectionCount = () => {},
   onView = () => {},
   createView,
-  layer = 'tiles',
+  layer: openLayer = 'tiles',
   props = NO_PROPS,
   drawProp = null,
   drawPropRotation = 0,
@@ -212,8 +227,13 @@ export function EditableMap({
     labelEditNow.current = value
     setLabelEditState(value)
   }
+  // Hidden content is not edited: its layer counts as no layer.
+  const hidden = layerHidden(openLayer, visibility)
+  const layer = hidden ? 'hidden' : openLayer
   const tiling = layer === 'tiles'
   const propping = layer === 'props'
+  // The Visibility panel's anchor (its button) while it is open.
+  const [visibilityAt, setVisibilityAt] = useState(null)
 
   useEffect(() => {
     history.push(map)
@@ -349,16 +369,16 @@ export function EditableMap({
     commit(updateLabel(map, current.index, { text }), selection)
   }
 
-  // Show the edges to match the prop, now and whenever the view is remade.
+  // Show the edges as chosen, now and whenever the view is remade.
   useEffect(() => {
-    view.current?.setEdges?.(showEdges)
-  }, [showEdges])
+    view.current?.setEdges?.(visibility.edges)
+  }, [visibility.edges])
 
   function onViewReady(v) {
     view.current = v
     setMadeView(v)
     v?.setTilted?.(tilted)
-    v?.setEdges?.(showEdges)
+    v?.setEdges?.(visibility.edges)
     onView(v)
   }
 
@@ -738,9 +758,11 @@ export function EditableMap({
     : drawTile
       ? lib.get(drawTile)
       : null
+  // What shows: without hidden props and labels.
+  const visible = visibleMap(shown, visibility)
   return html`
     <${MapCanvas}
-      map=${shown}
+      map=${visible}
       tiles=${tiles}
       selection=${tiling ? selection : NO_SELECTION}
       props=${props}
@@ -779,7 +801,7 @@ export function EditableMap({
       }
       <${MapLabels}
         view=${madeView}
-        map=${shown}
+        map=${visible}
         interactive=${layer === 'labels' && !tilted}
         editing=${labelEdit}
         onEdit=${(index) => editLabel(index)}
@@ -790,7 +812,13 @@ export function EditableMap({
       />
       <div class=${overlayClass(theme)}>
         <div data-drawing-line>
-          ${hintLine({ tilted, drawing, selected: selection.size, layer })}
+          ${hintLine({
+            tilted,
+            drawing,
+            selected: selection.size,
+            layer,
+            hidden: hidden ? openLayer : null,
+          })}
         </div>
         <div data-view-buttons>
           <${Button}
@@ -803,20 +831,24 @@ export function EditableMap({
           >
           <${Button}
             size="small"
-            icon="border-outer"
-            tooltip=${
-              tilted
-                ? 'edges show top down only'
-                : showEdges
-                  ? "hide the tiles' wall edges"
-                  : "show the tiles' wall edges over them"
-            }
-            disabled=${tilted}
-            onClick=${() => onShowEdges(!showEdges)}
-            data-edges-toggle
-            >${showEdges ? 'Hide Edges' : 'Show Edges'}<//
+            icon="eye"
+            tooltip="show or hide edges, props and labels"
+            aria-haspopup="true"
+            aria-expanded=${visibilityAt ? 'true' : 'false'}
+            onClick=${(e) => {
+              const button = e.currentTarget
+              setVisibilityAt((open) => (open ? null : button))
+            }}
+            data-visibility-toggle
+            >Visibility<//
           >
         </div>
+        <${VisibilityPanel}
+          anchor=${visibilityAt}
+          visibility=${visibility}
+          onChange=${onVisibility}
+          onClose=${() => setVisibilityAt(null)}
+        />
       </div>
     <//>
   `

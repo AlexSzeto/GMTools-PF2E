@@ -24,6 +24,7 @@ import { MapHistoryModal } from './map-history-modal.mjs'
 import { labelsOf, usage } from './map-model.mjs'
 import { MapsSidebar } from './maps-panel.mjs'
 import { PlacedTilesPanel } from './placed-tiles-panel.mjs'
+import { keepVisibility, savedVisibility } from './visibility.mjs'
 import { DEFAULT_MAPS_API, useBattleMaps } from './use-battle-maps.mjs'
 import { listProps } from './props-api.mjs'
 import { TileLibraryPanel } from './tile-library.mjs'
@@ -70,9 +71,6 @@ export function savedLayer(storage = globalThis.localStorage) {
   }
   return LAYERS.some((layer) => layer.id === id) ? id : 'tiles'
 }
-
-/** Where the Show Edges choice is kept between visits. */
-export const SHOW_EDGES_KEY = 'gmtools.mapEditor.showEdges'
 
 /**
  * The status bar's tile info: the selection, else the drawing tile and its
@@ -287,21 +285,12 @@ export function MapEditorPage({
   const [selectedCount, setSelectedCount] = useState(0)
   // The 45° preview stays on when another map is opened.
   const [tilted, setTilted] = useState(false)
-  // The tiles' wall edges show over the map (top down) and in its picture.
-  const [showEdges, setShowEdges] = useState(() => {
-    try {
-      return localStorage.getItem(SHOW_EDGES_KEY) === 'true'
-    } catch {
-      return false
-    }
-  })
-  const keepShowEdges = (show) => {
-    setShowEdges(show)
-    try {
-      localStorage.setItem(SHOW_EDGES_KEY, show ? 'true' : 'false')
-    } catch {
-      // Private browsing can refuse storage; the choice still applies now.
-    }
+  // Which content shows (edges, props, labels), in both views and in
+  // exported pictures; kept between visits.
+  const [visibility, setVisibility] = useState(() => savedVisibility())
+  const changeVisibility = (next) => {
+    setVisibility(next)
+    keepVisibility(next)
   }
   // The map whose History modal is open: `{ id, name }` or null.
   const [historyOf, setHistoryOf] = useState(null)
@@ -396,10 +385,13 @@ export function MapEditorPage({
             // a new "View" screenshot of what the view shows.
             run: () =>
               tilted
-                ? maps.exportView(mapView.current)
+                ? maps.exportView(mapView.current, {
+                    labels: visibility.labels,
+                  })
                 : maps.exportImage(tiles ?? [], {
-                    edges: showEdges,
+                    edges: visibility.edges,
                     props: props ?? [],
+                    visibility,
                   }),
           },
           {
@@ -457,8 +449,8 @@ export function MapEditorPage({
                   onDrawRotation=${setDrawRotation}
                   tilted=${tilted}
                   onTilted=${setTilted}
-                  showEdges=${showEdges}
-                  onShowEdges=${keepShowEdges}
+                  visibility=${visibility}
+                  onVisibility=${changeVisibility}
                   onPickTile=${setPicked}
                   layer=${layer}
                   onView=${(v) => {
@@ -509,6 +501,7 @@ export function MapEditorPage({
                 : layer === 'labels'
                   ? html`<${LabelsPanel}
                       map=${maps.map}
+                      hidden=${!visibility.labels}
                       onChange=${maps.edit}
                       onCenter=${(label) =>
                         mapView.current?.centerOn({

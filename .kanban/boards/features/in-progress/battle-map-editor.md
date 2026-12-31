@@ -42,6 +42,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 - [ ] `map-layers-labels.md` — Map Layers and Labels
 - [ ] `map-props.md` — Map Props
 - [ ] `filament-color-palette.md` — Filament Color Palette
+- [ ] `map-visibility.md` — Map Visibility
 
 ## Tickets
 

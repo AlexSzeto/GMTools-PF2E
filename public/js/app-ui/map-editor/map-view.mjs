@@ -668,10 +668,10 @@ export function createMapView(
     rebuildGhostTiles()
   }
 
-  /** Edge lines show when asked for, top down. */
+  /** Edge lines show when asked for, top down and tilted. */
   function showEdgeLines() {
     for (const mesh of [...edges, ...ghostEdges]) {
-      mesh.visible = showEdges && !tilted
+      mesh.visible = showEdges
     }
   }
 

@@ -243,35 +243,53 @@ describe('EditableMap', () => {
       expect(view.calls.pan).toEqual([[15, 8]])
     })
 
-    test('Show Edges turns the edges on and off, and is disabled in the 45° view', () => {
+    test('Visibility opens a panel of Edges, Props and Labels; a click flips one, in both views', () => {
       const { view, createView } = fakeMapView()
       function Host() {
         const [tilted, setTilted] = useState(false)
-        const [show, setShow] = useState(false)
+        const [shown, setShown] = useState({
+          edges: false,
+          props: true,
+          labels: true,
+        })
         return html`<${EditableMap}
           map=${{ name: 'Test', tiles: [] }}
           tiles=${tiles}
           onChange=${() => {}}
           tilted=${tilted}
           onTilted=${setTilted}
-          showEdges=${show}
-          onShowEdges=${setShow}
+          visibility=${shown}
+          onVisibility=${setShown}
           createView=${createView}
         />`
       }
       render(html`<${Host} />`)
-      const button = () => document.querySelector('[data-edges-toggle]')
-      expect(button().textContent).toContain('Show Edges')
-      expect(view.calls.edges.at(-1)).toBe(false)
+      const button = () => document.querySelector('[data-visibility-toggle]')
+      const row = (id) => document.querySelector(`[data-visibility="${id}"]`)
+      expect(button().textContent).toContain('Visibility')
+      expect(document.querySelector('[data-visibility-panel]')).toBeNull()
       fireEvent.click(button())
-      expect(button().textContent).toContain('Hide Edges')
+      // Each row: the eye (visibility) or struck-out eye (visibility_off)
+      // icon, then its name.
+      expect(
+        [...document.querySelectorAll('[data-visibility]')].map((b) =>
+          b.textContent.trim(),
+        ),
+      ).toEqual(['visibility_offEdges', 'visibilityProps', 'visibilityLabels'])
+      expect(row('edges').getAttribute('aria-pressed')).toBe('false')
+      expect(row('props').getAttribute('aria-pressed')).toBe('true')
+      expect(view.calls.edges.at(-1)).toBe(false)
+      fireEvent.click(row('edges'))
+      expect(row('edges').getAttribute('aria-pressed')).toBe('true')
       expect(view.calls.edges.at(-1)).toBe(true)
-      fireEvent.click(document.querySelector('[data-tilt-toggle]'))
-      expect(button().disabled).toBe(true)
+      // The panel stays open; the 45° view keeps the choice and the button.
       fireEvent.click(document.querySelector('[data-tilt-toggle]'))
       expect(button().disabled).toBe(false)
+      expect(view.calls.edges.at(-1)).toBe(true)
+      // The button closes it again.
+      fireEvent.mouseDown(button())
       fireEvent.click(button())
-      expect(view.calls.edges.at(-1)).toBe(false)
+      expect(document.querySelector('[data-visibility-panel]')).toBeNull()
     })
 
     test('tilted, R turns the view and Shift+R turns it back, changing no tile', () => {
@@ -465,6 +483,21 @@ describe('the Labels layer', () => {
     fireEvent.pointerUp(canvas, { button: 0, clientX: x * 10, clientY: y * 10 })
   }
 
+  test('while labels are hidden they are not shown and a click adds none', () => {
+    const { canvas, seen } = setup(
+      [],
+      {
+        layer: 'labels',
+        visibility: { edges: false, props: true, labels: false },
+      },
+      [gate],
+    )
+    expect(label()).toBeNull()
+    clickAt(canvas, 1, 1)
+    expect(editor()).toBeNull()
+    expect(seen).toEqual([])
+  })
+
   test('a click adds a header label at the nearest grid point once text is typed', () => {
     const { canvas, last, seen } = setup([], { layer: 'labels' })
     clickAt(canvas, 3.1, 3.8)
@@ -635,6 +668,25 @@ describe('the Props layer', () => {
 
   const TABLE = { prop: 'table', x: 4, y: 4, rotation: 0 }
   const BARREL = { prop: 'barrel', x: 10, y: 2, rotation: 0 }
+
+  test('while props are hidden they are not drawn and the map takes no prop edits', () => {
+    const hidden = { edges: false, props: false, labels: true }
+    const { click, press, release, canvas, at, key, seen, view } = setupProps(
+      [TABLE],
+      { drawProp: 'barrel', visibility: hidden },
+    )
+    expect(view.calls.setMap.at(-1).map.props).toEqual([])
+    click(3, 6, 2)
+    click(4, 4)
+    key('d')
+    press(4, 4)
+    fireEvent.pointerMove(canvas, at(8, 8))
+    release(8, 8)
+    expect(seen).toEqual([])
+    expect(document.querySelector('[data-drawing-line]').textContent).toBe(
+      'props are hidden · show them in Visibility to edit them',
+    )
+  })
 
   test('a right-click places the drawing prop at the nearest crossing, turned as drawn', () => {
     const { click, key, last, view } = setupProps([], { drawProp: 'barrel' })

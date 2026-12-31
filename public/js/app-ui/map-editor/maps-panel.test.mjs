@@ -472,8 +472,13 @@ describe('maps in the page', () => {
     expect(api.calls.renderImage).toHaveLength(1)
   })
 
-  test('the Show Edges choice is kept, and a top-down export draws edges only while they show', async () => {
-    const api = fakeMapsApi([cave], ['Replace', 'Replace'])
+  test('Visibility is kept, and a top-down export draws only what shows', async () => {
+    const withMore = {
+      ...cave,
+      labels: [{ x: 1, y: 1, text: 'Gate', font: 'header' }],
+      props: [{ prop: 'barrel', x: 2, y: 2, rotation: 0 }],
+    }
+    const api = fakeMapsApi([withMore], ['Replace', 'Replace'])
     const view = await openCave(api)
     const exportOnce = async (n) => {
       fireEvent.click(document.querySelector('[data-maps-menu]'))
@@ -487,11 +492,21 @@ describe('maps in the page', () => {
     }
     await exportOnce(1)
     expect(api.calls.renderImage[0].edges).toBe(false)
-    fireEvent.click(document.querySelector('[data-edges-toggle]'))
-    expect(localStorage.getItem('gmtools.mapEditor.showEdges')).toBe('true')
+    expect(api.calls.renderImage[0].labels).toHaveLength(1)
+    expect(api.calls.renderImage[0].props).toHaveLength(1)
+    fireEvent.click(document.querySelector('[data-visibility-toggle]'))
+    for (const id of ['edges', 'props', 'labels']) {
+      fireEvent.click(document.querySelector(`[data-visibility="${id}"]`))
+    }
+    expect(
+      JSON.parse(localStorage.getItem('gmtools.mapEditor.visibility')),
+    ).toEqual({ edges: true, props: false, labels: false })
     expect(view.view.calls.edges.at(-1)).toBe(true)
     await exportOnce(2)
     expect(api.calls.renderImage[1].edges).toBe(true)
+    expect(api.calls.renderImage[1].labels).toEqual([])
+    expect(api.calls.renderImage[1].props).toEqual([])
+    localStorage.removeItem('gmtools.mapEditor.visibility')
   })
 
   test("Placed Tiles in the top bar opens a floating panel of the open map's tiles, and closes it", async () => {

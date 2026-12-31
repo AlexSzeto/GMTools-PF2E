@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { showDialog, showTextPrompt } from '../../custom-ui/overlays/dialog.mjs'
 import { RETRY_DELAYS_MS } from '../documents/document-session.mjs'
+import { visibleMap } from './visibility.mjs'
 import {
   exportMapImage,
   exportViewImage,
@@ -426,7 +427,10 @@ export function useBattleMaps({
    *   the tiles' wall edges, as the map shows them; `props` is the props
    *   library
    */
-  async function exportImage(tiles, { edges = false, props = [] } = {}) {
+  async function exportImage(
+    tiles,
+    { edges = false, props = [], visibility = null } = {},
+  ) {
     await flush()
     const { id, map: current } = latest.current
     if (!id || !current) return
@@ -436,7 +440,12 @@ export function useBattleMaps({
         map: current,
         tiles,
         api,
-        render: (m, t) => api.renderImage(m, t, { edges, props }),
+        // Hidden props and labels are left out of the picture.
+        render: (m, t) =>
+          api.renderImage(visibility ? visibleMap(m, visibility) : m, t, {
+            edges,
+            props,
+          }),
         onRender: () => setNote('exporting…'),
       })
       if (!image) return
@@ -465,7 +474,7 @@ export function useBattleMaps({
    *
    * @param {{ captureCanvas: () => HTMLCanvasElement }} view - map-view.mjs
    */
-  async function exportView(view) {
+  async function exportView(view, { labels = true } = {}) {
     const { id, map: current } = latest.current
     if (!id || !current || !view) return
     try {
@@ -473,7 +482,10 @@ export function useBattleMaps({
         id,
         map: current,
         api,
-        render: () => api.renderView(view, { labels: current.labels ?? [] }),
+        render: () =>
+          api.renderView(view, {
+            labels: labels ? (current.labels ?? []) : [],
+          }),
         onRender: () => setNote('exporting…'),
       })
       setError('')
