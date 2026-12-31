@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks'
 import { render, fireEvent, cleanup } from '@testing-library/preact'
 import { EditableMap } from './map-editing.mjs'
 import { fakeMapView } from './fake-map-view.mjs'
+import { TILE_DRAG_TYPE } from './tile-library.mjs'
 
 afterEach(cleanup)
 
@@ -109,14 +110,68 @@ describe('EditableMap', () => {
     expect([...view.calls.setMap.at(-1).selection]).toEqual([1])
   })
 
-  test('r with nothing selected or under the pointer turns the drawing tile', () => {
+  test('r with nothing selected turns the drawing tile, even over a placed tile', () => {
     const turns = []
-    const { key } = setup([], {
+    const start = [{ tile: 'wall', x: 0, y: 0, rotation: 0 }]
+    const { canvas, at, key, seen } = setup(start, {
       drawTile: 'wall',
       onDrawRotation: (r) => turns.push(r),
     })
+    fireEvent.pointerMove(canvas, at(0, 0))
     key('r')
     expect(turns).toEqual([90])
+    expect(seen).toEqual([])
+  })
+
+  describe('a tile dragged from the Tiles list', () => {
+    /**
+     * Fire a `type` drag event carrying tile `id` at `point`; true when
+     * nothing cancelled it. (Built by hand: the test DOM drops a
+     * `dataTransfer` given to fireEvent's drag events.)
+     */
+    const dragEvent = (canvas, type, point, id) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clientX', { value: point.clientX })
+      Object.defineProperty(event, 'clientY', { value: point.clientY })
+      Object.defineProperty(event, 'dataTransfer', {
+        value: {
+          types: [TILE_DRAG_TYPE],
+          getData: (t) => (t === TILE_DRAG_TYPE ? id : ''),
+          dropEffect: 'none',
+        },
+      })
+      return canvas.dispatchEvent(event)
+    }
+
+    test('adds one copy where it drops, at the drawing rotation, keeping the selection', () => {
+      const start = [{ tile: 'wall', x: 0, y: 0, rotation: 0 }]
+      const { canvas, at, click, last, view } = setup(start, {
+        drawRotation: 90,
+      })
+      click(0, 0)
+      expect([...view.calls.setMap.at(-1).selection]).toEqual([0])
+      const over = dragEvent(canvas, 'dragover', at(4, 3), 'wall')
+      // A cancelled dragover is what lets the drop happen.
+      expect(over).toBe(false)
+      dragEvent(canvas, 'drop', at(4, 3), 'wall')
+      expect(last().tiles).toEqual([
+        { tile: 'wall', x: 0, y: 0, rotation: 0 },
+        { tile: 'wall', x: 4, y: 3, rotation: 90 },
+      ])
+      expect([...view.calls.setMap.at(-1).selection]).toEqual([0])
+    })
+
+    test('adds nothing for a tile not in the library, or while tilted', () => {
+      const { canvas, at, seen } = setup([])
+      dragEvent(canvas, 'drop', at(1, 1), 'gone')
+      expect(seen).toEqual([])
+      cleanup()
+      const tilted = setup([], { tilted: true })
+      const over = dragEvent(tilted.canvas, 'dragover', tilted.at(1, 1), 'wall')
+      expect(over).toBe(true)
+      dragEvent(tilted.canvas, 'drop', tilted.at(1, 1), 'wall')
+      expect(tilted.seen).toEqual([])
+    })
   })
 
   describe('the 45° view', () => {

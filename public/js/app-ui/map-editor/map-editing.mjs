@@ -5,8 +5,10 @@
  * grows). Right-click places the drawing tile and right-drag fills a box with
  * it; the pointer shows the drawing tile see-through, turned as it would be
  * placed, and a fill shows its outline and every tile it would add.
- * Alt+Click on a tile makes it the drawing tile. R turns the selection (or the tile under the pointer, or
- * else the drawing tile), D or Delete deletes the selection, Escape clears
+ * Alt+Click on a tile makes it the drawing tile. A tile dragged from the
+ * Tiles list and dropped on the grid adds one copy, keeping the selection.
+ * R turns the selection, or with nothing selected the drawing tile (never a
+ * placed tile that is not selected), D or Delete deletes the selection, Escape clears
  * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. The 45° View button
  * (or V) tilts the view; tilted, the map is view only, left-drag pans and R turns it.
  */
@@ -16,6 +18,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { createHistory } from './history.mjs'
+import { TILE_DRAG_TYPE } from './tile-library.mjs'
 import { MapCanvas } from './map-canvas.mjs'
 import {
   boxBetween,
@@ -316,6 +319,27 @@ export function EditableMap({
     showDrawGhost(cellOf(e))
   }
 
+  /** A tile dragged from the Tiles list may drop here, top down. */
+  function onDragOver(e) {
+    if (tilted || !e.dataTransfer?.types?.includes(TILE_DRAG_TYPE)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+
+  /**
+   * One copy of the dropped tile, its top-left square under the pointer,
+   * at the drawing tile's rotation; the selection stays (the new tile is
+   * added last, so the selected indexes still hold).
+   */
+  function onDrop(e) {
+    const id = e.dataTransfer?.getData(TILE_DRAG_TYPE)
+    if (tilted || !id || !lib.has(id)) return
+    e.preventDefault()
+    const cell = cellOf(e)
+    if (!cell) return
+    commit(placeTile(map, id, cell, drawRotation), selection)
+  }
+
   function undoRedo(step) {
     const next = step === 'undo' ? history.undo() : history.redo()
     if (!next) return
@@ -349,11 +373,8 @@ export function EditableMap({
       return
     } else if (key === 'r') {
       e.preventDefault()
-      const under = hover.current ? tileAt(map, lib, hover.current) : -1
       if (selection.size) {
         commit(rotateTiles(map, lib, [...selection]), selection)
-      } else if (under >= 0) {
-        commit(rotateTiles(map, lib, [under]))
       } else {
         onDrawRotation((drawRotation + 90) % 360)
       }
@@ -412,6 +433,10 @@ export function EditableMap({
           if (!drag.current) clearGhosts()
         },
         onKeyDown,
+        // Lowercase, so Preact binds the native event names even where the
+        // element has no ondragover property (the test DOM's canvas).
+        ondragover: onDragOver,
+        ondrop: onDrop,
         'aria-label': `map ${map.name}`,
       }}
     >

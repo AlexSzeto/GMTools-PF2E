@@ -329,7 +329,7 @@ export function MapEditorPage({
               error=${error}
               picked=${picked}
               onPick=${(tile) => setPicked(tile.id)}
-              onEdgesSaved=${refresh}
+              onLibraryChanged=${refresh}
             />
           <//>
         </div>

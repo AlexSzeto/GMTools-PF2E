@@ -1,11 +1,13 @@
 /**
  * The tile library panel of the map editor: a filter line and a square grid
  * of the campaign's tiles, as the Images panel lays out images. Clicking a
- * tile picks it to draw with.
+ * tile picks it to draw with, and dragging it onto the map places one copy
+ * (`TILE_DRAG_TYPE`).
  */
 import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
+import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
@@ -18,8 +20,12 @@ import { edgeShape } from './tile-edges.mjs'
 import { TileEdgesModal } from './tile-edges-modal.mjs'
 import { TileOrbitModal } from './tile-orbit-modal.mjs'
 import { TILE_CATEGORIES } from './tile-names.mjs'
+import { deleteTile } from './tiles-api.mjs'
 import { tileThumb } from './tile-thumbs.mjs'
 import { SearchInput } from '../search-input.mjs'
+
+/** The drag data type a tile dragged from the list carries: its id. */
+export const TILE_DRAG_TYPE = 'application/x-gmtools-tile'
 
 /** A grid cell's least width, as the Images panel's (`IMAGE_THUMB_SIZE`). */
 const THUMB_SIZE = '96px'
@@ -163,11 +169,15 @@ function TileThumb({ tile }) {
  *   onPick?: (tile: object) => void,
  *   error?: string,
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
+ *   onLibraryChanged?: (info?: object) => void,
+ *   removeTile?: (id: string) => Promise<void>,
+ *   edgesModalProps?: object,
  * }} props - `tiles` null while they load; `picked` is the id of the tile
  *   to draw with; a newly picked tile is scrolled into view, clearing a
- *   filter that hides it (an Alt+Click on the map). A right-click on a tile offers **Orbit View** and
- *   **Define Edges**; `onEdgesSaved` hears a tile's stored info after
- *   Define Edges saves it. `loadGeometry` loads its model and
+ *   filter that hides it (an Alt+Click on the map). A right-click on a tile
+ *   offers **Orbit View**, **Define Edges** and **Delete** (after asking);
+ *   `onLibraryChanged` hears a Define Edges save (with the stored info) or
+ *   a delete. `loadGeometry` loads a model, `removeTile` deletes a tile and
  *   `edgesModalProps` go to the Define Edges modal (stand-ins in tests).
  */
 export function TileLibraryPanel({
@@ -176,7 +186,8 @@ export function TileLibraryPanel({
   onPick = () => {},
   error = '',
   loadGeometry,
-  onEdgesSaved = () => {},
+  onLibraryChanged = () => {},
+  removeTile = deleteTile,
   edgesModalProps = {},
 }) {
   const tip = useContext(TooltipContext)
@@ -209,6 +220,24 @@ export function TileLibraryPanel({
   const [orbiting, setOrbiting] = useState(null)
   // The tile in the Define Edges modal, or null.
   const [edging, setEdging] = useState(null)
+  // A delete that failed.
+  const [deleteError, setDeleteError] = useState('')
+
+  async function remove(tile) {
+    const choice = await showDialog(
+      `Delete ${tile.name}? It leaves the library, and the files move to the campaign's deleted/tiles folder. Maps that use it show it as missing.`,
+      'Delete Tile',
+      ['Delete', 'Cancel'],
+    )
+    if (choice !== 'Delete') return
+    setDeleteError('')
+    try {
+      await removeTile(tile.id)
+      onLibraryChanged()
+    } catch (e) {
+      setDeleteError(`Could not delete ${tile.name}: ${e.message}`)
+    }
+  }
   const menu = (event, tile) => {
     event.preventDefault()
     showContextMenu({
@@ -227,6 +256,12 @@ export function TileLibraryPanel({
           icon: 'border-outer',
           run: () => setEdging(tile),
         },
+        {
+          id: 'delete',
+          label: 'Delete',
+          icon: 'trash',
+          run: () => remove(tile),
+        },
       ],
     })
   }
@@ -242,7 +277,7 @@ export function TileLibraryPanel({
         onInput=${(e) => setText(e.target.value)}
         onClear=${() => setText('')}
       />
-      <${ErrorPanel} error=${error} />
+      <${ErrorPanel} error=${error || deleteError} />
       ${tiles === null && !error && html`<${Caption}>Loading tiles…<//>`}
       ${
         tiles?.length === 0 &&
@@ -267,6 +302,11 @@ export function TileLibraryPanel({
                   class="pick"
                   data-tile=${tile.id}
                   aria-pressed=${tile.id === picked}
+                  draggable="true"
+                  onDragStart=${(e) => {
+                    e.dataTransfer?.setData(TILE_DRAG_TYPE, tile.id)
+                    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copy'
+                  }}
                   ...${tooltipHandlers(
                     tip,
                     `${tile.category}${tile.set ? ` · ${tile.set}` : ''}`,
@@ -301,7 +341,7 @@ export function TileLibraryPanel({
           key=${edging.id}
           tile=${edging}
           onClose=${() => setEdging(null)}
-          onSaved=${onEdgesSaved}
+          onSaved=${onLibraryChanged}
           onOrbit=${() => {
             setOrbiting(edging)
             setEdging(null)

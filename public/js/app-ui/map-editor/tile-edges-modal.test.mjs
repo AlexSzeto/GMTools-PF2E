@@ -141,7 +141,7 @@ describe('Define Edges', () => {
       html`<${TileLibraryPanel}
           tiles=${[pillar]}
           loadGeometry=${async () => new BoxGeometry(1, 1, 2)}
-          onEdgesSaved=${(info) => saved.push(info)}
+          onLibraryChanged=${(info) => saved.push(info)}
           edgesModalProps=${{
             drawTile: () => {},
             saveInfo: async (id, info) => ({ id, ...info }),

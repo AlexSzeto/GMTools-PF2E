@@ -3,7 +3,12 @@ import { html } from 'htm/preact'
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact'
 import { BoxGeometry } from 'three'
 import { ContextMenuHost } from '../workspace/context-menu.mjs'
-import { filterTiles, TileLibraryPanel, tileSummary } from './tile-library.mjs'
+import {
+  filterTiles,
+  TILE_DRAG_TYPE,
+  TileLibraryPanel,
+  tileSummary,
+} from './tile-library.mjs'
 
 afterEach(cleanup)
 
@@ -166,5 +171,81 @@ describe('the Tiles filter', () => {
     expect(document.querySelector('#tile-library-filter').value).toBe('')
     expect(document.querySelectorAll('[data-tile]')).toHaveLength(tiles.length)
     expect(clear()).toBeNull()
+  })
+})
+
+describe('Delete in the right-click menu', () => {
+  function open(removeTile) {
+    const changed = []
+    const view = render(
+      html`<${TileLibraryPanel}
+          tiles=${tiles}
+          removeTile=${removeTile}
+          onLibraryChanged=${() => changed.push(true)}
+        />
+        <${ContextMenuHost} />`,
+    )
+    fireEvent.contextMenu(document.querySelector('[data-tile="d1"]'), {
+      clientX: 20,
+      clientY: 20,
+    })
+    return { view, changed }
+  }
+
+  test('asks first: Cancel deletes nothing, Delete deletes the tile and refreshes the library', async () => {
+    const removed = []
+    const { view, changed } = open(async (id) => removed.push(id))
+    fireEvent.click(await waitFor(() => view.getByText('Delete')))
+    await waitFor(() => expect(view.getByText('Delete Tile')).toBeTruthy())
+    fireEvent.click(view.getByText('Cancel'))
+    await waitFor(() => expect(view.queryByText('Delete Tile')).toBeNull())
+    expect(removed).toEqual([])
+    fireEvent.contextMenu(document.querySelector('[data-tile="d1"]'), {
+      clientX: 20,
+      clientY: 20,
+    })
+    fireEvent.click(await waitFor(() => view.getByText('Delete')))
+    const confirm = await waitFor(() => {
+      const buttons = [...document.querySelectorAll('button')].filter(
+        (b) => b.textContent.trim() === 'Delete',
+      )
+      expect(buttons.length).toBeGreaterThan(0)
+      return buttons.at(-1)
+    })
+    fireEvent.click(confirm)
+    await waitFor(() => expect(removed).toEqual(['d1']))
+    expect(changed).toEqual([true])
+  })
+
+  test('a failed delete shows the error', async () => {
+    const { view, changed } = open(async () => {
+      throw new Error('disk full')
+    })
+    fireEvent.click(await waitFor(() => view.getByText('Delete')))
+    await waitFor(() => expect(view.getByText('Delete Tile')).toBeTruthy())
+    const confirm = [...document.querySelectorAll('button')]
+      .filter((b) => b.textContent.trim() === 'Delete')
+      .at(-1)
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(view.getByRole('alert').textContent).toContain('disk full'),
+    )
+    expect(changed).toEqual([])
+  })
+})
+
+describe('dragging a tile', () => {
+  test('carries its id as the tile drag type', () => {
+    render(html`<${TileLibraryPanel} tiles=${tiles} />`)
+    const button = document.querySelector('[data-tile="w1"]')
+    expect(button.getAttribute('draggable')).toBe('true')
+    const data = {}
+    fireEvent.dragStart(button, {
+      dataTransfer: {
+        setData: (type, value) => (data[type] = value),
+        effectAllowed: 'all',
+      },
+    })
+    expect(data).toEqual({ [TILE_DRAG_TYPE]: 'w1' })
   })
 })
