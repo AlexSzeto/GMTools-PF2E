@@ -150,6 +150,51 @@ describe('EditableMap', () => {
     expect(seen).toEqual([])
   })
 
+  test('top down, Shift+R turns the map, not the selection or the drawing tile', () => {
+    const turns = []
+    const start = [{ tile: 'wall', x: 0, y: 0, rotation: 0 }]
+    const { view, canvas, click, key, seen } = setup(start, {
+      drawTile: 'wall',
+      onDrawRotation: (r) => turns.push(r),
+    })
+    key('R', { shiftKey: true })
+    expect(view.calls.turn).toEqual([1])
+    expect(turns).toEqual([])
+    click(0, 0)
+    key('R', { shiftKey: true })
+    expect(view.calls.turn).toEqual([1, 1])
+    expect(seen).toEqual([])
+    // Off the map (after a list pick) too.
+    const pick = document.createElement('button')
+    document.body.append(pick)
+    try {
+      fireEvent.keyDown(pick, { key: 'R', shiftKey: true })
+      expect(view.calls.turn).toEqual([1, 1, 1])
+    } finally {
+      pick.remove()
+    }
+    // R alone still turns the selected tile.
+    key('r')
+    expect(seen.at(-1).tiles[0].rotation).toBe(90)
+  })
+
+  test('in the Props and Labels layers Shift+R turns the map, not the drawing prop', () => {
+    const turns = []
+    const { view, key, seen } = setup([], {
+      layer: 'props',
+      onDrawPropRotation: (r) => turns.push(r),
+    })
+    key('R', { shiftKey: true })
+    expect(view.calls.turn).toEqual([1])
+    key('r')
+    expect(turns).toHaveLength(1)
+    expect(seen).toEqual([])
+    cleanup()
+    const labels = setup([], { layer: 'labels' })
+    labels.key('R', { shiftKey: true })
+    expect(labels.view.calls.turn).toEqual([1])
+  })
+
   test('R turns the drawing tile with focus off the map (a list pick), but not typed in a field or under a modal', () => {
     const turns = []
     const { canvas } = setup([], {
@@ -348,15 +393,14 @@ describe('EditableMap', () => {
       expect(document.querySelector('[data-visibility-panel]')).toBeNull()
     })
 
-    test('tilted, R turns the view and Shift+R turns it back, changing no tile', () => {
+    test('tilted, Shift+R turns the view and R alone does nothing, changing no tile', () => {
       const { view, canvas, seen, toggle } = tiltedSetup([wall])
-      fireEvent.keyDown(canvas, { key: 'r' })
-      expect(view.calls.turn).toEqual([])
-      expect(seen).toHaveLength(0)
       toggle()
       fireEvent.keyDown(canvas, { key: 'r' })
+      expect(view.calls.turn).toEqual([])
       fireEvent.keyDown(canvas, { key: 'R', shiftKey: true })
-      expect(view.calls.turn).toEqual([1, -1])
+      fireEvent.keyDown(canvas, { key: 'R', shiftKey: true })
+      expect(view.calls.turn).toEqual([1, 1])
       expect(seen).toEqual([])
     })
   })

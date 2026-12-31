@@ -12,6 +12,7 @@
  * Map coordinates: x grows east, z grows south (a map's y), y is up.
  */
 import { Color, DirectionalLight, HemisphereLight, Vector3 } from 'three'
+import { quarterTurned } from './view-math.mjs'
 
 /** Where the sun shines from: north-west, 45° above the table. */
 export const SUN_DIRECTION = new Vector3(-1, Math.SQRT2, -1).normalize()
@@ -42,6 +43,21 @@ export function faceBrightness(normal) {
   const fill = FILL_INTENSITY * (ground + (1 - ground) * up)
   const sun = SUN_INTENSITY * Math.max(0, normal.dot(SUN_DIRECTION))
   return (fill + sun) / Math.PI
+}
+
+/**
+ * Turn a sun from `addTileLights` with the map view (Alex, 2026-12-31): at
+ * `turn` quarter turns it shines from `SUN_DIRECTION` turned the same way
+ * as the view's cameras, so the light stays fixed to the view while the map
+ * turns. Top down it is always at the screen's upper left; at 45° it keeps
+ * the same angle to the camera, so the two never line up.
+ *
+ * @param {DirectionalLight} sun
+ * @param {number} turn - Quarter turns, as `turnView` counts them
+ */
+export function turnSun(sun, turn) {
+  const [x, y, z] = quarterTurned(SUN_DIRECTION.toArray(), turn)
+  sun.position.set(x, y, z).multiplyScalar(10)
 }
 
 /** Add the tiles' light to `scene`; returns the lights added. */

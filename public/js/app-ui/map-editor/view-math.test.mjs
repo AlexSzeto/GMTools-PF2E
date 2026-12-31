@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { groundAt, orbitCamera, orbitDrag, tiltedCamera } from './view-math.mjs'
+import {
+  flatAxes,
+  flatToScreen,
+  groundAt,
+  orbitCamera,
+  orbitDrag,
+  tiltedCamera,
+} from './view-math.mjs'
 
 const camera = { centerX: 5, centerZ: 3, scale: 20, width: 200, height: 100 }
 const tilted = { ...camera, tilted: true }
@@ -55,7 +62,43 @@ describe('the tilted view, diagonal and in perspective', () => {
   })
 })
 
-describe('the tilted view turned by R', () => {
+describe('the top-down view turned by Shift+R', () => {
+  test('each quarter turn puts west, south, then east up the screen', () => {
+    // The map turns clockwise on screen: what was on the left comes up.
+    expect([0, 1, 2, 3].map((turn) => flatAxes(turn).up)).toEqual([
+      [0, -1],
+      [-1, 0],
+      [0, 1],
+      [1, 0],
+    ])
+    // Right is up turned a quarter clockwise: east, north, west, south.
+    expect([0, 1, 2, 3].map((turn) => flatAxes(turn).right)).toEqual([
+      [1, 0],
+      [0, -1],
+      [-1, 0],
+      [0, 1],
+    ])
+  })
+
+  test('turned once, 10px right of the middle is north and 10px down is east', () => {
+    // Turn 1: right is north, down is east.
+    const p = groundAt({ ...camera, turn: 1 }, 110, 60)
+    expect(p.x).toBeCloseTo(5.5)
+    expect(p.z).toBeCloseTo(2.5)
+  })
+
+  test('flatToScreen inverts groundAt at every turn', () => {
+    for (const turn of [0, 1, 2, 3]) {
+      const view = { ...camera, turn }
+      const p = groundAt(view, 37, 81)
+      const back = flatToScreen(view, p.x, p.z)
+      expect(back.left).toBeCloseTo(37)
+      expect(back.top).toBeCloseTo(81)
+    }
+  })
+})
+
+describe('the tilted view turned by Shift+R', () => {
   test('each quarter turn goes south-east, north-east, north-west, then back', () => {
     const at = (turn) => {
       const view = tiltedCamera({ ...tilted, turn })

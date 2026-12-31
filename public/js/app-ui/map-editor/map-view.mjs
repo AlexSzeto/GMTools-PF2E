@@ -47,10 +47,10 @@ import {
   placeEdgeLine,
   placeEntranceCircle,
 } from './tile-edges.mjs'
-import { addTileLights } from './tile-lighting.mjs'
+import { addTileLights, turnSun } from './tile-lighting.mjs'
 import { baseMatrix } from './prop-orientation.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
-import { groundAt, tiltedCamera } from './view-math.mjs'
+import { flatAxes, flatToScreen, groundAt, tiltedCamera } from './view-math.mjs'
 
 /** Pixels per grid square: the least, the most and at first. */
 export const MIN_SCALE = 4
@@ -420,7 +420,8 @@ export function createMapView(
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
   const scene = new Scene()
-  addTileLights(scene)
+  // Each scene's sun, turned with the view so the light stays fixed to it.
+  const suns = [addTileLights(scene)[1]]
 
   // Every half-inch square faintly, every 2 inches (an OpenLOCK tile) more.
   const minor = gridLines(1, colors.line, 0.18)
@@ -438,7 +439,7 @@ export function createMapView(
   let width = 1
   let height = 1
   let tilted = false
-  // Quarter turns of the tilted camera round the view centre.
+  // Quarter turns of the view round its centre, top down and tilted.
   let turn = 0
   // Whether the tiles' wall edges show (top down only).
   let showEdges = false
@@ -469,7 +470,7 @@ export function createMapView(
   const propGeometries = new Map()
   const propLoading = new Set()
   const propScene = new Scene()
-  addTileLights(propScene)
+  suns.push(addTileLights(propScene)[1])
   const propMeshList = []
   const propMaterial = createTileMaterial()
 
@@ -493,7 +494,7 @@ export function createMapView(
   // show over the map; a depth-only pass first keeps their hidden faces
   // from showing through.
   const ghostScene = new Scene()
-  addTileLights(ghostScene)
+  suns.push(addTileLights(ghostScene)[1])
   ghostScene.add(ghost)
   const ghostDepthMaterial = new MeshBasicMaterial({ colorWrite: false })
   const ghostTileMaterial = new MeshStandardMaterial({
@@ -545,6 +546,7 @@ export function createMapView(
 
   function placeCamera() {
     minor.visible = scale >= MINOR_LINES_FROM
+    for (const sun of suns) turnSun(sun, turn)
     if (tilted) {
       const view = tiltedCamera(cameraState())
       angled.fov = view.fov
@@ -555,6 +557,9 @@ export function createMapView(
       angled.up.set(0, 1, 0)
       angled.lookAt(...view.target)
       angled.updateProjectionMatrix()
+      // Now, not at the next draw: the listeners below project labels
+      // through this camera, and a stale matrix puts them off the canvas.
+      angled.updateMatrixWorld()
     } else {
       const halfW = width / 2 / scale
       const halfH = height / 2 / scale
@@ -562,9 +567,12 @@ export function createMapView(
       flat.right = halfW
       flat.top = halfH
       flat.bottom = -halfH
+      const { up } = flatAxes(turn)
+      flat.up.set(up[0], 0, up[1])
       flat.position.set(centerX, 200, centerZ)
       flat.lookAt(centerX, 0, centerZ)
       flat.updateProjectionMatrix()
+      flat.updateMatrixWorld()
     }
     draw()
     for (const listener of [...cameraListeners]) listener()
@@ -577,12 +585,7 @@ export function createMapView(
    * canvas's, which the top-down branch centres with.)
    */
   function groundToScreen(x, z, lift = 0) {
-    if (!tilted) {
-      return {
-        left: (x - centerX) * scale + width / 2,
-        top: (z - centerZ) * scale + height / 2,
-      }
-    }
+    if (!tilted) return flatToScreen(cameraState(), x, z)
     projected.set(x, lift, z).project(angled)
     if (projected.z > 1) return null
     return {
@@ -804,11 +807,14 @@ export function createMapView(
      * top down, for an outline drawn over the canvas.
      */
     cellRectToScreen(rect) {
+      // Turned, the box's corners swap places on screen: take their bounds.
+      const a = flatToScreen(cameraState(), rect.x, rect.y)
+      const b = flatToScreen(cameraState(), rect.x + rect.w, rect.y + rect.d)
       return {
-        left: (rect.x - centerX) * scale + width / 2,
-        top: (rect.y - centerZ) * scale + height / 2,
-        width: rect.w * scale,
-        height: rect.d * scale,
+        left: Math.min(a.left, b.left),
+        top: Math.min(a.top, b.top),
+        width: Math.abs(b.left - a.left),
+        height: Math.abs(b.top - a.top),
       }
     },
     /**
@@ -898,9 +904,10 @@ export function createMapView(
       placeCamera()
     },
     /**
-     * Turn the tilted camera `by` quarter turns round the point in the
-     * canvas middle (1: the map turns clockwise on screen), without
-     * panning or zooming. The lights stay fixed to the map.
+     * Turn the view `by` quarter turns round the point in the canvas middle
+     * (1: the map turns clockwise on screen), top down or tilted, without
+     * panning or zooming. The lights turn with the view, so they stay fixed
+     * to it while the map turns.
      */
     turnView(by = 1) {
       turn = (((turn + by) % 4) + 4) % 4

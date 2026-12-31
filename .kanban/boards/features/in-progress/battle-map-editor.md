@@ -51,6 +51,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 - [ ] `library-drop-and-row-delete.md` — Drop STL Files on the Library, and a Delete Button on Each Table Row
 - [ ] `prop-names-and-row-delete-style.md` — Prop Names in Visibility, and Backgroundless Row Delete Buttons
 - [ ] `list-scrollbar-gap.md` — Gap Between List Items and the Scroll Bar
+- [ ] `map-turn-and-view-light.md` — Shift+R Turns the Map in Both Views, and the Light Stays With the View
 
 ## Tickets
 

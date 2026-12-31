@@ -1,7 +1,8 @@
 /**
  * The map view's two cameras, free of Three.js so they can be tested.
  *
- * Top down: orthographic, looking along -y, north (-z) up the screen.
+ * Top down: orthographic, looking along -y, north (-z) up the screen until
+ * `turn` quarter turns turn the map clockwise on screen (1: west up).
  * Tilted: a perspective camera south-west of the view centre, looking down
  * 45° and diagonally across the grid towards the north-east, like an
  * isometric angle but in perspective. `turn` quarter turns move it round
@@ -27,7 +28,7 @@ const UP = [0.5, HALF, -0.5]
  * the south-west to the south-east: seen from the camera, the map turns
  * clockwise on screen, as R turns a tile.
  */
-function turned(v, turn) {
+export function quarterTurned(v, turn) {
   let [x, y, z] = v
   for (let i = 0; i < ((turn % 4) + 4) % 4; i++) [x, z] = [z, -x]
   return [x, y, z]
@@ -44,7 +45,7 @@ function turned(v, turn) {
 export function tiltedCamera({ centerX, centerZ, scale, height, turn = 0 }) {
   const halfTan = Math.tan(((TILT_FOV / 2) * Math.PI) / 180)
   const distance = height / (2 * scale * halfTan)
-  const BACK = turned(BACK_SW, turn)
+  const BACK = quarterTurned(BACK_SW, turn)
   return {
     position: [
       centerX + BACK[0] * distance,
@@ -52,11 +53,44 @@ export function tiltedCamera({ centerX, centerZ, scale, height, turn = 0 }) {
       centerZ + BACK[2] * distance,
     ],
     target: [centerX, 0, centerZ],
-    forward: turned(FORWARD, turn),
-    right: turned(RIGHT, turn),
-    up: turned(UP, turn),
+    forward: quarterTurned(FORWARD, turn),
+    right: quarterTurned(RIGHT, turn),
+    up: quarterTurned(UP, turn),
     distance,
     fov: TILT_FOV,
+  }
+}
+
+/**
+ * The top-down screen's right and up directions on the ground, as `[x, z]`
+ * unit vectors, after `turn` quarter turns: up is north turned as the 45°
+ * camera turns, so the map turns clockwise on screen (turn 1: west up and
+ * north to the right), and right is up turned a quarter clockwise.
+ *
+ * @param {number} [turn]
+ * @returns {{ right: number[], up: number[] }}
+ */
+export function flatAxes(turn = 0) {
+  const [ux, , uz] = quarterTurned([0, 0, -1], turn)
+  // `+ 0` turns a -0 into 0, so the axes compare equal in tests.
+  return { right: [-uz + 0, ux + 0], up: [ux + 0, uz + 0] }
+}
+
+/**
+ * Where ground point (`x`, `z`) is on the top-down canvas, in CSS pixels:
+ * the inverse of `groundAt` top down.
+ *
+ * @param {{ centerX: number, centerZ: number, scale: number, width: number, height: number, turn?: number }} camera
+ * @returns {{ left: number, top: number }}
+ */
+export function flatToScreen(camera, x, z) {
+  const { centerX, centerZ, scale, width, height, turn = 0 } = camera
+  const { right, up } = flatAxes(turn)
+  const dx = x - centerX
+  const dz = z - centerZ
+  return {
+    left: width / 2 + scale * (dx * right[0] + dz * right[1]),
+    top: height / 2 - scale * (dx * up[0] + dz * up[1]),
   }
 }
 
@@ -72,9 +106,12 @@ export function tiltedCamera({ centerX, centerZ, scale, height, turn = 0 }) {
 export function groundAt(camera, px, py) {
   const { centerX, centerZ, scale, width, height, tilted = false } = camera
   if (!tilted) {
+    const { right, up } = flatAxes(camera.turn)
+    const across = (px - width / 2) / scale
+    const along = (height / 2 - py) / scale
     return {
-      x: centerX + (px - width / 2) / scale,
-      z: centerZ + (py - height / 2) / scale,
+      x: centerX + right[0] * across + up[0] * along,
+      z: centerZ + right[1] * across + up[1] * along,
     }
   }
   const { position, forward, right, up } = tiltedCamera(camera)

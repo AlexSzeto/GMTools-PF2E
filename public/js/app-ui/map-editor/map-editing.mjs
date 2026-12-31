@@ -12,7 +12,8 @@
  * R turns the selection, or with nothing selected the drawing tile (never a
  * placed tile that is not selected), D or Delete deletes the selection, Escape clears
  * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. The 45° View button
- * (or V) tilts the view; tilted, the map is view only, left-drag pans and R turns it.
+ * (or V) tilts the view; tilted, the map is view only and left-drag pans.
+ * Shift+R turns the map 90° clockwise on screen, top down or tilted.
  *
  * Only the open layer's content takes the pointer. In the Props layer the
  * same moves work on props, which centre on grid line crossings: right-click
@@ -138,7 +139,7 @@ export function hintLine({
   hidden = null,
 }) {
   if (tilted) {
-    return '45° view · drag to pan, the wheel zooms, R turns it · Top Down to edit'
+    return '45° view · drag to pan, the wheel zooms, Shift+R turns it · Top Down to edit'
   }
   if (hidden) {
     return `${hidden} are hidden · show them in Visibility to edit them`
@@ -703,14 +704,14 @@ export function EditableMap({
       onTilted(!tilted)
       return
     }
-    // Tilted, the map is view only; R turns the view (Shift+R back).
-    if (tilted) {
-      if (key === 'r' && !ctrl && !e.altKey) {
-        e.preventDefault()
-        view.current?.turnView?.(e.shiftKey ? -1 : 1)
-      }
+    // Shift+R turns the map, top down or tilted, in any layer.
+    if (key === 'r' && e.shiftKey && !ctrl && !e.altKey) {
+      e.preventDefault()
+      view.current?.turnView?.(1)
       return
     }
+    // Tilted, the map is view only.
+    if (tilted) return
     if (ctrl && key === 'z' && !e.shiftKey) {
       e.preventDefault()
       undoRedo('undo')
