@@ -46,6 +46,8 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 
 ## Tickets
 
+- [ ] `r-key-after-list-pick.md` — R Key After a List Pick
+
 ## Notes
 
 - Branched from `main` at 9993e26, after the Parchment Theme (PR #24) merged. Cards only so far: nothing is built until Alex has reviewed them.

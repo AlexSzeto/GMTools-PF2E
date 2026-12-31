@@ -128,6 +128,35 @@ describe('EditableMap', () => {
     expect(seen).toEqual([])
   })
 
+  test('R turns the drawing tile with focus off the map (a list pick), but not typed in a field or under a modal', () => {
+    const turns = []
+    const { canvas } = setup([], {
+      drawTile: 'wall',
+      onDrawRotation: (r) => turns.push(r),
+    })
+    const pick = document.createElement('button')
+    const field = document.createElement('input')
+    document.body.append(pick, field)
+    try {
+      fireEvent.keyDown(pick, { key: 'r' })
+      expect(turns).toEqual([90])
+      fireEvent.keyDown(field, { key: 'r' })
+      expect(turns).toEqual([90])
+      // On the map, R turns it once, not once there and again on the window.
+      fireEvent.keyDown(canvas, { key: 'r' })
+      expect(turns).toEqual([90, 90])
+      const modal = document.createElement('div')
+      modal.setAttribute('aria-modal', 'true')
+      document.body.append(modal)
+      fireEvent.keyDown(pick, { key: 'r' })
+      expect(turns).toEqual([90, 90])
+      modal.remove()
+    } finally {
+      pick.remove()
+      field.remove()
+    }
+  })
+
   describe('a tile dragged from the Tiles list', () => {
     /**
      * Fire a `type` drag event carrying tile `id` at `point`; true when

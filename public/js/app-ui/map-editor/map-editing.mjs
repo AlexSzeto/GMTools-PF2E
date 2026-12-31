@@ -145,6 +145,18 @@ export function hintLine({
 }
 
 /**
+ * Whether a key from `target` is one the map should take though the map
+ * is not focused: not from the map canvas (it handles its own keys), not
+ * typed in a text field, and not while a modal is open.
+ */
+export function offMapKey(target) {
+  if (target?.closest?.('[data-map-canvas]')) return false
+  const tag = target?.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false
+  if (target?.isContentEditable) return false
+  return !document.querySelector('[aria-modal="true"]')
+}
+/**
  * @param {{
  *   map: { name: string, tiles: object[] },
  *   tiles: object[],
@@ -717,6 +729,22 @@ export function EditableMap({
       setSelection(NO_SELECTION)
     }
   }
+
+  // R works wherever focus is (after a pick in the library list, say), not
+  // only on the focused map; the canvas's own handler already took it there.
+  // A text field keeps its R, and an open modal keeps every key.
+  const keyDown = useRef(onKeyDown)
+  keyDown.current = onKeyDown
+  useEffect(() => {
+    const down = (e) => {
+      if (e.defaultPrevented || e.key.toLowerCase() !== 'r') return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (!offMapKey(e.target)) return
+      keyDown.current(e)
+    }
+    window.addEventListener('keydown', down)
+    return () => window.removeEventListener('keydown', down)
+  }, [])
 
   // A new drawing prop, rotation or selection shows at once under the pointer.
   useEffect(() => {
