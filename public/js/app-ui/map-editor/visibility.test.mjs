@@ -123,16 +123,25 @@ describe('prop names', () => {
     expect(map.labels).toHaveLength(1)
   })
 
-  test('show with Labels or Props hidden', () => {
+  test('show with Labels hidden', () => {
     const shown = visibleMap(
       map,
-      { edges: false, props: false, labels: false, propNames: true },
+      { edges: false, props: true, labels: false, propNames: true },
       library,
     )
     expect(shown.labels.map((label) => label.text)).toEqual([
       'Partner Desk',
       'Bed',
     ])
+  })
+
+  test('hide while Props are hidden', () => {
+    const shown = visibleMap(
+      map,
+      { edges: false, props: false, labels: true, propNames: true },
+      library,
+    )
+    expect(shown.labels.map((label) => label.text)).toEqual(['Gate'])
     expect(shown.props).toEqual([])
   })
 })

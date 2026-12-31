@@ -88,12 +88,14 @@ export function propNameLabels(map, props) {
 
 /**
  * `map` as it shows: without its props or labels while they are hidden,
- * and with its props' names after its own labels while Prop Names is on
- * (`props` is the library they are named from).
+ * and with its props' names after its own labels while Prop Names and
+ * Props are both on (`props` is the library they are named from).
  */
 export function visibleMap(map, visibility, props = []) {
   if (!map) return map
-  const names = visibility.propNames ? propNameLabels(map, props) : NONE
+  // Prop names follow the props: hidden with them, whatever Labels says.
+  const names =
+    visibility.propNames && visibility.props ? propNameLabels(map, props) : NONE
   if (visibility.props && visibility.labels && !names.length) return map
   const labels = visibility.labels ? (map.labels ?? NONE) : NONE
   return {
