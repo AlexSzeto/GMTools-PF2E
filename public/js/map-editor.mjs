@@ -10,8 +10,11 @@ import './app-ui/theme/parchment-theme.mjs'
 import { TooltipProvider } from './custom-ui/overlays/tooltip.mjs'
 import { applyModalMinWidth } from './app-ui/modal-width.mjs'
 import { MapEditorPage } from './app-ui/map-editor/map-editor-page.mjs'
+import { loadMenuShortcuts } from './app-ui/workspace/shortcuts.mjs'
 
 applyModalMinWidth()
+// The combinations set in Settings, for the top bar's entries.
+loadMenuShortcuts()
 
 /** Subscribes to `currentTheme`, per the project's theming convention. */
 function MapEditor() {

@@ -8,7 +8,7 @@ import { Caption, H2 } from '../../custom-ui/themed-base.mjs'
 import { isFavorite, toggleFavorite } from './favorites.mjs'
 import { linkActions } from './link-actions.mjs'
 import { panels } from './panel-registry.mjs'
-import { menuEntriesInOrder } from './menu-layout.mjs'
+import { TOP_MENU, menuEntriesInOrder } from './menu-layout.mjs'
 import { Keys, ShortcutSettings } from './shortcut-settings.mjs'
 import { menuShortcuts, registerShortcut, shortcuts } from './shortcuts.mjs'
 import { useStore } from './store.mjs'
@@ -74,11 +74,11 @@ function FactList({ rows }) {
  *
  * @param {{ state?: object }} props
  */
-export function ShortcutsPanel({ state = workspace }) {
+export function ShortcutsPanel({ state = workspace, layout = TOP_MENU }) {
   const list = useStore(shortcuts)
   const keys = useStore(menuShortcuts)
   const entries = useStore(state.menuEntries)
-  const opened = menuEntriesInOrder(entries)
+  const opened = menuEntriesInOrder(entries, layout)
     .filter((entry) => keys[entry.id])
     .map((entry) => ({ keys: keys[entry.id], description: entry.label }))
   const rows = [...list, ...opened]
@@ -106,7 +106,7 @@ Sections.className = 'sections'
  *
  * @param {{ state?: object }} props
  */
-export function SettingsPanel({ state = workspace }) {
+export function SettingsPanel({ state = workspace, page = 'workspace' }) {
   return html`<${Sections} data-settings>
     <section aria-labelledby="settings-appearance">
       <${H2} id="settings-appearance" style=${{ marginTop: 0 }}>Appearance<//>
@@ -118,7 +118,7 @@ export function SettingsPanel({ state = workspace }) {
     </section>
     <section aria-labelledby="settings-shortcuts">
       <${H2} id="settings-shortcuts">Keyboard Shortcuts<//>
-      <${ShortcutSettings} state=${state} />
+      <${ShortcutSettings} state=${state} page=${page} />
     </section>
   <//>`
 }
@@ -165,6 +165,56 @@ export function StatisticsPanel() {
 }
 
 /**
+ * Registers Shortcuts, Settings and Statistics, the modals both pages'
+ * top bars open (Shortcuts, and System's Settings and Statistics).
+ *
+ * @param {{
+ *   registry: object,
+ *   state: object,
+ *   page?: 'workspace'|'map-editor',
+ *   layout?: readonly object[],
+ * }} deps - The page's panel registry and menu state, which page it is
+ *   (Keyboard Shortcuts opens its section), and its top bar's layout (the
+ *   Shortcuts modal lists its menu shortcuts in that order).
+ */
+export function registerSystemPanels({
+  registry,
+  state,
+  page = 'workspace',
+  layout = TOP_MENU,
+}) {
+  registry.registerPanel({
+    id: 'shortcuts',
+    title: 'Shortcuts',
+    kind: 'modal',
+    width: '480px',
+    icon: 'help-circle',
+    menu: true,
+    component: (props) =>
+      html`<${ShortcutsPanel} state=${state} layout=${layout} ...${props} />`,
+  })
+  registry.registerPanel({
+    id: 'settings',
+    title: 'Settings',
+    kind: 'modal',
+    size: 'large',
+    icon: 'slider',
+    menu: true,
+    component: (props) =>
+      html`<${SettingsPanel} state=${state} page=${page} ...${props} />`,
+  })
+  registry.registerPanel({
+    id: 'statistics',
+    title: 'Statistics',
+    kind: 'modal',
+    size: 'large',
+    icon: 'info-circle',
+    menu: true,
+    component: StatisticsPanel,
+  })
+}
+
+/**
  * Registers the built-in panels, document actions and shortcuts.
  *
  * @param {{ state?: object, registry?: object, links?: object }} [deps]
@@ -183,16 +233,7 @@ export function builtinsFor({
     component: (props) =>
       html`<${DocumentDetailsModal} state=${state} ...${props} />`,
   })
-  registry.registerPanel({
-    id: 'shortcuts',
-    title: 'Shortcuts',
-    kind: 'modal',
-    width: '480px',
-    icon: 'help-circle',
-    menu: true,
-    component: (props) =>
-      html`<${ShortcutsPanel} state=${state} ...${props} />`,
-  })
+  registerSystemPanels({ registry, state })
   // Opened by the campaign name in the top menu.
   registry.registerPanel({
     id: 'campaigns',
@@ -222,25 +263,6 @@ export function builtinsFor({
     component: (props) =>
       html`<${LayoutsPanel} state=${state} registry=${registry} ...${props} />`,
   })
-  registry.registerPanel({
-    id: 'settings',
-    title: 'Settings',
-    kind: 'modal',
-    size: 'large',
-    icon: 'slider',
-    menu: true,
-    component: (props) => html`<${SettingsPanel} state=${state} ...${props} />`,
-  })
-  registry.registerPanel({
-    id: 'statistics',
-    title: 'Statistics',
-    kind: 'modal',
-    size: 'large',
-    icon: 'info-circle',
-    menu: true,
-    component: StatisticsPanel,
-  })
-
   links.registerLinkAction('document', {
     id: 'open-beside',
     label: 'Open',

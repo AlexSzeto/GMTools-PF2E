@@ -15,6 +15,11 @@ import { ContextMenuHost } from '../workspace/context-menu.mjs'
 import { PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { createStore } from '../workspace/store.mjs'
 import { TopMenu } from '../workspace/top-menu.mjs'
+import { registerSystemPanels } from '../workspace/builtins.mjs'
+import { ModalPanelHost } from '../workspace/modal-panel-host.mjs'
+import { createPanelRegistry } from '../workspace/panel-registry.mjs'
+import { runMenuShortcut } from '../workspace/shortcuts.mjs'
+import { log } from '../../custom-ui/logger.mjs'
 import { MIN_COLUMN_WIDTH } from '../workspace/workspace-state.mjs'
 import { ImportTilesModal } from './import-tiles-modal.mjs'
 import { MapConflictModal } from './map-conflict-modal.mjs'
@@ -23,6 +28,7 @@ import { EditableMap } from './map-editing.mjs'
 import { MapHistoryModal } from './map-history-modal.mjs'
 import { labelsOf, usage } from './map-model.mjs'
 import { MapsSidebar } from './maps-panel.mjs'
+import { LAYERS, MAP_EDITOR_MENU } from './map-editor-menu.mjs'
 import { PlacedTilesPanel } from './placed-tiles-panel.mjs'
 import { keepVisibility, savedVisibility } from './visibility.mjs'
 import { DEFAULT_MAPS_API, useBattleMaps } from './use-battle-maps.mjs'
@@ -36,35 +42,10 @@ export const LIBRARY_WIDTH_KEY = 'gmtools.mapEditor.libraryWidth'
 /** The library column's width on a first visit. */
 export const DEFAULT_LIBRARY_WIDTH = 360
 
+export { LAYERS, MAP_EDITOR_MENU }
+
 /** Where the open layer is kept between visits. */
 export const LAYER_KEY = 'gmtools.mapEditor.layer'
-
-/**
- * The map's layers: what can be edited, one at a time, and the right-hand
- * column's title and list for each.
- */
-export const LAYERS = Object.freeze([
-  { id: 'tiles', label: 'Tiles', icon: 'grid-alt' },
-  { id: 'props', label: 'Props', icon: 'chair' },
-  { id: 'labels', label: 'Labels', icon: 'tag' },
-])
-
-/**
- * The top bar's order: Workspace, Tiles Inventory (its entry keeps the id
- * `placed-tiles`, so a key bound to it still works), Export Image, then the
- * Layers menu.
- */
-export const MAP_EDITOR_MENU = Object.freeze([
-  { entry: 'workspace' },
-  { entry: 'placed-tiles' },
-  { entry: 'export-image' },
-  {
-    id: 'layers',
-    label: 'Layers',
-    icon: 'layers',
-    items: LAYERS.map((layer) => ({ entry: `layer:${layer.id}` })),
-  },
-])
 
 /** The saved layer, or Tiles. */
 export function savedLayer(storage = globalThis.localStorage) {
@@ -192,8 +173,9 @@ function openWorkspace() {
 /**
  * The workspace's top bar for this page: the campaign's name and
  * description, a Workspace entry, Tiles Inventory, which opens or closes
- * that panel, Export Image, and the Layers menu. The Campaigns modal and the other menu entries live in the
- * workspace, so the name goes back there too.
+ * that panel, Export Image, and the Layers menu. Shortcuts and the System menu are
+ * added by the page's panel registry. The Campaigns modal and the other menu
+ * entries live in the workspace, so the name goes back there too.
  */
 export function mapEditorMenuState(
   goHome = openWorkspace,
@@ -202,11 +184,23 @@ export function mapEditorMenuState(
   layer = 'tiles',
   exportImage = () => {},
 ) {
+  const menuEntries = createStore(
+    layerEntries(goHome, togglePlacedTiles, pickLayer, layer, exportImage),
+  )
   return {
     campaign: createStore(null),
-    menuEntries: createStore(
-      layerEntries(goHome, togglePlacedTiles, pickLayer, layer, exportImage),
-    ),
+    menuEntries,
+    // What a panel registry needs of a page's state: Shortcuts, Settings
+    // and Statistics add their entries, and a missing panel is reported.
+    registerMenuEntry(entry) {
+      menuEntries.value = [
+        ...menuEntries.value.filter((e) => e.id !== entry.id),
+        entry,
+      ]
+    },
+    notify(message) {
+      log('map-editor', 'warn', message)
+    },
   }
 }
 
@@ -279,6 +273,25 @@ export function MapEditorPage({
       ),
     [goHome],
   )
+  // Shortcuts and System's Settings and Statistics: the workspace's own
+  // modals, in a panel registry of this page's.
+  const registry = useMemo(() => {
+    const made = createPanelRegistry({ state: menu })
+    registerSystemPanels({
+      registry: made,
+      state: menu,
+      page: 'map-editor',
+      layout: MAP_EDITOR_MENU,
+    })
+    return made
+  }, [menu])
+  // The combinations set in Settings (loaded by the page's entry module,
+  // map-editor.mjs) open this page's menu entries.
+  useEffect(() => {
+    const onKeyDown = (event) => runMenuShortcut(event, menu)
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [menu])
   // The open layer's entry is ticked in the Layers menu.
   useEffect(() => {
     menu.menuEntries.value = menu.menuEntries.value.map((entry) => {
@@ -606,6 +619,7 @@ export function MapEditorPage({
         restore=${maps.restoreVersion}
         onClose=${() => setHistoryOf(null)}
       />
+      <${ModalPanelHost} registry=${registry} />
       <${ContextMenuHost} />
     </div>
   `

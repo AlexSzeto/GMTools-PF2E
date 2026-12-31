@@ -1,4 +1,4 @@
-import { describe, test, expect, afterEach } from 'vitest'
+import { describe, test, expect, afterEach, vi } from 'vitest'
 import { html } from 'htm/preact'
 import { render, waitFor, cleanup, fireEvent } from '@testing-library/preact'
 import {
@@ -8,6 +8,7 @@ import {
   tileInfo,
 } from './map-editor-page.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
+import { menuShortcuts } from '../workspace/shortcuts.mjs'
 import { fakeMapView, fakeMapsApi } from './fake-map-view.mjs'
 
 afterEach(cleanup)
@@ -340,5 +341,96 @@ describe('layers', () => {
   test('the status bar counts the labels', () => {
     expect(labelInfo(1)).toBe('1 label on this map')
     expect(labelInfo(0)).toBe('0 labels on this map')
+  })
+})
+
+describe('Shortcuts and System', () => {
+  afterEach(() => {
+    contextMenu.value = null
+    menuShortcuts.value = {}
+    vi.unstubAllGlobals()
+  })
+
+  /** The page with no map open, its fetches answered with `{}`. */
+  function page() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 200 })),
+    )
+    const { createView } = fakeMapView()
+    return render(
+      html`<${MapEditorPage}
+        createView=${createView}
+        mapsApi=${fakeMapsApi([])}
+        load=${async () => []}
+        loadProps=${async () => []}
+        loadCampaign=${campaign}
+      />`,
+    )
+  }
+
+  test("the top bar starts with Shortcuts and System, which opens the workspace's Settings and Statistics", async () => {
+    const view = page()
+    const buttons = [...view.container.querySelectorAll('nav button')]
+    expect(buttons[0].textContent).toContain('Shortcuts')
+    expect(buttons[1].dataset.menuGroup).toBe('system')
+    fireEvent.click(buttons[1])
+    expect(contextMenu.value.items.map((item) => item.label)).toEqual([
+      'Settings',
+      'Statistics',
+    ])
+    contextMenu.value.items[0].run()
+    // Settings' Keyboard Shortcuts opens on the Map Editor section.
+    await waitFor(() =>
+      expect(document.querySelector('[data-settings]')).not.toBeNull(),
+    )
+    const open = [...document.querySelectorAll('[data-shortcut-section]')]
+      .filter(
+        (section) =>
+          section
+            .querySelector('button[aria-expanded]')
+            .getAttribute('aria-expanded') === 'true',
+      )
+      .map((section) => section.dataset.shortcutSection)
+    expect(open).toEqual(['map-editor'])
+    fireEvent.click(view.container.querySelector('[data-menu-group="system"]'))
+    contextMenu.value.items[1].run()
+    await waitFor(() =>
+      expect(document.querySelector('[data-statistics]')).not.toBeNull(),
+    )
+  })
+
+  test("the Shortcuts modal lists the map editor's own menu shortcuts", async () => {
+    menuShortcuts.value = {
+      'layer:props': 'Ctrl+Shift+2',
+      'document-search': 'Ctrl+Shift+F',
+    }
+    const view = page()
+    fireEvent.click(view.container.querySelector('nav button'))
+    const modal = await waitFor(() => {
+      const found = document.querySelector('[data-modal-panel="shortcuts"]')
+      expect(found).not.toBeNull()
+      return found
+    })
+    expect(modal.textContent).toContain('Ctrl+Shift+2')
+    expect(modal.textContent).toContain('Props')
+    expect(modal.textContent).not.toContain('Ctrl+Shift+F')
+  })
+
+  test('a combination set for a map editor entry runs it: Ctrl+Shift+2 opens the Props layer', async () => {
+    localStorage.removeItem('gmtools.mapEditor.layer')
+    menuShortcuts.value = { 'layer:props': 'Ctrl+Shift+2' }
+    page()
+    const title = () =>
+      document.querySelector('[data-library-column] h2').textContent
+    await waitFor(() => expect(title()).toBe('Tiles'))
+    fireEvent.keyDown(window, {
+      key: '@',
+      code: 'Digit2',
+      ctrlKey: true,
+      shiftKey: true,
+    })
+    await waitFor(() => expect(title()).toBe('Props'))
+    localStorage.removeItem('gmtools.mapEditor.layer')
   })
 })

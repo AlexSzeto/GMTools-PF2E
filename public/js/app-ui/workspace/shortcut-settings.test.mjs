@@ -4,6 +4,7 @@ import { html } from 'htm/preact'
 import { ShortcutSettings } from './shortcut-settings.mjs'
 import { menuShortcuts } from './shortcuts.mjs'
 import { createWorkspaceState } from './workspace-state.mjs'
+import { mapEditorMenuState } from '../map-editor/map-editor-page.mjs'
 
 let server
 let calls
@@ -50,6 +51,7 @@ function setup() {
     ['document-search', 'Document Search'],
     ['rules', 'Rules'],
     ['images', 'Images'],
+    ['panel:settings', 'Settings'],
   ]) {
     state.registerMenuEntry({ id, label, icon: 'plus', onClick: () => {} })
   }
@@ -59,6 +61,26 @@ function setup() {
 const keysOf = (view, id) =>
   view.container.querySelector(`[data-shortcut-for="${id}"]`).textContent.trim()
 
+const sectionOf = (view, id) =>
+  view.container.querySelector(`[data-shortcut-section="${id}"]`)
+
+const labelsIn = (view, id) =>
+  [...sectionOf(view, id).querySelectorAll('[data-shortcut-for]')].map(
+    (el) => el.previousElementSibling.textContent,
+  )
+
+const titleOf = (section) =>
+  section
+    .querySelector('button[aria-expanded]')
+    .textContent.trim()
+    // The chevron's icon name comes first.
+    .replace(/^(chevron_right|keyboard_arrow_down)/, '')
+
+const isOpen = (section) =>
+  section
+    .querySelector('button[aria-expanded]')
+    .getAttribute('aria-expanded') === 'true'
+
 const press = (init) =>
   fireEvent.keyDown(window, { bubbles: true, cancelable: true, ...init })
 
@@ -67,10 +89,69 @@ describe('Keyboard Shortcuts in Settings', () => {
     const view = setup()
     expect(keysOf(view, 'document-search')).toBe('Ctrl+Shift+F')
     expect(keysOf(view, 'rules')).toBe('none')
-    const labels = [
-      ...view.container.querySelectorAll('[data-shortcut-for]'),
-    ].map((el) => el.previousElementSibling.textContent)
-    expect(labels).toEqual(['Images', 'Search Documents', 'Search Rules'])
+    expect(labelsIn(view, 'workspace')).toEqual([
+      'Images',
+      'Search Documents',
+      'Search Rules',
+    ])
+  })
+
+  test("Shared, Workspace and Map Editor sections, the page's own open; a title opens or closes one", () => {
+    const view = setup()
+    const sections = [
+      ...view.container.querySelectorAll('[data-shortcut-section]'),
+    ]
+    expect(sections.map((el) => el.dataset.shortcutSection)).toEqual([
+      'shared',
+      'workspace',
+      'map-editor',
+    ])
+    expect(sections.map(titleOf)).toEqual(['Shared', 'Workspace', 'Map Editor'])
+    expect(sections.map(isOpen)).toEqual([false, true, false])
+    expect(labelsIn(view, 'shared')).toEqual(['Settings'])
+    // The map editor's entries are listed from its own menu, not loaded.
+    expect(labelsIn(view, 'map-editor')).toEqual([
+      'Workspace',
+      'Tiles Inventory',
+      'Export Image',
+      'Tiles',
+      'Props',
+      'Labels',
+    ])
+    fireEvent.click(sections[2].querySelector('button[aria-expanded]'))
+    fireEvent.click(sections[1].querySelector('button[aria-expanded]'))
+    expect(sections.map(isOpen)).toEqual([false, false, true])
+  })
+
+  test('in the map editor, its section is open and the workspace is listed from the top menu layout', () => {
+    const state = mapEditorMenuState()
+    state.registerMenuEntry({
+      id: 'panel:statistics',
+      label: 'Statistics',
+      icon: 'info-circle',
+      onClick: () => {},
+    })
+    const view = render(
+      html`<${ShortcutSettings} state=${state} page="map-editor" />`,
+    )
+    const sections = [
+      ...view.container.querySelectorAll('[data-shortcut-section]'),
+    ]
+    expect(sections.map(isOpen)).toEqual([false, false, true])
+    expect(labelsIn(view, 'shared')).toEqual(['Statistics'])
+    expect(labelsIn(view, 'map-editor')).toEqual([
+      'Workspace',
+      'Tiles Inventory',
+      'Export Image',
+      'Tiles',
+      'Props',
+      'Labels',
+    ])
+    const workspaceLabels = labelsIn(view, 'workspace')
+    expect(workspaceLabels).toContain('Search Documents')
+    expect(workspaceLabels).toContain('Map Editor')
+    expect(workspaceLabels).not.toContain('Settings')
+    expect(keysOf(view, 'document-search')).toBe('Ctrl+Shift+F')
   })
 
   test('Set records the next combination pressed and saves it', async () => {
