@@ -298,8 +298,9 @@ export function EditableMap({
     const cell = cellOf(e)
     if (!cell) return
     e.currentTarget.focus?.()
-    // Alt+Click picks the tile under the pointer to draw with.
-    if (e.button === 0 && e.altKey) {
+    // Alt+Click picks the tile under the pointer to draw with (Tiles layer
+    // only: other layers leave the tiles alone).
+    if (e.button === 0 && e.altKey && tiling) {
       const index = tileAt(map, lib, cell)
       if (index >= 0) onPickTile(map.tiles[index].tile)
       return

@@ -27,7 +27,7 @@ Below the workspace's top bar (campaign name and description, **Workspace** back
 
 ## Layers
 
-The map is edited one kind of content at a time, its **layer**. The top bar's **Layers** menu lists **Tiles**, **Props** and **Labels** (`LAYERS` in `map-editor-page.mjs`), the open one ticked; the choice is kept in `localStorage` (`gmtools.mapEditor.layer`). The right-hand column takes the layer's name as its title and holds its list: the tile library (with its menu), the labels list, or, for Props, a note that they are coming. Only the open layer's content takes the pointer: in the Labels layer, tiles are not drawn, selected or dropped, and the R, D and Delete keys do nothing; undo, redo and V work in every layer. Everything shows in every layer. Props have the menu entry, the layer and the column only so far; the map is view only in it.
+The map is edited one kind of content at a time, its **layer**. The top bar's **Layers** menu lists **Tiles**, **Props** and **Labels** (`LAYERS` in `map-editor-page.mjs`), the open one ticked; the choice is kept in `localStorage` (`gmtools.mapEditor.layer`). The right-hand column takes the layer's name as its title and holds its list: the tile library (with its menu), the labels list, or, for Props, a note that they are coming. Only the open layer's content takes the pointer: in the Labels layer, tiles are not drawn, selected, dropped or picked with Alt+Click, and the R, D and Delete keys do nothing, while in the Tiles layer labels show but ignore clicks; undo, redo and V work in every layer. Everything shows in every layer. Props have the menu entry, the layer and the column only so far; the map is view only in it.
 
 ## Labels
 

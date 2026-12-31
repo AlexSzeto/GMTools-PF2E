@@ -545,6 +545,18 @@ describe('the Labels layer', () => {
     expect(seen).toEqual([])
   })
 
+  test('in the Labels layer an Alt+Click on a tile picks nothing', () => {
+    const picked = []
+    const { canvas, at, seen } = setup(
+      [{ tile: 'wall', x: 2, y: 2, rotation: 0 }],
+      { layer: 'labels', onPickTile: (id) => picked.push(id) },
+    )
+    fireEvent.pointerDown(canvas, { button: 0, altKey: true, ...at(3, 2) })
+    fireEvent.pointerUp(canvas, { button: 0, altKey: true, ...at(3, 2) })
+    expect(picked).toEqual([])
+    expect(seen).toEqual([])
+  })
+
   test('the hint line says what the layer does', () => {
     expect(hintLine({ layer: 'labels', selected: 0 })).toMatch(
       /click the map to add a label/,

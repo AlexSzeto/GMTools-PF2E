@@ -60,3 +60,7 @@ The map editor edits one kind of content at a time, its **layer**: Tiles, Props 
 - **Labels are part of the map,** so undo, redo, save, history and conflicts cover them with no new code.
 - **Layer choice** is kept between visits. Labels stay visible in every layer; only the active layer's content takes the pointer.
 - **Props**: the menu entry, the layer and an empty column only.
+- [x] Only the open layer's content responds to the pointer
+  - Alex: "when editing layers only content of that layer can be manipulated, i.e. when editing tiles labels are drawn but they do not respond to clicks, and vice versa."
+  - Already true for labels (interactive only in the Labels layer) and for tile selection, placing, dragging, R and D (Tiles layer only). The one leak was Alt+Click, which picked the tile under the pointer in any layer: `onPointerDown` in `public/js/app-ui/map-editor/map-editing.mjs` now picks only in the Tiles layer.
+  - Test asserts (`map-editing.test.mjs`, the Labels layer): Alt+Click on a tile in the Labels layer picks nothing and changes nothing.
