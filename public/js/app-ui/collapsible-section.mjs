@@ -13,6 +13,9 @@ const Section = styled('div')`
   & > .collapsible-section-title > button {
     justify-content: flex-start;
   }
+  & > .collapsible-section-title > button > .text-span {
+    text-align: left;
+  }
 `
 Section.className = 'collapsible-section'
 

@@ -39,6 +39,8 @@ The map editor's top bar has the workspace's **Shortcuts** button and **System**
   - `server/config.default.json` and `server/resource/schemas/config.schema.json`'s default: `shortcuts.menu` gains `layer:tiles` Ctrl+Shift+1, `layer:props` Ctrl+Shift+2, `layer:labels` Ctrl+Shift+3.
   - New `scripts/migrate/config/2-to-3.mjs` (config currentVersion 3 in `server/core/data-versions.mjs`): adds each default from config.default.json's `shortcuts.menu` whose entry has no combination and whose combination no other entry has. Idempotent. Test it.
   - `docs/map-editor.md` and the workspace docs that describe Settings' Keyboard Shortcuts.
+- [x] Left-align the section titles
+  - `public/js/app-ui/collapsible-section.mjs`: the title button's text reads from the left (custom-ui's `Button` centres its text span).
 
 ## Implementation Details
 
