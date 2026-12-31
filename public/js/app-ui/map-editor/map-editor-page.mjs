@@ -21,7 +21,7 @@ import { createPanelRegistry } from '../workspace/panel-registry.mjs'
 import { runMenuShortcut } from '../workspace/shortcuts.mjs'
 import { log } from '../../custom-ui/logger.mjs'
 import { MIN_COLUMN_WIDTH } from '../workspace/workspace-state.mjs'
-import { ImportTilesModal } from './import-tiles-modal.mjs'
+import { ImportTilesModal, isStlFile } from './import-tiles-modal.mjs'
 import { MapConflictModal } from './map-conflict-modal.mjs'
 import { LabelsPanel } from './labels-panel.mjs'
 import { EditableMap } from './map-editing.mjs'
@@ -312,6 +312,15 @@ export function MapEditorPage({
   const [props, setProps] = useState(null)
   const [propsError, setPropsError] = useState('')
   const [propTableMode, setPropTableMode] = useState(null)
+  // STL files dropped on the Tiles or Props panel, for its Import modal.
+  const [droppedTiles, setDroppedTiles] = useState(null)
+  const [droppedProps, setDroppedProps] = useState(null)
+  /** A drop with an STL in it opens Import with the files; others do nothing. */
+  const dropInto = (setFiles, setMode) => (files) => {
+    if (!files.some(isStlFile)) return
+    setFiles(files)
+    setMode('import')
+  }
   const [pickedProp, setPickedProp] = useState(null)
   const [propRotation, setPropRotation] = useState(0)
   const [width, setWidth] = useState(() => savedLibraryWidth())
@@ -526,6 +535,7 @@ export function MapEditorPage({
                     picked=${picked}
                     onPick=${(tile) => setPicked(tile.id)}
                     onLibraryChanged=${refresh}
+                    onDropFiles=${dropInto(setDroppedTiles, setTableMode)}
                   />`
                 : layer === 'labels'
                   ? html`<${LabelsPanel}
@@ -547,6 +557,7 @@ export function MapEditorPage({
                       picked=${pickedProp}
                       onPick=${(prop) => setPickedProp(prop.id)}
                       onLibraryChanged=${refreshProps}
+                      onDropFiles=${dropInto(setDroppedProps, setPropTableMode)}
                     />`
             }
           <//>
@@ -562,7 +573,11 @@ export function MapEditorPage({
         isOpen=${tableMode !== null}
         manage=${tableMode === 'manage'}
         existing=${tiles ?? []}
-        onClose=${() => setTableMode(null)}
+        files=${tableMode === 'import' ? droppedTiles : null}
+        onClose=${() => {
+          setTableMode(null)
+          setDroppedTiles(null)
+        }}
         onSaved=${refresh}
         onDeleted=${(ids) => {
           if (ids.includes(picked)) setPicked(null)
@@ -574,7 +589,11 @@ export function MapEditorPage({
         isOpen=${propTableMode !== null}
         manage=${propTableMode === 'manage'}
         existing=${props ?? []}
-        onClose=${() => setPropTableMode(null)}
+        files=${propTableMode === 'import' ? droppedProps : null}
+        onClose=${() => {
+          setPropTableMode(null)
+          setDroppedProps(null)
+        }}
         onSaved=${refreshProps}
         onDeleted=${(ids) => {
           if (ids.includes(pickedProp)) setPickedProp(null)

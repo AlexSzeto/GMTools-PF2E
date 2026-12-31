@@ -18,6 +18,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
+import { dropAreaBorder } from '../workspace/drop-area.mjs'
 import { edgeShape } from './tile-edges.mjs'
 import { TileEdgesModal } from './tile-edges-modal.mjs'
 import { PropPropertiesModal } from './prop-properties-modal.mjs'
@@ -255,6 +256,7 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   removeTile?: (id: string) => Promise<void>,
  *   edgesModalProps?: object,
  *   propertiesModalProps?: object,
+ *   onDropFiles?: (files: File[]) => void,
  *   kind?: 'tiles'|'props',
  * }} props - `kind` picks the library (`LIBRARY_KINDS`): for props, `tiles`
  *   is the props and `picked` the drawing prop. `tiles` null while they load; `picked` is the id of the tile
@@ -265,7 +267,9 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   or Edit Properties save (with the stored info) or a delete.
  *   `loadGeometry` loads a model, `removeTile` deletes a tile, and
  *   `edgesModalProps` and `propertiesModalProps` go to the Define Edges and
- *   Edit Properties modals (stand-ins in tests).
+ *   Edit Properties modals (stand-ins in tests). Files dragged from the
+ *   computer onto the panel outline it, and a drop hands them to
+ *   `onDropFiles` (the page opens the Import modal with them).
  */
 export function TileLibraryPanel({
   tiles,
@@ -277,6 +281,7 @@ export function TileLibraryPanel({
   removeTile,
   edgesModalProps = {},
   propertiesModalProps = {},
+  onDropFiles = null,
   kind = 'tiles',
 }) {
   const tip = useContext(TooltipContext)
@@ -319,6 +324,11 @@ export function TileLibraryPanel({
   const [editing, setEditing] = useState(null)
   // A delete that failed.
   const [deleteError, setDeleteError] = useState('')
+  // Files from the computer are being dragged over the panel.
+  const [fileOver, setFileOver] = useState(false)
+  // Only files take the drop: a tile dragged from the grid is not one.
+  const carriesFiles = (e) =>
+    Boolean(onDropFiles) && [...(e.dataTransfer?.types ?? [])].includes('Files')
 
   async function remove(tile) {
     const choice = await showDialog(
@@ -383,6 +393,31 @@ export function TileLibraryPanel({
       ref=${panel}
       data-tile-library
       data-library-kind=${kind}
+      data-file-over=${fileOver ? '' : undefined}
+      style=${
+        onDropFiles
+          ? {
+              border: dropAreaBorder(theme, fileOver),
+              borderRadius: theme.border.radius.small,
+            }
+          : undefined
+      }
+      onDragOver=${(e) => {
+        if (!carriesFiles(e)) return
+        e.preventDefault()
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+        setFileOver(true)
+      }}
+      onDragLeave=${(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFileOver(false)
+      }}
+      onDrop=${(e) => {
+        if (!carriesFiles(e)) return
+        e.preventDefault()
+        setFileOver(false)
+        const files = [...(e.dataTransfer?.files ?? [])]
+        if (files.length) onDropFiles(files)
+      }}
     >
       <${SearchInput}
         label="Filter"

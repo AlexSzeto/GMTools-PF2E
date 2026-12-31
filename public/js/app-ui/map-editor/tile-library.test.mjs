@@ -111,6 +111,44 @@ describe('TileLibraryPanel', () => {
   })
 })
 
+describe('dropping files on the panel', () => {
+  test('outlines it while files are over it, and hands a drop to onDropFiles', () => {
+    const dropped = []
+    render(
+      html`<${TileLibraryPanel}
+        tiles=${tiles}
+        onDropFiles=${(files) => dropped.push(files.map((f) => f.name))}
+      />`,
+    )
+    const panel = document.querySelector('[data-tile-library]')
+    const stl = new File(['x'], 'A-TRP-Wall.stl')
+    const files = { types: ['Files'], files: [stl] }
+    fireEvent.dragOver(panel, { dataTransfer: files })
+    expect(panel.hasAttribute('data-file-over')).toBe(true)
+    expect(panel.style.border).toMatch(/dashed/)
+    expect(panel.style.border).not.toMatch(/transparent/)
+    fireEvent.drop(panel, { dataTransfer: files })
+    expect(panel.hasAttribute('data-file-over')).toBe(false)
+    expect(dropped).toEqual([['A-TRP-Wall.stl']])
+  })
+
+  test('a tile dragged from the grid is not a file drop', () => {
+    const dropped = []
+    render(
+      html`<${TileLibraryPanel}
+        tiles=${tiles}
+        onDropFiles=${(files) => dropped.push(files)}
+      />`,
+    )
+    const panel = document.querySelector('[data-tile-library]')
+    const tileDrag = { types: [TILE_DRAG_TYPE], files: [] }
+    fireEvent.dragOver(panel, { dataTransfer: tileDrag })
+    expect(panel.hasAttribute('data-file-over')).toBe(false)
+    fireEvent.drop(panel, { dataTransfer: tileDrag })
+    expect(dropped).toEqual([])
+  })
+})
+
 describe('the picked cell', () => {
   test('is outlined in the primary colour, as the Images and Audio lists are', () => {
     render(html`<${TileLibraryPanel} tiles=${tiles} picked="w1" />`)

@@ -162,6 +162,31 @@ describe('MapEditorPage', () => {
       document.querySelector('tr[data-row] input[aria-label="name"]').value,
     ).toBe('Heavy Wall A')
   })
+
+  test('STL files dropped on the Tiles panel open Import Tiles; other files open nothing', async () => {
+    const view = render(
+      html`<${MapEditorPage}
+        createView=${fakeMapView().createView}
+        mapsApi=${fakeMapsApi()}
+        load=${async () => []}
+        loadProps=${async () => []}
+        loadCampaign=${campaign}
+      />`,
+    )
+    await waitFor(() => document.querySelector('[data-tile-library]'))
+    const panel = document.querySelector('[data-tile-library]')
+    const drop = (name) =>
+      fireEvent.drop(panel, {
+        dataTransfer: { types: ['Files'], files: [new File(['x'], name)] },
+      })
+    drop('notes.png')
+    expect(document.querySelector('[data-import-tiles]')).toBeNull()
+    drop('A-TRP-Wall.stl')
+    await waitFor(() =>
+      expect(document.querySelector('[data-import-tiles]')).toBeTruthy(),
+    )
+    expect(view.getByText('Import Tiles')).toBeTruthy()
+  })
 })
 
 describe('the status bar tile info', () => {

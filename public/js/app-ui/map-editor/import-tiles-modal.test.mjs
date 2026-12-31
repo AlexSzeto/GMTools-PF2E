@@ -299,6 +299,83 @@ describe('Manage Tiles', () => {
   })
 })
 
+describe('the row delete button', () => {
+  const campaign = [
+    stored('a-trp-heavywall', 'Heavy Wall', 'Walls'),
+    stored('e-trp-floor', 'Rough Floor', 'Floors'),
+  ]
+  /** The confirming dialog's Delete, not a row's or the table's. */
+  const confirmDelete = () =>
+    [...document.querySelectorAll('button')].find(
+      (b) =>
+        b.textContent.trim() === 'Delete' &&
+        !b.dataset.deleteTiles &&
+        !('rowDelete' in b.dataset),
+    )
+
+  test('on a stored tile asks first: Cancel keeps it, Delete deletes it', async () => {
+    const remove = vi.fn(async (id) => ({ id }))
+    const onDeleted = vi.fn()
+    const { view, rows } = open({
+      manage: true,
+      existing: campaign,
+      loadGeometry: async () => null,
+      remove,
+      onDeleted,
+    })
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    const button = rows()[0].querySelector('[data-row-delete]')
+    expect(button.getAttribute('aria-label')).toBe('delete Heavy Wall')
+    fireEvent.click(button)
+    await waitFor(() => view.getByText(/Delete Heavy Wall\?/))
+    const cancels = [...document.querySelectorAll('button')].filter(
+      (b) => b.textContent.trim() === 'Cancel',
+    )
+    fireEvent.click(cancels.at(-1))
+    await waitFor(() =>
+      expect(view.queryByText(/Delete Heavy Wall\?/)).toBeNull(),
+    )
+    expect(remove).not.toHaveBeenCalled()
+    expect(rows()).toHaveLength(2)
+    fireEvent.click(rows()[0].querySelector('[data-row-delete]'))
+    await waitFor(() => view.getByText(/Delete Heavy Wall\?/))
+    fireEvent.click(confirmDelete())
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('a-trp-heavywall'))
+    await waitFor(() =>
+      expect(rows().map((row) => row.dataset.row)).toEqual(['e-trp-floor']),
+    )
+    expect(onDeleted).toHaveBeenCalledWith(['a-trp-heavywall'])
+  })
+
+  test('on a file being imported takes the row out, asking nothing and deleting nothing', async () => {
+    const remove = vi.fn()
+    const { view, drop, rows } = open({ remove })
+    drop('A-TRP-HeavyWall.stl', 'E-TRP-RoughFloor.stl')
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    const button = rows()[0].querySelector('[data-row-delete]')
+    expect(button.getAttribute('aria-label')).toBe(
+      'remove Heavy Wall A from the import',
+    )
+    fireEvent.click(button)
+    expect(rows()).toHaveLength(1)
+    expect(view.queryByText(/\?$/)).toBeNull()
+    expect(remove).not.toHaveBeenCalled()
+  })
+})
+
+describe('files dropped on the library panel', () => {
+  test('are read into the list when the window opens', async () => {
+    const { rows } = open({
+      files: [file('A-TRP-HeavyWall.stl'), file('E-TRP-RoughFloor.stl')],
+    })
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    expect(rows().map((row) => row.dataset.row)).toEqual([
+      'a-trp-heavywall',
+      'e-trp-roughfloor',
+    ])
+  })
+})
+
 describe('triangleCount', () => {
   test('reads after and before, and is blank without a count', () => {
     expect(triangleCount({ triangles: 3384, sourceTriangles: 16922 })).toBe(

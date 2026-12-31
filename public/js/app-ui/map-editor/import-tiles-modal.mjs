@@ -326,8 +326,12 @@ const CONTROLS = 'input, button, label, [role="combobox"], [role="listbox"]'
  *   onDeleted?: (ids: string[]) => void,
  *   loadGeometry?: (id: string) => Promise<object>,
  *   kind?: 'tiles'|'props',
+ *   files?: File[]|null,
  * }} props
- *   `kind` picks the library (`TABLE_KINDS`); for props `existing` is the
+ *   `files`, dropped on the library panel, are read into the list when
+ *   the window opens with them, as Choose Files would. Each row ends in a
+ *   delete button: a stored row is deleted after asking, an unsaved one
+ *   leaves the list. `kind` picks the library (`TABLE_KINDS`); for props `existing` is the
  *   campaign's props and the save, delete and load calls default to theirs.
  *   `existing` is the campaign's tiles, so a re-import keeps their details.
  *   `readModel` and `save` default to the browser pipeline and the server.
@@ -348,6 +352,7 @@ export function ImportTilesModal({
   loadGeometry,
   kind = 'tiles',
   loadPalette = loadFilamentPalette,
+  files = null,
 }) {
   const look = TABLE_KINDS[kind]
   save ??= look.save
@@ -388,6 +393,11 @@ export function ImportTilesModal({
   useEffect(() => {
     if (isOpen && manage) setRows(existing.map(rowForTile))
   }, [isOpen, manage])
+
+  // Files dropped on the library panel are read as soon as the window opens.
+  useEffect(() => {
+    if (isOpen && files?.length) addFiles(files)
+  }, [isOpen, files])
 
   const keysMatching = (text, list) =>
     new Set(
@@ -526,10 +536,11 @@ export function ImportTilesModal({
     }
   }
 
-  async function deleteTicked() {
-    const count = deletable.length
+  /** Delete stored rows from the campaign, after asking. */
+  async function deleteRows(doomed) {
+    const count = doomed.length
     const choice = await showDialog(
-      `Delete ${count === 1 ? deletable[0].info.name : `${count} ${look.plural}`}? ${
+      `Delete ${count === 1 ? doomed[0].info.name : `${count} ${look.plural}`}? ${
         count === 1 ? 'It leaves' : 'They leave'
       } the library, and the files move to the campaign's deleted/${look.folder} folder.`,
       count === 1
@@ -542,7 +553,7 @@ export function ImportTilesModal({
     setError('')
     const gone = []
     const failed = []
-    for (const row of deletable) {
+    for (const row of doomed) {
       try {
         await remove(row.id)
         gone.push(row.key)
@@ -555,6 +566,18 @@ export function ImportTilesModal({
     if (gone.includes(previewKey)) setPreviewKey(null)
     if (gone.length) onDeleted(gone)
     if (failed.length) setError(`Could not delete ${failed.join('; ')}`)
+  }
+
+  const deleteTicked = () => deleteRows(deletable)
+
+  /** A row's delete button: a stored row is deleted, an unsaved one dropped. */
+  function deleteRow(row) {
+    if (row.stored) {
+      deleteRows([row])
+      return
+    }
+    setRows((prev) => prev.filter((r) => r.key !== row.key))
+    if (row.key === previewKey) setPreviewKey(null)
   }
 
   function close() {
@@ -683,6 +706,7 @@ export function ImportTilesModal({
                         <th>Owned</th>
                         <th>Triangles</th>
                         <th></th>
+                        <th></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -698,6 +722,8 @@ export function ImportTilesModal({
                             select=${select}
                             kind=${kind}
                             palette=${palette}
+                            onDelete=${deleteRow}
+                            busy=${reading || saving}
                           />`,
                       )}
                     </tbody>
@@ -769,6 +795,8 @@ function ImportRow({
   select,
   kind = 'tiles',
   palette = { colors: [], error: '' },
+  onDelete = () => {},
+  busy = false,
 }) {
   const { info } = row
   const props = kind === 'props'
@@ -898,6 +926,18 @@ function ImportRow({
       </td>
       <td class="note">${triangleCount(info)}</td>
       <td class="note" data-notes>${notes.join(', ')}</td>
+      <td>
+        <${Button}
+          size="small"
+          color="danger"
+          icon="trash"
+          disabled=${busy}
+          aria-label=${row.stored ? `delete ${info.name}` : `remove ${info.name} from the import`}
+          tooltip=${row.stored ? 'delete' : 'remove from the import'}
+          onClick=${() => onDelete(row)}
+          data-row-delete
+        />
+      </td>
     </tr>
   `
 }
