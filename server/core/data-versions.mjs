@@ -10,7 +10,7 @@
 import { CONFIG_PATH, GM_DATA_PATH } from './paths.mjs'
 
 export const DATA_DOMAINS = {
-  config: { currentVersion: 1, filePath: CONFIG_PATH },
+  config: { currentVersion: 2, filePath: CONFIG_PATH },
   'gm-data': { currentVersion: 1, filePath: GM_DATA_PATH },
 }
 

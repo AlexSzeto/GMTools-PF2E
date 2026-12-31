@@ -60,6 +60,7 @@ import { createAnyTaleHosts } from './features/anytale/hosts.mjs'
 import { createAnyTaleHostsRouter } from './features/anytale/router.mjs'
 import { createShortcutService } from './features/shortcuts/service.mjs'
 import { createShortcutsRouter } from './features/shortcuts/router.mjs'
+import { createPaletteRouter } from './features/palette/router.mjs'
 import { backupStatus } from './features/backup/service.mjs'
 import { createBackupRouter } from './features/backup/router.mjs'
 
@@ -262,6 +263,7 @@ app.use(
   }),
 )
 app.use(createImageGenerationRouter({ service: imageGenerationService }))
+app.use(createPaletteRouter({ palette: config.filamentPalette }))
 app.use(createBackupRouter({ status: () => backupStatus(config) }))
 app.use(
   createAnyTaleHostsRouter({

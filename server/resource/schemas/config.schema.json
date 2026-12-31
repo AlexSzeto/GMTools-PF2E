@@ -107,7 +107,7 @@
     },
     "rules": {
       "type": "object",
-      "description": "The rules library: the folder of entry files (relative paths start at the project root), the commit of the Foundry pf2e system that npm run rules:import reads, and `keywordLinks`, a table of keyword → rules entry id that sends a keyword in a trait line (a creature's size, say) to a chosen entry instead of trait/<keyword>. The table lives here, not in the library, so a re-import keeps it.",
+      "description": "The rules library: the folder of entry files (relative paths start at the project root), the commit of the Foundry pf2e system that npm run rules:import reads, and `keywordLinks`, a table of keyword \u2192 rules entry id that sends a keyword in a trait line (a creature's size, say) to a chosen entry instead of trait/<keyword>. The table lives here, not in the library, so a re-import keeps it.",
       "default": {
         "rulesRoot": "rules",
         "foundryRef": "312d70f4b2800b9ecf99e4fafab164eb904ca72b",
@@ -349,6 +349,40 @@
           },
           "additionalProperties": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "filamentPalette": {
+      "type": "object",
+      "description": "The filament colours offered when choosing a tile's or prop's colour. Read only.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label", "hex"],
+            "properties": {
+              "line": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "hex": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              }
+            }
           }
         }
       }
