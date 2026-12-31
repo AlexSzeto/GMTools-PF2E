@@ -1,5 +1,6 @@
 /**
- * Which map content shows: the tiles' wall edges, the props and the labels.
+ * Which map content shows: the tiles' wall edges, the props, the props'
+ * names and the labels.
  * The view (top down and at 45°) and exported pictures follow it, and
  * content that is hidden cannot be edited on the map. The choice is kept
  * between visits.
@@ -7,6 +8,7 @@
 import { html } from 'htm/preact'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { AnchoredPopup } from './anchored-popup.mjs'
+import { libraryById } from './map-model.mjs'
 
 /** Where the visibility is kept between visits. */
 export const VISIBILITY_KEY = 'gmtools.mapEditor.visibility'
@@ -18,12 +20,14 @@ export const OLD_SHOW_EDGES_KEY = 'gmtools.mapEditor.showEdges'
 export const VISIBILITY_ITEMS = Object.freeze([
   { id: 'edges', label: 'Edges' },
   { id: 'props', label: 'Props' },
+  { id: 'propNames', label: 'Prop Names' },
   { id: 'labels', label: 'Labels' },
 ])
 
 /**
- * The kept visibility, `{ edges, props, labels }`: props and labels show
- * unless hidden, and edges follow the old Show Edges choice until set.
+ * The kept visibility, `{ edges, props, propNames, labels }`: props and
+ * labels show unless hidden, prop names only once shown, and edges follow
+ * the old Show Edges choice until set.
  */
 export function savedVisibility(storage = globalThis.localStorage) {
   let kept = null
@@ -39,6 +43,7 @@ export function savedVisibility(storage = globalThis.localStorage) {
   return {
     edges: flag('edges', oldEdges),
     props: flag('props', true),
+    propNames: flag('propNames', false),
     labels: flag('labels', true),
   }
 }
@@ -54,14 +59,49 @@ export function keepVisibility(visibility, storage = globalThis.localStorage) {
 
 const NONE = Object.freeze([])
 
-/** `map` as it shows: without its props or labels while they are hidden. */
-export function visibleMap(map, visibility) {
+/**
+ * A label for each placed prop still in the library: its name, in the
+ * content font, centred where the prop is. `propName` marks it as no map
+ * label: the Labels list leaves it out and it cannot be edited.
+ *
+ * @param {{ props?: object[] }} map
+ * @param {object[]} props - The props library
+ * @returns {{ x: number, y: number, text: string, font: 'content', propName: true }[]}
+ */
+export function propNameLabels(map, props) {
+  const lib = libraryById(props ?? [])
+  return (map?.props ?? []).flatMap((placed) => {
+    const prop = lib.get(placed.prop)
+    return prop
+      ? [
+          {
+            x: placed.x,
+            y: placed.y,
+            text: prop.name,
+            font: 'content',
+            propName: true,
+          },
+        ]
+      : []
+  })
+}
+
+/**
+ * `map` as it shows: without its props or labels while they are hidden,
+ * and with its props' names after its own labels while Prop Names is on
+ * (`props` is the library they are named from).
+ */
+export function visibleMap(map, visibility, props = []) {
   if (!map) return map
-  if (visibility.props && visibility.labels) return map
+  const names = visibility.propNames ? propNameLabels(map, props) : NONE
+  if (visibility.props && visibility.labels && !names.length) return map
+  const labels = visibility.labels ? (map.labels ?? NONE) : NONE
   return {
     ...map,
     ...(visibility.props ? {} : { props: NONE }),
-    ...(visibility.labels ? {} : { labels: NONE }),
+    ...(visibility.labels && !names.length
+      ? {}
+      : { labels: [...labels, ...names] }),
   }
 }
 
@@ -74,13 +114,13 @@ export function layerHidden(layer, visibility) {
 }
 
 /**
- * The Visibility pop-up: Edges, Props and Labels, each with an eye while it
+ * The Visibility pop-up: Edges, Props, Prop Names and Labels, each with an eye while it
  * shows and a struck-out eye while hidden; a click flips one and the panel
  * stays open.
  *
  * @param {{
  *   anchor: Element|null,
- *   visibility: { edges: boolean, props: boolean, labels: boolean },
+ *   visibility: { edges: boolean, props: boolean, propNames: boolean, labels: boolean },
  *   onChange: (next: object) => void,
  *   onClose: () => void,
  * }} props
@@ -90,7 +130,7 @@ export function VisibilityPanel({ anchor, visibility, onChange, onClose }) {
     anchor=${anchor}
     onClose=${onClose}
     width=${160}
-    height=${130}
+    height=${168}
     align="right"
     role="group"
     aria-label="visibility"

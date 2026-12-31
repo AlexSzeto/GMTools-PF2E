@@ -49,6 +49,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 - [ ] `prop-edit-properties.md` — Edit Properties for Props, and Workspace-Sized Modal Buttons
 - [ ] `selection-and-parchment-timeline.md` — Shift+Click Selection, Outlined List Selection and the Parchment Timeline
 - [ ] `library-drop-and-row-delete.md` — Drop STL Files on the Library, and a Delete Button on Each Table Row
+- [ ] `prop-names-and-row-delete-style.md` — Prop Names in Visibility, and Backgroundless Row Delete Buttons
 
 ## Tickets
 

@@ -529,12 +529,52 @@ describe('maps in the page', () => {
     }
     expect(
       JSON.parse(localStorage.getItem('gmtools.mapEditor.visibility')),
-    ).toEqual({ edges: true, props: false, labels: false })
+    ).toEqual({ edges: true, props: false, propNames: false, labels: false })
     expect(view.view.calls.edges.at(-1)).toBe(true)
     await exportOnce(2)
     expect(api.calls.renderImage[1].edges).toBe(true)
     expect(api.calls.renderImage[1].labels).toEqual([])
     expect(api.calls.renderImage[1].props).toEqual([])
+    localStorage.removeItem('gmtools.mapEditor.visibility')
+  })
+
+  test("with Prop Names on, both exports draw each prop's name with the labels", async () => {
+    const barrel = { id: 'barrel', name: 'Barrel', width: 1, depth: 1 }
+    const withMore = {
+      ...cave,
+      labels: [{ x: 1, y: 1, text: 'Gate', font: 'header' }],
+      props: [{ prop: 'barrel', x: 2, y: 2, rotation: 0 }],
+    }
+    const api = fakeMapsApi([withMore], ['Replace'])
+    const view = page(api, [barrel])
+    fireEvent.click(await view.findByText('Cave'))
+    await waitFor(() =>
+      expect(view.view.calls.setMap.at(-1).props).toEqual([barrel]),
+    )
+    fireEvent.click(document.querySelector('[data-visibility-toggle]'))
+    fireEvent.click(document.querySelector('[data-visibility="propNames"]'))
+    const barrelName = {
+      x: 2,
+      y: 2,
+      text: 'Barrel',
+      font: 'content',
+      propName: true,
+    }
+    fireEvent.click(await waitFor(() => view.getByText('Export Image')))
+    await waitFor(() => expect(api.calls.renderImage).toHaveLength(1))
+    expect(api.calls.renderImage[0].labels).toEqual([
+      withMore.labels[0],
+      barrelName,
+    ])
+    fireEvent.click(document.querySelector('[data-tilt-toggle]'))
+    fireEvent.click(await waitFor(() => view.getByText('Export Image')))
+    await waitFor(() => expect(api.calls.renderView).toHaveLength(1))
+    expect(api.calls.renderView[0].labels).toEqual([
+      withMore.labels[0],
+      barrelName,
+    ])
+    // The map's own labels are unchanged: the names are not map labels.
+    expect(api.store.get('cave').labels).toEqual(withMore.labels)
     localStorage.removeItem('gmtools.mapEditor.visibility')
   })
 

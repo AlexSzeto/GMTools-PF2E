@@ -445,10 +445,14 @@ export function useBattleMaps({
         api,
         // Hidden props and labels are left out of the picture.
         render: (m, t) =>
-          api.renderImage(visibility ? visibleMap(m, visibility) : m, t, {
-            edges,
-            props,
-          }),
+          api.renderImage(
+            visibility ? visibleMap(m, visibility, props) : m,
+            t,
+            {
+              edges,
+              props,
+            },
+          ),
         onRender: () => setNote('exporting…'),
       })
       if (!image) return
@@ -476,8 +480,10 @@ export function useBattleMaps({
    * remember it.
    *
    * @param {{ captureCanvas: () => HTMLCanvasElement }} view - map-view.mjs
+   * @param {{ visibility?: object|null, props?: object[] }} [options] - the
+   *   labels drawn are those `visibleMap` shows (prop names from `props`)
    */
-  async function exportView(view, { labels = true } = {}) {
+  async function exportView(view, { visibility = null, props = [] } = {}) {
     const { id, map: current } = latest.current
     if (!id || !current || !view) {
       setNote('open a map to export it')
@@ -490,7 +496,11 @@ export function useBattleMaps({
         api,
         render: () =>
           api.renderView(view, {
-            labels: labels ? (current.labels ?? []) : [],
+            // The labels that show: the map's (unless hidden) and, with
+            // Prop Names on, the props' names.
+            labels:
+              (visibility ? visibleMap(current, visibility, props) : current)
+                .labels ?? [],
           }),
         onRender: () => setNote('exporting…'),
       })

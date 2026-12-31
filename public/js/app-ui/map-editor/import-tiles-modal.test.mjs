@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, afterEach } from 'vitest'
 import { html } from 'htm/preact'
+import { currentTheme } from '../../custom-ui/theme.mjs'
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/preact'
 import {
   ImportTilesModal,
@@ -355,6 +356,13 @@ describe('the row delete button', () => {
     const button = rows()[0].querySelector('[data-row-delete]')
     expect(button.getAttribute('aria-label')).toBe(
       'remove Heavy Wall A from the import',
+    )
+    // Backgroundless, the icon in the primary colour.
+    const primary = document.createElement('div')
+    primary.style.color = currentTheme.value.colors.primary.background
+    expect(button.style.color).toBe(primary.style.color)
+    expect(getComputedStyle(button).backgroundColor).toMatch(
+      /transparent|rgba\(0, 0, 0, 0\)/,
     )
     fireEvent.click(button)
     expect(rows()).toHaveLength(1)

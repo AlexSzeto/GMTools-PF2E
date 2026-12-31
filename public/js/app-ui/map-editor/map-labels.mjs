@@ -5,7 +5,8 @@
  * edited in place and are always above the 3D layers, top down or tilted.
  * In the Labels layer (top down) a click on a label edits it, a drag moves
  * it from grid point to grid point, and a right-click lists its actions;
- * elsewhere they ignore the pointer.
+ * elsewhere they ignore the pointer. Prop names (`propName`, from Prop
+ * Names in Visibility) are drawn the same way and never take the pointer.
  */
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -284,18 +285,21 @@ export function MapLabels({
       const shown = moving?.index === index ? { ...label, ...moving } : label
       const style = place(shown, label.font)
       if (!style) return null
+      // A prop's name (Prop Names) is no map label: it never takes the pointer.
+      const live = interactive && !label.propName
       return html`<div
         key=${index}
         class=${labelClass(theme)}
         style=${style}
-        data-label=${index}
+        data-label=${label.propName ? undefined : index}
+        data-prop-name=${label.propName ? '' : undefined}
         data-font=${label.font}
-        data-interactive=${interactive ? '' : undefined}
+        data-interactive=${live ? '' : undefined}
         data-moving=${moving?.index === index ? '' : undefined}
-        onPointerDown=${interactive ? (e) => onPointerDown(e, index) : undefined}
-        onPointerMove=${interactive ? onPointerMove : undefined}
-        onPointerUp=${interactive ? onPointerUp : undefined}
-        onContextMenu=${interactive ? (e) => onContextMenu(e, index) : undefined}
+        onPointerDown=${live ? (e) => onPointerDown(e, index) : undefined}
+        onPointerMove=${live ? onPointerMove : undefined}
+        onPointerUp=${live ? onPointerUp : undefined}
+        onContextMenu=${live ? (e) => onContextMenu(e, index) : undefined}
       >
         ${label.text}
       </div>`

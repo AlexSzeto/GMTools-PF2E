@@ -416,7 +416,7 @@ export function MapEditorPage({
   // "View" screenshot of what the view shows. Either draws only what shows.
   exportNow.current = () =>
     tilted
-      ? maps.exportView(mapView.current, { labels: visibility.labels })
+      ? maps.exportView(mapView.current, { visibility, props: props ?? [] })
       : maps.exportImage(tiles ?? [], {
           edges: visibility.edges,
           props: props ?? [],

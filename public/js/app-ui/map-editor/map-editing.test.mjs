@@ -326,7 +326,12 @@ describe('EditableMap', () => {
         [...document.querySelectorAll('[data-visibility]')].map((b) =>
           b.textContent.trim(),
         ),
-      ).toEqual(['visibility_offEdges', 'visibilityProps', 'visibilityLabels'])
+      ).toEqual([
+        'visibility_offEdges',
+        'visibilityProps',
+        'visibility_offProp Names',
+        'visibilityLabels',
+      ])
       expect(row('edges').getAttribute('aria-pressed')).toBe('false')
       expect(row('props').getAttribute('aria-pressed')).toBe('true')
       expect(view.calls.edges.at(-1)).toBe(false)
@@ -796,6 +801,22 @@ describe('the Props layer', () => {
     click(4, 4, 0, { shiftKey: true })
     expect(shownSelection()).toEqual([1])
     expect(seen).toEqual([])
+  })
+
+  test("Prop Names shows each prop's name where it stands; even in the Labels layer it takes no click", () => {
+    const shown = { edges: false, props: true, propNames: true, labels: true }
+    const { seen } = setupProps([TABLE], { layer: 'labels', visibility: shown })
+    const name = document.querySelector('[data-prop-name]')
+    expect(name.textContent.trim()).toBe('Table')
+    expect(name.dataset.font).toBe('content')
+    expect(name.hasAttribute('data-interactive')).toBe(false)
+    fireEvent.pointerDown(name, { button: 0, clientX: 45, clientY: 45 })
+    fireEvent.pointerUp(name, { button: 0, clientX: 45, clientY: 45 })
+    expect(document.querySelector('[data-map-labels] input')).toBeNull()
+    expect(seen).toEqual([])
+    cleanup()
+    setupProps([TABLE], { visibility: { ...shown, propNames: false } })
+    expect(document.querySelector('[data-prop-name]')).toBeNull()
   })
 
   test('a drag moves the selection in whole squares, as one undo step', () => {

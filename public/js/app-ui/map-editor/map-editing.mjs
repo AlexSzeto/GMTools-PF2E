@@ -75,7 +75,12 @@ export function toggledSelection(selection, index) {
   return next.size ? next : NO_SELECTION
 }
 const NO_PROPS = []
-const ALL_VISIBLE = Object.freeze({ edges: false, props: true, labels: true })
+const ALL_VISIBLE = Object.freeze({
+  edges: false,
+  props: true,
+  propNames: false,
+  labels: true,
+})
 
 // A selection or fill box: a dashed outline in the theme's colour, no fill.
 function outlineClass(theme) {
@@ -812,8 +817,8 @@ export function EditableMap({
     : drawTile
       ? lib.get(drawTile)
       : null
-  // What shows: without hidden props and labels.
-  const visible = visibleMap(shown, visibility)
+  // What shows: without hidden props and labels, with prop names if on.
+  const visible = visibleMap(shown, visibility, props)
   return html`
     <${MapCanvas}
       map=${visible}

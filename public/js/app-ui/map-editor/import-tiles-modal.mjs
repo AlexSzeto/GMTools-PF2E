@@ -798,6 +798,7 @@ function ImportRow({
   onDelete = () => {},
   busy = false,
 }) {
+  const theme = currentTheme.value
   const { info } = row
   const props = kind === 'props'
   // While rows are ticked, an unticked row is read only (but for its tick
@@ -929,9 +930,10 @@ function ImportRow({
       <td>
         <${Button}
           size="small"
-          color="danger"
+          color="transparent"
           icon="trash"
           disabled=${busy}
+          style=${busy ? undefined : { color: theme.colors.primary.background }}
           aria-label=${row.stored ? `delete ${info.name}` : `remove ${info.name} from the import`}
           tooltip=${row.stored ? 'delete' : 'remove from the import'}
           onClick=${() => onDelete(row)}
