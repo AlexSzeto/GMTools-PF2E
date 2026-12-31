@@ -44,6 +44,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 - [ ] `filament-color-palette.md` — Filament Color Palette
 - [ ] `map-visibility.md` — Map Visibility
 - [ ] `map-editor-shortcuts-system.md` — Shortcuts and System in the Map Editor
+- [ ] `label-height-45.md` — Labels Stand One Tile Unit Up in the 45° View
 
 ## Tickets
 

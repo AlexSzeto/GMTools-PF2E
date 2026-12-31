@@ -27,6 +27,7 @@ import {
   createMissingGeometry,
   createTileMaterial,
   edgeMeshes,
+  LABEL_HEIGHT,
   propMeshes,
   tileMeshes,
 } from './map-view.mjs'
@@ -462,7 +463,7 @@ export async function renderViewImage(
       context.drawImage(source, 0, 0)
       return drawLabels(context, labels, {
         toPixel: (label) => {
-          const at = view.pointToScreen?.(label.x, label.y)
+          const at = view.pointToScreen?.(label.x, label.y, LABEL_HEIGHT)
           return (
             at && {
               left: at.left * pixelRatio,

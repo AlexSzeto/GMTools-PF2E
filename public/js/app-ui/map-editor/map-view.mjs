@@ -62,6 +62,13 @@ const MINOR_LINES_FROM = 8
 /** Squares between the stronger grid lines: an OpenLOCK 2-inch tile. */
 const MAJOR_EVERY = 2 * SQUARES_PER_INCH
 
+/**
+ * How far above the ground a label is centred in the 45° view, in squares
+ * (one tile unit), so it stands above the tiles around it. Top down the
+ * height does not show.
+ */
+export const LABEL_HEIGHT = 1
+
 /** How far the grid reaches from the middle, in squares. */
 const GRID_REACH = 400
 
@@ -556,14 +563,14 @@ export function createMapView(
 
   const projected = new Vector3()
   /** A ground point's canvas CSS pixel, or null behind the tilted camera. */
-  function groundToScreen(x, z) {
+  function groundToScreen(x, z, height = 0) {
     if (!tilted) {
       return {
         left: (x - centerX) * scale + width / 2,
         top: (z - centerZ) * scale + height / 2,
       }
     }
-    projected.set(x, 0, z).project(angled)
+    projected.set(x, height, z).project(angled)
     if (projected.z > 1) return null
     return {
       left: ((projected.x + 1) / 2) * width,
@@ -815,14 +822,14 @@ export function createMapView(
      * how many pixels a square is there (`{ left, top, scale }`), top down or
      * tilted; null when it is behind the tilted camera.
      */
-    pointToScreen(x, y) {
-      const at = groundToScreen(x, y)
+    pointToScreen(x, y, height = 0) {
+      const at = groundToScreen(x, y, height)
       if (!at) return null
       if (!tilted) return { ...at, scale }
       // In perspective a square's size depends on where it is: the mean of
       // one square's width along both ground axes, on screen.
-      const ax = groundToScreen(x + 1, y)
-      const ay = groundToScreen(x, y + 1)
+      const ax = groundToScreen(x + 1, y, height)
+      const ay = groundToScreen(x, y + 1, height)
       const size = (b) => (b ? Math.hypot(b.left - at.left, b.top - at.top) : 0)
       return { ...at, scale: (size(ax) + size(ay)) / 2 || scale }
     },
