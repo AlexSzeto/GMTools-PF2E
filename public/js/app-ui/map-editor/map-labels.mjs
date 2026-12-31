@@ -13,7 +13,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { deleteLabel, snapToGridPoint, updateLabel } from './map-model.mjs'
-import { LABEL_HEIGHT, START_SCALE } from './map-view.mjs'
+import { START_SCALE } from './map-view.mjs'
 
 /** A label's font size in CSS pixels at the first zoom (`START_SCALE`). */
 export const LABEL_FONT_PX = Object.freeze({ header: 16, content: 14 })
@@ -238,7 +238,7 @@ export function MapLabels({
   }
 
   function place(label, font) {
-    const at = view.pointToScreen(label.x, label.y, LABEL_HEIGHT)
+    const at = view.pointToScreen(label.x, label.y)
     if (!at) return null
     const look = labelStyle(theme, font, at.scale)
     return {

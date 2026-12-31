@@ -30,6 +30,8 @@ In the 45° view each label is centred one tile unit (one grid square) above its
   - `public/js/app-ui/map-editor/map-view.mjs`: `pointToScreen(x, y, height = 0)` projects the point `height` squares above the ground when tilted (`groundToScreen` takes the height); new export `LABEL_HEIGHT = 1`.
   - `public/js/app-ui/map-editor/map-labels.mjs` (`place`) and `public/js/app-ui/map-editor/map-export.mjs` (the 45° "View" export's labels) pass `LABEL_HEIGHT`, so the export draws them where the view shows them.
   - Test: the labels and the 45° export ask the view for `LABEL_HEIGHT`.
+- [x] Revert: the labels' position in the 45° view was completely off
+  - Alex asked for the revert at once. The intent was a slight lift so labels float just above a floor tile's surface, as props do, in the 45° view only.
 
 ## Implementation Details
 

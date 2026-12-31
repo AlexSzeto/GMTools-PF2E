@@ -1,4 +1,3 @@
-import { LABEL_HEIGHT } from './map-view.mjs'
 import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
@@ -593,17 +592,10 @@ describe('the Labels layer', () => {
 
   test('labels follow the camera', () => {
     const { view } = setup([], { layer: 'labels' }, [gate])
-    const heights = []
-    view.pointToScreen = (x, y, height) => {
-      heights.push(height)
-      return { left: x * 20, top: y * 20, scale: 20 }
-    }
+    view.pointToScreen = (x, y) => ({ left: x * 20, top: y * 20, scale: 20 })
     view.moveCamera()
     return Promise.resolve().then(() => {
       expect(label().style.left).toBe('60px')
-      // Centred one tile unit up, which shows in the 45° view.
-      expect(heights.at(-1)).toBe(LABEL_HEIGHT)
-      expect(LABEL_HEIGHT).toBe(1)
     })
   })
 
