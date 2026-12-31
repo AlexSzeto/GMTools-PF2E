@@ -237,6 +237,7 @@ export const ICON_MAP = {
   'collapse-right': 'collapse_content',
   pin: 'keep',
   'pin-off': 'keep_off',
+  chair: 'chair',
 }
 
 /**

@@ -282,7 +282,7 @@ describe('layers', () => {
       fireEvent.click(document.querySelector('[data-menu-group="layers"]'))
       expect(contextMenu.value.items.map((item) => item.icon)).toEqual([
         'grid-alt',
-        'pin',
+        'chair',
         'check',
       ])
     })

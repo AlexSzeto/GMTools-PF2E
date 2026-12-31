@@ -44,7 +44,7 @@ export const LAYER_KEY = 'gmtools.mapEditor.layer'
  */
 export const LAYERS = Object.freeze([
   { id: 'tiles', label: 'Tiles', icon: 'grid-alt' },
-  { id: 'props', label: 'Props', icon: 'pin' },
+  { id: 'props', label: 'Props', icon: 'chair' },
   { id: 'labels', label: 'Labels', icon: 'tag' },
 ])
 

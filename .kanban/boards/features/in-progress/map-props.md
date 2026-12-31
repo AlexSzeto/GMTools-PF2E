@@ -74,6 +74,9 @@ From the Labels story, which this follows: props snap to grid line crossings lik
     - A filter by a free-text category word keeps that category.
     - Import Props makes a row with a text category and a scale of 100. A scale change on a ticked row changes every ticked row, and their footprints follow it.
     - In the Props layer, the page shows the Props list and its menu.
+- [x] The Props layer's icon is a chair
+  - `public/js/custom-ui/layout/icon.mjs`: `ICON_MAP` gains `chair: 'chair'` (Boxicons `bx-chair`, Material Symbols `chair`; Boxicons 2.1.4, which the app loads, has no couch icon). Additive only.
+  - `public/js/app-ui/map-editor/map-editor-page.mjs`: the Props entry in `LAYERS` uses `icon: 'chair'` instead of `pin`; `map-editor-page.test.mjs` expects it in the Layers menu.
 
 ### Phase 3 — Props on the map
 
