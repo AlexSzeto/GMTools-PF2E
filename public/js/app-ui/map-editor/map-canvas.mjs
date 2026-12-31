@@ -6,6 +6,11 @@ import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { log } from '../../custom-ui/logger.mjs'
+import { Button } from '../../custom-ui/io/button.mjs'
+import {
+  HorizontalLayout,
+  VerticalLayout,
+} from '../../custom-ui/themed-base.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { createMapView } from './map-view.mjs'
@@ -80,9 +85,15 @@ export function MapCanvas({
   const canvas = useRef(null)
   const view = useRef(null)
   const [error, setError] = useState('')
+  // A new canvas and view each time: after a failed start (Try Again) or
+  // once the browser gives back a lost WebGL context.
+  const [attempt, setAttempt] = useState(0)
+  const [broken, setBroken] = useState(false)
   const theme = currentTheme.value
 
   useEffect(() => {
+    setError('')
+    setBroken(false)
     try {
       view.current = createView(canvas.current, {
         colors: viewColors(currentTheme.value),
@@ -91,12 +102,30 @@ export function MapCanvas({
     } catch (e) {
       log('map-editor', 'warn', `No map view: ${e.message}`)
       setError(
-        `The map needs WebGL, which this browser could not start: ${e.message}`,
+        `The map needs WebGL, which this browser could not start: ${e.message}. Try again, or reload the page if it keeps failing.`,
       )
+      setBroken(true)
       onViewReady(null)
       return undefined
     }
     const current = view.current
+    // A weak GPU can drop every WebGL context on the page (a big export, a
+    // driver reset). Say so, and make the view again once it is back.
+    const element = canvas.current
+    function onLost(e) {
+      e.preventDefault()
+      log('map-editor', 'warn', 'The map view lost its WebGL context')
+      setError(
+        'The graphics card stopped drawing the map. It comes back by itself when the browser allows; reload the page if it does not.',
+      )
+      setBroken(true)
+    }
+    function onRestored() {
+      log('map-editor', 'info', 'The map view got its WebGL context back')
+      setAttempt((n) => n + 1)
+    }
+    element.addEventListener('webglcontextlost', onLost)
+    element.addEventListener('webglcontextrestored', onRestored)
     current.resize()
     onViewReady(current)
     const observer =
@@ -105,15 +134,17 @@ export function MapCanvas({
         : null
     observer?.observe(canvas.current)
     return () => {
+      element.removeEventListener('webglcontextlost', onLost)
+      element.removeEventListener('webglcontextrestored', onRestored)
       observer?.disconnect()
       current.dispose()
       view.current = null
     }
-  }, [theme])
+  }, [theme, attempt])
 
   useEffect(() => {
     view.current?.setMap(map, tiles, selection, { props, propSelection })
-  }, [map, tiles, selection, props, propSelection, theme])
+  }, [map, tiles, selection, props, propSelection, theme, attempt])
 
   const pan = useRef(null)
   function onPointerDown(e) {
@@ -153,6 +184,7 @@ export function MapCanvas({
   return html`
     <div class=${areaClass()} data-map-area>
       <canvas
+        key=${attempt}
         ref=${canvas}
         tabindex="0"
         data-map-canvas
@@ -170,7 +202,21 @@ export function MapCanvas({
         html`<div
           style=${{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
         >
-          <${ErrorPanel} error=${error} />
+          <${VerticalLayout} gap="small">
+            <${ErrorPanel} error=${error} />
+            ${
+              broken &&
+              html`<${HorizontalLayout} gap="small" justifyContent="flex-end">
+                <${Button}
+                  size="small"
+                  icon="refresh"
+                  data-map-retry
+                  onClick=${() => setAttempt((n) => n + 1)}
+                  >Try Again</${Button}
+                >
+              </${HorizontalLayout}>`
+            }
+          </${VerticalLayout}>
         </div>`
       }
     </div>

@@ -39,6 +39,18 @@ export const EXPORT_PX_PER_SQUARE = 30
 /** The longest side an exported picture may have, GPU allowing. */
 export const MAX_EXPORT_SIDE = 8192
 
+/**
+ * The most pixels an exported picture may have (4096 × 4096). A weak GPU or
+ * a ChromeOS device cannot hold much more in one go.
+ */
+export const MAX_EXPORT_PIXELS = 4096 * 4096
+
+/**
+ * The largest piece of the picture the GPU draws at once, in pixels a side.
+ * The picture is drawn piece by piece, so the GPU never holds more than this.
+ */
+export const EXPORT_CHUNK = 1024
+
 /** Empty squares around a map's tiles in an exported picture. */
 export const EXPORT_PADDING = 2
 
@@ -98,24 +110,50 @@ const JPEG_QUALITY = 0.9
 
 /**
  * The pixel size of a map's picture: `pxPerSquare` per square, scaled down
- * evenly when the long side would pass `maxSide`.
+ * evenly when the long side would pass `maxSide` or the picture would have
+ * more than `maxPixels` pixels.
  *
  * @param {{ w: number, d: number }} bounds - The map's size in squares (`mapBounds`)
- * @param {{ pxPerSquare?: number, maxSide?: number }} [options]
+ * @param {{ pxPerSquare?: number, maxSide?: number, maxPixels?: number }} [options]
  * @returns {{ width: number, height: number, pxPerSquare: number }}
  */
 export function exportSize(
   bounds,
-  { pxPerSquare = EXPORT_PX_PER_SQUARE, maxSide = MAX_EXPORT_SIDE } = {},
+  {
+    pxPerSquare = EXPORT_PX_PER_SQUARE,
+    maxSide = MAX_EXPORT_SIDE,
+    maxPixels = MAX_EXPORT_PIXELS,
+  } = {},
 ) {
-  const longest = Math.max(bounds.w, bounds.d) * pxPerSquare
-  const px =
-    longest > maxSide ? maxSide / Math.max(bounds.w, bounds.d) : pxPerSquare
+  const px = Math.min(
+    pxPerSquare,
+    maxSide / Math.max(bounds.w, bounds.d),
+    Math.sqrt(maxPixels / (bounds.w * bounds.d)),
+  )
   return {
     width: Math.max(1, Math.round(bounds.w * px)),
     height: Math.max(1, Math.round(bounds.d * px)),
     pxPerSquare: px,
   }
+}
+
+/**
+ * The pieces a `width` × `height` picture is drawn in, left to right and top
+ * to bottom, none wider or taller than `size`: `{ x, y, width, height }`.
+ */
+export function exportChunks(width, height, size = EXPORT_CHUNK) {
+  const chunks = []
+  for (let y = 0; y < height; y += size) {
+    for (let x = 0; x < width; x += size) {
+      chunks.push({
+        x,
+        y,
+        width: Math.min(size, width - x),
+        height: Math.min(size, height - y),
+      })
+    }
+  }
+  return chunks
 }
 
 /**
@@ -191,8 +229,9 @@ export async function renderMapImage(
       ...gl.getParameter(gl.MAX_VIEWPORT_DIMS),
     )
     const { width, height } = exportSize(bounds, { maxSide })
+    const chunk = Math.min(EXPORT_CHUNK, maxSide)
     renderer.setPixelRatio(1)
-    renderer.setSize(width, height, false)
+    renderer.setSize(Math.min(chunk, width), Math.min(chunk, height), false)
     renderer.setClearColor(0x000000, 0)
 
     const scene = new Scene()
@@ -241,25 +280,52 @@ export async function renderMapImage(
     camera.position.set(cx, 200, cz)
     camera.lookAt(cx, 0, cz)
     camera.updateProjectionMatrix()
-    renderer.render(scene, camera)
-    if (propList.length) {
-      renderer.autoClear = false
-      renderer.clearDepth()
-      renderer.render(propScene, camera)
-      renderer.autoClear = true
-    }
 
-    // Labels at their place on the picture, as the editor draws them.
+    // Piece by piece onto the picture, so the GPU only ever holds one piece.
     const px = width / bounds.w
-    return await onParchment(canvas, background, (context) =>
-      drawLabels(context, labelsOf(map), {
+    return await onParchment(width, height, background, async (context) => {
+      for (const piece of exportChunks(width, height, chunk)) {
+        camera.setViewOffset(
+          width,
+          height,
+          piece.x,
+          piece.y,
+          canvas.width,
+          canvas.height,
+        )
+        renderer.render(scene, camera)
+        if (propList.length) {
+          renderer.autoClear = false
+          renderer.clearDepth()
+          renderer.render(propScene, camera)
+          renderer.autoClear = true
+        }
+        if (gl.isContextLost?.()) {
+          throw new Error(
+            'The graphics card stopped while drawing the picture. Try again, or reload the page if the map stops drawing.',
+          )
+        }
+        context.drawImage(
+          canvas,
+          0,
+          0,
+          piece.width,
+          piece.height,
+          piece.x,
+          piece.y,
+          piece.width,
+          piece.height,
+        )
+      }
+      // Labels at their place on the picture, as the editor draws them.
+      await drawLabels(context, labelsOf(map), {
         toPixel: (label) => ({
           left: (label.x - bounds.x) * px,
           top: (label.y - bounds.y) * px,
           scale: px,
         }),
-      }),
-    )
+      })
+    })
   } finally {
     for (const mesh of meshes) {
       if (mesh.userData.ownGeometry) mesh.geometry.dispose()
@@ -338,20 +404,18 @@ export async function drawLabels(
 }
 
 /**
- * `source` (a canvas, transparent where nothing is drawn) over the
- * parchment, tiled at its own size, as a JPEG. `decorate(context)` draws
- * over it (the labels) before it is encoded.
+ * A `width` × `height` picture on the parchment, tiled at its own size, as a
+ * JPEG. `paint(context)` draws the map (transparent where nothing is drawn)
+ * and the labels over it before it is encoded.
  */
-async function onParchment(source, background, decorate = async () => {}) {
-  const { width, height } = source
+async function onParchment(width, height, background, paint) {
   const picture = document.createElement('canvas')
   picture.width = width
   picture.height = height
   const context = picture.getContext('2d')
   context.fillStyle = context.createPattern(background, 'repeat')
   context.fillRect(0, 0, width, height)
-  context.drawImage(source, 0, 0)
-  await decorate(context)
+  await paint(context)
   return await new Promise((resolve, reject) =>
     picture.toBlob(
       (blob) =>
@@ -389,19 +453,26 @@ export async function renderViewImage(
   } = {},
 ) {
   const background = await loadBackground()
-  return await onParchment(view.captureCanvas(), background, (context) =>
-    drawLabels(context, labels, {
-      toPixel: (label) => {
-        const at = view.pointToScreen?.(label.x, label.y)
-        return (
-          at && {
-            left: at.left * pixelRatio,
-            top: at.top * pixelRatio,
-            scale: at.scale * pixelRatio,
-          }
-        )
-      },
-    }),
+  const source = view.captureCanvas()
+  return await onParchment(
+    source.width,
+    source.height,
+    background,
+    (context) => {
+      context.drawImage(source, 0, 0)
+      return drawLabels(context, labels, {
+        toPixel: (label) => {
+          const at = view.pointToScreen?.(label.x, label.y)
+          return (
+            at && {
+              left: at.left * pixelRatio,
+              top: at.top * pixelRatio,
+              scale: at.scale * pixelRatio,
+            }
+          )
+        },
+      })
+    },
   )
 }
 

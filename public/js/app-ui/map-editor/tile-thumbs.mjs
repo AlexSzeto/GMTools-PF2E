@@ -55,6 +55,12 @@ export function loadPropGeometry(id) {
 }
 
 function sharedRenderer() {
+  // A context the GPU dropped (a driver reset, a big export) never draws
+  // again; start over with a new one.
+  if (renderer?.getContext().isContextLost?.()) {
+    renderer.dispose()
+    renderer = null
+  }
   if (renderer || noWebGl) return renderer ?? null
   try {
     const canvas = document.createElement('canvas')

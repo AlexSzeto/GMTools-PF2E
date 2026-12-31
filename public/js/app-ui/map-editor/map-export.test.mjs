@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import {
+  EXPORT_CHUNK,
   EXPORT_PADDING,
+  MAX_EXPORT_PIXELS,
   drawLabels,
+  exportChunks,
   exportMapImage,
   exportRegion,
   exportSize,
@@ -30,6 +33,36 @@ describe('exportSize', () => {
     expect(size.width).toBe(4096)
     expect(size.height).toBe(1024)
     expect(size.pxPerSquare).toBeCloseTo(10.24)
+  })
+
+  test('a big map stays within the pixel budget a weak GPU can hold', () => {
+    expect(MAX_EXPORT_PIXELS).toBe(4096 * 4096)
+    const size = exportSize({ w: 270, d: 270 }, { maxSide: 8192 })
+    expect(size.width * size.height).toBeLessThanOrEqual(MAX_EXPORT_PIXELS)
+    expect(size.width).toBe(4096)
+    expect(size.height).toBe(4096)
+  })
+})
+
+describe('exportChunks', () => {
+  test('covers the picture exactly, in pieces no bigger than the chunk', () => {
+    expect(EXPORT_CHUNK).toBe(1024)
+    const pieces = exportChunks(2500, 1100, 1024)
+    expect(pieces).toHaveLength(6)
+    expect(pieces[0]).toEqual({ x: 0, y: 0, width: 1024, height: 1024 })
+    expect(pieces.at(-1)).toEqual({ x: 2048, y: 1024, width: 452, height: 76 })
+    const area = pieces.reduce((sum, p) => sum + p.width * p.height, 0)
+    expect(area).toBe(2500 * 1100)
+    for (const p of pieces) {
+      expect(p.width).toBeLessThanOrEqual(1024)
+      expect(p.height).toBeLessThanOrEqual(1024)
+    }
+  })
+
+  test('a small picture is one piece', () => {
+    expect(exportChunks(300, 200)).toEqual([
+      { x: 0, y: 0, width: 300, height: 200 },
+    ])
   })
 })
 
