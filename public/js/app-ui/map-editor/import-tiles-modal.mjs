@@ -42,6 +42,8 @@ import { TilePreview } from './tile-preview.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import { deleteTile, saveTile, saveTileInfo } from './tiles-api.mjs'
 import { SearchInput } from '../search-input.mjs'
+import { ColorField } from './color-palette.mjs'
+import { loadFilamentPalette } from './palette-api.mjs'
 
 /** Colour a new tile starts with. */
 export const DEFAULT_TILE_COLOR = '#8c8c8c'
@@ -339,6 +341,7 @@ export function ImportTilesModal({
   onDeleted = () => {},
   loadGeometry,
   kind = 'tiles',
+  loadPalette = loadFilamentPalette,
 }) {
   const look = TABLE_KINDS[kind]
   save ??= look.save
@@ -355,6 +358,25 @@ export function ImportTilesModal({
   const [previewKey, setPreviewKey] = useState(null)
   const [filter, setFilter] = useState('')
   const picker = useRef(null)
+
+  // The filament palette for the colour fields, read when the window opens.
+  const [palette, setPalette] = useState({ colors: [], error: '' })
+  useEffect(() => {
+    if (!isOpen) return
+    let live = true
+    loadPalette().then(
+      (loaded) => live && setPalette({ colors: loaded.colors, error: '' }),
+      (e) =>
+        live &&
+        setPalette({
+          colors: [],
+          error: `Could not load the filament palette: ${e.message}`,
+        }),
+    )
+    return () => {
+      live = false
+    }
+  }, [isOpen])
 
   // Managing starts from the campaign's tiles each time the window opens.
   useEffect(() => {
@@ -669,6 +691,7 @@ export function ImportTilesModal({
                             editFrom=${editFrom}
                             select=${select}
                             kind=${kind}
+                            palette=${palette}
                           />`,
                       )}
                     </tbody>
@@ -737,6 +760,7 @@ function ImportRow({
   editFrom,
   select,
   kind = 'tiles',
+  palette = { colors: [], error: '' },
 }) {
   const { info } = row
   const props = kind === 'props'
@@ -823,17 +847,13 @@ function ImportRow({
         }
       </td>
       <td>
-        <${Input}
-          size="small"
-          widthScale="compact"
-          type="color"
+        <${ColorField}
           value=${info.colors[0]}
-          aria-label="colour"
+          colors=${palette.colors}
+          error=${palette.error}
           disabled=${unticked}
-          onChange=${(e) => {
-            const color = e.target.value
-            change((each) => ({ colors: [color, ...each.colors.slice(1)] }))
-          }}
+          onChange=${(color) =>
+            change((each) => ({ colors: [color, ...each.colors.slice(1)] }))}
         />
       </td>
       ${

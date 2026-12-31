@@ -9,6 +9,18 @@ import {
   triangleCount,
 } from './import-tiles-modal.mjs'
 
+// The colour fields read the filament palette from the server; here it is
+// a small fixed one.
+vi.mock('./palette-api.mjs', () => ({
+  loadFilamentPalette: async () => ({
+    name: 'Test',
+    colors: [
+      { label: 'Basic Black', hex: '#000000' },
+      { label: 'Tough Sand', hex: '#FBEEC8' },
+    ],
+  }),
+}))
+
 const file = (name) => new File(['x'], name)
 
 /** A stand-in for the browser pipeline: footprint from the name's code. */
@@ -238,6 +250,23 @@ describe('Manage Tiles', () => {
     })
     expect(saveInfo.mock.calls[0][1].id).toBeUndefined()
     expect(save).not.toHaveBeenCalled()
+  })
+
+  test('the colour field picks from the filament palette', async () => {
+    const saveInfo = vi.fn(async (id, info) => ({ id, ...info }))
+    const { view, rows } = manage({ saveInfo })
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    fireEvent.click(rows()[1].querySelector('input[aria-label="colour"]'))
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-swatch]')).toHaveLength(2),
+    )
+    fireEvent.click(document.querySelector('[data-swatch="#FBEEC8"]'))
+    expect(rows()[1].querySelector('input[aria-label="colour"]').value).toBe(
+      '#fbeec8',
+    )
+    fireEvent.click(view.getByText('Save Tiles'))
+    await waitFor(() => expect(saveInfo).toHaveBeenCalledTimes(1))
+    expect(saveInfo.mock.calls[0][1].colors).toEqual(['#fbeec8'])
   })
 
   test('Delete asks first, then deletes the ticked tiles', async () => {

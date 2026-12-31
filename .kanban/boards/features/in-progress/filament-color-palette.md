@@ -52,7 +52,7 @@ Researched 2026-12-31 at `2317a9a`.
 
 ### Phase 2 — The palette pop-up on the colour field
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `public/js/app-ui/map-editor/palette-api.mjs` (new): `loadFilamentPalette()`, fetched once per page.
   - `public/js/app-ui/map-editor/color-palette.mjs` (new): `ColorField`, the colour input, and `ColorPalette`, a pop-up anchored under it (like a `Select`'s dropdown, not a floating panel or a second modal: a nested modal's Escape would close the import window too) with a `SearchInput` (filters by name, or by hex) above a grid of 20 × 20 px swatches, 8 columns, 2px gap, as many rows as the filtered colours need; only the grid scrolls. Hovering a swatch shows the tooltip "<name> · #<hex>" (U+00B7). The swatch whose hex equals the current colour has a border; a custom colour matching no swatch leaves none marked. Clicking a swatch sets the colour and closes the pop-up.
   - `import-tiles-modal.mjs`: `ImportTilesModal` takes `loadPalette` (default `loadFilamentPalette`) and hands the palette to each `ImportRow`, whose colour field is a `ColorField`: a click opens the palette instead of the browser's picker; its context menu has **Custom Color...**, which opens the browser's colour picker (`showPicker`). Escape or a click outside closes the palette and leaves the import window open. Mass edit of ticked rows is unchanged.
