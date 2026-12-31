@@ -239,23 +239,23 @@ export function ColorPalette({
               data-palette-results
             >
               ${shown.map((color) => {
-                  const hex = shownHex(color, lit)
-                  return html`<button
-                    type="button"
-                    key=${`${color.label}${color.hex}`}
-                    role="option"
-                    aria-label=${colorTip(color, hex)}
-                    aria-selected=${sameHex(hex, value) ? 'true' : 'false'}
-                    data-swatch=${color.hex}
-                    style=${{ background: hex }}
-                    ...${tooltipHandlers(tips, colorTip(color, hex))}
-                    onClick=${() => {
-                      tips?.hide?.()
-                      onPick(hex, { hex: normalHex(color.hex), bright: lit })
-                      onClose()
-                    }}
-                  ></button>`
-                })}
+                const hex = shownHex(color, lit)
+                return html`<button
+                  type="button"
+                  key=${`${color.label}${color.hex}`}
+                  role="option"
+                  aria-label=${colorTip(color, hex)}
+                  aria-selected=${sameHex(hex, value) ? 'true' : 'false'}
+                  data-swatch=${color.hex}
+                  style=${{ background: hex }}
+                  ...${tooltipHandlers(tips, colorTip(color, hex))}
+                  onClick=${() => {
+                    tips?.hide?.()
+                    onPick(hex, { hex: normalHex(color.hex), bright: lit })
+                    onClose()
+                  }}
+                ></button>`
+              })}
             </div>`
           : html`<span data-palette-empty>no colors match</span>`
     }

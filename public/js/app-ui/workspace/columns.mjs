@@ -929,7 +929,7 @@ export function DockedColumn({
  * One floating panel that a page opens itself, outside the workspace's
  * floating list: the same frame, header and body as a workspace floating
  * panel (drag the header to move it, Close at its right), with no Dock;
- * the page owns it (the map editor's Placed Tiles).
+ * the page owns it (the map editor's Tiles Inventory).
  *
  * @param {{
  *   title: string,

@@ -1,7 +1,7 @@
 /**
  * The map editor page (/map-editor): the workspace's top bar, the maps
  * sidebar at the left (built like the documents list), the open map, and
- * the tile library docked at the right in a resizable column. Placed Tiles
+ * the tile library docked at the right in a resizable column. Tiles Inventory
  * floats, opened from the top bar.
  */
 import { html } from 'htm/preact'
@@ -49,10 +49,15 @@ export const LAYERS = Object.freeze([
   { id: 'labels', label: 'Labels', icon: 'tag' },
 ])
 
-/** The top bar's order: Workspace, Placed Tiles, then the Layers menu. */
+/**
+ * The top bar's order: Workspace, Tiles Inventory (its entry keeps the id
+ * `placed-tiles`, so a key bound to it still works), Export Image, then the
+ * Layers menu.
+ */
 export const MAP_EDITOR_MENU = Object.freeze([
   { entry: 'workspace' },
   { entry: 'placed-tiles' },
+  { entry: 'export-image' },
   {
     id: 'layers',
     label: 'Layers',
@@ -186,8 +191,8 @@ function openWorkspace() {
 
 /**
  * The workspace's top bar for this page: the campaign's name and
- * description, a Workspace entry, and Placed Tiles, which opens or closes
- * that panel. The Campaigns modal and the other menu entries live in the
+ * description, a Workspace entry, Tiles Inventory, which opens or closes
+ * that panel, Export Image, and the Layers menu. The Campaigns modal and the other menu entries live in the
  * workspace, so the name goes back there too.
  */
 export function mapEditorMenuState(
@@ -195,24 +200,37 @@ export function mapEditorMenuState(
   togglePlacedTiles = () => {},
   pickLayer = () => {},
   layer = 'tiles',
+  exportImage = () => {},
 ) {
   return {
     campaign: createStore(null),
     menuEntries: createStore(
-      layerEntries(goHome, togglePlacedTiles, pickLayer, layer),
+      layerEntries(goHome, togglePlacedTiles, pickLayer, layer, exportImage),
     ),
   }
 }
 
 /** The top bar's entries; the open layer's entry is ticked. */
-function layerEntries(goHome, togglePlacedTiles, pickLayer, layer) {
+function layerEntries(
+  goHome,
+  togglePlacedTiles,
+  pickLayer,
+  layer,
+  exportImage,
+) {
   return [
     { id: 'workspace', label: 'Workspace', icon: 'home', onClick: goHome },
     {
       id: 'placed-tiles',
-      label: 'Placed Tiles',
+      label: 'Tiles Inventory',
       icon: 'list-ul',
       onClick: togglePlacedTiles,
+    },
+    {
+      id: 'export-image',
+      label: 'Export Image',
+      icon: 'image',
+      onClick: exportImage,
     },
     ...LAYERS.map((entry) => ({
       id: `layer:${entry.id}`,
@@ -247,6 +265,9 @@ export function MapEditorPage({
       // Private browsing can refuse storage; the layer still opens now.
     }
   }
+  // The top bar's Export Image runs whatever exporting means now (the
+  // open map, the view, what shows); the menu itself is made once.
+  const exportNow = useRef(() => {})
   const menu = useMemo(
     () =>
       mapEditorMenuState(
@@ -254,6 +275,7 @@ export function MapEditorPage({
         () => setPlacedOpen((open) => !open),
         pickLayer,
         layer,
+        () => exportNow.current(),
       ),
     [goHome],
   )
@@ -368,6 +390,17 @@ export function MapEditorPage({
     },
   ]
 
+  // Top down, the whole map as a "Map" picture; in the 45° view, a new
+  // "View" screenshot of what the view shows. Either draws only what shows.
+  exportNow.current = () =>
+    tilted
+      ? maps.exportView(mapView.current, { labels: visibility.labels })
+      : maps.exportImage(tiles ?? [], {
+          edges: visibility.edges,
+          props: props ?? [],
+          visibility,
+        })
+
   const mapItems = [
     {
       id: 'new-map',
@@ -377,23 +410,6 @@ export function MapEditorPage({
     },
     ...(maps.map
       ? [
-          {
-            id: 'export-image',
-            label: 'Export Image',
-            icon: 'image',
-            // Top down, the whole map as a "Map" picture; in the 45° view,
-            // a new "View" screenshot of what the view shows.
-            run: () =>
-              tilted
-                ? maps.exportView(mapView.current, {
-                    labels: visibility.labels,
-                  })
-                : maps.exportImage(tiles ?? [], {
-                    edges: visibility.edges,
-                    props: props ?? [],
-                    visibility,
-                  }),
-          },
           {
             id: 'history',
             label: 'History…',

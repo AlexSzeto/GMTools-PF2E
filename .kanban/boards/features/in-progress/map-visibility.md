@@ -48,7 +48,7 @@ Alex's request, verbatim:
 
 ### Phase 2 — Export Image in the top bar, and Tiles Inventory
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - `map-editor-page.mjs`: `MAP_EDITOR_MENU` is Workspace, Tiles Inventory, **Export Image** (icon `image`), Layers. The `placed-tiles` entry keeps its id (so a key bound to it still works) and is labelled Tiles Inventory. Export Image leaves the maps menu; with no map open it says "open a map to export it" in the status bar.
   - `placed-tiles-panel.mjs`: the panel's title is Tiles Inventory, and every column is left aligned.
   - Tests assert: the top bar's order; Export Image exports the open map from the top bar; the maps menu has no Export Image; the panel's title and left-aligned columns.

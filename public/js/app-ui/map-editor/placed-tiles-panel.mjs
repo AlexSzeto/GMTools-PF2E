@@ -1,5 +1,5 @@
 /**
- * The Placed Tiles panel of the map editor: the tiles the open map uses
+ * The Tiles Inventory panel of the map editor: the tiles the open map uses
  * against how many the GM owns, in a floating panel opened from the top
  * menu. It is drawn like the workspace's floating panels (`FloatingWindow`
  * in workspace/columns.mjs), with no Dock: the page has no columns to dock
@@ -20,10 +20,10 @@ function usageClass(theme) {
     & td {
       padding: ${theme.spacing.tiny.padding} ${theme.spacing.small.padding};
       vertical-align: top;
+      text-align: left;
     }
     & td.count {
       white-space: nowrap;
-      text-align: right;
       color: ${theme.colors.text.secondary};
     }
     & td.short {
@@ -92,7 +92,7 @@ export function PlacedTilesPanel({
     </table>`
   }
   return html`<${FloatingWindow}
-    title="Placed Tiles"
+    title="Tiles Inventory"
     onClose=${onClose}
     width=${WIDTH}
     start=${startAt()}

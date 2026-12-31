@@ -433,7 +433,10 @@ export function useBattleMaps({
   ) {
     await flush()
     const { id, map: current } = latest.current
-    if (!id || !current) return
+    if (!id || !current) {
+      setNote('open a map to export it')
+      return
+    }
     try {
       const image = await exportMapImage({
         id,
@@ -476,7 +479,10 @@ export function useBattleMaps({
    */
   async function exportView(view, { labels = true } = {}) {
     const { id, map: current } = latest.current
-    if (!id || !current || !view) return
+    if (!id || !current || !view) {
+      setNote('open a map to export it')
+      return
+    }
     try {
       const image = await exportViewImage({
         id,

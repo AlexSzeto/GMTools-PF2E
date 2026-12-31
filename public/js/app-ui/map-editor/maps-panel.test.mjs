@@ -7,7 +7,7 @@ import {
   cleanup,
   act,
 } from '@testing-library/preact'
-import { MapEditorPage } from './map-editor-page.mjs'
+import { MapEditorPage, mapEditorMenuState } from './map-editor-page.mjs'
 import { MapsSidebar, filterMaps } from './maps-panel.mjs'
 import { usageNote } from './placed-tiles-panel.mjs'
 import { fakeMapView, fakeMapsApi } from './fake-map-view.mjs'
@@ -160,7 +160,6 @@ describe('maps in the page', () => {
     const view = page(api)
     const { view: mapView } = view
     await waitFor(() => expect(mapView.calls.setMap.length).toBeGreaterThan(0))
-    fireEvent.click(document.querySelector('[data-maps-menu]'))
     fireEvent.click(await waitFor(() => view.getByText('Export Image')))
     await waitFor(() =>
       expect(document.querySelector('[data-save-note]').textContent).toBe(
@@ -192,10 +191,37 @@ describe('maps in the page', () => {
     )
   })
 
+  test('the top bar reads Workspace, Tiles Inventory, Export Image, then the layers', () => {
+    const { menuEntries } = mapEditorMenuState()
+    expect(menuEntries.value.map((e) => e.label).slice(0, 3)).toEqual([
+      'Workspace',
+      'Tiles Inventory',
+      'Export Image',
+    ])
+  })
+
+  test('Export Image sits in the top bar, not the maps menu, and with no map open says to open one', async () => {
+    const api = fakeMapsApi([cave])
+    const view = page(api)
+    await waitFor(() =>
+      expect(document.querySelector('[data-map="cave"]')).toBeTruthy(),
+    )
+    fireEvent.click(document.querySelector('[data-maps-menu]'))
+    await waitFor(() => view.getByText('New Map'))
+    expect(view.getAllByText('Export Image')).toHaveLength(1)
+    fireEvent.click(view.getByText('Export Image'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-save-note]').textContent).toBe(
+        'open a map to export it',
+      ),
+    )
+    expect(api.calls.uploadImage).toEqual([])
+  })
+
   test('the open map comes back on the next visit, with its placed tiles counted', async () => {
     localStorage.setItem(OPEN_MAP_KEY, 'cave')
     const view = page(fakeMapsApi([cave]))
-    fireEvent.click(view.getByText('Placed Tiles'))
+    fireEvent.click(view.getByText('Tiles Inventory'))
     await waitFor(() =>
       expect(document.querySelector('[data-usage="wall"]')).toBeTruthy(),
     )
@@ -412,7 +438,6 @@ describe('maps in the page', () => {
     await waitFor(() =>
       expect(view.view.calls.setMap.at(-1).props).toEqual([barrel]),
     )
-    fireEvent.click(document.querySelector('[data-maps-menu]'))
     fireEvent.click(await waitFor(() => view.getByText('Export Image')))
     await waitFor(() => expect(api.calls.renderImage).toHaveLength(1))
     expect(api.calls.renderImage[0].propLibrary).toEqual([barrel])
@@ -433,7 +458,6 @@ describe('maps in the page', () => {
   test('Export Image top down exports the whole map as "<name> Map"; in the 45° view, a new "<name> View" each time', async () => {
     const api = fakeMapsApi([cave], ['Replace'])
     const view = await openCave(api)
-    fireEvent.click(document.querySelector('[data-maps-menu]'))
     fireEvent.click(await waitFor(() => view.getByText('Export Image')))
     await waitFor(() => expect(api.calls.renderImage).toHaveLength(1))
     expect(api.calls.renderImage[0].region).toBeUndefined()
@@ -445,7 +469,6 @@ describe('maps in the page', () => {
     )
     fireEvent.click(document.querySelector('[data-tilt-toggle]'))
     for (const n of [1, 2]) {
-      fireEvent.click(document.querySelector('[data-maps-menu]'))
       fireEvent.click(await waitFor(() => view.getByText('Export Image')))
       await waitFor(() => expect(api.calls.renderView).toHaveLength(n))
       await waitFor(() => expect(api.calls.uploadImage).toHaveLength(n + 1))
@@ -481,7 +504,6 @@ describe('maps in the page', () => {
     const api = fakeMapsApi([withMore], ['Replace', 'Replace'])
     const view = await openCave(api)
     const exportOnce = async (n) => {
-      fireEvent.click(document.querySelector('[data-maps-menu]'))
       fireEvent.click(await waitFor(() => view.getByText('Export Image')))
       await waitFor(() => expect(api.calls.renderImage).toHaveLength(n))
       await waitFor(() =>
@@ -509,27 +531,31 @@ describe('maps in the page', () => {
     localStorage.removeItem('gmtools.mapEditor.visibility')
   })
 
-  test("Placed Tiles in the top bar opens a floating panel of the open map's tiles, and closes it", async () => {
+  test("Tiles Inventory in the top bar opens a floating panel of the open map's tiles, and closes it", async () => {
     const api = fakeMapsApi([cave])
     const view = await openCave(api)
     expect(document.querySelector('[data-placed-tiles]')).toBeNull()
-    fireEvent.click(view.getByText('Placed Tiles'))
+    fireEvent.click(view.getByText('Tiles Inventory'))
     await waitFor(() =>
       expect(
         document.querySelector('[data-placed-tiles] [data-usage="wall"]')
           ?.textContent,
       ).toMatch(/used 2 of 1.*short 1/),
     )
-    fireEvent.click(view.getAllByText('Placed Tiles')[0])
+    fireEvent.click(view.getAllByText('Tiles Inventory')[0])
     expect(document.querySelector('[data-placed-tiles]')).toBeNull()
     // Drawn as the workspace's floating panels are: a header to drag it by,
     // Close and no Dock.
-    fireEvent.click(view.getAllByText('Placed Tiles')[0])
+    fireEvent.click(view.getAllByText('Tiles Inventory')[0])
     const panel = document.querySelector('[data-placed-tiles]')
     expect(panel.hasAttribute('data-floating-window')).toBe(true)
     expect(panel.querySelector('[data-dock-button]')).toBeNull()
     const handle = panel.querySelector('[data-floating-window-handle]')
-    expect(handle.querySelector('h2').textContent).toBe('Placed Tiles')
+    expect(handle.querySelector('h2').textContent).toBe('Tiles Inventory')
+    const cells = [...document.querySelectorAll('[data-usage] td')]
+    expect(cells.length).toBeGreaterThan(0)
+    for (const cell of cells)
+      expect(getComputedStyle(cell).textAlign).toBe('left')
     const left = parseFloat(panel.style.left)
     const top = parseFloat(panel.style.top)
     fireEvent.pointerDown(handle, { button: 0, clientX: 500, clientY: 100 })

@@ -23,7 +23,7 @@ Routes (`server/features/tiles/`):
 
 ## Page
 
-Below the workspace's top bar (campaign name and description, **Workspace** back to `/`, **Placed Tiles**, and the **Layers** menu; `TopMenu` with the page's `MAP_EDITOR_MENU` layout), the maps are a sidebar at the left, built like the workspace's documents list (see [Maps and saving](#maps-and-saving)), and the tile library is docked at the right edge in a column drawn like a workspace column (`DockedColumn` in `app-ui/workspace/columns.mjs`; `side="right"` puts the drag bar on the column's left edge). Drag the bar to resize it (at least 275px); the width is kept in `localStorage` (`gmtools.mapEditor.libraryWidth`). The open map fills the middle. A status bar along the bottom of the page (`[data-status-bar]`) shows the layer's info at its left (in the Tiles layer `tileInfo` in `map-editor-page.mjs`: "N tiles selected for editing" while tiles are selected, else "drawing <tile name> @ <turn>°", else "no tile selected"; in the Props layer `propInfo`, the same for props with the drawing prop's rotation; in the Labels layer "N labels on this map") and the editor's messages, such as an export's progress, at its right.
+Below the workspace's top bar (campaign name and description, **Workspace** back to `/`, **Tiles Inventory**, **Export Image**, and the **Layers** menu; `TopMenu` with the page's `MAP_EDITOR_MENU` layout), the maps are a sidebar at the left, built like the workspace's documents list (see [Maps and saving](#maps-and-saving)), and the tile library is docked at the right edge in a column drawn like a workspace column (`DockedColumn` in `app-ui/workspace/columns.mjs`; `side="right"` puts the drag bar on the column's left edge). Drag the bar to resize it (at least 275px); the width is kept in `localStorage` (`gmtools.mapEditor.libraryWidth`). The open map fills the middle. A status bar along the bottom of the page (`[data-status-bar]`) shows the layer's info at its left (in the Tiles layer `tileInfo` in `map-editor-page.mjs`: "N tiles selected for editing" while tiles are selected, else "drawing <tile name> @ <turn>°", else "no tile selected"; in the Props layer `propInfo`, the same for props with the drawing prop's rotation; in the Labels layer "N labels on this map") and the editor's messages, such as an export's progress, at its right.
 
 ## Layers
 
@@ -130,7 +130,7 @@ Every tile drawing (the top-down and 45° views, library thumbnails, the import 
 
 A campaign's maps live in its `battle-maps/` folder, one `battle-maps/<id>.json` each: `{ version, name, image?, tiles: [{ tile, x, y, rotation }], props: [{ prop, x, y, rotation }], labels: [{ x, y, text, font }] }` (`server/resource/schemas/battle-map.schema.json`; see [Props](#props) and [Labels](#labels) for theirs). `x` and `y` are the grid square of the tile's top-left corner after turning, and `rotation` is 0, 90, 180 or 270 clockwise. Colours are not stored on the map, so a recolour in the library shows on every map. `image` is the picture the map was last [exported](#export) to, as a path under `images/`.
 
-The **Maps** sidebar (`MapsSidebar` in `maps-panel.mjs`, state in `use-battle-maps.mjs`) is drawn like the documents list: 260px on the secondary background, a filter ("filter maps", keeping maps whose name or id holds every word, `filterMaps`) and a button that collapses it (kept in `localStorage` as `gmtools.mapEditor.mapsCollapsed`). Above the filter are the open map's save icon, the title "Maps" and the maps menu. A click on a map opens it. The menu has **New Map** (asks the name), and while a map is open **Export Image** and **History…**; and a right-click on a map offers **Rename**, **History…** and **Delete** (after a confirmation; the map is kept in its history and the file moves to the campaign's `deleted/battle-maps/`). The open map is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened next time.
+The **Maps** sidebar (`MapsSidebar` in `maps-panel.mjs`, state in `use-battle-maps.mjs`) is drawn like the documents list: 260px on the secondary background, a filter ("filter maps", keeping maps whose name or id holds every word, `filterMaps`) and a button that collapses it (kept in `localStorage` as `gmtools.mapEditor.mapsCollapsed`). Above the filter are the open map's save icon, the title "Maps" and the maps menu. A click on a map opens it. The menu has **New Map** (asks the name), and while a map is open **History…**; and a right-click on a map offers **Rename**, **History…** and **Delete** (after a confirmation; the map is kept in its history and the file moves to the campaign's `deleted/battle-maps/`). The open map is kept in `localStorage` (`gmtools.mapEditor.openMap`) and reopened next time.
 
 Maps are saved as safely as documents (see [documents.md](documents.md)):
 
@@ -141,7 +141,7 @@ Maps are saved as safely as documents (see [documents.md](documents.md)):
 - **History…** (in the Maps menu for the open map, and in a map's right-click menu) opens `map-history-modal.mjs`, the documents' `VersionHistory`: the kept versions with their reason, tile count and size, a picture of the chosen one, **Restore This Version** and then **Undo Restore**. Versions are kept as for documents, in the campaign's hidden `.battle-map-history/<id>/<time>--<reason>.json`: before the first save after an hour without one, before an overwrite, a restore or a delete, the newest 10 per map. They have their own folder because a map's versions under `.history/` could collide with a document's.
 - The nightly backups take the whole campaigns folder, so `battle-maps/` and `.battle-map-history/` are in them (see [backups.md](backups.md)).
 
-**Placed Tiles** in the top bar opens or closes a floating panel drawn like the workspace's floating panels (`placed-tiles-panel.mjs`, `FloatingWindow` in `app-ui/workspace/columns.mjs`: the same frame and header, dragged by its header and closed with its ×, but with no Dock, since the page has no columns to dock it in; it opens at the right, below the top bar) showing each tile on the open map as "used 4 of 6", with "short 2" when the map needs more than are owned and "missing" for a tile no longer in the library.
+**Tiles Inventory** in the top bar (its entry id stays `placed-tiles`) opens or closes a floating panel drawn like the workspace's floating panels (`placed-tiles-panel.mjs`, `FloatingWindow` in `app-ui/workspace/columns.mjs`: the same frame and header, dragged by its header and closed with its ×, but with no Dock, since the page has no columns to dock it in; it opens at the right, below the top bar) showing each tile on the open map as "used 4 of 6" (every column left aligned), with "short 2" when the map needs more than are owned and "missing" for a tile no longer in the library.
 
 ## Visibility
 
@@ -151,7 +151,7 @@ Hidden content cannot be edited or added on the map: while the open layer is Pro
 
 ## Export
 
-**Export Image** in the Maps menu (listed while a map is open) sends a picture to the campaign's image library (`map-export.mjs`), where it is a map image like any other and can be shown on the player display. This is the editor's one link to the rest of the app: the player display gets a picture, not a live map. What it sends depends on the view.
+**Export Image** in the top bar sends a picture to the campaign's image library (`map-export.mjs`), where it is a map image like any other and can be shown on the player display. This is the editor's one link to the rest of the app: the player display gets a picture, not a live map. With no map open it only says "open a map to export it" in the status bar. What it sends depends on the view.
 
 **Top down: the map picture.**
 
@@ -170,7 +170,7 @@ Hidden content cannot be edited or added on the map: while the open layer is Pro
 
 Both: the status bar shows "exporting…" then "exported to images/<path>"; a failure shows in the Maps sidebar's `ErrorPanel`. The link to the map picture is not part of the undo history, so an undo never drops it.
 
-The Placed Tiles list is the pack list (what the map uses) and the print list (what is short), so the export adds no list of its own.
+The Tiles Inventory list is the pack list (what the map uses) and the print list (what is short), so the export adds no list of its own.
 
 Routes (`server/features/battle-maps/`):
 
