@@ -101,6 +101,19 @@ function panelClass(theme) {
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
     width: 100%;
+    /* The panel fills its column; only the results scroll, under a still
+       filter, as Search Documents' and Search Rules' results do. */
+    height: 100%;
+    min-height: 0;
+    & > :not(.grid) {
+      flex: none;
+    }
+    & > .grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      align-content: start;
+    }
     & .grid {
       list-style: none;
       margin: 0;
@@ -556,7 +569,7 @@ export function ImagesPanel({
       }
       ${
         shown.length > 0 &&
-        html`<ul class="grid" aria-label="Images">
+        html`<ul class="grid" data-results-scroll aria-label="Images">
           ${shown.map(
             (image) =>
               html`<li key=${image.path}>

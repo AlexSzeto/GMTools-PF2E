@@ -249,3 +249,16 @@ describe('dragging a tile', () => {
     expect(data).toEqual({ [TILE_DRAG_TYPE]: 'w1' })
   })
 })
+
+describe('the results scroll, the filter stays', () => {
+  test('only the grid scrolls; the filter is outside it', async () => {
+    render(html`<${TileLibraryPanel} tiles=${tiles} />`)
+    const scroll = document.querySelectorAll('[data-results-scroll]')
+    expect(scroll).toHaveLength(1)
+    expect(scroll[0].getAttribute('aria-label')).toBe('Tiles')
+    expect(
+      scroll[0].contains(document.querySelector('#tile-library-filter')),
+    ).toBe(false)
+    expect(document.querySelector('#tile-library-filter')).toBeTruthy()
+  })
+})

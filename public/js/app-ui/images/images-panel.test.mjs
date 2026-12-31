@@ -507,3 +507,17 @@ describe('Images panel', () => {
     expect(data.get('text/plain')).toBe('![Zekie](portrait-zekie.png)')
   })
 })
+
+describe('the results scroll, the filter stays', () => {
+  test('only the grid scrolls; the filter is outside it', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    await view.findByText('Zekie')
+    const scroll = document.querySelectorAll('[data-results-scroll]')
+    expect(scroll).toHaveLength(1)
+    expect(scroll[0].getAttribute('aria-label')).toBe('Images')
+    expect(
+      scroll[0].contains(document.querySelector('#images-panel-filter')),
+    ).toBe(false)
+    expect(document.querySelector('#images-panel-filter')).toBeTruthy()
+  })
+})

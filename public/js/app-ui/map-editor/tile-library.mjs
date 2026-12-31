@@ -82,6 +82,19 @@ function panelClass(theme) {
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
+    /* The panel fills its column; only the tiles scroll, under a still
+       filter, as Search Documents' and Search Rules' results do. */
+    height: 100%;
+    min-height: 0;
+    & > :not(.grid) {
+      flex: none;
+    }
+    & > .grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      align-content: start;
+    }
     & .grid {
       list-style: none;
       margin: 0;
@@ -293,7 +306,7 @@ export function TileLibraryPanel({
       }
       ${
         shown.length > 0 &&
-        html`<ul class="grid" aria-label="Tiles">
+        html`<ul class="grid" data-results-scroll aria-label="Tiles">
           ${shown.map(
             (tile) =>
               html`<li key=${tile.id}>

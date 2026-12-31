@@ -464,3 +464,16 @@ describe('Sound column', () => {
     expect(document.querySelector('[role="status"]').textContent).toBe('Saved.')
   })
 })
+
+describe('the results scroll, the filter stays', () => {
+  test('only the grid scrolls; the filter is outside it', async () => {
+    await open()
+    const scroll = document.querySelectorAll('[data-results-scroll]')
+    expect(scroll).toHaveLength(1)
+    expect(scroll[0].getAttribute('aria-label')).toBe('Audio')
+    expect(
+      scroll[0].contains(document.querySelector('#sound-panel-filter')),
+    ).toBe(false)
+    expect(document.querySelector('#sound-panel-filter')).toBeTruthy()
+  })
+})

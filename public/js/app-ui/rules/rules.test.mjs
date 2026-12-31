@@ -827,7 +827,7 @@ describe('Search panel', () => {
   async function openPanel() {
     const app = renderApp()
     const entry = app.state.menuEntries.value.find((e) => e.id === 'rules')
-    expect(entry.label).toBe('Search')
+    expect(entry.label).toBe('Search Rules')
     entry.onClick()
     const panel = await waitFor(() => {
       const el = document.querySelector('[data-rules-search]')
@@ -842,7 +842,7 @@ describe('Search panel', () => {
     const { state, panel } = await openPanel()
     expect(
       state.floating.value.find((p) => p.id === 'rules-search:rules').title,
-    ).toBe('Search')
+    ).toBe('Search Rules')
     await waitFor(() =>
       expect(panel.querySelectorAll('[data-homebrew-result]')).toHaveLength(2),
     )
