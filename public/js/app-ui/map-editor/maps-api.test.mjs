@@ -38,6 +38,15 @@ describe('maps api', () => {
     expect(JSON.parse(calls[1].init.body).labels).toEqual([])
   })
 
+  test('a save sends the props with the tiles', async () => {
+    const { calls, impl } = fakeFetch(200, { revision: 'b' })
+    const props = [{ prop: 'barrel', x: 3, y: 4, rotation: 45 }]
+    await saveMap('cave', { name: 'Cave', tiles: [], props }, {}, impl)
+    expect(JSON.parse(calls[0].init.body).props).toEqual(props)
+    await saveMap('old', { name: 'Old', tiles: [] }, {}, impl)
+    expect(JSON.parse(calls[1].init.body).props).toEqual([])
+  })
+
   test('a refused save throws the saved map and its revision', async () => {
     const saved = { name: 'Cave', tiles: [{ tile: 'x' }] }
     const { impl } = fakeFetch(409, {

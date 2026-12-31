@@ -31,6 +31,8 @@ import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
 import { createTileLibraryService } from './features/tiles/service.mjs'
 import { createTilesRouter } from './features/tiles/router.mjs'
+import { createPropLibraryService } from './features/props/service.mjs'
+import { createPropsRouter } from './features/props/router.mjs'
 import { createBattleMapService } from './features/battle-maps/service.mjs'
 import {
   battleMapBodies,
@@ -228,6 +230,11 @@ app.use(createImagesRouter({ service: imageLibraryService }))
 app.use(
   createTilesRouter({
     service: createTileLibraryService({ campaign: campaignService }),
+  }),
+)
+app.use(
+  createPropsRouter({
+    service: createPropLibraryService({ campaign: campaignService }),
   }),
 )
 app.use(

@@ -324,7 +324,12 @@ export function useBattleMaps({
     // The copy has no picture yet; exporting it makes its own.
     const copy = await api.saveMap(
       made.id,
-      { name: made.name, tiles: mine.tiles, labels: mine.labels ?? [] },
+      {
+        name: made.name,
+        tiles: mine.tiles,
+        labels: mine.labels ?? [],
+        props: mine.props ?? [],
+      },
       { revision: made.revision },
     )
     // The original stays as it was saved elsewhere; the copy opens.

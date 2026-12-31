@@ -56,7 +56,7 @@ export async function createMap(name, fetchImpl = fetch) {
  * page is gone.
  *
  * @param {string} id
- * @param {{ name: string, tiles: object[], labels?: object[], image?: string }} map
+ * @param {{ name: string, tiles: object[], labels?: object[], props?: object[], image?: string }} map
  * @param {{ revision?: string|null, force?: boolean, keepalive?: boolean }} [options]
  * @returns {Promise<object>} The saved map, with its new `revision`
  */
@@ -70,6 +70,7 @@ export async function saveMap(
     name: map.name,
     tiles: map.tiles,
     labels: map.labels ?? [],
+    props: map.props ?? [],
     ...(map.image ? { image: map.image } : {}),
   })
   if (revision) request.headers['If-Match'] = `"${revision}"`

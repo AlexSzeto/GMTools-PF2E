@@ -82,6 +82,39 @@
           }
         }
       }
+    },
+    "props": {
+      "type": "array",
+      "maxItems": 5000,
+      "default": [],
+      "description": "Props on the map. x and y are the prop's centre in ground coordinates, in grid squares (free units, as labels'); rotation is degrees clockwise seen from above.",
+      "items": {
+        "type": "object",
+        "required": ["prop", "x", "y", "rotation"],
+        "additionalProperties": false,
+        "properties": {
+          "prop": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "x": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "y": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "rotation": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          }
+        }
+      }
     }
   }
 }

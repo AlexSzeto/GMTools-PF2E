@@ -162,6 +162,37 @@ describe('battle map routes', () => {
     }
   })
 
+  test('a map keeps its props; a bad rotation or id is refused', async () => {
+    const { body } = await create('Hall')
+    const props = [
+      { prop: 'barrel', x: 3, y: 4, rotation: 45 },
+      { prop: 'table-long', x: 0.5, y: -2, rotation: 0 },
+    ]
+    const saved = await put(
+      body.id,
+      { name: 'Hall', tiles: TILES, props },
+      body.revision,
+    )
+    expect(saved.status).toBe(200)
+    const loaded = await request(app).get(
+      `/api/campaign/battle-maps/${body.id}`,
+    )
+    expect(loaded.body.props).toEqual(props)
+    for (const bad of [
+      { ...props[0], rotation: 360 },
+      { ...props[0], rotation: -45 },
+      { ...props[0], prop: '../barrel' },
+      { prop: 'barrel', x: 1, y: 1 },
+    ]) {
+      const refused = await put(
+        body.id,
+        { name: 'Hall', tiles: TILES, props: [bad] },
+        saved.body.revision,
+      )
+      expect(refused.status).toBe(400)
+    }
+  })
+
   test('a map bigger than the app-wide body limit still saves', async () => {
     const { body } = await create('Big')
     const tiles = Array.from({ length: 4000 }, (_, i) => ({

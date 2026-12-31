@@ -63,3 +63,39 @@ export async function deleteTile(id, fetchImpl = fetch) {
     }),
   )
 }
+
+/**
+ * The calls of a model library on the server, tiles or props, each taking
+ * a `fetchImpl` last as the tile calls do.
+ *
+ * @param {'tiles'|'props'} folderName
+ */
+export function modelLibraryApi(folderName) {
+  const base = `/api/campaign/${folderName}`
+  const at = (id) => `${base}/${encodeURIComponent(id)}`
+  const putInfo = async (id, info, fetchImpl) =>
+    answer(
+      await fetchImpl(at(id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(info),
+      }),
+    )
+  return {
+    modelUrl: (id) => `/campaign-${folderName}/${encodeURIComponent(id)}.glb`,
+    list: async (fetchImpl = fetch) => answer(await fetchImpl(base)),
+    async save(id, glb, info, fetchImpl = fetch) {
+      await answer(
+        await fetchImpl(`${at(id)}/model`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: glb,
+        }),
+      )
+      return putInfo(id, info, fetchImpl)
+    },
+    saveInfo: (id, info, fetchImpl = fetch) => putInfo(id, info, fetchImpl),
+    remove: async (id, fetchImpl = fetch) =>
+      answer(await fetchImpl(at(id), { method: 'DELETE' })),
+  }
+}

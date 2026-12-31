@@ -27,6 +27,7 @@ export const CAMPAIGN_SUBFOLDERS = [
   'cards',
   'card-illustrations',
   'tiles',
+  'props',
   'battle-maps',
 ]
 
