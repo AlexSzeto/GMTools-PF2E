@@ -45,6 +45,9 @@ Alex's request, verbatim:
   - `use-battle-maps.mjs`: `exportImage(tiles, { edges, props, labels })` and `exportView(view, { labels })` draw the map as visible.
   - Tests assert: `savedVisibility` defaults and reads the old edges key; `visibleMap`; the panel lists Edges, Props, Labels with eye / eye-slash and a click flips one; with props hidden the Props layer places nothing and props are not drawn; with labels hidden a click adds no label and labels are not shown; Export Image draws without hidden props and labels.
   - `docs/map-editor.md`: Visibility replaces the Show Edges text.
+- [x] Left-align the Visibility pop-up's labels
+  - `public/js/app-ui/map-editor/visibility.mjs` `VisibilityPanel`: each row's `Button` gets `style={{ justifyContent: 'flex-start', textAlign: 'left' }}`, so the eye and the name start at the left edge instead of centring in the full-width row (the name's span fills the row and would otherwise centre its text, a button's default).
+  - `visibility.test.mjs`: every row's computed `justify-content` is `flex-start` and `text-align` is `left`. `docs/map-editor.md` Visibility: the rows are left aligned.
 
 ### Phase 2 — Export Image in the top bar, and Tiles Inventory
 

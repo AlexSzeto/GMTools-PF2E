@@ -145,6 +145,7 @@ export function VisibilityPanel({ anchor, visibility, onChange, onClose }) {
           size="small"
           widthScale="full"
           color="transparent"
+          style=${{ justifyContent: 'flex-start', textAlign: 'left' }}
           icon=${visibility[item.id] ? 'eye' : 'eye-slash'}
           aria-pressed=${visibility[item.id] ? 'true' : 'false'}
           data-visibility=${item.id}

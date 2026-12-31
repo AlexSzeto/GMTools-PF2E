@@ -377,6 +377,11 @@ describe('EditableMap', () => {
         'visibility_offProp Names',
         'visibilityLabels',
       ])
+      // Each row's eye and name start at its left edge.
+      for (const b of document.querySelectorAll('[data-visibility]')) {
+        expect(getComputedStyle(b).justifyContent).toBe('flex-start')
+        expect(getComputedStyle(b).textAlign).toBe('left')
+      }
       expect(row('edges').getAttribute('aria-pressed')).toBe('false')
       expect(row('props').getAttribute('aria-pressed')).toBe('true')
       expect(view.calls.edges.at(-1)).toBe(false)
