@@ -496,4 +496,13 @@ describe('the results scroll, the filter stays', () => {
     ).toBe(false)
     expect(document.querySelector('#sound-panel-filter')).toBeTruthy()
   })
+
+  test('the list keeps a 4px gap before the scroll bar', async () => {
+    await open()
+    const list = getComputedStyle(
+      document.querySelector('[data-results-scroll]'),
+    )
+    expect(list.paddingRight).toBe('4px')
+    expect(list.paddingLeft).toBe('0px')
+  })
 })

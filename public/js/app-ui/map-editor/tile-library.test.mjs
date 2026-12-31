@@ -149,6 +149,17 @@ describe('dropping files on the panel', () => {
   })
 })
 
+describe('the list', () => {
+  test('keeps a 4px gap before the scroll bar', () => {
+    render(html`<${TileLibraryPanel} tiles=${tiles} />`)
+    const list = getComputedStyle(
+      document.querySelector('[data-tile="w1"]').closest('ul'),
+    )
+    expect(list.paddingRight).toBe('4px')
+    expect(list.paddingLeft).toBe('0px')
+  })
+})
+
 describe('the picked cell', () => {
   test('is outlined in the primary colour, as the Images and Audio lists are', () => {
     render(html`<${TileLibraryPanel} tiles=${tiles} picked="w1" />`)

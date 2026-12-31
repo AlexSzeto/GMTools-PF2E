@@ -139,6 +139,16 @@ describe('library helpers', () => {
 })
 
 describe('Images panel', () => {
+  test('the list keeps a 4px gap before the scroll bar', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    await view.findByText('Zekie')
+    const list = getComputedStyle(
+      document.querySelector('[data-results-scroll]'),
+    )
+    expect(list.paddingRight).toBe('4px')
+    expect(list.paddingLeft).toBe('0px')
+  })
+
   test('one Filter line takes words and category words', async () => {
     const view = render(html`<${ImagesPanel} />`)
     await view.findByText('Zekie')

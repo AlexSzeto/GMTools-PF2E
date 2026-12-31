@@ -45,7 +45,7 @@ External images and links to other hosts stay plain links.
 
 **Assets › Images** in the top menu opens the library as a floating panel over the columns (target `{ kind: 'images', path: 'images' }`, column view `images`); its Dock button puts it in the columns, where it sizes, moves and closes like any other column. Either way it is restored with the layout:
 
-The Images panel is the template for panels that list one kind of resource: one filter line, the results under it (only the results scroll, so the filter stays in view, as in Search Documents and Search Rules; the Audio panel and the map editor's Tiles list do the same), and Upload and Generate in the panel menu. It doubles as the picker for that resource (`onPick`), as in Insert image.
+The Images panel is the template for panels that list one kind of resource: one filter line, the results under it (only the results scroll, so the filter stays in view, as in Search Documents and Search Rules; the Audio panel and the map editor's Tiles and Props lists do the same; the scrolling list keeps a 4px gap, `theme.spacing.small.padding`, between its rightmost items and the scroll bar), and Upload and Generate in the panel menu. It doubles as the picker for that resource (`onPick`), as in Insert image.
 
 - **Filter:** one text box. A word that names a category (location, portrait, item, map) keeps images of that category; every other word must appear in the name, path or tags. "item health potion" finds an item named Health Potion.
 - **Menu:** the menu button in the panel's header (as on documents) holds **Upload** and **Generate**, which opens Generate Media set to images. A picking panel (`onPick`) has no menu. Generate is not in the top menu.

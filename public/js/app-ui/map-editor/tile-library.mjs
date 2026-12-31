@@ -170,7 +170,8 @@ function panelClass(theme) {
     & .grid {
       list-style: none;
       margin: 0;
-      padding: 0;
+      /* A gap between the rightmost items and the scroll bar. */
+      padding: 0 ${theme.spacing.small.padding} 0 0;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(${THUMB_SIZE}, 1fr));
       gap: ${theme.spacing.small.gap};
