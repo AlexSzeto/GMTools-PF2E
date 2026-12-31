@@ -15,6 +15,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
+import { edgeShape } from './tile-edges.mjs'
 import { TileEdgesModal } from './tile-edges-modal.mjs'
 import { TileOrbitModal } from './tile-orbit-modal.mjs'
 import { TILE_CATEGORIES } from './tile-names.mjs'
@@ -63,9 +64,11 @@ export function filterTiles(tiles, text = '') {
   )
 }
 
-/** A tile's footprint and owned count, as the grid shows it. */
+/** A tile's footprint and the shape of its edges (`edgeShape`), as the grid shows it. */
 export function tileSummary(tile) {
-  return `${tile.width} × ${tile.depth} · owned ${tile.owned}`
+  const size = `${tile.width} × ${tile.depth}`
+  const shape = edgeShape(tile.edges)
+  return shape ? `${size} · ${shape}` : size
 }
 
 function panelClass(theme) {
@@ -285,6 +288,10 @@ export function TileLibraryPanel({
       <${TileOrbitModal}
         tile=${orbiting}
         onClose=${() => setOrbiting(null)}
+        onEdges=${() => {
+          setEdging(orbiting)
+          setOrbiting(null)
+        }}
         ...${loadGeometry ? { loadGeometry } : {}}
       />
       ${
@@ -294,6 +301,10 @@ export function TileLibraryPanel({
           tile=${edging}
           onClose=${() => setEdging(null)}
           onSaved=${onEdgesSaved}
+          onOrbit=${() => {
+            setOrbiting(edging)
+            setEdging(null)
+          }}
           ...${loadGeometry ? { loadGeometry } : {}}
           ...${edgesModalProps}
         />`

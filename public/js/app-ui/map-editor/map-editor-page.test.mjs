@@ -9,7 +9,7 @@ afterEach(cleanup)
 const campaign = async () => ({ name: 'Shadow of Ashes' })
 
 describe('MapEditorPage', () => {
-  test('the docked library lists the campaign tiles with their footprint and owned count', async () => {
+  test('the docked library lists the campaign tiles with their footprint', async () => {
     const load = async () => [
       {
         id: 'a-trp-heavywall-v3-5',
@@ -34,7 +34,8 @@ describe('MapEditorPage', () => {
     const tile = document.querySelector(
       '[data-library-column] [data-tile="a-trp-heavywall-v3-5"]',
     )
-    expect(tile.textContent).toContain('2 × 1 · owned 6')
+    expect(tile.textContent).toContain('2 × 1')
+    expect(tile.textContent).not.toContain('owned')
     expect(document.querySelector('table')).toBeNull()
     expect(view.getByText('Shadow of Ashes')).toBeTruthy()
   })

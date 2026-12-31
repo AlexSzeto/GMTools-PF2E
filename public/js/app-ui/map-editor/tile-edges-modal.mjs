@@ -3,7 +3,9 @@
  * all round, drawn as the top-down map draws it, with the grid over it and
  * an unlabeled checkbox in each outside square next to an edge. A ticked
  * box is a wall edge (tile-edges.mjs), shown at once as a line in the
- * theme's primary colour.
+ * theme's primary colour. **Entrance** below the grid marks the tile as an
+ * entrance: a circle in its middle, and edges that join nothing. **Orbit
+ * View** switches to the tile's Orbit View.
  */
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -19,6 +21,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { log } from '../../custom-ui/logger.mjs'
+import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import {
@@ -34,9 +37,11 @@ import {
   edgeLines,
   edgeSlots,
   emptyEdges,
+  entranceCircle,
   hasEdge,
-  hasEdges,
+  hasEdgeMarks,
   normalizeEdges,
+  setEntrance,
   toggleEdge,
 } from './tile-edges.mjs'
 import { addTileLights } from './tile-lighting.mjs'
@@ -135,17 +140,21 @@ function scrollClass() {
  *   tile: object|null,
  *   onClose: () => void,
  *   onSaved?: (info: object) => void,
+ *   onOrbit?: () => void,
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
  *   saveInfo?: (id: string, info: object) => Promise<object>,
  *   drawTile?: typeof drawTileTopDown,
  * }} props - `tile` is the library tile whose edges are set (null when
- *   closed); `onSaved` hears the stored info. `loadGeometry`, `saveInfo`
+ *   closed); `onSaved` hears the stored info. `onOrbit`, when given, adds
+ *   an **Orbit View** action that switches to the tile's Orbit View (after
+ *   asking, when there are unsaved changes). `loadGeometry`, `saveInfo`
  *   and `drawTile` are stand-ins in tests.
  */
 export function TileEdgesModal({
   tile,
   onClose,
   onSaved = () => {},
+  onOrbit = null,
   loadGeometry = loadTileGeometry,
   saveInfo = saveTileInfo,
   drawTile = drawTileTopDown,
@@ -198,7 +207,7 @@ export function TileEdgesModal({
     try {
       const { id, ...info } = tile
       const next = { ...info, edges: normalizeEdges(edges, tile) }
-      if (!hasEdges(next.edges)) delete next.edges
+      if (!hasEdgeMarks(next.edges)) delete next.edges
       const stored = await saveInfo(id, next)
       onSaved(stored)
       onClose()
@@ -209,6 +218,23 @@ export function TileEdgesModal({
     }
   }
 
+  /** Switch to Orbit View, once unsaved changes may be dropped. */
+  async function orbit() {
+    const unsaved =
+      JSON.stringify(normalizeEdges(edges, tile)) !==
+      JSON.stringify(normalizeEdges(tile.edges, tile))
+    if (unsaved) {
+      const choice = await showDialog(
+        'The edge changes are not saved. Switch to Orbit View and drop them?',
+        'Unsaved Edges',
+        ['Discard', 'Cancel'],
+      )
+      if (choice !== 'Discard') return
+    }
+    onOrbit()
+  }
+
+  const circle = entranceCircle(tile, edges)
   const gridLines = [
     ...Array.from({ length: columns + 1 }, (_, i) => [i, 0, i, rows]),
     ...Array.from({ length: rows + 1 }, (_, i) => [0, i, columns, i]),
@@ -258,6 +284,16 @@ export function TileEdgesModal({
                   fill=${primary}
                 />`,
             )}
+            ${
+              circle &&
+              html`<circle
+                data-entrance-circle
+                cx=${circle.x + 1}
+                cy=${circle.z + 1}
+                r=${circle.r}
+                fill=${primary}
+              />`
+            }
           </svg>
           ${edgeSlots(tile).map(
             (slot) =>
@@ -284,8 +320,17 @@ export function TileEdgesModal({
           )}
         </div>
       </div>
+      <${Checkbox}
+        label="Entrance"
+        size="small"
+        checked=${edges.entrance === true}
+        onChange=${() =>
+          setEdges((current) => setEntrance(current, !current.entrance))}
+        data-entrance
+      />
       <${Caption} style=${{ margin: 0 }}
-        >tick the squares a wall runs through; lines that meet join up<//
+        >tick the squares a wall runs through; lines that meet join up, but not
+        on an entrance<//
       >
       <${ErrorPanel} error=${error} />
       <${HorizontalLayout}
@@ -293,6 +338,16 @@ export function TileEdgesModal({
         justifyContent="flex-end"
         style=${MODAL_ACTIONS_STYLE}
       >
+        ${
+          onOrbit &&
+          html`<${Button}
+            icon="eye"
+            onClick=${orbit}
+            disabled=${saving}
+            data-switch-orbit
+            >Orbit View<//
+          >`
+        }
         <${Button}
           color="primary"
           icon="save"

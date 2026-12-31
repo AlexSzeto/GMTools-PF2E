@@ -17,7 +17,7 @@ import {
   createEdgeMaterial,
   createMissingGeometry,
   createTileMaterial,
-  edgeMesh,
+  edgeMeshes,
   tileMeshes,
 } from './map-view.mjs'
 import { addTileLights } from './tile-lighting.mjs'
@@ -130,8 +130,6 @@ export async function renderMapImage(
   const edgeMaterial = createEdgeMaterial(parchmentColors.primary.background)
   const missingGeometry = createMissingGeometry()
   const meshes = []
-  // The wall edges' mesh, when drawn.
-  let lines = null
   try {
     const gl = renderer.getContext()
     const maxSide = Math.min(
@@ -156,8 +154,11 @@ export async function renderMapImage(
       }),
     )
     if (edges) {
-      lines = edgeMesh({ map, tiles, material: edgeMaterial })
-      if (lines) meshes.push(lines)
+      // Edge lines and entrance circles; their geometry is their own.
+      for (const mesh of edgeMeshes({ map, tiles, material: edgeMaterial })) {
+        mesh.userData.ownGeometry = true
+        meshes.push(mesh)
+      }
     }
     for (const mesh of meshes) scene.add(mesh)
 
@@ -179,8 +180,10 @@ export async function renderMapImage(
 
     return await onParchment(canvas, background)
   } finally {
-    for (const mesh of meshes) mesh.dispose()
-    lines?.geometry.dispose()
+    for (const mesh of meshes) {
+      if (mesh.userData.ownGeometry) mesh.geometry.dispose()
+      mesh.dispose()
+    }
     for (const geometry of geometries.values()) geometry.dispose()
     missingGeometry.dispose()
     material.dispose()

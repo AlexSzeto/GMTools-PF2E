@@ -3,7 +3,7 @@ import { html } from 'htm/preact'
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact'
 import { BoxGeometry } from 'three'
 import { ContextMenuHost } from '../workspace/context-menu.mjs'
-import { filterTiles, TileLibraryPanel } from './tile-library.mjs'
+import { filterTiles, TileLibraryPanel, tileSummary } from './tile-library.mjs'
 
 afterEach(cleanup)
 
@@ -50,6 +50,18 @@ describe('filterTiles', () => {
   })
 })
 
+describe('tileSummary', () => {
+  test('names the shape of the edges in place of the owned count', () => {
+    expect(tileSummary({ width: 4, depth: 1, owned: 3 })).toBe('4 × 1')
+    expect(
+      tileSummary({ width: 4, depth: 4, edges: { top: [1], right: [2] } }),
+    ).toBe('4 × 4 · L shaped')
+    expect(
+      tileSummary({ width: 4, depth: 1, edges: { left: [0], right: [0] } }),
+    ).toBe('4 × 1 · I shaped')
+  })
+})
+
 describe('TileLibraryPanel', () => {
   test('shows each tile and picks one on a click', () => {
     const onPick = vi.fn()
@@ -58,7 +70,8 @@ describe('TileLibraryPanel', () => {
     )
     const wall = document.querySelector('[data-tile="w1"]')
     expect(wall.textContent).toContain('Heavy Wall')
-    expect(wall.textContent).toContain('2 × 1 · owned 6')
+    // No edges: the footprint alone, and no owned count.
+    expect(wall.querySelector('.summary').textContent).toBe('2 × 1')
     expect(wall.getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(view.getByText('Door'))
     expect(onPick).toHaveBeenCalledWith(tiles[3])

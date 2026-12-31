@@ -67,12 +67,12 @@ export function sanitizeTileInfo(body) {
 
 /**
  * A tile's edges with only the squares inside each side (width along top
- * and bottom, depth along left and right), sorted and without repeats; null
- * when none is left.
+ * and bottom, depth along left and right), sorted and without repeats, and
+ * `entrance: true` when set; null when nothing is left.
  *
  * @param {*} edges
  * @param {{ width: number, depth: number }} tile
- * @returns {{ top: number[], right: number[], bottom: number[], left: number[] }|null}
+ * @returns {{ top: number[], right: number[], bottom: number[], left: number[], entrance?: true }|null}
  */
 export function sanitizeEdges(edges, { width, depth }) {
   if (!edges || typeof edges !== 'object') return null
@@ -85,6 +85,11 @@ export function sanitizeEdges(edges, { width, depth }) {
       .filter((n) => Number.isInteger(n) && n >= 0 && n < along[side])
       .sort((a, b) => a - b)
     if (out[side].length) any = true
+  }
+  // An entrance is kept even with no edge: its circle still shows.
+  if (edges.entrance === true) {
+    out.entrance = true
+    any = true
   }
   return any ? out : null
 }

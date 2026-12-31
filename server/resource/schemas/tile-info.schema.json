@@ -73,7 +73,7 @@
     },
     "edges": {
       "type": "object",
-      "description": "The tile's wall edges, set with Define Edges: for each side, the squares along it (0-based, left to right on top and bottom, top to bottom on left and right, the tile unturned) that a wall runs through",
+      "description": "The tile's wall edges, set with Define Edges: for each side, the squares along it (0-based, left to right on top and bottom, top to bottom on left and right, the tile unturned) that a wall runs through, and whether the tile is an entrance",
       "additionalProperties": false,
       "properties": {
         "top": {
@@ -95,6 +95,10 @@
           "type": "array",
           "maxItems": 48,
           "items": { "type": "integer", "minimum": 0, "maximum": 47 }
+        },
+        "entrance": {
+          "type": "boolean",
+          "description": "The tile is an entrance: a circle in its middle, and every edge a stub that joins nothing"
         }
       }
     },

@@ -5,7 +5,9 @@
  *
  * `edges` is `{ top, right, bottom, left }`, each a list of 0-based square
  * indexes along that side of the unturned tile: left to right along top and
- * bottom, top to bottom along left and right (tile-info.schema.json).
+ * bottom, top to bottom along left and right (tile-info.schema.json), and
+ * `entrance: true` when the tile is an entrance: a circle in its middle,
+ * with every edge a stub that joins nothing.
  */
 
 /** The sides, in the order they are listed. */
@@ -18,6 +20,9 @@ export const EDGE_THICKNESS = 1 / 3
 function along(tile, side) {
   return side === 'top' || side === 'bottom' ? tile.width : tile.depth
 }
+
+/** How wide an entrance's circle is, in squares. */
+export const ENTRANCE_DIAMETER = 2 / 3
 
 /** No edges. */
 export function emptyEdges() {
@@ -33,12 +38,67 @@ export function normalizeEdges(edges, tile) {
       .filter((n) => Number.isInteger(n) && n >= 0 && n < along(tile, side))
       .sort((a, b) => a - b)
   }
+  if (edges?.entrance === true) out.entrance = true
   return out
 }
 
 /** Whether `tile` has any edge. */
 export function hasEdges(edges) {
   return EDGE_SIDES.some((side) => edges?.[side]?.length > 0)
+}
+
+/** Whether `edges` has anything to draw or keep: an edge, or an entrance. */
+export function hasEdgeMarks(edges) {
+  return hasEdges(edges) || edges?.entrance === true
+}
+
+/** `edges` marked as an entrance, or not. */
+export function setEntrance(edges, on) {
+  const { entrance: _, ...rest } = { ...emptyEdges(), ...edges }
+  return on ? { ...rest, entrance: true } : rest
+}
+
+/**
+ * The shape a tile's edges make, for the Tiles list: blank for none,
+ * "O shaped" for one, "L shaped" for two on different axes, "I shaped" for
+ * two on the same axis, "T shaped" for a line from end to end and one more
+ * on the other axis, "X shaped" for two lines from end to end on different
+ * axes, and otherwise how many edges there are ("5 edges"). Top and bottom
+ * edges are on one axis, left and right on the other.
+ */
+export function edgeShape(edges) {
+  const get = (side) => (Array.isArray(edges?.[side]) ? edges[side] : [])
+  const vertical = [...get('top'), ...get('bottom')].length
+  const horizontal = [...get('left'), ...get('right')].length
+  const count = vertical + horizontal
+  // Lines that run from one end of the tile to the other.
+  const through = (a, b) => get(a).filter((n) => get(b).includes(n)).length
+  const verticalThrough = through('top', 'bottom')
+  const horizontalThrough = through('left', 'right')
+  if (count === 0) return ''
+  if (count === 1) return 'O shaped'
+  if (count === 2) return vertical === 1 ? 'L shaped' : 'I shaped'
+  if (
+    count === 3 &&
+    ((verticalThrough === 1 && horizontal === 1) ||
+      (horizontalThrough === 1 && vertical === 1))
+  ) {
+    return 'T shaped'
+  }
+  if (count === 4 && verticalThrough === 1 && horizontalThrough === 1) {
+    return 'X shaped'
+  }
+  return `${count} edges`
+}
+
+/**
+ * An entrance's circle, in squares from the tile's top-left corner
+ * (`{ x, z, r }`, its centre and radius), or null when the tile is not an
+ * entrance.
+ */
+export function entranceCircle(tile, edges) {
+  if (edges?.entrance !== true) return null
+  return { x: tile.width / 2, z: tile.depth / 2, r: ENTRANCE_DIAMETER / 2 }
 }
 
 /** Whether square `index` along `side` is an edge. */
@@ -91,6 +151,7 @@ export function edgeSlots(tile) {
  * - When the tile has lines on the other axis, a line runs on until it meets
  *   the farthest of them (and half a thickness past, filling the corner), so
  *   a top and a right edge make an L, three edges a T and four a cross.
+ * - On an entrance every edge stays a stub: nothing joins.
  *
  * @param {{ width: number, depth: number }} tile
  * @param {object} edges
@@ -100,6 +161,7 @@ export function edgeLines(tile, edges) {
   const { width, depth } = tile
   const e = normalizeEdges(edges, tile)
   const half = EDGE_THICKNESS / 2
+  if (e.entrance) return stubs(tile, e)
   const columns = [...new Set([...e.top, ...e.bottom])].sort((a, b) => a - b)
   const rows = [...new Set([...e.left, ...e.right])].sort((a, b) => a - b)
   const lines = []
@@ -140,6 +202,28 @@ export function edgeLines(tile, edges) {
   return lines
 }
 
+/** Every edge as a lone half-square stub (an entrance's edges). */
+function stubs({ width, depth }, e) {
+  const half = EDGE_THICKNESS / 2
+  const along = (n) => n + 0.5 - half
+  return [
+    ...e.top.map((c) => ({ x: along(c), z: 0, w: EDGE_THICKNESS, d: 0.5 })),
+    ...e.bottom.map((c) => ({
+      x: along(c),
+      z: depth - 0.5,
+      w: EDGE_THICKNESS,
+      d: 0.5,
+    })),
+    ...e.left.map((r) => ({ x: 0, z: along(r), w: 0.5, d: EDGE_THICKNESS })),
+    ...e.right.map((r) => ({
+      x: width - 0.5,
+      z: along(r),
+      w: 0.5,
+      d: EDGE_THICKNESS,
+    })),
+  ]
+}
+
 /**
  * A line of a tile placed on the map, in map squares: `rect` (from
  * `edgeLines`) turned with the tile `rotation` degrees clockwise about its
@@ -164,4 +248,16 @@ export function placeEdgeLine(rect, tile, rotation, at) {
     w: Math.abs(xs[1] - xs[0]),
     d: Math.abs(zs[1] - zs[0]),
   }
+}
+
+/**
+ * A tile's entrance circle (`entranceCircle`) placed on the map, in map
+ * squares: the tile's centre does not move as it turns, so only the
+ * footprint's size matters.
+ */
+export function placeEntranceCircle(circle, tile, rotation, at) {
+  const turned = ((((rotation / 90) % 4) + 4) % 4) % 2 === 1
+  const w = turned ? tile.depth : tile.width
+  const d = turned ? tile.width : tile.depth
+  return { x: at.x + w / 2, z: at.y + d / 2, r: circle.r }
 }

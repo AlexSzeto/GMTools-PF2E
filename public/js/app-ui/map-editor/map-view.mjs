@@ -9,6 +9,7 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  CircleGeometry,
   Color,
   DoubleSide,
   Float32BufferAttribute,
@@ -29,7 +30,13 @@ import {
   WebGLRenderer,
 } from 'three'
 import { SQUARES_PER_INCH, footprint, libraryById } from './map-model.mjs'
-import { edgeLines, hasEdges, placeEdgeLine } from './tile-edges.mjs'
+import {
+  edgeLines,
+  entranceCircle,
+  hasEdges,
+  placeEdgeLine,
+  placeEntranceCircle,
+} from './tile-edges.mjs'
 import { addTileLights } from './tile-lighting.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 import { groundAt, tiltedCamera } from './view-math.mjs'
@@ -165,6 +172,9 @@ export function tileMeshes({
 /** Edge lines draw after the tiles, over them (no depth test). */
 const EDGE_RENDER_ORDER = 5
 
+/** The previews' edges draw after the preview tiles and their box. */
+const GHOST_EDGE_RENDER_ORDER = 11
+
 /**
  * The wall edges (Define Edges) of every placed tile that has them, as one
  * mesh of flat rectangles in `material`, turned and placed with each tile;
@@ -213,13 +223,84 @@ export function edgeMesh({ map, tiles, material }) {
   return mesh
 }
 
-/** The material edge lines are drawn in: flat `color`, over everything. */
-export function createEdgeMaterial(color) {
+/**
+ * The entrance circles (Define Edges) of every placed entrance tile, as one
+ * mesh of flat discs in `material` at each tile's centre; null when no
+ * placed tile is an entrance.
+ *
+ * @param {{ map: { tiles: object[] }, tiles: object[], material: import('three').Material }} options
+ * @returns {InstancedMesh|null}
+ */
+export function entranceMesh({ map, tiles, material }) {
+  const lib = libraryById(tiles)
+  const circles = []
+  for (const placed of map.tiles) {
+    const tile = lib.get(placed.tile)
+    const circle = tile && entranceCircle(tile, tile.edges)
+    if (!circle) continue
+    circles.push(
+      placeEntranceCircle(circle, tile, placed.rotation ?? 0, {
+        x: placed.x,
+        y: placed.y,
+      }),
+    )
+  }
+  if (circles.length === 0) return null
+  const mesh = new InstancedMesh(
+    new CircleGeometry(1, 32),
+    material,
+    circles.length,
+  )
+  const matrix = new Matrix4()
+  const flatOnTable = new Quaternion().setFromAxisAngle(
+    new Vector3(1, 0, 0),
+    -Math.PI / 2,
+  )
+  const size = new Vector3()
+  const place = new Vector3()
+  circles.forEach((c, i) => {
+    place.set(c.x, 0, c.z)
+    size.set(c.r, c.r, 1)
+    matrix.compose(place, flatOnTable, size)
+    mesh.setMatrixAt(i, matrix)
+  })
+  mesh.instanceMatrix.needsUpdate = true
+  mesh.renderOrder = EDGE_RENDER_ORDER
+  mesh.frustumCulled = false
+  return mesh
+}
+
+/**
+ * Everything Define Edges draws for the placed tiles: the edge lines and
+ * the entrance circles, as up to two meshes in `material`.
+ *
+ * @param {{ map: { tiles: object[] }, tiles: object[], material: import('three').Material }} options
+ * @returns {InstancedMesh[]}
+ */
+export function edgeMeshes(options) {
+  return [edgeMesh(options), entranceMesh(options)].filter(Boolean)
+}
+
+/** Remove `list`'s meshes from `scene` and free them, emptying it. */
+function dropMeshes(scene, list) {
+  for (const mesh of list.splice(0)) {
+    scene.remove(mesh)
+    mesh.geometry.dispose()
+    mesh.dispose()
+  }
+}
+
+/**
+ * The material edge lines are drawn in: flat `color`, over everything;
+ * see-through below an `opacity` of 1 (the previews' edges).
+ */
+export function createEdgeMaterial(color, opacity = 1) {
   return new MeshBasicMaterial({
     color,
     depthTest: false,
     depthWrite: false,
     side: DoubleSide,
+    ...(opacity < 1 ? { transparent: true, opacity } : {}),
   })
 }
 
@@ -262,7 +343,13 @@ export function createMapView(
   // Whether the tiles' wall edges show (top down only).
   let showEdges = false
   const edgeMaterial = createEdgeMaterial(colors.edge ?? colors.ok)
-  let edges = null
+  const edges = []
+  // The previews' edges, as see-through as the preview tiles.
+  const ghostEdgeMaterial = createEdgeMaterial(
+    colors.edge ?? colors.ok,
+    GHOST_TILE_OPACITY,
+  )
+  const ghostEdges = []
 
   const geometries = new Map()
   const loading = new Set()
@@ -394,24 +481,24 @@ export function createMapView(
       meshes.push(mesh)
       scene.add(mesh)
     }
-    if (edges) {
-      scene.remove(edges)
-      edges.geometry.dispose()
-      edges.dispose()
-    }
-    edges = edgeMesh({
+    dropMeshes(scene, edges)
+    for (const mesh of edgeMeshes({
       map: current.map,
       tiles: current.tiles,
       material: edgeMaterial,
-    })
-    if (edges) scene.add(edges)
+    })) {
+      edges.push(mesh)
+      scene.add(mesh)
+    }
     showEdgeLines()
     rebuildGhostTiles()
   }
 
   /** Edge lines show when asked for, top down. */
   function showEdgeLines() {
-    if (edges) edges.visible = showEdges && !tilted
+    for (const mesh of [...edges, ...ghostEdges]) {
+      mesh.visible = showEdges && !tilted
+    }
   }
 
   /** Draw the ghost tiles again from `ghostPlaced`. */
@@ -420,7 +507,19 @@ export function createMapView(
       ghostScene.remove(mesh)
       mesh.dispose()
     }
+    dropMeshes(ghostScene, ghostEdges)
     if (ghostPlaced.length && !tilted) {
+      // Their edges, over them, when the map's edges show.
+      for (const mesh of edgeMeshes({
+        map: { tiles: ghostPlaced },
+        tiles: current.tiles,
+        material: ghostEdgeMaterial,
+      })) {
+        mesh.renderOrder = GHOST_EDGE_RENDER_ORDER
+        ghostEdges.push(mesh)
+        ghostScene.add(mesh)
+      }
+      showEdgeLines()
       // The same tiles twice: depth only, then see-through colour.
       const passes = [
         [ghostDepthMaterial, 8],
@@ -571,9 +670,10 @@ export function createMapView(
       missingGeometry.dispose()
       tileMaterial.dispose()
       ghostMaterial.dispose()
-      edges?.geometry.dispose()
-      edges?.dispose()
+      dropMeshes(scene, edges)
+      dropMeshes(ghostScene, ghostEdges)
       edgeMaterial.dispose()
+      ghostEdgeMaterial.dispose()
       renderer.dispose()
     },
   }

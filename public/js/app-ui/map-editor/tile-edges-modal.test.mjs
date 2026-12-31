@@ -169,6 +169,104 @@ describe('Define Edges', () => {
   })
 })
 
+describe('Entrance', () => {
+  test('draws a circle at the centre and unjoined stubs, and saves entrance: true', async () => {
+    const { box, saved, closed } = open()
+    fireEvent.click(box('top-0'))
+    fireEvent.click(box('bottom-0'))
+    // Joined: one line through the tile.
+    expect(document.querySelectorAll('[data-edge-line]')).toHaveLength(1)
+    expect(document.querySelector('[data-entrance-circle]')).toBeNull()
+    fireEvent.click(document.querySelector('input[data-entrance]'))
+    const lines = [...document.querySelectorAll('[data-edge-line]')]
+    expect(lines.map((l) => Number(l.getAttribute('height')))).toEqual([
+      0.5, 0.5,
+    ])
+    const circle = document.querySelector('[data-entrance-circle]')
+    // The 1 × 2 tile's centre, one square in from the grid's corner.
+    expect(Number(circle.getAttribute('cx'))).toBe(1.5)
+    expect(Number(circle.getAttribute('cy'))).toBe(2)
+    expect(Number(circle.getAttribute('r'))).toBeCloseTo(1 / 3)
+    fireEvent.click(document.querySelector('[data-save-edges]'))
+    await waitFor(() => expect(closed).toEqual([true]))
+    expect(saved[0].sent.edges).toEqual({
+      top: [0],
+      right: [],
+      bottom: [0],
+      left: [],
+      entrance: true,
+    })
+  })
+})
+
+describe('switching between Orbit View and Define Edges', () => {
+  function library() {
+    const view = render(
+      html`<${TileLibraryPanel}
+          tiles=${[pillar]}
+          loadGeometry=${async () => new BoxGeometry(1, 1, 2)}
+          edgesModalProps=${{
+            drawTile: () => {},
+            saveInfo: async (id, info) => ({ id, ...info }),
+          }}
+        />
+        <${ContextMenuHost} />`,
+    )
+    fireEvent.contextMenu(document.querySelector('[data-tile="pillar"]'), {
+      clientX: 20,
+      clientY: 20,
+    })
+    return view
+  }
+
+  test('Orbit View has Define Edges, which switches to it, and back', async () => {
+    const view = library()
+    fireEvent.click(await waitFor(() => view.getByText('Orbit View')))
+    const toEdges = await waitFor(() => {
+      const button = document.querySelector('[data-switch-edges]')
+      expect(button).toBeTruthy()
+      return button
+    })
+    fireEvent.click(toEdges)
+    await waitFor(() =>
+      expect(document.querySelector('[data-tile-edges]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-tile-orbit]')).toBeNull()
+    fireEvent.click(document.querySelector('[data-switch-orbit]'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-tile-orbit]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-tile-edges]')).toBeNull()
+  })
+
+  test('switching away from unsaved edges asks first', async () => {
+    const view = library()
+    fireEvent.click(await waitFor(() => view.getByText('Define Edges')))
+    await waitFor(() =>
+      expect(document.querySelector('[data-tile-edges]')).toBeTruthy(),
+    )
+    fireEvent.click(
+      document.querySelector('[data-edge-slot="left-0"] input[type=checkbox]'),
+    )
+    fireEvent.click(document.querySelector('[data-switch-orbit]'))
+    await waitFor(() => expect(view.getByText('Unsaved Edges')).toBeTruthy())
+    // The dialog's Cancel, drawn after the modal's own.
+    const cancels = [...document.querySelectorAll('button')].filter(
+      (b) => b.textContent.trim() === 'Cancel',
+    )
+    fireEvent.click(cancels.at(-1))
+    await waitFor(() => expect(view.queryByText('Unsaved Edges')).toBeNull())
+    expect(document.querySelector('[data-tile-edges]')).toBeTruthy()
+    expect(document.querySelector('[data-tile-orbit]')).toBeNull()
+    // Discard drops them and switches.
+    fireEvent.click(document.querySelector('[data-switch-orbit]'))
+    fireEvent.click(await waitFor(() => view.getByText('Discard')))
+    await waitFor(() =>
+      expect(document.querySelector('[data-tile-orbit]')).toBeTruthy(),
+    )
+  })
+})
+
 describe('re-importing a tile', () => {
   const model = (width, depth) => ({
     geometry: null,

@@ -139,6 +139,35 @@ describe('tile library routes', () => {
     expect(bad.status).toBe(400)
   })
 
+  test('an entrance is kept, even with no edge', async () => {
+    await putModel('wall')
+    const door = await request(app)
+      .put('/api/campaign/tiles/wall')
+      .send({ ...INFO, edges: { left: [0], entrance: true } })
+    expect(door.status).toBe(200)
+    expect(door.body.edges).toEqual({
+      top: [],
+      right: [],
+      bottom: [],
+      left: [0],
+      entrance: true,
+    })
+    const bare = await request(app)
+      .put('/api/campaign/tiles/wall')
+      .send({ ...INFO, edges: { entrance: true } })
+    expect(bare.body.edges).toEqual({
+      top: [],
+      right: [],
+      bottom: [],
+      left: [],
+      entrance: true,
+    })
+    const off = await request(app)
+      .put('/api/campaign/tiles/wall')
+      .send({ ...INFO, edges: { entrance: false } })
+    expect(off.body.edges).toBeUndefined()
+  })
+
   test('ids that could leave the tiles folder are refused', async () => {
     for (const id of ['..', 'a..b', 'UPPER', 'a_b', '-a']) {
       const res = await putModel(encodeURIComponent(id))

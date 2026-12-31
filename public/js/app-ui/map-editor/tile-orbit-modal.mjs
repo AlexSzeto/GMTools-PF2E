@@ -1,6 +1,7 @@
 /**
  * The Orbit View of a library tile: its model in its colour and the tiles'
- * light, which a drag turns around (orbits) and the wheel zooms.
+ * light, which a drag turns around (orbits) and the wheel zooms. **Define
+ * Edges** switches to the tile's Define Edges modal.
  */
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -12,11 +13,13 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { Button } from '../../custom-ui/io/button.mjs'
 import { log } from '../../custom-ui/logger.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
-import { Caption } from '../../custom-ui/themed-base.mjs'
+import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { addTileLights } from './tile-lighting.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 import { orbitCamera, orbitDrag } from './view-math.mjs'
@@ -88,12 +91,16 @@ export function createOrbitView(canvas, geometry, color) {
  * @param {{
  *   tile: object|null,
  *   onClose: () => void,
+ *   onEdges?: () => void,
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
- * }} props - `tile` is the library tile shown (null when closed)
+ * }} props - `tile` is the library tile shown (null when closed);
+ *   `onEdges`, when given, adds a **Define Edges** action that switches to
+ *   the tile's Define Edges modal
  */
 export function TileOrbitModal({
   tile,
   onClose,
+  onEdges = null,
   loadGeometry = loadTileGeometry,
 }) {
   const canvas = useRef(null)
@@ -170,6 +177,18 @@ export function TileOrbitModal({
       ></canvas>
       <${Caption}>drag to turn it around, the wheel zooms<//>
       <${ErrorPanel} error=${error} />
+      ${
+        onEdges &&
+        html`<${HorizontalLayout}
+          gap="small"
+          justifyContent="flex-end"
+          style=${MODAL_ACTIONS_STYLE}
+        >
+          <${Button} icon="border-outer" onClick=${onEdges} data-switch-edges
+            >Define Edges<//
+          >
+        <//>`
+      }
     </div>
   <//>`
 }
