@@ -130,6 +130,17 @@ export function editRows(rows, pick, change) {
   )
 }
 
+/** How tall the tiles table may grow before it scrolls inside itself. */
+export const TILE_LIST_MAX_HEIGHT = 'min(60vh, 32rem)'
+
+function scrollClass() {
+  return css`
+    max-height: ${TILE_LIST_MAX_HEIGHT};
+    overflow-y: auto;
+    min-width: 0;
+  `
+}
+
 function tableClass(theme) {
   return css`
     width: 100%;
@@ -141,6 +152,12 @@ function tableClass(theme) {
       font-weight: normal;
       color: ${theme.colors.text.secondary};
       padding: 0 ${theme.spacing.tiny.gap};
+      /* The column names stay in view while the rows scroll. */
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      /* The modal's own background (custom-ui Modal draws it in card). */
+      background: ${theme.colors.background.card};
     }
     & td {
       padding: ${theme.spacing.tiny.padding} ${theme.spacing.tiny.gap};
@@ -500,45 +517,51 @@ export function ImportTilesModal({
                       : 'tick rows to change their category, set, colour or owned count together'
                   }
                 <//>
-                <table class=${tableClass(theme)} data-import-table>
-                  <thead>
-                    <tr>
-                      <th>
-                        <${Checkbox}
-                          size="small"
-                          checked=${
-                            shown.length > 0 &&
-                            shown.every((row) => row.selected)
-                          }
-                          aria-label="select every tile"
-                          onChange=${(e) => select(null, e.target.checked)}
-                        />
-                      </th>
-                      <th>Name</th>
-                      <th>Category</th>
-                      <th>Set</th>
-                      <th>Footprint</th>
-                      <th>Colour</th>
-                      <th>Owned</th>
-                      <th>Triangles</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${shown.map(
-                      (row) =>
-                        html`<${ImportRow}
-                          key=${row.key}
-                          row=${row}
-                          previewKey=${previewKey}
-                          setPreviewKey=${setPreviewKey}
-                          massEdit=${selected.length > 0}
-                          editFrom=${editFrom}
-                          select=${select}
-                        />`,
-                    )}
-                  </tbody>
-                </table>
+                <div
+                  class=${scrollClass()}
+                  data-import-scroll
+                  data-results-scroll
+                >
+                  <table class=${tableClass(theme)} data-import-table>
+                    <thead>
+                      <tr>
+                        <th>
+                          <${Checkbox}
+                            size="small"
+                            checked=${
+                              shown.length > 0 &&
+                              shown.every((row) => row.selected)
+                            }
+                            aria-label="select every tile"
+                            onChange=${(e) => select(null, e.target.checked)}
+                          />
+                        </th>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Set</th>
+                        <th>Footprint</th>
+                        <th>Colour</th>
+                        <th>Owned</th>
+                        <th>Triangles</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${shown.map(
+                        (row) =>
+                          html`<${ImportRow}
+                            key=${row.key}
+                            row=${row}
+                            previewKey=${previewKey}
+                            setPreviewKey=${setPreviewKey}
+                            massEdit=${selected.length > 0}
+                            editFrom=${editFrom}
+                            select=${select}
+                          />`,
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               <//>
               <${VerticalLayout} gap="small">
                 <${TilePreview}

@@ -38,6 +38,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 - [ ] `map-status-tile-info.md` — Tile Info in the Status Bar, Hints on a Solid Background
 - [ ] `document-navigation.md` — Document Navigation, Link Previews and Results That Scroll
 - [ ] `panel-header-actions.md` — Favorite and Menu Buttons in the Panel Header
+- [ ] `tiles-dialog-list-scroll.md` — Tiles Dialog List Scrolls Inside Itself
 
 ## Tickets
 

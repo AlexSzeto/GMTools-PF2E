@@ -4,6 +4,7 @@ import { render, fireEvent, waitFor, cleanup } from '@testing-library/preact'
 import {
   ImportTilesModal,
   editRows,
+  TILE_LIST_MAX_HEIGHT,
   triangleCount,
 } from './import-tiles-modal.mjs'
 
@@ -201,6 +202,23 @@ describe('Manage Tiles', () => {
       target: { value: 'floor' },
     })
     expect(rows().map((row) => row.dataset.row)).toEqual(['e-trp-floor'])
+  })
+
+  test('the table scrolls inside its own box; the filter stays outside it', async () => {
+    const { rows } = manage()
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    const box = document.querySelector('[data-import-scroll]')
+    expect(box.contains(document.querySelector('[data-import-table]'))).toBe(
+      true,
+    )
+    const style = getComputedStyle(box)
+    expect(style.overflowY).toBe('auto')
+    // min(60vh, 32rem), as the browser resolves it.
+    expect(TILE_LIST_MAX_HEIGHT).toBe('min(60vh, 32rem)')
+    expect(style.maxHeight).toMatch(/^min\(/)
+    expect(box.contains(document.querySelector('#manage-tiles-filter'))).toBe(
+      false,
+    )
   })
 
   test('Save sends info only for the tiles that were edited', async () => {
