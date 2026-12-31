@@ -180,26 +180,24 @@ function panelClass(theme) {
       gap: ${theme.spacing.tiny.gap};
       width: 100%;
       padding: ${theme.spacing.small.padding};
-      border: none;
+      border: 2px solid transparent;
       border-radius: ${theme.border.radius.small};
-      background: transparent;
+      background: ${theme.colors.background.secondary};
       cursor: pointer;
       font-family: inherit;
       font-size: ${theme.typography.fontSize.small};
-      color: ${theme.colors.text.secondary};
+      color: ${theme.colors.text.primary};
       text-align: left;
     }
-    /* The workspace's list highlight (the documents list): tertiary when
-       picked, the hover background under the pointer. */
-    & .pick[aria-pressed='true'] {
-      color: ${theme.colors.text.primary};
-      background: ${theme.colors.background.tertiary};
-    }
+    /* The workspace's Images and Audio lists: an outline under the pointer,
+       the primary colour's outline when picked. */
     & .pick:hover,
     & .pick:focus-visible {
-      color: ${theme.colors.text.primary};
-      background: ${theme.colors.background.hover};
+      border-color: ${theme.colors.border.focus};
       outline: none;
+    }
+    & .pick[aria-pressed='true'] {
+      border-color: ${theme.colors.primary.background};
     }
     & .pick .name,
     & .pick .summary {

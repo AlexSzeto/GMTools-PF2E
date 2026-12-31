@@ -59,6 +59,21 @@ import {
 } from './map-model.mjs'
 
 const NO_SELECTION = new Set()
+
+/**
+ * `selection` with `index` added, or taken out when it is in it (Shift+Click
+ * on a placed tile or prop); `NO_SELECTION` when nothing is left.
+ *
+ * @param {Set<number>} selection
+ * @param {number} index
+ * @returns {Set<number>}
+ */
+export function toggledSelection(selection, index) {
+  const next = new Set(selection)
+  if (next.has(index)) next.delete(index)
+  else next.add(index)
+  return next.size ? next : NO_SELECTION
+}
 const NO_PROPS = []
 const ALL_VISIBLE = Object.freeze({ edges: false, props: true, labels: true })
 
@@ -432,6 +447,11 @@ export function EditableMap({
     }
     if (e.button !== 0) return
     const index = tileAt(map, lib, cell)
+    // Shift+Click adds a tile to the selection or takes it out.
+    if (index >= 0 && e.shiftKey) {
+      setSelection(toggledSelection(selection, index))
+      return
+    }
     if (index >= 0) {
       const picked = selection.has(index) ? selection : new Set([index])
       setSelection(picked)
@@ -445,7 +465,8 @@ export function EditableMap({
   /**
    * The Props layer: Alt+Click picks, right-click places (on release, one
    * prop, nothing while props are selected), left-click selects and starts a
-   * move, and on empty ground starts a box.
+   * move (Shift+Click adds or takes out one prop), and on empty ground starts
+   * a box.
    */
   function propPointerDown(e, cell) {
     const point = pointOf(e)
@@ -462,6 +483,11 @@ export function EditableMap({
     }
     if (e.button !== 0) return
     const index = propAt(map, propLib, point)
+    // Shift+Click adds a prop to the selection or takes it out.
+    if (index >= 0 && e.shiftKey) {
+      setSelection(toggledSelection(selection, index))
+      return
+    }
     if (index >= 0) {
       const picked = selection.has(index) ? selection : new Set([index])
       setSelection(picked)

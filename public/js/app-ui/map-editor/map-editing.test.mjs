@@ -3,7 +3,7 @@ import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
 import { act, render, fireEvent, cleanup } from '@testing-library/preact'
-import { EditableMap, hintLine } from './map-editing.mjs'
+import { EditableMap, hintLine, toggledSelection } from './map-editing.mjs'
 import { fakeMapView } from './fake-map-view.mjs'
 import { PROP_DRAG_TYPE, TILE_DRAG_TYPE } from './tile-library.mjs'
 import { contextMenu } from '../workspace/context-menu.mjs'
@@ -102,6 +102,27 @@ describe('EditableMap', () => {
     expect(last().tiles).toHaveLength(1)
     key('z', { ctrlKey: true, shiftKey: true })
     expect(last().tiles).toHaveLength(1)
+  })
+
+  test('Shift+Click adds a tile to the selection, and takes a selected one out', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 5, y: 5, rotation: 0 },
+    ]
+    const { canvas, at, click, seen, view } = setup(start)
+    const shiftClick = (x, y) => {
+      fireEvent.pointerDown(canvas, { button: 0, shiftKey: true, ...at(x, y) })
+      fireEvent.pointerUp(canvas, { button: 0, shiftKey: true, ...at(x, y) })
+    }
+    click(0, 0)
+    shiftClick(5, 5)
+    expect([...view.calls.setMap.at(-1).selection]).toEqual([0, 1])
+    shiftClick(0, 0)
+    expect([...view.calls.setMap.at(-1).selection]).toEqual([1])
+    shiftClick(5, 5)
+    expect([...view.calls.setMap.at(-1).selection]).toEqual([])
+    // Nothing moved: no change reached the map.
+    expect(seen).toEqual([])
   })
 
   test('a drag on empty space selects the tiles in the box', () => {
@@ -767,6 +788,16 @@ describe('the Props layer', () => {
     expect(shownSelection()).toEqual([])
   })
 
+  test('Shift+Click adds a prop to the selection, and takes a selected one out', () => {
+    const { click, seen, shownSelection } = setupProps([TABLE, BARREL])
+    click(4, 4)
+    click(10, 2, 0, { shiftKey: true })
+    expect(shownSelection()).toEqual([0, 1])
+    click(4, 4, 0, { shiftKey: true })
+    expect(shownSelection()).toEqual([1])
+    expect(seen).toEqual([])
+  })
+
   test('a drag moves the selection in whole squares, as one undo step', () => {
     const { canvas, press, release, at, last, seen, key } = setupProps([
       TABLE,
@@ -860,5 +891,16 @@ describe('the Props layer', () => {
     expect(hintLine({ layer: 'props', selected: 0, drawing: {} })).toMatch(
       /right-click places, R turns it 45°/,
     )
+  })
+})
+
+describe('toggledSelection', () => {
+  test('adds an index, takes it out again, and an empty result is no selection', () => {
+    const one = toggledSelection(new Set(), 3)
+    expect([...one]).toEqual([3])
+    const two = toggledSelection(one, 5)
+    expect([...two]).toEqual([3, 5])
+    expect([...one]).toEqual([3])
+    expect(toggledSelection(one, 3).size).toBe(0)
   })
 })

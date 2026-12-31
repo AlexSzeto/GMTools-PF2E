@@ -57,12 +57,19 @@ describe('MusicPreview', () => {
       expect(
         getComputedStyle(root.querySelector('[data-preview-time]')).color,
       ).toBe(white)
+      // The timeline's fill is the buttons' light brown.
+      const fill = (el) =>
+        getComputedStyle(
+          el.querySelector('[data-preview-timeline] > div > div'),
+        ).backgroundColor
+      expect(fill(root)).toBe(themes.parchment.colors.secondary.background)
       cleanup()
       currentTheme.value = themes.dark
       root = preview()
       expect(
         getComputedStyle(root.querySelector('[data-preview-time]')).color,
       ).toBe(themes.dark.colors.text.secondary)
+      expect(fill(root)).toBe(themes.dark.colors.primary.background)
     } finally {
       currentTheme.value = before
     }

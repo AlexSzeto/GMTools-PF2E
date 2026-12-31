@@ -47,6 +47,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 - [ ] `label-height-45.md` — Labels Stand One Tile Unit Up in the 45° View
 - [ ] `library-delete-and-preview-text.md` — Delete in the Library Menus, and Readable Audio Previews in Parchment
 - [ ] `prop-edit-properties.md` — Edit Properties for Props, and Workspace-Sized Modal Buttons
+- [ ] `selection-and-parchment-timeline.md` — Shift+Click Selection, Outlined List Selection and the Parchment Timeline
 
 ## Tickets
 

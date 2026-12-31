@@ -2,6 +2,7 @@ import { describe, test, expect, vi, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact'
 import { BoxGeometry } from 'three'
+import { currentTheme } from '../../custom-ui/theme.mjs'
 import { ContextMenuHost, contextMenu } from '../workspace/context-menu.mjs'
 import {
   filterTiles,
@@ -14,6 +15,16 @@ import {
 } from './tile-library.mjs'
 
 afterEach(cleanup)
+
+/** A theme colour as getComputedStyle gives it back. */
+function toRgb(color) {
+  const probe = document.createElement('div')
+  probe.style.color = color
+  document.body.appendChild(probe)
+  const rgb = getComputedStyle(probe).color
+  probe.remove()
+  return rgb
+}
 
 const tile = (id, name, category, more = {}) => ({
   id,
@@ -97,6 +108,20 @@ describe('TileLibraryPanel', () => {
       target: { value: 'nothing' },
     })
     expect(view.getByText('No tile matches.')).toBeTruthy()
+  })
+})
+
+describe('the picked cell', () => {
+  test('is outlined in the primary colour, as the Images and Audio lists are', () => {
+    render(html`<${TileLibraryPanel} tiles=${tiles} picked="w1" />`)
+    const theme = currentTheme.value
+    const picked = getComputedStyle(document.querySelector('[data-tile="w1"]'))
+    const other = getComputedStyle(document.querySelector('[data-tile="f1"]'))
+    expect(picked.borderTopColor).toBe(toRgb(theme.colors.primary.background))
+    expect(picked.borderTopWidth).toBe('2px')
+    expect(other.borderTopColor).toBe('transparent')
+    // No coloured background marks the pick: both cells have the same one.
+    expect(picked.backgroundColor).toBe(other.backgroundColor)
   })
 })
 
