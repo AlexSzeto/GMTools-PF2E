@@ -7,7 +7,6 @@
 import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
@@ -39,6 +38,7 @@ import {
   TooltipContext,
   tooltipHandlers,
 } from '../../custom-ui/overlays/tooltip.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 /** A track's type and category as one line: "Music · Combat". */
 export function trackDetail(track) {
@@ -258,7 +258,7 @@ export function SoundPanel({
         />
       <//>`
     }
-    <${Input}
+    <${SearchInput}
       label="Filter"
       id=${onPick ? 'sound-pick-filter' : 'sound-panel-filter'}
       widthScale="full"
@@ -268,6 +268,7 @@ export function SoundPanel({
       autoFocus=${autoFocus}
       data-panel-focus
       onInput=${(e) => setText(e.target.value)}
+      onClear=${() => setText('')}
     />
     <${ErrorPanel} error=${error} />
     ${tracks === null && !error && html`<${Caption}>Loading audio…<//>`}

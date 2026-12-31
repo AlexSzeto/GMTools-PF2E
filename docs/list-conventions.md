@@ -12,6 +12,7 @@ How a list of things the GM manages looks and behaves: initiative entries, sessi
 - **Destructive actions are a small icon at the far right** of the row, such as the trash. It asks first. A row that cannot go (the current session, the last one left) has no icon.
 - **Rare actions go behind the menu button.** A panel shows at most its one constant action (Start Encounter, Next Turn) and a menu button (`PanelMenuButton`) for the rest. A modal's header holds only its title and close.
 - **Inputs show their label as the hint.** A blank value is shown by its name in the blank-slot look ("init", "hp", "notes"), and a field's placeholder is its label.
+- **Search and filter fields clear with an X.** Every field that searches or filters a list is a `SearchInput` (`public/js/app-ui/search-input.mjs`): custom-ui's `Input` with a plain X button (no outline or background: the embedded field button in the `transparent` colour) inside its border at the right, shown only while the field has text. A click empties the field and leaves the focus in it (Alex, 2026-12-31).
 - **Compact over bulky.** Build these from small app-ui parts and theme tokens. Do not reach for custom-ui's card-style list (`DynamicList`) with a form, Save, Revert and Delete per item for a list like these: it hides each item's values behind a header, and it takes a button row to do what a click on a label does.
 
 ## Text case

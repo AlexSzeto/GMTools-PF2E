@@ -35,6 +35,7 @@ import { filterTiles } from './tile-library.mjs'
 import { TilePreview } from './tile-preview.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 import { deleteTile, saveTile, saveTileInfo } from './tiles-api.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 /** Colour a new tile starts with. */
 export const DEFAULT_TILE_COLOR = '#8c8c8c'
@@ -480,7 +481,7 @@ export function ImportTilesModal({
               <${VerticalLayout} gap="small" style=${{ flex: 1, minWidth: 0 }}>
                 ${
                   manage &&
-                  html`<${Input}
+                  html`<${SearchInput}
                     label="Filter"
                     id="manage-tiles-filter"
                     widthScale="full"
@@ -489,6 +490,7 @@ export function ImportTilesModal({
                     value=${filter}
                     data-manage-filter
                     onInput=${(e) => applyFilter(e.target.value)}
+                    onClear=${() => applyFilter('')}
                   />`
                 }
                 <${Caption} style=${{ margin: 0 }} data-mass-edit-hint>

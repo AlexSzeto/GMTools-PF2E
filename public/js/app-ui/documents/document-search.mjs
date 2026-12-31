@@ -5,7 +5,6 @@
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
@@ -13,6 +12,7 @@ import { ResultItem, ResultList } from '../result-list.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { typeInfo } from '../workspace/document-types.mjs'
 import { requestMatch } from './heading-links.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 /** The panel's title, in the menu and on the panel. */
 export const DOCUMENT_SEARCH_TITLE = 'Search Documents'
@@ -226,7 +226,7 @@ export function DocumentSearchPanel({
 
   return html`
     <div class=${panelClass(theme)} data-document-search>
-      <${Input}
+      <${SearchInput}
         label="Find in documents"
         id="document-search-phrase"
         widthScale="full"
@@ -237,6 +237,7 @@ export function DocumentSearchPanel({
         autoFocus
         data-panel-focus
         onInput=${(e) => setPhrase(e.target.value)}
+        onClear=${() => setPhrase('')}
       />
       <${ErrorPanel} error=${error} />
       ${

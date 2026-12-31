@@ -45,6 +45,7 @@ import {
   TooltipContext,
   tooltipHandlers,
 } from '../../custom-ui/overlays/tooltip.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 /** The side of the square previews in the grid, and of other image thumbs. */
 export const IMAGE_THUMB_SIZE = '96px'
@@ -530,7 +531,7 @@ export function ImagesPanel({
           />
         <//>`
       }
-      <${Input}
+      <${SearchInput}
         label="Filter"
         id=${onPick ? 'images-pick-filter' : 'images-panel-filter'}
         widthScale="full"
@@ -540,6 +541,7 @@ export function ImagesPanel({
         autoFocus=${autoFocus}
         data-panel-focus
         onInput=${(e) => setText(e.target.value)}
+        onClear=${() => setText('')}
       />
       <${ErrorPanel} error=${error} />
       ${images === null && !error && html`<${Caption}>Loading images…<//>`}

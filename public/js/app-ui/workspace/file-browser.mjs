@@ -6,7 +6,6 @@ import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { css, styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Icon } from '../../custom-ui/layout/icon.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
@@ -19,6 +18,7 @@ import { saveFavorites } from './favorites.mjs'
 import { useStore } from './store.mjs'
 import { WorkspaceLink } from './workspace-link.mjs'
 import { targetId, workspace } from './workspace-state.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 // 260px wide, or as narrow as its collapse button when collapsed.
 const Side = styled('aside')`
@@ -429,7 +429,7 @@ export function FileBrowser({
         ${
           !folded &&
           html`<div>
-            <${Input}
+            <${SearchInput}
               size="small"
               widthScale="full"
               prefix="search"
@@ -437,6 +437,7 @@ export function FileBrowser({
               aria-label="Filter documents"
               value=${filter}
               onInput=${(e) => setFilter(e.target.value)}
+              onClear=${() => setFilter('')}
             />
           </div>`
         }

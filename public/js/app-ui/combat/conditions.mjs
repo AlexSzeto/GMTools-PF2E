@@ -5,7 +5,6 @@
 import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
@@ -19,6 +18,7 @@ import {
   TooltipContext,
   tooltipHandlers,
 } from '../../custom-ui/overlays/tooltip.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 /** Condition entries loaded so far: id → entry, or null when missing. */
 export const conditionEntries = createStore(new Map())
@@ -216,7 +216,7 @@ export function ConditionPicker({
     size="small"
   >
     <div class=${pickerClass(currentTheme.value)} data-condition-picker>
-      <${Input}
+      <${SearchInput}
         label="Find a condition, or type your own"
         id="condition-picker-filter"
         widthScale="full"
@@ -226,6 +226,7 @@ export function ConditionPicker({
         value=${filter}
         autoFocus
         onInput=${(e) => setFilter(e.target.value)}
+        onClear=${() => setFilter('')}
         onKeyDown=${(e) => {
           if (e.key !== 'Enter') return
           e.preventDefault()

@@ -3,7 +3,6 @@
 import { html } from 'htm/preact'
 import { useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { relativeDocumentLink } from '../documents/document-links.mjs'
@@ -17,6 +16,7 @@ import {
   settleEditor,
 } from './editor-targets.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 export const SEARCH_DELAY_MS = 200
 
@@ -115,7 +115,7 @@ export function LinkHelperPanel({
 
   return html`
     <div class=${panelClass(theme)}>
-      <${Input}
+      <${SearchInput}
         label="Find a document"
         id="link-helper-search"
         widthScale="full"
@@ -125,6 +125,7 @@ export function LinkHelperPanel({
         value=${query}
         autoFocus
         onInput=${(e) => setQuery(e.target.value)}
+        onClear=${() => setQuery('')}
       />
       <${ErrorPanel} error=${error} />
       ${

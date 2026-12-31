@@ -8,12 +8,12 @@ import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { SaveStatusIcon } from '../documents/save-status.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 function listClass(theme) {
   return css`
@@ -238,7 +238,7 @@ export function MapsSidebar({
       </div>
       <div class="filter">
         <div>
-          <${Input}
+          <${SearchInput}
             size="small"
             widthScale="full"
             prefix="search"
@@ -246,6 +246,7 @@ export function MapsSidebar({
             aria-label="Filter maps"
             value=${filter}
             onInput=${(e) => setFilter(e.target.value)}
+            onClear=${() => setFilter('')}
             data-maps-filter
           />
         </div>

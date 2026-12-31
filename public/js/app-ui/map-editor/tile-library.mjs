@@ -6,7 +6,6 @@
 import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
@@ -20,6 +19,7 @@ import { TileEdgesModal } from './tile-edges-modal.mjs'
 import { TileOrbitModal } from './tile-orbit-modal.mjs'
 import { TILE_CATEGORIES } from './tile-names.mjs'
 import { tileThumb } from './tile-thumbs.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 /** A grid cell's least width, as the Images panel's (`IMAGE_THUMB_SIZE`). */
 const THUMB_SIZE = '96px'
@@ -232,7 +232,7 @@ export function TileLibraryPanel({
   }
   return html`
     <div class=${panelClass(theme)} ref=${panel} data-tile-library>
-      <${Input}
+      <${SearchInput}
         label="Filter"
         id="tile-library-filter"
         widthScale="full"
@@ -240,6 +240,7 @@ export function TileLibraryPanel({
         placeholder="name, category, set or shape"
         value=${text}
         onInput=${(e) => setText(e.target.value)}
+        onClear=${() => setText('')}
       />
       <${ErrorPanel} error=${error} />
       ${tiles === null && !error && html`<${Caption}>Loading tiles…<//>`}

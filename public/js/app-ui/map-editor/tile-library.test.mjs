@@ -153,3 +153,18 @@ describe('a picked tile is brought into view', () => {
     }
   })
 })
+
+describe('the Tiles filter', () => {
+  test('its X clears the filter and shows every tile again', () => {
+    render(html`<${TileLibraryPanel} tiles=${tiles} />`)
+    const filter = document.querySelector('#tile-library-filter')
+    const clear = () => filter.parentElement.querySelector('button')
+    expect(clear()).toBeNull()
+    fireEvent.input(filter, { target: { value: 'door' } })
+    expect(document.querySelectorAll('[data-tile]')).toHaveLength(1)
+    fireEvent.click(clear())
+    expect(document.querySelector('#tile-library-filter').value).toBe('')
+    expect(document.querySelectorAll('[data-tile]')).toHaveLength(tiles.length)
+    expect(clear()).toBeNull()
+  })
+})
