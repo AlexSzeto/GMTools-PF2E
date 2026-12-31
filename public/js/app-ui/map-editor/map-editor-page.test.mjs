@@ -1,7 +1,7 @@
 import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { render, waitFor, cleanup, fireEvent } from '@testing-library/preact'
-import { MapEditorPage } from './map-editor-page.mjs'
+import { MapEditorPage, tileInfo } from './map-editor-page.mjs'
 import { fakeMapView, fakeMapsApi } from './fake-map-view.mjs'
 
 afterEach(cleanup)
@@ -148,5 +148,53 @@ describe('MapEditorPage', () => {
     expect(
       document.querySelector('tr[data-row] input[aria-label="name"]').value,
     ).toBe('Heavy Wall A')
+  })
+})
+
+describe('the status bar tile info', () => {
+  test('tileInfo: the selection, else the drawing tile, else no tile', () => {
+    const wall = { name: 'Heavy Wall A' }
+    expect(tileInfo({ selected: 0, drawing: null, rotation: 0 })).toBe(
+      'no tile selected',
+    )
+    expect(tileInfo({ selected: 0, drawing: wall, rotation: 90 })).toBe(
+      'drawing Heavy Wall A @ 90°',
+    )
+    expect(tileInfo({ selected: 1, drawing: wall, rotation: 90 })).toBe(
+      '1 tile selected for editing',
+    )
+    expect(tileInfo({ selected: 3, drawing: null, rotation: 0 })).toBe(
+      '3 tiles selected for editing',
+    )
+  })
+
+  test('the page shows it at the left of the status bar and follows the picked tile', async () => {
+    const load = async () => [
+      {
+        id: 'wall',
+        name: 'Heavy Wall A',
+        category: 'Walls',
+        width: 2,
+        depth: 1,
+        colors: ['#8c8c8c'],
+        owned: 6,
+      },
+    ]
+    const view = render(
+      html`<${MapEditorPage}
+        createView=${fakeMapView().createView}
+        mapsApi=${fakeMapsApi()}
+        load=${load}
+        loadCampaign=${campaign}
+      />`,
+    )
+    await waitFor(() => view.getByText('Heavy Wall A'))
+    const info = () => document.querySelector('[data-tile-info]').textContent
+    expect(document.querySelector('[data-status-bar]').firstElementChild).toBe(
+      document.querySelector('[data-tile-info]'),
+    )
+    expect(info()).toBe('no tile selected')
+    fireEvent.click(document.querySelector('[data-tile="wall"]'))
+    await waitFor(() => expect(info()).toBe('drawing Heavy Wall A @ 0°'))
   })
 })

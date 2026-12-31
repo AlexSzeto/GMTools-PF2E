@@ -5,6 +5,8 @@
  * grows). Right-click places the drawing tile and right-drag fills a box with
  * it; the pointer shows the drawing tile see-through, turned as it would be
  * placed, and a fill shows its outline and every tile it would add.
+ * While tiles are selected nothing is placed: right-click and right-drag
+ * do nothing and the drawing tile's preview hides.
  * Alt+Click on a tile makes it the drawing tile. A tile dragged from the
  * Tiles list and dropped on the grid adds one copy, keeping the selection.
  * R turns the selection, or with nothing selected the drawing tile (never a
@@ -57,9 +59,14 @@ function overlayClass(theme) {
     align-items: flex-start;
     gap: ${theme.spacing.medium.gap};
     pointer-events: none;
+    /* Instructions on a solid rounded box, so they read over the grid. */
     & > [data-drawing-line] {
-      flex: 1;
+      flex: 0 1 auto;
       min-width: 0;
+      margin-right: auto;
+      padding: ${theme.spacing.tiny.padding} ${theme.spacing.small.padding};
+      border-radius: ${theme.border.radius.small};
+      background: ${theme.colors.background.secondary};
     }
     & [data-view-buttons] {
       pointer-events: auto;
@@ -71,11 +78,24 @@ function overlayClass(theme) {
     }
     font-size: ${theme.typography.fontSize.small};
     color: ${theme.colors.text.secondary};
-    & strong {
-      color: ${theme.colors.text.primary};
-      font-weight: ${theme.typography.fontWeight.bold};
-    }
   `
+}
+
+/**
+ * The instructions over the map for what can be done now: in the 45° view,
+ * with tiles selected, with a drawing tile, or with neither.
+ */
+export function hintLine({ tilted, drawing, selected }) {
+  if (tilted) {
+    return '45° view · drag to pan, the wheel zooms, R turns it · Top Down to edit'
+  }
+  if (selected > 0) {
+    return 'drag to move, R turns, D deletes, clicking outside selection deselects'
+  }
+  if (drawing) {
+    return 'right-click places, right-drag fills, R turns it, Alt+Click to pick another tile'
+  }
+  return 'pick a tile in the library to draw, or Alt+Click a tile to draw clones of it'
 }
 
 /**
@@ -91,6 +111,7 @@ function overlayClass(theme) {
  *   showEdges?: boolean,
  *   onShowEdges?: (show: boolean) => void,
  *   onPickTile?: (id: string) => void,
+ *   onSelectionCount?: (count: number) => void,
  *   onView?: (view: object|null) => void,
  *   createView?: Function,
  * }} props - `onChange` hears every edit, undo and redo. Mount it again
@@ -98,7 +119,8 @@ function overlayClass(theme) {
  *   shows the 45° view, which is view only. `showEdges` draws the tiles'
  *   wall edges over them top down (never in the 45° view, where the Show
  *   Edges button is disabled). `onPickTile` hears Alt+Click
- *   on a placed tile; `onView` hears the 3D view once made.
+ *   on a placed tile; `onSelectionCount` hears how many tiles are selected
+ *   whenever that changes; `onView` hears the 3D view once made.
  */
 export function EditableMap({
   map,
@@ -112,6 +134,7 @@ export function EditableMap({
   showEdges = false,
   onShowEdges = () => {},
   onPickTile = () => {},
+  onSelectionCount = () => {},
   onView = () => {},
   createView,
 }) {
@@ -132,6 +155,10 @@ export function EditableMap({
   useEffect(() => {
     history.push(map)
   }, [map])
+
+  useEffect(() => {
+    onSelectionCount(selection.size)
+  }, [selection.size])
 
   const shown = preview ?? map
 
@@ -161,6 +188,8 @@ export function EditableMap({
    */
   function showDrawGhost(cell) {
     let id = drawTile
+    // With a selection nothing is placed, so the drawing tile hides.
+    if (selection.size && !alt.current) id = null
     if (alt.current) {
       const index = cell ? tileAt(map, lib, cell) : -1
       id = index >= 0 ? map.tiles[index].tile : null
@@ -219,7 +248,10 @@ export function EditableMap({
       return
     }
     if (e.button === 2) {
-      drag.current = { kind: 'fill', start: cell, end: cell }
+      // Nothing is placed while tiles are selected.
+      if (selection.size === 0) {
+        drag.current = { kind: 'fill', start: cell, end: cell }
+      }
       return
     }
     if (e.button !== 0) return
@@ -389,10 +421,10 @@ export function EditableMap({
     }
   }
 
-  // A new drawing tile or rotation shows at once under the pointer.
+  // A new drawing tile, rotation or selection shows at once under the pointer.
   useEffect(() => {
     if (!drag.current && !tilted) showDrawGhost(hover.current)
-  }, [drawTile, drawRotation, lib])
+  }, [drawTile, drawRotation, lib, selection.size > 0])
 
   // Pressing or letting go of Alt switches the pointer's preview at once,
   // without waiting for the pointer to move.
@@ -456,20 +488,7 @@ export function EditableMap({
       }
       <div class=${overlayClass(theme)}>
         <div data-drawing-line>
-          ${
-            tilted
-              ? '45° view · drag to pan, the wheel zooms, R turns it · Top Down to edit'
-              : drawing
-                ? html`drawing <strong>${drawing.name}</strong>,
-                    ${drawRotation}° · right-click places, right-drag fills, R
-                    turns it, Alt+Click picks another`
-                : 'pick a tile in the library, or Alt+Click one on the map, to draw with'
-          }
-          ${
-            !tilted &&
-            selection.size > 0 &&
-            html` · ${selection.size} selected: drag to move, R turns, D deletes`
-          }
+          ${hintLine({ tilted, drawing, selected: selection.size })}
         </div>
         <div data-view-buttons>
           <${Button}

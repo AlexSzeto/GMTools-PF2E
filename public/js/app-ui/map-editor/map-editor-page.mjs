@@ -36,6 +36,20 @@ export const DEFAULT_LIBRARY_WIDTH = 360
 /** Where the Show Edges choice is kept between visits. */
 export const SHOW_EDGES_KEY = 'gmtools.mapEditor.showEdges'
 
+/**
+ * The status bar's tile info: the selection, else the drawing tile and its
+ * rotation, else that no tile is selected.
+ *
+ * @param {{ selected: number, drawing: object|null, rotation: number }} state
+ */
+export function tileInfo({ selected, drawing, rotation }) {
+  if (selected > 0) {
+    return `${selected} ${selected === 1 ? 'tile' : 'tiles'} selected for editing`
+  }
+  if (drawing) return `drawing ${drawing.name} @ ${rotation}°`
+  return 'no tile selected'
+}
+
 /** A saved column width, or `fallback`. */
 export function savedWidth(key, fallback, storage = globalThis.localStorage) {
   let n = NaN
@@ -91,6 +105,8 @@ function statusBarClass(theme) {
     padding: ${theme.spacing.tiny.padding} ${theme.spacing.medium.padding};
     border-top: 1px solid ${theme.colors.border.secondary};
     background: ${theme.colors.background.panel ?? theme.colors.background.secondary};
+    justify-content: space-between;
+    gap: ${theme.spacing.medium.gap};
     & > * {
       margin: 0;
     }
@@ -162,6 +178,8 @@ export function MapEditorPage({
   const [picked, setPicked] = useState(null)
   const [width, setWidth] = useState(() => savedLibraryWidth())
   const [drawRotation, setDrawRotation] = useState(0)
+  // How many tiles are selected on the open map (for the status bar).
+  const [selectedCount, setSelectedCount] = useState(0)
   // The 45° preview stays on when another map is opened.
   const [tilted, setTilted] = useState(false)
   // The tiles' wall edges show over the map (top down) and in its picture.
@@ -293,6 +311,7 @@ export function MapEditorPage({
                   onChange=${maps.edit}
                   drawTile=${picked}
                   drawRotation=${drawRotation}
+                  onSelectionCount=${setSelectedCount}
                   onDrawRotation=${setDrawRotation}
                   tilted=${tilted}
                   onTilted=${setTilted}
@@ -357,7 +376,14 @@ export function MapEditorPage({
         aria-live="polite"
         data-status-bar
       >
-        <${Caption}>${maps.note}<//>
+        <${Caption} data-tile-info
+          >${tileInfo({
+            selected: maps.map ? selectedCount : 0,
+            drawing: (picked && tiles?.find((t) => t.id === picked)) || null,
+            rotation: drawRotation,
+          })}<//
+        >
+        <${Caption} data-save-note>${maps.note}<//>
       </div>
       <${MapConflictModal} maps=${maps} />
       <${MapHistoryModal}

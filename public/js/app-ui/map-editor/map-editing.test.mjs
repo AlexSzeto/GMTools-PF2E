@@ -2,7 +2,7 @@ import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { useState } from 'preact/hooks'
 import { render, fireEvent, cleanup } from '@testing-library/preact'
-import { EditableMap } from './map-editing.mjs'
+import { EditableMap, hintLine } from './map-editing.mjs'
 import { fakeMapView } from './fake-map-view.mjs'
 import { TILE_DRAG_TYPE } from './tile-library.mjs'
 
@@ -399,5 +399,49 @@ describe('EditableMap', () => {
     expect(view.calls.ghostTiles.at(-1)).toEqual([
       { tile: 'wall', x: 9, y: 9, rotation: 0 },
     ])
+  })
+})
+
+describe('the hint line and placing with a selection', () => {
+  test('hintLine gives the instructions for each state', () => {
+    expect(hintLine({ tilted: false, drawing: null, selected: 0 })).toBe(
+      'pick a tile in the library to draw, or Alt+Click a tile to draw clones of it',
+    )
+    expect(
+      hintLine({ tilted: false, drawing: { name: 'Wall' }, selected: 0 }),
+    ).toBe(
+      'right-click places, right-drag fills, R turns it, Alt+Click to pick another tile',
+    )
+    expect(
+      hintLine({ tilted: false, drawing: { name: 'Wall' }, selected: 2 }),
+    ).toBe(
+      'drag to move, R turns, D deletes, clicking outside selection deselects',
+    )
+    expect(hintLine({ tilted: true, drawing: null, selected: 0 })).toMatch(
+      /^45° view/,
+    )
+  })
+
+  test('with tiles selected a right-click places nothing; the hint and count follow the selection', () => {
+    const counts = []
+    const start = [{ tile: 'wall', x: 0, y: 0, rotation: 0 }]
+    const { click, seen, view } = setup(start, {
+      drawTile: 'wall',
+      onSelectionCount: (n) => counts.push(n),
+    })
+    const hint = () =>
+      document.querySelector('[data-drawing-line]').textContent.trim()
+    expect(hint()).toMatch(/^right-click places/)
+    click(0, 0)
+    expect(counts.at(-1)).toBe(1)
+    expect(hint()).toMatch(/^drag to move/)
+    click(4, 4, 2)
+    expect(seen).toEqual([])
+    expect([...view.calls.setMap.at(-1).selection]).toEqual([0])
+    // A click on empty space deselects; then a right-click places.
+    click(6, 6)
+    expect(counts.at(-1)).toBe(0)
+    click(4, 4, 2)
+    expect(seen.at(-1).tiles).toHaveLength(2)
   })
 })

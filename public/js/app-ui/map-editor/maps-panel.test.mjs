@@ -162,7 +162,7 @@ describe('maps in the page', () => {
     fireEvent.click(document.querySelector('[data-maps-menu]'))
     fireEvent.click(await waitFor(() => view.getByText('Export Image')))
     await waitFor(() =>
-      expect(document.querySelector('[data-status-bar]').textContent).toBe(
+      expect(document.querySelector('[data-save-note]').textContent).toBe(
         'exported to images/battlemap-cave.jpg',
       ),
     )
@@ -435,7 +435,7 @@ describe('maps in the page', () => {
       ['battlemap-cave-view.jpg', 'Cave View 2'],
     ])
     await waitFor(() =>
-      expect(document.querySelector('[data-status-bar]').textContent).toBe(
+      expect(document.querySelector('[data-save-note]').textContent).toBe(
         'exported to images/battlemap-cave-view-2.jpg',
       ),
     )
@@ -453,7 +453,7 @@ describe('maps in the page', () => {
       fireEvent.click(await waitFor(() => view.getByText('Export Image')))
       await waitFor(() => expect(api.calls.renderImage).toHaveLength(n))
       await waitFor(() =>
-        expect(document.querySelector('[data-status-bar]').textContent).toMatch(
+        expect(document.querySelector('[data-save-note]').textContent).toMatch(
           /exported/,
         ),
       )

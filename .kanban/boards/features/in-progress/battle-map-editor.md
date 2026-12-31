@@ -35,6 +35,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 - [ ] `tile-edge-definitions.md` — Tile Edge Definitions
 - [ ] `search-clear-button.md` — Search Clear Button
 - [ ] `tile-delete-and-drag.md` — Tile Delete, R on the Cursor Tile, Drag to Place
+- [ ] `map-status-tile-info.md` — Tile Info in the Status Bar, Hints on a Solid Background
 
 ## Tickets
 
