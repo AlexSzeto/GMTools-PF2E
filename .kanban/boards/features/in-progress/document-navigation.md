@@ -38,6 +38,9 @@ A document link opens its document in the same panel, with a breadcrumb trail ba
   - New `public/js/app-ui/documents/document-preview.mjs`: `documentExcerpt(text)` (pure): the document's text with front matter, headings, images (inline and reference), HTML comments and blank lines left out, links and emphasis reduced to their text, one line per paragraph or list item. `DocumentPreviewCard({ name, type, lines })`: a condensed card (`CondensedCard`'s frame, 200px wide) with the title on one line cut with "…", the document type at the right end of the same row, then the excerpt cut to eight lines. `useDocumentPreview(path, state)`: hover handlers that load the text through the document session (`documentSessionFor(state).load`) and show the card in the tooltip, as `useLinkPreview` does for homebrews and rules.
   - `public/js/app-ui/documents/document-renderers.mjs` `documentRenderers` `link`: a link to an existing document gets those hover handlers.
   - Tests assert: `documentExcerpt` drops headings, images and front matter and keeps link text; hovering a document link shows the card with the title, the type and the excerpt.
+- [x] Parchment theme: links in documents are dotted-underlined at rest
+  - In Parchment a link is the text's brown, so it looked like plain text until hovered. `parchmentTheme` (`theme/parchment-theme.mjs`) sets `linkUnderline: 'dotted'`, and `WorkspaceLink`'s default style (`workspace/workspace-link.mjs`, `linkUnderline(theme)`) then draws the initiative track's condition underline: dotted, secondary text colour, 2px offset, solid on hover. Light and Dark are unchanged.
+  - Tests assert: Parchment's link CSS is dotted in the secondary text colour; Light and Dark give none.
 
 ### Phase 3 — In-panel document navigation and breadcrumbs
 
