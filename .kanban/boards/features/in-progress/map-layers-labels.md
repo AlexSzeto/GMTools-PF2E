@@ -49,6 +49,9 @@ The map editor edits one kind of content at a time, its **layer**: Tiles, Props 
   - `public/js/app-ui/map-editor/map-export.mjs`: `drawLabels(ctx, labels, { toPixel, pxPerSquare, theme })` draws the labels on a 2D canvas as the editor does (same colours, fonts, 50% background, size scaled by pixels per square over `START_SCALE`), waiting for the fonts first. The top-down map picture draws them at their place on the picture; the 45° view screenshot draws them where the view shows them, at the canvas's pixel ratio.
   - Tests assert: `drawLabels` draws each label's text centred on its pixel with the scaled font size and the right font family; an export with labels draws them.
   - Docs: `docs/map-editor.md` (Layers, Labels, the map file's `labels`, export).
+- [x] Saves keep the labels
+  - Found in the browser check: `saveMap` (`maps-api.mjs`) and Save Mine as a Copy (`use-battle-maps.mjs` `saveCopy`) sent only the name, tiles and image, so the server stored `labels: []`. Both send `labels` now.
+  - Test asserts: a save's body carries the labels, and `[]` for a map without any.
 
 ## Implementation Details
 
