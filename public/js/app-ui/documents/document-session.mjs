@@ -465,30 +465,29 @@ export function createDocumentSession({
     entries.delete(path)
   }
 
-  // A document whose last column closed is saved now and forgotten, so the
-  // next open reads the file again. One still waiting for the GM's choice
-  // after a conflict is kept, so their edits are not lost.
-  state.columns.subscribe((columns) => {
-    const open = new Set(
-      columns
+  // A document whose last column or floating panel closed is saved now and
+  // forgotten, so the next open reads the file again. One still waiting for
+  // the GM's choice after a conflict is kept, so their edits are not lost.
+  const shownPaths = () =>
+    new Set(
+      [...state.columns.value, ...(state.floating?.value ?? [])]
         .filter((c) => c.target.kind === 'document')
         .map((c) => c.target.path),
     )
+  const forgetClosed = () => {
+    const open = shownPaths()
     for (const path of [...entries.keys()]) {
       if (open.has(path)) continue
       save(path).then(() => {
         const e = entries.get(path)
-        if (
-          e &&
-          !e.conflict &&
-          !e.retryTimer &&
-          !state.columns.value.some((c) => c.target.path === path)
-        ) {
+        if (e && !e.conflict && !e.retryTimer && !shownPaths().has(path)) {
           entries.delete(path)
         }
       })
     }
-  })
+  }
+  state.columns.subscribe(forgetClosed)
+  state.floating?.subscribe(forgetClosed)
 
   return {
     load,

@@ -89,7 +89,7 @@ Replacing a snippet splices it by offset, so the rest of the file stays byte-ide
 Every open document has one shared text in the **document session** (`document-session.mjs`, one per workspace state through `documentSessionFor(state)`). Column views read it with `useDocument(column, state)`, which returns `{ text, error, update }`; the document column also reports its word count to the footer.
 
 - `update(path, text)` replaces the text and saves one second after the last change (`AUTOSAVE_DELAY_MS`) with `PUT /api/campaign/documents/content`.
-- A document is also saved when its last column closes (and then forgotten, so the next open reads the file) and on page unload (`flushAll()`).
+- A document is also saved when the last column or floating panel showing it closes (and then forgotten, so the next open reads the file; a document moved between the columns and a floating panel is kept) and on page unload (`flushAll()`).
 - Saves of one document go one at a time, and an edit made during a save is saved right after it.
 
 ## Safe saves

@@ -32,6 +32,9 @@ In the main workspace, every panel's favorite (heart) button and hamburger menu 
   - Panels moved to `HeaderActions` (favorite and/or menu only; other buttons stay in the body): `documents/document-view.mjs` (heart, menu), `rules/rulebook.mjs` (heart, menu), `images/images-panel.mjs`, `sound/sound-panel.mjs`, `sound/mixer-panel.mjs`, `workspace/layouts-panel.mjs`, `rules/rules-view.mjs`, `cards/card-view.mjs`, `cards/visual-card-editor.mjs` (the first row; Save/Delete stays), `combat/initiative-panel.mjs` (the menu; Start Encounter / Next Turn stays in the body). The hearts are `transparent` when off and `primary` when on, in the header.
   - Tests assert: in a docked and in a floating document panel, the header's buttons are in the order float, split (dock), favorite, menu, close, and the body holds no `[data-panel-actions]`; a locked layout keeps favorite and menu in the header; a rules entry in the Card Grid keeps its close button in the card; a floating rules panel has its menu in the header. Tests that looked for a menu inside the view now look in the panel.
   - Docs: `docs/workspace.md` panel header; any doc that places a panel's heart or menu "at the top right" of the panel.
+- [x] A floated document no longer sticks on Loading…
+  - Found in the browser check: floating a docked document showed it, then "Loading…" for good. `documentSessionFor` (`documents/document-session.mjs`) forgets a document whose last column closed, counting only `state.columns`, so a document moved to (or opened in) a floating panel was dropped while still shown. It now counts floating panels too, and checks again when `state.floating` changes.
+  - Tests assert: a document floated from the columns still shows its text after the forget would have run.
 
 ## Implementation Details
 

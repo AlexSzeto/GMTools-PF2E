@@ -102,6 +102,22 @@ describe('document actions', () => {
     expect(buttons[3].getAttribute('aria-label')).toBe('Close')
   })
 
+  test('a floated document keeps its text once the closed column is forgotten', async () => {
+    const { state, view } = await open()
+    state.floatColumn('document:iga.md')
+    // The session saves and forgets documents no panel shows, after a save.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // Anything that draws the panel again (here the document list) reads the
+    // session afresh.
+    state.documents.value = [...state.documents.value]
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(
+      document.querySelector('[data-floating-column="document:iga.md"]')
+        ?.textContent,
+    ).toContain('A dwarf priest.')
+    expect(view.queryByText('Loading…')).toBeNull()
+  })
+
   test('a locked layout keeps Favorite and the menu in the header', async () => {
     const { state, view } = await open()
     state.campaignLayout.value = { id: 'l1', name: 'Default', locked: true }
