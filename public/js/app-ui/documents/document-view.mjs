@@ -54,6 +54,14 @@ import { linkCardMarkdown } from './link-card.mjs'
 import { droppedCardTarget, isAnyCardDrag } from '../workspace/card-grid.mjs'
 import { openHistory } from './history-panel.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
+import { BreadcrumbTrail } from '../breadcrumbs.mjs'
+import {
+  documentLinks,
+  documentTrails,
+  forgetTrail,
+  openDocumentHere,
+  trailFor,
+} from './document-trail.mjs'
 import { dropAreaBorder } from '../workspace/drop-area.mjs'
 import {
   TooltipContext,
@@ -520,12 +528,20 @@ export function documentMenuItems({ editing, toggleEdit, linkNames, history }) {
 /** Column view for `document` targets. */
 export function DocumentView({ column, state, registry, links }) {
   const { text, error, update } = useDocument(column, state)
+  // Document links open here, with a breadcrumb trail back.
+  const here = useMemo(
+    () => documentLinks(state, links, column),
+    [state, links, column.id, column.target.path],
+  )
+  const trails = useStore(documentTrails)
+  useEffect(() => () => forgetTrail(state, column.id), [column.id])
   const [whole, setWhole] = useState(false)
   const favorites = useStore(state.favorites)
   // A rename or a new type (here or in the text) updates the list, and so
   // the fields.
   const documents = useStore(state.documents)
   const path = column.target.path
+  const trail = trailFor(column.id, path, trails)
   if (error) return html`<${ErrorPanel} error=${error} />`
   if (text === null) return html`<${Caption}>Loading…<//>`
   const favorite = favorites.includes(path)
@@ -578,6 +594,14 @@ export function DocumentView({ column, state, registry, links }) {
           onClick=${openMenu}
         />
       <//>
+      <${BreadcrumbTrail}
+        trail=${trail}
+        nameOf=${(crumb) => state.documentTitle(crumb)}
+        onPick=${(crumb) => openDocumentHere(state, column.id, path, crumb)}
+        label="Document trail"
+        data-document-trail
+        style=${{ marginBottom: currentTheme.value.spacing.small.gap }}
+      />
       ${
         whole &&
         html`<div class=${nameRowClass(currentTheme.value)} data-document-name>
@@ -621,7 +645,7 @@ export function DocumentView({ column, state, registry, links }) {
               path=${path}
               state=${state}
               registry=${registry}
-              links=${links}
+              links=${here}
               onChange=${update}
               onSave=${() => documentSessionFor(state).save(path)}
             />`

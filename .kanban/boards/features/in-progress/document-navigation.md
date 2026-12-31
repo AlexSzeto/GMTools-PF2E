@@ -34,14 +34,14 @@ A document link opens its document in the same panel, with a breadcrumb trail ba
 
 ### Phase 2 — Document link previews
 
-- [/] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/documents/document-preview.mjs`: `documentExcerpt(text)` (pure): the document's text with front matter, headings, images (inline and reference), HTML comments and blank lines left out, links and emphasis reduced to their text, one line per paragraph or list item. `DocumentPreviewCard({ name, type, lines })`: a condensed card (`CondensedCard`'s frame, 200px wide) with the title on one line cut with "…", the document type at the right end of the same row, then the excerpt cut to eight lines. `useDocumentPreview(path, state)`: hover handlers that load the text through the document session (`documentSessionFor(state).load`) and show the card in the tooltip, as `useLinkPreview` does for homebrews and rules.
   - `public/js/app-ui/documents/document-renderers.mjs` `documentRenderers` `link`: a link to an existing document gets those hover handlers.
   - Tests assert: `documentExcerpt` drops headings, images and front matter and keeps link text; hovering a document link shows the card with the title, the type and the excerpt.
 
 ### Phase 3 — In-panel document navigation and breadcrumbs
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - New `public/js/app-ui/breadcrumbs.mjs` `BreadcrumbTrail({ trail, nameOf, onPick, label, ...rest })`: the Rulebook's crumbs, moved out of `rules/rulebook.mjs` (same class, "›" between crumbs, every crumb but the last a link, nothing for a trail of one). `rulebook.mjs` `Breadcrumbs` uses it with `data-rulebook-trail`, unchanged in look and behaviour.
   - New `public/js/app-ui/documents/document-trail.mjs`: `documentTrails` (a store, panel id → document paths, in memory like the Rulebook's) and `openDocumentHere(state, fromId, path)`: a document already open in another panel is focused (as before); otherwise the panel's document is replaced (`replaceColumn`, or `replaceFloating` for a floating panel) and the trail carried to the panel's new id (`nextTrail`: a document already on the trail cuts it back to there).
   - `public/js/app-ui/documents/document-view.mjs` `DocumentView`: shows `BreadcrumbTrail` above the document (`data-document-trail`); a crumb opens its document here, or focuses it where it is open. A link model for the document (`documentLinks(state, links, column)`) makes a document link's click call `openDocumentHere`, and adds **Open in New Panel** (icon `arrow-out-up-right-square`) to a document link's right-click menu, which opens it beside, right after this panel, as a click used to.

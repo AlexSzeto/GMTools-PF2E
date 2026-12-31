@@ -82,7 +82,7 @@ describe('document link markdown', () => {
 })
 
 describe('link to document helper', () => {
-  test('searches, leaves out the edited document and inserts a relative link that opens beside', async () => {
+  test('searches, leaves out the edited document and inserts a relative link that opens in the same panel', async () => {
     const app = createWorkspace({ extensions: [documentsFor, helpersFor] })
     app.state.documents.value = [
       { path: 'npcs/iga.md', label: 'Iga', type: 'character', aliases: [] },
@@ -132,8 +132,10 @@ describe('link to document helper', () => {
       return found
     })
     fireEvent.click(link)
-    await waitFor(() => expect(app.state.columns.value).toHaveLength(2))
-    expect(app.state.columns.value[1].target.path).toBe('places/ferry.md')
+    await waitFor(() =>
+      expect(app.state.columns.value[0].target.path).toBe('places/ferry.md'),
+    )
+    expect(app.state.columns.value).toHaveLength(1)
   })
 
   test('says so when nothing matches', async () => {
