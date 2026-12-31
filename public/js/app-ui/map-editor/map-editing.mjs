@@ -58,8 +58,13 @@ function overlayClass(theme) {
       flex: 1;
       min-width: 0;
     }
-    & [data-tilt-toggle] {
+    & [data-view-buttons] {
       pointer-events: auto;
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: ${theme.spacing.small.gap};
     }
     font-size: ${theme.typography.fontSize.small};
     color: ${theme.colors.text.secondary};
@@ -80,12 +85,16 @@ function overlayClass(theme) {
  *   onDrawRotation?: (rotation: number) => void,
  *   tilted?: boolean,
  *   onTilted?: (tilted: boolean) => void,
+ *   showEdges?: boolean,
+ *   onShowEdges?: (show: boolean) => void,
  *   onPickTile?: (id: string) => void,
  *   onView?: (view: object|null) => void,
  *   createView?: Function,
  * }} props - `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
- *   shows the 45° view, which is view only. `onPickTile` hears Alt+Click
+ *   shows the 45° view, which is view only. `showEdges` draws the tiles'
+ *   wall edges over them top down (never in the 45° view, where the Show
+ *   Edges button is disabled). `onPickTile` hears Alt+Click
  *   on a placed tile; `onView` hears the 3D view once made.
  */
 export function EditableMap({
@@ -97,6 +106,8 @@ export function EditableMap({
   onDrawRotation = () => {},
   tilted = false,
   onTilted = () => {},
+  showEdges = false,
+  onShowEdges = () => {},
   onPickTile = () => {},
   onView = () => {},
   createView,
@@ -175,9 +186,15 @@ export function EditableMap({
     if (tilted) setSelection(NO_SELECTION)
   }, [tilted])
 
+  // Show the edges to match the prop, now and whenever the view is remade.
+  useEffect(() => {
+    view.current?.setEdges?.(showEdges)
+  }, [showEdges])
+
   function onViewReady(v) {
     view.current = v
     v?.setTilted?.(tilted)
+    v?.setEdges?.(showEdges)
     onView(v)
   }
 
@@ -429,14 +446,31 @@ export function EditableMap({
             html` · ${selection.size} selected: drag to move, R turns, D deletes`
           }
         </div>
-        <${Button}
-          size="small"
-          icon=${tilted ? 'grid' : 'eye'}
-          tooltip="switch between top down and 45° (v)"
-          onClick=${() => onTilted(!tilted)}
-          data-tilt-toggle
-          >${tilted ? 'Top Down' : '45° View'}<//
-        >
+        <div data-view-buttons>
+          <${Button}
+            size="small"
+            icon=${tilted ? 'grid' : 'eye'}
+            tooltip="switch between top down and 45° (V)"
+            onClick=${() => onTilted(!tilted)}
+            data-tilt-toggle
+            >${tilted ? 'Top Down' : '45° View'}<//
+          >
+          <${Button}
+            size="small"
+            icon="border-outer"
+            tooltip=${
+              tilted
+                ? 'edges show top down only'
+                : showEdges
+                  ? "hide the tiles' wall edges"
+                  : "show the tiles' wall edges over them"
+            }
+            disabled=${tilted}
+            onClick=${() => onShowEdges(!showEdges)}
+            data-edges-toggle
+            >${showEdges ? 'Hide Edges' : 'Show Edges'}<//
+          >
+        </div>
       </div>
     <//>
   `

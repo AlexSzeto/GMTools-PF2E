@@ -183,6 +183,37 @@ describe('EditableMap', () => {
       expect(view.calls.pan).toEqual([[15, 8]])
     })
 
+    test('Show Edges turns the edges on and off, and is disabled in the 45° view', () => {
+      const { view, createView } = fakeMapView()
+      function Host() {
+        const [tilted, setTilted] = useState(false)
+        const [show, setShow] = useState(false)
+        return html`<${EditableMap}
+          map=${{ name: 'Test', tiles: [] }}
+          tiles=${tiles}
+          onChange=${() => {}}
+          tilted=${tilted}
+          onTilted=${setTilted}
+          showEdges=${show}
+          onShowEdges=${setShow}
+          createView=${createView}
+        />`
+      }
+      render(html`<${Host} />`)
+      const button = () => document.querySelector('[data-edges-toggle]')
+      expect(button().textContent).toContain('Show Edges')
+      expect(view.calls.edges.at(-1)).toBe(false)
+      fireEvent.click(button())
+      expect(button().textContent).toContain('Hide Edges')
+      expect(view.calls.edges.at(-1)).toBe(true)
+      fireEvent.click(document.querySelector('[data-tilt-toggle]'))
+      expect(button().disabled).toBe(true)
+      fireEvent.click(document.querySelector('[data-tilt-toggle]'))
+      expect(button().disabled).toBe(false)
+      fireEvent.click(button())
+      expect(view.calls.edges.at(-1)).toBe(false)
+    })
+
     test('tilted, R turns the view and Shift+R turns it back, changing no tile', () => {
       const { view, canvas, seen, toggle } = tiltedSetup([wall])
       fireEvent.keyDown(canvas, { key: 'r' })

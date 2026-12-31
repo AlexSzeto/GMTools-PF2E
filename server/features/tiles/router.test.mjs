@@ -112,6 +112,33 @@ describe('tile library routes', () => {
     expect(fs.readFileSync(file, 'latin1')).toContain('new')
   })
 
+  test('edges keep only squares inside each side, sorted, and none are dropped', async () => {
+    await putModel('wall')
+    // INFO is 2 × 1: 2 squares along top and bottom, 1 along left and right.
+    const put = await request(app)
+      .put('/api/campaign/tiles/wall')
+      .send({
+        ...INFO,
+        edges: { top: [1, 0, 0, 7], right: [0, 1], bottom: [], left: [] },
+      })
+    expect(put.status).toBe(200)
+    expect(put.body.edges).toEqual({
+      top: [0, 1],
+      right: [0],
+      bottom: [],
+      left: [],
+    })
+    const none = await request(app)
+      .put('/api/campaign/tiles/wall')
+      .send({ ...INFO, edges: { top: [9], left: [] } })
+    expect(none.status).toBe(200)
+    expect(none.body.edges).toBeUndefined()
+    const bad = await request(app)
+      .put('/api/campaign/tiles/wall')
+      .send({ ...INFO, edges: { north: [0] } })
+    expect(bad.status).toBe(400)
+  })
+
   test('ids that could leave the tiles folder are refused', async () => {
     for (const id of ['..', 'a..b', 'UPPER', 'a_b', '-a']) {
       const res = await putModel(encodeURIComponent(id))

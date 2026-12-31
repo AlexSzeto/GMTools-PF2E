@@ -28,6 +28,7 @@ export function viewColors(theme) {
     selected: opaque(theme.colors.primary.background),
     ok: opaque(theme.colors.primary.background),
     bad: opaque(theme.colors.danger.background),
+    edge: opaque(theme.colors.primary.background),
   }
 }
 

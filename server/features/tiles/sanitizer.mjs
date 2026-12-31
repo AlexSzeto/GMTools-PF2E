@@ -59,5 +59,32 @@ export function sanitizeTileInfo(body) {
   copy.version = 1
   copy.name = copy.name.trim()
   copy.colors = copy.colors.map((color) => color.toLowerCase())
+  const edges = sanitizeEdges(copy.edges, copy)
+  if (edges) copy.edges = edges
+  else delete copy.edges
   return copy
+}
+
+/**
+ * A tile's edges with only the squares inside each side (width along top
+ * and bottom, depth along left and right), sorted and without repeats; null
+ * when none is left.
+ *
+ * @param {*} edges
+ * @param {{ width: number, depth: number }} tile
+ * @returns {{ top: number[], right: number[], bottom: number[], left: number[] }|null}
+ */
+export function sanitizeEdges(edges, { width, depth }) {
+  if (!edges || typeof edges !== 'object') return null
+  const along = { top: width, bottom: width, left: depth, right: depth }
+  const out = {}
+  let any = false
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    const list = Array.isArray(edges[side]) ? edges[side] : []
+    out[side] = [...new Set(list)]
+      .filter((n) => Number.isInteger(n) && n >= 0 && n < along[side])
+      .sort((a, b) => a - b)
+    if (out[side].length) any = true
+  }
+  return any ? out : null
 }

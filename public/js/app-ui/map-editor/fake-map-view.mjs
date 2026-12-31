@@ -12,6 +12,7 @@ export function fakeMapView() {
     zoom: [],
     tilted: [],
     turn: [],
+    edges: [],
   }
   const view = {
     calls,
@@ -36,6 +37,7 @@ export function fakeMapView() {
     zoomAt: (x, y, factor) => calls.zoom.push([x, y, factor]),
     setTilted: (tilted) => calls.tilted.push(tilted),
     turnView: (by) => calls.turn.push(by),
+    setEdges: (show) => calls.edges.push(show),
     centerOn: () => {},
     resize: () => {},
     dispose: () => {},
@@ -172,7 +174,11 @@ export function fakeMapsApi(start = [], answers = [], images = []) {
       return library.find((image) => image.path === path)
     },
     renderImage: async (map, tiles, options = {}) => {
-      calls.renderImage.push({ ...map, region: options.region })
+      calls.renderImage.push({
+        ...map,
+        region: options.region,
+        edges: options.edges,
+      })
       return new Blob(['picture'], { type: 'image/jpeg' })
     },
     renderView: async (view) => {

@@ -445,6 +445,28 @@ describe('maps in the page', () => {
     expect(api.calls.renderImage).toHaveLength(1)
   })
 
+  test('the Show Edges choice is kept, and a top-down export draws edges only while they show', async () => {
+    const api = fakeMapsApi([cave], ['Replace', 'Replace'])
+    const view = await openCave(api)
+    const exportOnce = async (n) => {
+      fireEvent.click(document.querySelector('[data-maps-menu]'))
+      fireEvent.click(await waitFor(() => view.getByText('Export Image')))
+      await waitFor(() => expect(api.calls.renderImage).toHaveLength(n))
+      await waitFor(() =>
+        expect(document.querySelector('[data-status-bar]').textContent).toMatch(
+          /exported/,
+        ),
+      )
+    }
+    await exportOnce(1)
+    expect(api.calls.renderImage[0].edges).toBe(false)
+    fireEvent.click(document.querySelector('[data-edges-toggle]'))
+    expect(localStorage.getItem('gmtools.mapEditor.showEdges')).toBe('true')
+    expect(view.view.calls.edges.at(-1)).toBe(true)
+    await exportOnce(2)
+    expect(api.calls.renderImage[1].edges).toBe(true)
+  })
+
   test("Placed Tiles in the top bar opens a floating panel of the open map's tiles, and closes it", async () => {
     const api = fakeMapsApi([cave])
     const view = await openCave(api)

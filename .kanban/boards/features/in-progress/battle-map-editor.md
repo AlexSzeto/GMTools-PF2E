@@ -32,6 +32,7 @@ The GM can plan a battle map for the table's 3D-printed OpenLOCK terrain in the 
 - [ ] `tile-lighting.md` — Tile Lighting
 - [ ] `map-editor-previews.md` — Map Editor Previews, Status Bar and Export Framing
 - [ ] `map-editor-sidebar.md` — Map Editor Sidebar, Placed Tiles Panel and Export Names
+- [ ] `tile-edge-definitions.md` — Tile Edge Definitions
 
 ## Tickets
 

@@ -33,6 +33,9 @@ export const LIBRARY_WIDTH_KEY = 'gmtools.mapEditor.libraryWidth'
 /** The library column's width on a first visit. */
 export const DEFAULT_LIBRARY_WIDTH = 360
 
+/** Where the Show Edges choice is kept between visits. */
+export const SHOW_EDGES_KEY = 'gmtools.mapEditor.showEdges'
+
 /** A saved column width, or `fallback`. */
 export function savedWidth(key, fallback, storage = globalThis.localStorage) {
   let n = NaN
@@ -161,6 +164,22 @@ export function MapEditorPage({
   const [drawRotation, setDrawRotation] = useState(0)
   // The 45° preview stays on when another map is opened.
   const [tilted, setTilted] = useState(false)
+  // The tiles' wall edges show over the map (top down) and in its picture.
+  const [showEdges, setShowEdges] = useState(() => {
+    try {
+      return localStorage.getItem(SHOW_EDGES_KEY) === 'true'
+    } catch {
+      return false
+    }
+  })
+  const keepShowEdges = (show) => {
+    setShowEdges(show)
+    try {
+      localStorage.setItem(SHOW_EDGES_KEY, show ? 'true' : 'false')
+    } catch {
+      // Private browsing can refuse storage; the choice still applies now.
+    }
+  }
   // The map whose History modal is open: `{ id, name }` or null.
   const [historyOf, setHistoryOf] = useState(null)
   // The open map's 3D view, for exporting what it shows.
@@ -227,7 +246,7 @@ export function MapEditorPage({
             run: () =>
               tilted
                 ? maps.exportView(mapView.current)
-                : maps.exportImage(tiles ?? []),
+                : maps.exportImage(tiles ?? [], { edges: showEdges }),
           },
           {
             id: 'history',
@@ -277,6 +296,8 @@ export function MapEditorPage({
                   onDrawRotation=${setDrawRotation}
                   tilted=${tilted}
                   onTilted=${setTilted}
+                  showEdges=${showEdges}
+                  onShowEdges=${keepShowEdges}
                   onPickTile=${setPicked}
                   onView=${(v) => {
                     mapView.current = v
@@ -308,6 +329,7 @@ export function MapEditorPage({
               error=${error}
               picked=${picked}
               onPick=${(tile) => setPicked(tile.id)}
+              onEdgesSaved=${refresh}
             />
           <//>
         </div>

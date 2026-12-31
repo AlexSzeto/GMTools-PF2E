@@ -55,7 +55,8 @@ function wholeNumber(value, min, max) {
 
 /**
  * The review row for one read file. A tile already in the campaign keeps
- * its stored name, colour and owned count.
+ * its stored name, colour and owned count, and its edges while its
+ * footprint is the same.
  */
 export function rowFor(file, model, glb, existing) {
   const parsed = parseTileFileName(file.name)
@@ -81,6 +82,12 @@ export function rowFor(file, model, glb, existing) {
       owned: existing?.owned ?? 1,
       triangles: model.triangles,
       sourceTriangles: model.sourceTriangles,
+      // Edges only fit the footprint they were set on.
+      ...(existing?.edges &&
+      existing.width === model.width &&
+      existing.depth === model.depth
+        ? { edges: existing.edges }
+        : {}),
     },
   }
 }

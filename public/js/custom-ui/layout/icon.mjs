@@ -230,6 +230,7 @@ export const ICON_MAP = {
   'arrow-left-stroke': 'arrow_left_alt',
   cut: 'content_cut',
   crop: 'crop',
+  'border-outer': 'border_outer',
   repeat: 'repeat',
   'drag-handle': 'drag_indicator',
   'expand-right': 'expand_content',

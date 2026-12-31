@@ -29,6 +29,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { SQUARES_PER_INCH, footprint, libraryById } from './map-model.mjs'
+import { edgeLines, hasEdges, placeEdgeLine } from './tile-edges.mjs'
 import { addTileLights } from './tile-lighting.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 import { groundAt, tiltedCamera } from './view-math.mjs'
@@ -161,10 +162,71 @@ export function tileMeshes({
   return meshes
 }
 
+/** Edge lines draw after the tiles, over them (no depth test). */
+const EDGE_RENDER_ORDER = 5
+
+/**
+ * The wall edges (Define Edges) of every placed tile that has them, as one
+ * mesh of flat rectangles in `material`, turned and placed with each tile;
+ * null when no placed tile has edges. Drawn over the tiles top down.
+ *
+ * @param {{ map: { tiles: object[] }, tiles: object[], material: import('three').Material }} options
+ * @returns {InstancedMesh|null}
+ */
+export function edgeMesh({ map, tiles, material }) {
+  const lib = libraryById(tiles)
+  const rects = []
+  for (const placed of map.tiles) {
+    const tile = lib.get(placed.tile)
+    if (!tile || !hasEdges(tile.edges)) continue
+    for (const line of edgeLines(tile, tile.edges)) {
+      rects.push(
+        placeEdgeLine(line, tile, placed.rotation ?? 0, {
+          x: placed.x,
+          y: placed.y,
+        }),
+      )
+    }
+  }
+  if (rects.length === 0) return null
+  const mesh = new InstancedMesh(
+    new PlaneGeometry(1, 1),
+    material,
+    rects.length,
+  )
+  const matrix = new Matrix4()
+  const flatOnTable = new Quaternion().setFromAxisAngle(
+    new Vector3(1, 0, 0),
+    -Math.PI / 2,
+  )
+  const size = new Vector3()
+  const place = new Vector3()
+  rects.forEach((r, i) => {
+    place.set(r.x + r.w / 2, 0, r.z + r.d / 2)
+    size.set(r.w, r.d, 1)
+    matrix.compose(place, flatOnTable, size)
+    mesh.setMatrixAt(i, matrix)
+  })
+  mesh.instanceMatrix.needsUpdate = true
+  mesh.renderOrder = EDGE_RENDER_ORDER
+  mesh.frustumCulled = false
+  return mesh
+}
+
+/** The material edge lines are drawn in: flat `color`, over everything. */
+export function createEdgeMaterial(color) {
+  return new MeshBasicMaterial({
+    color,
+    depthTest: false,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+}
+
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {{
- *   colors: { line: string, selected: string, ok: string, bad: string },
+ *   colors: { line: string, selected: string, ok: string, bad: string, edge?: string },
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
  *   onError?: (message: string) => void,
  * }} options
@@ -197,6 +259,10 @@ export function createMapView(
   let tilted = false
   // Quarter turns of the tilted camera round the view centre.
   let turn = 0
+  // Whether the tiles' wall edges show (top down only).
+  let showEdges = false
+  const edgeMaterial = createEdgeMaterial(colors.edge ?? colors.ok)
+  let edges = null
 
   const geometries = new Map()
   const loading = new Set()
@@ -328,7 +394,24 @@ export function createMapView(
       meshes.push(mesh)
       scene.add(mesh)
     }
+    if (edges) {
+      scene.remove(edges)
+      edges.geometry.dispose()
+      edges.dispose()
+    }
+    edges = edgeMesh({
+      map: current.map,
+      tiles: current.tiles,
+      material: edgeMaterial,
+    })
+    if (edges) scene.add(edges)
+    showEdgeLines()
     rebuildGhostTiles()
+  }
+
+  /** Edge lines show when asked for, top down. */
+  function showEdgeLines() {
+    if (edges) edges.visible = showEdges && !tilted
   }
 
   /** Draw the ghost tiles again from `ghostPlaced`. */
@@ -448,6 +531,7 @@ export function createMapView(
     setTilted(next) {
       tilted = Boolean(next)
       if (tilted) ghost.visible = false
+      showEdgeLines()
       rebuildGhostTiles()
       placeCamera()
     },
@@ -459,6 +543,12 @@ export function createMapView(
     turnView(by = 1) {
       turn = (((turn + by) % 4) + 4) % 4
       placeCamera()
+    },
+    /** Show the tiles' wall edges over them (top down only), or not. */
+    setEdges(show) {
+      showEdges = Boolean(show)
+      showEdgeLines()
+      draw()
     },
     /** Centre the view on a box of squares. */
     centerOn(rect) {
@@ -481,6 +571,9 @@ export function createMapView(
       missingGeometry.dispose()
       tileMaterial.dispose()
       ghostMaterial.dispose()
+      edges?.geometry.dispose()
+      edges?.dispose()
+      edgeMaterial.dispose()
       renderer.dispose()
     },
   }

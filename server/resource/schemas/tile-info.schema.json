@@ -71,6 +71,33 @@
       "maximum": 9999,
       "default": 1
     },
+    "edges": {
+      "type": "object",
+      "description": "The tile's wall edges, set with Define Edges: for each side, the squares along it (0-based, left to right on top and bottom, top to bottom on left and right, the tile unturned) that a wall runs through",
+      "additionalProperties": false,
+      "properties": {
+        "top": {
+          "type": "array",
+          "maxItems": 48,
+          "items": { "type": "integer", "minimum": 0, "maximum": 47 }
+        },
+        "right": {
+          "type": "array",
+          "maxItems": 48,
+          "items": { "type": "integer", "minimum": 0, "maximum": 47 }
+        },
+        "bottom": {
+          "type": "array",
+          "maxItems": 48,
+          "items": { "type": "integer", "minimum": 0, "maximum": 47 }
+        },
+        "left": {
+          "type": "array",
+          "maxItems": 48,
+          "items": { "type": "integer", "minimum": 0, "maximum": 47 }
+        }
+      }
+    },
     "triangles": { "type": "integer", "minimum": 0, "default": 0 },
     "sourceTriangles": { "type": "integer", "minimum": 0, "default": 0 }
   }

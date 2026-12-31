@@ -15,6 +15,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
+import { TileEdgesModal } from './tile-edges-modal.mjs'
 import { TileOrbitModal } from './tile-orbit-modal.mjs'
 import { TILE_CATEGORIES } from './tile-names.mjs'
 import { tileThumb } from './tile-thumbs.mjs'
@@ -160,8 +161,10 @@ function TileThumb({ tile }) {
  *   error?: string,
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
  * }} props - `tiles` null while they load; `picked` is the id of the tile
- *   to draw with. A right-click on a tile offers **Orbit View**;
- *   `loadGeometry` loads its model (a stand-in in tests).
+ *   to draw with. A right-click on a tile offers **Orbit View** and
+ *   **Define Edges**; `onEdgesSaved` hears a tile's stored info after
+ *   Define Edges saves it. `loadGeometry` loads its model and
+ *   `edgesModalProps` go to the Define Edges modal (stand-ins in tests).
  */
 export function TileLibraryPanel({
   tiles,
@@ -169,6 +172,8 @@ export function TileLibraryPanel({
   onPick = () => {},
   error = '',
   loadGeometry,
+  onEdgesSaved = () => {},
+  edgesModalProps = {},
 }) {
   const tip = useContext(TooltipContext)
   const theme = currentTheme.value
@@ -176,6 +181,8 @@ export function TileLibraryPanel({
   const shown = useMemo(() => filterTiles(tiles ?? [], text), [tiles, text])
   // The tile in the Orbit View modal, or null.
   const [orbiting, setOrbiting] = useState(null)
+  // The tile in the Define Edges modal, or null.
+  const [edging, setEdging] = useState(null)
   const menu = (event, tile) => {
     event.preventDefault()
     showContextMenu({
@@ -187,6 +194,12 @@ export function TileLibraryPanel({
           label: 'Orbit View',
           icon: 'eye',
           run: () => setOrbiting(tile),
+        },
+        {
+          id: 'edges',
+          label: 'Define Edges',
+          icon: 'border-outer',
+          run: () => setEdging(tile),
         },
       ],
     })
@@ -251,6 +264,17 @@ export function TileLibraryPanel({
         onClose=${() => setOrbiting(null)}
         ...${loadGeometry ? { loadGeometry } : {}}
       />
+      ${
+        edging &&
+        html`<${TileEdgesModal}
+          key=${edging.id}
+          tile=${edging}
+          onClose=${() => setEdging(null)}
+          onSaved=${onEdgesSaved}
+          ...${loadGeometry ? { loadGeometry } : {}}
+          ...${edgesModalProps}
+        />`
+      }
     </div>
   `
 }

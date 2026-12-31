@@ -7,7 +7,7 @@ A full page, `/map-editor`, for planning battle maps built from 3D-printed OpenL
 A campaign's tiles live in its own `tiles/` folder, so copying a campaign copies its tiles. Each tile is two files:
 
 - `tiles/<id>.glb`: the simplified model, Y up, in inches, centred on its footprint with its base at y = 0. It has positions and an index only; the editor draws tiles flat-shaded in their colour.
-- `tiles/<id>.json`: its info, `{ version, name, sourceName, code, set, shape, category, width, depth, colors, owned, triangles, sourceTriangles }` (`server/resource/schemas/tile-info.schema.json`). `width` and `depth` are the footprint in half-inch grid squares: a standard 2-inch wall is 4 × 1 and a 2-inch floor 4 × 4. `colors` holds one colour so far; it is a list so a second print colour can be added later.
+- `tiles/<id>.json`: its info, `{ version, name, sourceName, code, set, shape, category, width, depth, colors, owned, edges?, triangles, sourceTriangles }` (`server/resource/schemas/tile-info.schema.json`). `width` and `depth` are the footprint in half-inch grid squares: a standard 2-inch wall is 4 × 1 and a 2-inch floor 4 × 4. `colors` holds one colour so far; it is a list so a second print colour can be added later. `edges` is the tile's wall edges (see [Wall edges](#wall-edges)): `{ top, right, bottom, left }`, each the squares along that side (0-based, left to right on top and bottom, top to bottom on left and right, the tile unturned) that a wall runs through; the server keeps only squares inside the tile and leaves `edges` out when there are none. A re-import keeps a tile's edges while its footprint is unchanged.
 
 The id is the source file name's stem as a slug (`A-TRP-HeavyWall-v3.5.stl` → `a-trp-heavywall-v3-5`), so importing the same file again replaces the tile.
 
@@ -30,7 +30,7 @@ Below the workspace's top bar (campaign name and description, **Workspace** back
 `app-ui/map-editor/tile-library.mjs`, laid out like the Images panel:
 
 - **Filter.** One line; every word must appear in the name, category, set, shape or code, and a category word ("wall", "floors") keeps that category.
-- **Grid.** Square cells with the name, a 3D thumbnail in the tile's colour and "2 × 1 · owned 6". Tiles are ordered by category, then name, with tiles owned 0 last and dimmed. A click picks the tile to draw with, and a right-click offers **Orbit View**: a modal (`tile-orbit-modal.mjs`) with the tile's model in its colour and the tiles' light, which a drag turns around and the wheel zooms (`orbitCamera` in `view-math.mjs`; the vendored Three.js has no OrbitControls).
+- **Grid.** Square cells with the name, a 3D thumbnail in the tile's colour and "2 × 1 · owned 6". Tiles are ordered by category, then name, with tiles owned 0 last and dimmed. A click picks the tile to draw with, and a right-click offers **Orbit View**: a modal (`tile-orbit-modal.mjs`) with the tile's model in its colour and the tiles' light, which a drag turns around and the wheel zooms (`orbitCamera` in `view-math.mjs`; the vendored Three.js has no OrbitControls), and **Define Edges** (see [Wall edges](#wall-edges)).
 - **Thumbnails** (`tile-thumbs.mjs`) are drawn in the browser from each GLB by one shared offscreen renderer, one at a time, and kept for the page's life, keyed by id, colour and triangle count. Without WebGL the cell shows a plain square.
 - **Menu** (top right): **Import Tiles** and **Manage Tiles**.
 
@@ -52,22 +52,35 @@ Below the workspace's top bar (campaign name and description, **Workspace** back
 
 The map is drawn from above with Three.js (`map-view.mjs`): one grid square is half an inch, the thickness of a wall, with a faint line every square (hidden when zoomed far out) and a stronger one every 4 squares (2 inches). Tile models are stored in inches and drawn scaled by `SQUARES_PER_INCH`, so every tile shows at its true size against its footprint. Each tile is flat-shaded in its library colour; a tile no longer in the library is drawn as a grey one-square box and kept on the map. The map has no fixed size: it is as big as its tiles.
 
-| Input                          | Does                                                                                                                                                                                                |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pick a tile in the library     | Makes it the drawing tile; the pointer shows it see-through, turned to the drawing turn, under a coloured overlay                                                                                   |
-| Alt+Click a tile on the map    | Makes that tile the drawing tile (top down or 45°); the map is not changed. While Alt is held, the pointer shows the tile under it, as it would draw once picked, in place of the drawing tile      |
-| Right-click                    | Places the drawing tile                                                                                                                                                                             |
-| Right-drag                     | Fills the box with the drawing tile, edge to edge, turned whichever way fits more; while dragging, a dashed outline and a see-through ghost of every tile it would add, turned as it would add them |
-| Left-click / left-drag a tile  | Selects it / moves the selection                                                                                                                                                                    |
-| Left-drag on empty space       | Selects every tile the box touches: a dashed outline in the theme's primary colour, and the covered tiles take the selected colour as it grows                                                      |
-| R                              | Turns the selection 90° clockwise (or the tile under the pointer, or the drawing tile); in the 45° view, turns the view 90° (Shift+R back)                                                          |
-| D, Delete                      | Deletes the selection                                                                                                                                                                               |
-| Escape                         | Clears the selection                                                                                                                                                                                |
-| Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z | Undo; redo (50 steps, per open map)                                                                                                                                                                 |
-| Middle-drag; wheel             | Pans; zooms about the pointer                                                                                                                                                                       |
-| V                              | Switches between top down and the [45° view](#45-view)                                                                                                                                              |
+| Input                          | Does                                                                                                                                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pick a tile in the library     | Makes it the drawing tile; the pointer shows it see-through, turned to the drawing turn, under a coloured overlay                                                                                         |
+| Alt+Click a tile on the map    | Makes that tile the drawing tile (top down or 45°); the map is not changed. While Alt is held, the pointer shows the tile under it, as it would draw once picked, in place of the drawing tile            |
+| Right-click                    | Places the drawing tile                                                                                                                                                                                   |
+| Right-drag                     | Fills the box with the drawing tile, edge to edge, turned whichever way fits more; while dragging, a dashed outline and a see-through ghost of every tile it would add, turned as it would add them       |
+| Left-click / left-drag a tile  | Selects it / moves the selection                                                                                                                                                                          |
+| Left-drag on empty space       | Selects every tile the box touches: a dashed outline in the theme's primary colour, and the covered tiles take the selected colour as it grows                                                            |
+| R                              | Turns the selection 90° clockwise (or the tile under the pointer, or the drawing tile); in the 45° view, turns the view 90° (Shift+R back)                                                                |
+| D, Delete                      | Deletes the selection                                                                                                                                                                                     |
+| Escape                         | Clears the selection                                                                                                                                                                                      |
+| Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z | Undo; redo (50 steps, per open map)                                                                                                                                                                       |
+| Middle-drag; wheel             | Pans; zooms about the pointer                                                                                                                                                                             |
+| V                              | Switches between top down and the [45° view](#45-view)                                                                                                                                                    |
+| Show Edges / Hide Edges        | Under the view button: draws every placed tile's [wall edges](#wall-edges) over the tiles, top down; disabled in the 45° view, which never shows them. The choice is kept (`gmtools.mapEditor.showEdges`) |
 
 Tiles may overlap (walls stand on floors); later tiles are drawn on top and moved tiles go to the top. The line over the map names the drawing tile and its turn. The outlines are drawn over the canvas (`cellRectToScreen` maps squares to pixels), since WebGL lines are always 1px; the ghosts are the tile models at `GHOST_TILE_OPACITY` (`setGhostTiles`).
+
+## Wall edges
+
+**Define Edges** in a library tile's right-click menu opens a modal (`tile-edges-modal.mjs`) titled "Define Edges: <tile name>". It draws the tile top down as the top-down map does (its model in its colour with the tiles' light, an orthographic camera looking straight down) in the middle of a grid one square bigger all round, `(width + 2) × (depth + 2)`, with the grid lines over the tile. In each outside square next to an edge is an unlabeled checkbox (corners have none); for a 1 × 2 tile, the boxes are in [column, row] [2, 1], [1, 2], [3, 2], [1, 3], [3, 3] and [2, 4] of a 3 × 4 grid. A ticked box is a wall edge, drawn at once as a line in the theme's primary colour. **Save** stores the edges in the tile's info; **Cancel** drops the changes.
+
+The lines (`edgeLines` in `tile-edges.mjs`) are a third of a square thick, along the middle of the square:
+
+- An edge alone is a stub from the side to the middle of the square inside it, half a square long.
+- Edges on opposite sides of the same column (or row) join into one line through the tile.
+- When the tile has lines on the other axis, each line runs on until it meets the farthest of them, so a top and a right edge make an L, three edges a T and four a cross. Two lines on the same axis with nothing across stay stubs.
+
+On the map, **Show Edges** draws every placed tile's lines over the tiles (`edgeMesh` in `map-view.mjs`, no depth test), turned and placed with each tile (`placeEdgeLine`), top down only.
 
 ## 45° view
 
@@ -103,12 +116,13 @@ Maps are saved as safely as documents (see [documents.md](documents.md)):
 **Top down: the map picture.**
 
 - **The picture** is the whole map top down on the parchment page image (`PARCHMENT_IMAGE`, tiled at its own size), whatever the theme, with no grid, ghost or selection: its tiles and `EXPORT_PADDING` (2) empty squares on every side (`exportRegion`), whatever the view shows. It is a JPEG at 60 pixels per inch (30 per square), so a 24 × 18 inch table is 1440 × 1080; a map whose long side would pass 8192 pixels, or what the GPU can draw, is scaled down evenly. Every tile model is loaded before it is drawn.
+- **Edges:** while the map shows its edges, the picture draws them too, over the tiles, in the parchment theme's primary colour (the picture is parchment whatever the theme); while they are hidden it does not.
 - **First export:** the picture is uploaded as `battlemap-<map id>.jpg`, labelled "<map name> Map" (e.g. "Haycrest Manor Map"), subtype map. The server adds a number when the name is taken, so a hand-made picture of the same name is never overwritten.
 - **Later exports:** the map remembers its picture (`image` in its file). While that picture is still in the library, an export asks before replacing it (`PUT /api/campaign/images/file`), keeping its label and tags (so a picture exported before the "Map" label keeps its old label, and a label changed in the Images panel stays); the old file moves to `deleted/images/`. A picture deleted from the library is uploaded again, with the "Map" label.
 
 **45° view: a view screenshot.**
 
-- **The picture** is what the 45° view shows, like a screenshot, at the canvas's pixel size: the view is drawn once more without grid lines or ghosts (`captureCanvas()` in `map-view.mjs`) and put on the parchment (`renderViewImage`). Tiles whose models are still loading are not in it.
+- **The picture** is what the 45° view shows, like a screenshot, at the canvas's pixel size: the view is drawn once more without grid lines or ghosts (`captureCanvas()` in `map-view.mjs`; it never has wall edges, which the 45° view never shows) and put on the parchment (`renderViewImage`). Tiles whose models are still loading are not in it.
 - **Every export is a new picture**, never a replacement: `battlemap-<map id>-view.jpg` (the server numbers it, `-view-2.jpg` and so on), labelled "<map name> View", then "<map name> View 2", "View 3", the first number past the labels already in the library (`nextViewLabel`). The map does not remember these.
 
 Both: the status bar shows "exporting…" then "exported to images/<path>"; a failure shows in the Maps sidebar's `ErrorPanel`. The link to the map picture is not part of the undo history, so an undo never drops it.

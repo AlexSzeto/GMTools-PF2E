@@ -417,8 +417,10 @@ export function useBattleMaps({
    * then remember the picture on the map.
    *
    * @param {object[]} tiles - The tile library
+   * @param {{ edges?: boolean }} [options] - `edges` draws the tiles' wall
+   *   edges, as the map shows them
    */
-  async function exportImage(tiles) {
+  async function exportImage(tiles, { edges = false } = {}) {
     await flush()
     const { id, map: current } = latest.current
     if (!id || !current) return
@@ -428,7 +430,7 @@ export function useBattleMaps({
         map: current,
         tiles,
         api,
-        render: (m, t) => api.renderImage(m, t),
+        render: (m, t) => api.renderImage(m, t, { edges }),
         onRender: () => setNote('exporting…'),
       })
       if (!image) return

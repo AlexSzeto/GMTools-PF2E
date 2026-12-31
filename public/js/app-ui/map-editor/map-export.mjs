@@ -11,11 +11,13 @@
  * `battlemap-<name>.jpg`, which an export by name could overwrite.
  */
 import { OrthographicCamera, Scene, WebGLRenderer } from 'three'
-import { PARCHMENT_IMAGE } from '../theme/parchment-theme.mjs'
+import { PARCHMENT_IMAGE, parchmentColors } from '../theme/parchment-theme.mjs'
 import { libraryById, mapBounds } from './map-model.mjs'
 import {
+  createEdgeMaterial,
   createMissingGeometry,
   createTileMaterial,
+  edgeMesh,
   tileMeshes,
 } from './map-view.mjs'
 import { addTileLights } from './tile-lighting.mjs'
@@ -89,8 +91,11 @@ export function exportSize(
  *   region?: { x: number, y: number, w: number, d: number },
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
  *   loadBackground?: () => Promise<CanvasImageSource>,
+ *   edges?: boolean,
  * }} [options] - `region` is the squares to draw; by default the whole
- *   map with padding (`exportRegion`)
+ *   map with padding (`exportRegion`). `edges` draws the tiles' wall edges
+ *   over them (as the map shows them), in the parchment theme's primary
+ *   colour, since the picture is parchment whatever the theme.
  * @returns {Promise<Blob>}
  */
 export async function renderMapImage(
@@ -100,6 +105,7 @@ export async function renderMapImage(
     region = null,
     loadGeometry = loadTileGeometry,
     loadBackground = loadParchment,
+    edges = false,
   } = {},
 ) {
   if (!map.tiles.length) throw new Error('The map has no tiles to export')
@@ -121,8 +127,11 @@ export async function renderMapImage(
     preserveDrawingBuffer: true,
   })
   const material = createTileMaterial()
+  const edgeMaterial = createEdgeMaterial(parchmentColors.primary.background)
   const missingGeometry = createMissingGeometry()
   const meshes = []
+  // The wall edges' mesh, when drawn.
+  let lines = null
   try {
     const gl = renderer.getContext()
     const maxSide = Math.min(
@@ -146,6 +155,10 @@ export async function renderMapImage(
         missingGeometry,
       }),
     )
+    if (edges) {
+      lines = edgeMesh({ map, tiles, material: edgeMaterial })
+      if (lines) meshes.push(lines)
+    }
     for (const mesh of meshes) scene.add(mesh)
 
     const camera = new OrthographicCamera(
@@ -167,9 +180,11 @@ export async function renderMapImage(
     return await onParchment(canvas, background)
   } finally {
     for (const mesh of meshes) mesh.dispose()
+    lines?.geometry.dispose()
     for (const geometry of geometries.values()) geometry.dispose()
     missingGeometry.dispose()
     material.dispose()
+    edgeMaterial.dispose()
     renderer.dispose()
     renderer.forceContextLoss()
   }
