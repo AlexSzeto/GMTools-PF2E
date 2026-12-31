@@ -60,7 +60,7 @@ A label is text on the map, `{ x, y, text, font }` in the map file's `labels`. `
 
 ## Manage Tiles
 
-**Manage Tiles** opens the same table with the campaign's tiles in it, plus a filter line (the library's filter; a new filter unticks the rows it hides, and the tick-all box ticks the shown rows). A row's model loads when it is first previewed. In both dialogs the table scrolls inside its own box, at most `TILE_LIST_MAX_HEIGHT` (`min(60vh, 32rem)`) tall, with the column names kept at the top, so the filter, the preview and the buttons stay in view. **Save Tiles** sends the info of the tiles that were edited, and model and info for any STL files dropped in. **Delete** deletes the ticked tiles after a confirmation; their files move to the campaign's `deleted/tiles/`.
+**Manage Tiles** opens the same table with the campaign's tiles in it, plus a filter line (the library's filter; a new filter unticks the rows it hides, and the tick-all box ticks the shown rows). A row's model loads when it is first previewed. In both dialogs the table scrolls inside its own box, at most `TILE_LIST_MAX_HEIGHT` (`min(45vh, 32rem)`) tall, with the column names kept at the top, so the filter, the preview and the buttons stay in view. **Save Tiles** sends the info of the tiles that were edited, and model and info for any STL files dropped in. **Delete** deletes the ticked tiles after a confirmation; their files move to the campaign's `deleted/tiles/`.
 
 ## Editing a map
 

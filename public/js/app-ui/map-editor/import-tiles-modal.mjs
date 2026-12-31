@@ -131,7 +131,7 @@ export function editRows(rows, pick, change) {
 }
 
 /** How tall the tiles table may grow before it scrolls inside itself. */
-export const TILE_LIST_MAX_HEIGHT = 'min(60vh, 32rem)'
+export const TILE_LIST_MAX_HEIGHT = 'min(45vh, 32rem)'
 
 function scrollClass() {
   return css`

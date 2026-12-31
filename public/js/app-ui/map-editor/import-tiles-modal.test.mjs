@@ -213,8 +213,8 @@ describe('Manage Tiles', () => {
     )
     const style = getComputedStyle(box)
     expect(style.overflowY).toBe('auto')
-    // min(60vh, 32rem), as the browser resolves it.
-    expect(TILE_LIST_MAX_HEIGHT).toBe('min(60vh, 32rem)')
+    // min(45vh, 32rem), as the browser resolves it.
+    expect(TILE_LIST_MAX_HEIGHT).toBe('min(45vh, 32rem)')
     expect(style.maxHeight).toMatch(/^min\(/)
     expect(box.contains(document.querySelector('#manage-tiles-filter'))).toBe(
       false,
