@@ -6,7 +6,10 @@
   "additionalProperties": false,
   "required": ["name", "width", "depth"],
   "properties": {
-    "version": { "type": "integer", "default": 1 },
+    "version": {
+      "type": "integer",
+      "default": 1
+    },
     "name": {
       "type": "string",
       "minLength": 1,
@@ -23,15 +26,19 @@
       "type": "string",
       "maxLength": 20,
       "default": "",
-      "description": "OpenLOCK piece code from the file name (A, IA, E…)"
+      "description": "OpenLOCK piece code from the file name (A, IA, E\u2026)"
     },
     "set": {
       "type": "string",
       "maxLength": 20,
       "default": "",
-      "description": "Set code from the file name (TRP…)"
+      "description": "Set code from the file name (TRP\u2026)"
     },
-    "shape": { "type": "string", "maxLength": 120, "default": "" },
+    "shape": {
+      "type": "string",
+      "maxLength": 120,
+      "default": ""
+    },
     "category": {
       "type": "string",
       "enum": [
@@ -49,7 +56,7 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 48,
-      "description": "Footprint across, in half-inch grid squares (a 2-inch wall is 4 × 1)"
+      "description": "Footprint across, in half-inch grid squares (a 2-inch wall is 4 \u00d7 1)"
     },
     "depth": {
       "type": "integer",
@@ -63,7 +70,29 @@
       "maxItems": 2,
       "default": ["#8c8c8c"],
       "description": "Print colours; only the first is drawn so far",
-      "items": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+      "items": {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+      }
+    },
+    "paletteColors": {
+      "type": "array",
+      "maxItems": 2,
+      "description": "The palette colour each of colors was picked as, and whether Bright was on; absent for a custom colour",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hex", "bright"],
+        "properties": {
+          "hex": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "bright": {
+            "type": "boolean"
+          }
+        }
+      }
     },
     "owned": {
       "type": "integer",
@@ -79,22 +108,38 @@
         "top": {
           "type": "array",
           "maxItems": 48,
-          "items": { "type": "integer", "minimum": 0, "maximum": 47 }
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 47
+          }
         },
         "right": {
           "type": "array",
           "maxItems": 48,
-          "items": { "type": "integer", "minimum": 0, "maximum": 47 }
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 47
+          }
         },
         "bottom": {
           "type": "array",
           "maxItems": 48,
-          "items": { "type": "integer", "minimum": 0, "maximum": 47 }
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 47
+          }
         },
         "left": {
           "type": "array",
           "maxItems": 48,
-          "items": { "type": "integer", "minimum": 0, "maximum": 47 }
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 47
+          }
         },
         "entrance": {
           "type": "boolean",
@@ -102,7 +147,15 @@
         }
       }
     },
-    "triangles": { "type": "integer", "minimum": 0, "default": 0 },
-    "sourceTriangles": { "type": "integer", "minimum": 0, "default": 0 }
+    "triangles": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "sourceTriangles": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    }
   }
 }

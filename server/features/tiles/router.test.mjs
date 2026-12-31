@@ -84,6 +84,23 @@ describe('tile library routes', () => {
     expect(stored.owned).toBe(6)
   })
 
+  test('the palette colour a tile was picked as is kept, lower-cased', async () => {
+    await putModel('a-trp-heavywall-v3-5')
+    const put = await request(app)
+      .put('/api/campaign/tiles/a-trp-heavywall-v3-5')
+      .send({
+        ...INFO,
+        colors: ['#5ea8e7'],
+        paletteColors: [{ hex: '#007DD6', bright: true }],
+      })
+    expect(put.status).toBe(200)
+    expect(put.body.paletteColors).toEqual([{ hex: '#007dd6', bright: true }])
+    const bad = await request(app)
+      .put('/api/campaign/tiles/a-trp-heavywall-v3-5')
+      .send({ ...INFO, paletteColors: [{ hex: '#007dd6' }] })
+    expect(bad.status).toBe(400)
+  })
+
   test('the model is sent back as stored', async () => {
     await putModel('floor', glb('floor mesh'))
     await request(app).put('/api/campaign/tiles/floor').send(INFO)

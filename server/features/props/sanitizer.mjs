@@ -45,6 +45,12 @@ export function sanitizePropInfo(body) {
   copy.category = copy.category.trim()
   copy.set = copy.set.trim()
   copy.colors = copy.colors.map((color) => color.toLowerCase())
+  if (copy.paletteColors) {
+    copy.paletteColors = copy.paletteColors.map(({ hex, bright }) => ({
+      hex: hex.toLowerCase(),
+      bright,
+    }))
+  }
   copy.width = Math.max(0.01, twoDecimals(copy.width))
   copy.depth = Math.max(0.01, twoDecimals(copy.depth))
   copy.scale = twoDecimals(copy.scale)

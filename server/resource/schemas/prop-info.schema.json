@@ -68,6 +68,25 @@
         "pattern": "^#[0-9a-fA-F]{6}$"
       }
     },
+    "paletteColors": {
+      "type": "array",
+      "maxItems": 2,
+      "description": "The palette colour each of colors was picked as, and whether Bright was on; absent for a custom colour",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hex", "bright"],
+        "properties": {
+          "hex": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "bright": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
     "scale": {
       "type": "number",
       "minimum": 1,

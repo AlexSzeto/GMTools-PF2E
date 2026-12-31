@@ -24,20 +24,26 @@ describe('config 1 → 2', () => {
     expect(twice).toEqual(once)
   })
 
-  test('the default palette is the 82 Inland PLA+ colours', () => {
+  test('the default palette: one entry per colour, each label once', () => {
     const colors = defaultPalette().colors
-    expect(colors).toHaveLength(82)
+    expect(colors).toHaveLength(71)
     for (const color of colors) {
       expect(color.label).toBeTruthy()
       expect(color.hex).toMatch(/^#[0-9A-F]{6}$/)
     }
+    expect(new Set(colors.map((c) => c.hex)).size).toBe(71)
+    expect(new Set(colors.map((c) => c.label)).size).toBe(71)
     expect(colors[0]).toEqual({
-      line: 'Basic',
       name: 'Black',
-      label: 'Basic Black',
+      label: 'Black',
       hex: '#000000',
+      lines: ['Basic', 'CF', 'High Speed', 'Pro'],
     })
-    expect(colors.map((c) => c.label)).toContain('CMYK Cyan')
-    expect(colors.map((c) => c.label)).not.toContain('High Speed Dark Blue')
+    const labels = colors.map((c) => c.label)
+    expect(labels).toContain('CMYK Cyan')
+    expect(labels).toContain('Red (Basic)')
+    expect(labels).toContain('Red (Basic 2)')
+    expect(labels).toContain('Orange (High Speed)')
+    expect(labels).not.toContain('Dark Blue (High Speed)')
   })
 })

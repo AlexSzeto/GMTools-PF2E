@@ -72,496 +72,430 @@
     "source": "https://3dfilamentprofiles.com/filaments/inland/pla-plus",
     "colors": [
       {
-        "line": "Basic",
         "name": "Black",
-        "label": "Basic Black",
-        "hex": "#000000"
+        "label": "Black",
+        "hex": "#000000",
+        "lines": ["Basic", "CF", "High Speed", "Pro"]
       },
       {
-        "line": "Basic",
         "name": "Blue",
-        "label": "Basic Blue",
-        "hex": "#004991"
+        "label": "Blue (Basic)",
+        "hex": "#004991",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Bone White",
-        "label": "Basic Bone White",
-        "hex": "#ABA190"
+        "label": "Bone White (Basic)",
+        "hex": "#ABA190",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Brown",
-        "label": "Basic Brown",
-        "hex": "#422D1A"
+        "label": "Brown (Basic)",
+        "hex": "#422D1A",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Brown (989327)",
-        "label": "Basic Brown (989327)",
-        "hex": "#C1A081"
+        "label": "Brown (989327)",
+        "hex": "#C1A081",
+        "lines": ["Basic", "Pro"]
       },
       {
-        "line": "Basic",
         "name": "CYAN",
-        "label": "Basic CYAN",
-        "hex": "#009FD4"
+        "label": "CYAN",
+        "hex": "#009FD4",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Dark Blue",
-        "label": "Basic Dark Blue",
-        "hex": "#2C3354"
+        "label": "Dark Blue",
+        "hex": "#2C3354",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Gold",
-        "label": "Basic Gold",
-        "hex": "#D7B537"
+        "label": "Gold",
+        "hex": "#D7B537",
+        "lines": ["Basic", "Pro"]
       },
       {
-        "line": "Basic",
         "name": "Gray",
-        "label": "Basic Gray",
-        "hex": "#7B7B80"
+        "label": "Gray (Basic)",
+        "hex": "#7B7B80",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Green",
-        "label": "Basic Green",
-        "hex": "#129F8B"
+        "label": "Green (Basic)",
+        "hex": "#129F8B",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Light Blue",
-        "label": "Basic Light Blue",
-        "hex": "#009FC0"
+        "label": "Light Blue (Basic)",
+        "hex": "#009FC0",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Magenta",
-        "label": "Basic Magenta",
-        "hex": "#C62F7C"
+        "label": "Magenta (Basic)",
+        "hex": "#C62F7C",
+        "lines": ["Basic", "High Speed"]
       },
       {
-        "line": "Basic",
         "name": "Magenta",
-        "label": "Basic Magenta",
-        "hex": "#A82D34"
+        "label": "Magenta (Basic 2)",
+        "hex": "#A82D34",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Neon Green",
-        "label": "Basic Neon Green",
-        "hex": "#00FF08"
+        "label": "Neon Green (Basic)",
+        "hex": "#00FF08",
+        "lines": ["Basic", "Pro"]
       },
       {
-        "line": "Basic",
         "name": "Olive Green",
-        "label": "Basic Olive Green",
-        "hex": "#55623C"
+        "label": "Olive Green",
+        "hex": "#55623C",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Orange",
-        "label": "Basic Orange",
-        "hex": "#FB8B5B"
+        "label": "Orange (Basic)",
+        "hex": "#FB8B5B",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Orange Spooless",
-        "label": "Basic Orange Spooless",
-        "hex": "#FF7B00"
+        "label": "Orange Spooless",
+        "hex": "#FF7B00",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Orange, 2025",
-        "label": "Basic Orange, 2025",
-        "hex": "#F06832"
+        "label": "Orange, 2025 (Basic)",
+        "hex": "#F06832",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Pink",
-        "label": "Basic Pink",
-        "hex": "#F291A5"
+        "label": "Pink (Basic)",
+        "hex": "#F291A5",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Pink (218743)",
-        "label": "Basic Pink (218743)",
-        "hex": "#FC97B0"
+        "label": "Pink (218743)",
+        "hex": "#FC97B0",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Pink (Spooless)",
-        "label": "Basic Pink (Spooless)",
-        "hex": "#F3407A"
+        "label": "Pink (Spooless)",
+        "hex": "#F3407A",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Purple",
-        "label": "Basic Purple",
-        "hex": "#7F589A"
+        "label": "Purple (Basic)",
+        "hex": "#7F589A",
+        "lines": ["Basic", "Pro"]
       },
       {
-        "line": "Basic",
         "name": "Red",
-        "label": "Basic Red",
-        "hex": "#FF0000"
+        "label": "Red (Basic)",
+        "hex": "#FF0000",
+        "lines": ["Basic", "High Speed"]
       },
       {
-        "line": "Basic",
         "name": "Red",
-        "label": "Basic Red",
-        "hex": "#CA0D0E"
+        "label": "Red (Basic 2)",
+        "hex": "#CA0D0E",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Red Raspberry",
-        "label": "Basic Red Raspberry",
-        "hex": "#C63527"
+        "label": "Red Raspberry",
+        "hex": "#C63527",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "Silver",
-        "label": "Basic Silver",
-        "hex": "#C0C0C0"
+        "label": "Silver (Basic)",
+        "hex": "#C0C0C0",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "True Red",
-        "label": "Basic True Red",
-        "hex": "#CE0D2A"
+        "label": "True Red (Basic)",
+        "hex": "#CE0D2A",
+        "lines": ["Basic"]
       },
       {
-        "line": "Basic",
         "name": "White",
-        "label": "Basic White",
-        "hex": "#FFFFFF"
+        "label": "White",
+        "hex": "#FFFFFF",
+        "lines": ["Basic", "High Speed"]
       },
       {
-        "line": "Basic",
         "name": "Yellow",
-        "label": "Basic Yellow",
-        "hex": "#FFF151"
+        "label": "Yellow (Basic)",
+        "hex": "#FFF151",
+        "lines": ["Basic"]
       },
       {
-        "line": "CF",
-        "name": "Black",
-        "label": "CF Black",
-        "hex": "#000000"
-      },
-      {
-        "line": "CMYK",
         "name": "CMYK Cyan",
         "label": "CMYK Cyan",
-        "hex": "#15A3C7"
+        "hex": "#15A3C7",
+        "lines": ["CMYK"]
       },
       {
-        "line": "CMYK",
         "name": "CMYK Magenta",
         "label": "CMYK Magenta",
-        "hex": "#F62681"
+        "hex": "#F62681",
+        "lines": ["CMYK"]
       },
       {
-        "line": "CMYK",
         "name": "CMYK White",
         "label": "CMYK White",
-        "hex": "#FBFAF2"
+        "hex": "#FBFAF2",
+        "lines": ["CMYK"]
       },
       {
-        "line": "CMYK",
         "name": "CMYK Yellow",
         "label": "CMYK Yellow",
-        "hex": "#FFFF00"
+        "hex": "#FFFF00",
+        "lines": ["CMYK"]
       },
       {
-        "line": "Glitter",
         "name": "Twinkling Pink",
-        "label": "Glitter Twinkling Pink",
-        "hex": "#FF8A9D"
+        "label": "Twinkling Pink",
+        "hex": "#FF8A9D",
+        "lines": ["Glitter"]
       },
       {
-        "line": "Glow",
         "name": "Luminous Blue",
-        "label": "Glow Luminous Blue",
-        "hex": "#78EAF2"
+        "label": "Luminous Blue",
+        "hex": "#78EAF2",
+        "lines": ["Glow"]
       },
       {
-        "line": "Glow",
         "name": "Luminous Green",
-        "label": "Glow Luminous Green",
-        "hex": "#6BFF97"
+        "label": "Luminous Green",
+        "hex": "#6BFF97",
+        "lines": ["Glow"]
       },
       {
-        "line": "High Speed",
         "name": "Beige",
-        "label": "High Speed Beige",
-        "hex": "#F5CAB7"
+        "label": "Beige",
+        "hex": "#F5CAB7",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
-        "name": "Black",
-        "label": "High Speed Black",
-        "hex": "#000000"
-      },
-      {
-        "line": "High Speed",
         "name": "Blue (607093)",
-        "label": "High Speed Blue (607093)",
-        "hex": "#3854B3"
+        "label": "Blue (607093)",
+        "hex": "#3854B3",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Bone White",
-        "label": "High Speed Bone White",
-        "hex": "#DADBC1"
+        "label": "Bone White (High Speed)",
+        "hex": "#DADBC1",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Brown",
-        "label": "High Speed Brown",
-        "hex": "#534941"
+        "label": "Brown (High Speed)",
+        "hex": "#534941",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Brown.",
-        "label": "High Speed Brown.",
-        "hex": "#784F33"
+        "label": "Brown.",
+        "hex": "#784F33",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Forest Green",
-        "label": "High Speed Forest Green",
-        "hex": "#2A7C54"
+        "label": "Forest Green",
+        "hex": "#2A7C54",
+        "lines": ["High Speed", "Matte"]
       },
       {
-        "line": "High Speed",
         "name": "Gray",
-        "label": "High Speed Gray",
-        "hex": "#6F7586"
+        "label": "Gray (High Speed)",
+        "hex": "#6F7586",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Light Blue",
-        "label": "High Speed Light Blue",
-        "hex": "#6ACFFD"
+        "label": "Light Blue (High Speed)",
+        "hex": "#6ACFFD",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Light Brown",
-        "label": "High Speed Light Brown",
-        "hex": "#AA7941"
+        "label": "Light Brown",
+        "hex": "#AA7941",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
-        "name": "Magenta",
-        "label": "High Speed Magenta",
-        "hex": "#C62F7C"
-      },
-      {
-        "line": "High Speed",
         "name": "Milky White",
-        "label": "High Speed Milky White",
-        "hex": "#FFF7F7"
+        "label": "Milky White",
+        "hex": "#FFF7F7",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Neon Green",
-        "label": "High Speed Neon Green",
-        "hex": "#06F202"
+        "label": "Neon Green (High Speed)",
+        "hex": "#06F202",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Orange",
-        "label": "High Speed Orange",
-        "hex": "#E27B36"
+        "label": "Orange (High Speed)",
+        "hex": "#E27B36",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Orange, 2025",
-        "label": "High Speed Orange, 2025",
-        "hex": "#FF9200"
+        "label": "Orange, 2025 (High Speed)",
+        "hex": "#FF9200",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Periwinkle Blue",
-        "label": "High Speed Periwinkle Blue",
-        "hex": "#7775CA"
+        "label": "Periwinkle Blue",
+        "hex": "#7775CA",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Pink",
-        "label": "High Speed Pink",
-        "hex": "#FE8F9F"
+        "label": "Pink (High Speed)",
+        "hex": "#FE8F9F",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Purple",
-        "label": "High Speed Purple",
-        "hex": "#744FA1"
+        "label": "Purple (High Speed)",
+        "hex": "#744FA1",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
-        "name": "Red",
-        "label": "High Speed Red",
-        "hex": "#FF0000"
-      },
-      {
-        "line": "High Speed",
         "name": "Silver",
-        "label": "High Speed Silver",
-        "hex": "#8A8F93"
+        "label": "Silver (High Speed)",
+        "hex": "#8A8F93",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "Space Blue",
-        "label": "High Speed Space Blue",
-        "hex": "#B3D9FF"
+        "label": "Space Blue",
+        "hex": "#B3D9FF",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
         "name": "True Red",
-        "label": "High Speed True Red",
-        "hex": "#B13137"
+        "label": "True Red (High Speed)",
+        "hex": "#B13137",
+        "lines": ["High Speed"]
       },
       {
-        "line": "High Speed",
-        "name": "White",
-        "label": "High Speed White",
-        "hex": "#FFFFFF"
-      },
-      {
-        "line": "High Speed",
         "name": "Yellow",
-        "label": "High Speed Yellow",
-        "hex": "#FEDD00"
+        "label": "Yellow (High Speed)",
+        "hex": "#FEDD00",
+        "lines": ["High Speed"]
       },
       {
-        "line": "Marble",
         "name": "YELLOW MARBLE",
-        "label": "Marble YELLOW MARBLE",
-        "hex": "#D2C285"
+        "label": "YELLOW MARBLE",
+        "hex": "#D2C285",
+        "lines": ["Marble"]
       },
       {
-        "line": "Matte",
-        "name": "Green",
-        "label": "Matte Green",
-        "hex": "#2A7C54"
-      },
-      {
-        "line": "Pro",
-        "name": "Black",
-        "label": "Pro Black",
-        "hex": "#000000"
-      },
-      {
-        "line": "Pro",
         "name": "Blue",
-        "label": "Pro Blue",
-        "hex": "#007DD6"
+        "label": "Blue (Pro)",
+        "hex": "#007DD6",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
         "name": "Blue Pro",
-        "label": "Pro Blue Pro",
-        "hex": "#0433FF"
+        "label": "Blue Pro",
+        "hex": "#0433FF",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
         "name": "Bone White",
-        "label": "Pro Bone White",
-        "hex": "#BAB9A6"
+        "label": "Bone White (Pro)",
+        "hex": "#BAB9A6",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
-        "name": "Brown",
-        "label": "Pro Brown",
-        "hex": "#C1A081"
-      },
-      {
-        "line": "Pro",
-        "name": "Gold",
-        "label": "Pro Gold",
-        "hex": "#D7B537"
-      },
-      {
-        "line": "Pro",
         "name": "Green",
-        "label": "Pro Green",
-        "hex": "#407167"
+        "label": "Green (Pro)",
+        "hex": "#407167",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
         "name": "Grey",
-        "label": "Pro Grey",
-        "hex": "#49535A"
+        "label": "Grey",
+        "hex": "#49535A",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
         "name": "Natural",
-        "label": "Pro Natural",
-        "hex": "#EDEDED"
+        "label": "Natural",
+        "hex": "#EDEDED",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
-        "name": "Neon Green",
-        "label": "Pro Neon Green",
-        "hex": "#00FF08"
-      },
-      {
-        "line": "Pro",
         "name": "Orange",
-        "label": "Pro Orange",
-        "hex": "#ED7D27"
+        "label": "Orange (Pro)",
+        "hex": "#ED7D27",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
         "name": "Orange (LRV 37)",
-        "label": "Pro Orange (LRV 37)",
-        "hex": "#F0894C"
+        "label": "Orange (LRV 37)",
+        "hex": "#F0894C",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
         "name": "Pink",
-        "label": "Pro Pink",
-        "hex": "#F4A4C0"
+        "label": "Pink (Pro)",
+        "hex": "#F4A4C0",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
-        "name": "Purple",
-        "label": "Pro Purple",
-        "hex": "#7F589A"
-      },
-      {
-        "line": "Pro",
         "name": "Raspberry Red",
-        "label": "Pro Raspberry Red",
-        "hex": "#CC0033"
+        "label": "Raspberry Red",
+        "hex": "#CC0033",
+        "lines": ["Pro"]
       },
       {
-        "line": "Pro",
         "name": "True Red",
-        "label": "Pro True Red",
-        "hex": "#97141A"
+        "label": "True Red (Pro)",
+        "hex": "#97141A",
+        "lines": ["Pro"]
       },
       {
-        "line": "Tough",
         "name": "Metallic Silver",
-        "label": "Tough Metallic Silver",
-        "hex": "#A7A8AA"
+        "label": "Metallic Silver",
+        "hex": "#A7A8AA",
+        "lines": ["Tough"]
       },
       {
-        "line": "Tough",
         "name": "Sand",
-        "label": "Tough Sand",
-        "hex": "#FBEEC8"
+        "label": "Sand",
+        "hex": "#FBEEC8",
+        "lines": ["Tough"]
       },
       {
-        "line": "Tough",
         "name": "White Marble",
-        "label": "Tough White Marble",
-        "hex": "#B7C5D3"
+        "label": "White Marble",
+        "hex": "#B7C5D3",
+        "lines": ["Tough"]
       }
     ]
   }

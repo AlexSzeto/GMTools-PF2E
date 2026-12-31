@@ -107,6 +107,15 @@ describe('props library routes', () => {
     }
   })
 
+  test('the palette colour a prop was picked as is kept', async () => {
+    await putModel('barrel')
+    const res = await request(app)
+      .put('/api/campaign/props/barrel')
+      .send({ ...INFO, paletteColors: [{ hex: '#C1A081', bright: false }] })
+    expect(res.status).toBe(200)
+    expect(res.body.paletteColors).toEqual([{ hex: '#c1a081', bright: false }])
+  })
+
   test('props have no edges', async () => {
     await putModel('barrel')
     const res = await request(app)

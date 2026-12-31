@@ -88,6 +88,9 @@ export function rowFor(file, model, glb, existing) {
       width: model.width,
       depth: model.depth,
       colors: existing?.colors ?? [DEFAULT_TILE_COLOR],
+      ...(existing?.paletteColors
+        ? { paletteColors: existing.paletteColors }
+        : {}),
       owned: existing?.owned ?? 1,
       triangles: model.triangles,
       sourceTriangles: model.sourceTriangles,
@@ -144,6 +147,9 @@ export function propRowFor(file, model, glb, existing) {
       width: Math.max(0.01, twoDecimals(size.x * SQUARES_PER_INCH)),
       depth: Math.max(0.01, twoDecimals(size.z * SQUARES_PER_INCH)),
       colors: existing?.colors ?? [DEFAULT_TILE_COLOR],
+      ...(existing?.paletteColors
+        ? { paletteColors: existing.paletteColors }
+        : {}),
       scale: existing?.scale ?? 100,
       owned: existing?.owned ?? 1,
       triangles: model.triangles,
@@ -849,11 +855,15 @@ function ImportRow({
       <td>
         <${ColorField}
           value=${info.colors[0]}
+          palette=${info.paletteColors?.[0] ?? null}
           colors=${palette.colors}
           error=${palette.error}
           disabled=${unticked}
-          onChange=${(color) =>
-            change((each) => ({ colors: [color, ...each.colors.slice(1)] }))}
+          onChange=${(color, picked) =>
+            change((each) => ({
+              colors: [color, ...each.colors.slice(1)],
+              paletteColors: picked ? [picked] : undefined,
+            }))}
         />
       </td>
       ${

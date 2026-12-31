@@ -59,6 +59,12 @@ export function sanitizeTileInfo(body) {
   copy.version = 1
   copy.name = copy.name.trim()
   copy.colors = copy.colors.map((color) => color.toLowerCase())
+  if (copy.paletteColors) {
+    copy.paletteColors = copy.paletteColors.map(({ hex, bright }) => ({
+      hex: hex.toLowerCase(),
+      bright,
+    }))
+  }
   const edges = sanitizeEdges(copy.edges, copy)
   if (edges) copy.edges = edges
   else delete copy.edges

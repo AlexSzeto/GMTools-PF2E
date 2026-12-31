@@ -7,7 +7,9 @@ import {
   PALETTE_COLUMNS,
   SWATCH_GAP_PX,
   SWATCH_PX,
+  brighten,
   colorTip,
+  paletteMatch,
   filterPalette,
   sameHex,
 } from './color-palette.mjs'
@@ -18,9 +20,9 @@ afterEach(() => {
 })
 
 const colors = [
-  { label: 'Basic Black', hex: '#000000' },
-  { label: 'Basic Blue', hex: '#004991' },
-  { label: 'High Speed Black', hex: '#000000' },
+  { label: 'Black', hex: '#000000' },
+  { label: 'Blue (Basic)', hex: '#004991' },
+  { label: 'Gray (Basic)', hex: '#333333' },
   { label: 'Pro Blue', hex: '#007DD6' },
   { label: 'Tough Sand', hex: '#FBEEC8' },
 ]
@@ -31,10 +33,11 @@ const marked = () =>
     .filter((s) => s.getAttribute('aria-selected') === 'true')
     .map((s) => s.getAttribute('aria-label'))
 
-function field(value, onChange = () => {}) {
+function field(value, onChange = () => {}, palette = null) {
   render(
     html`<${ColorField}
       value=${value}
+      palette=${palette}
       colors=${colors}
       onChange=${onChange}
     />`,
@@ -55,13 +58,33 @@ describe('palette helpers', () => {
 
   test('search narrows by label or hex', () => {
     expect(filterPalette(colors, 'blue').map((c) => c.label)).toEqual([
-      'Basic Blue',
+      'Blue (Basic)',
       'Pro Blue',
     ])
     expect(filterPalette(colors, '#fbee').map((c) => c.label)).toEqual([
       'Tough Sand',
     ])
     expect(filterPalette(colors, '')).toBe(colors)
+  })
+
+  test('Bright adds 20 points of HSL lightness, up to white', () => {
+    expect(brighten('#000000')).toBe('#333333')
+    expect(brighten('#ff0000')).toBe('#ff6666')
+    expect(brighten('#ffffff')).toBe('#ffffff')
+    expect(brighten('#f0f0f0')).toBe('#ffffff')
+  })
+
+  test('a colour matches a bright palette colour first, then a plain one', () => {
+    // #333333 is both Black made bright and Gray (Basic) itself.
+    expect(paletteMatch(colors, '#333333')).toEqual({
+      color: colors[0],
+      bright: true,
+    })
+    expect(paletteMatch(colors, '#004991')).toEqual({
+      color: colors[1],
+      bright: false,
+    })
+    expect(paletteMatch(colors, '#123456')).toBeNull()
   })
 
   test('8 columns of 20px squares, 2px apart', () => {
@@ -93,8 +116,53 @@ describe('ColorField', () => {
       'Tough Sand · #FBEEC8',
     ])
     fireEvent.click(swatches()[0])
-    expect(onChange).toHaveBeenCalledWith('#fbeec8')
+    expect(onChange).toHaveBeenCalledWith('#fbeec8', {
+      hex: '#fbeec8',
+      bright: false,
+    })
     expect(document.querySelector('[data-color-palette]')).toBeNull()
+  })
+
+  test('Bright, between the search and the grid, brightens every swatch and the pick', () => {
+    const onChange = vi.fn()
+    fireEvent.click(field('#004991', onChange))
+    const panel = document.querySelector('[data-color-palette]')
+    const order = [...panel.querySelectorAll('input, [data-palette-results]')]
+    expect(order.map((e) => e.getAttribute('aria-label') ?? e.type)).toEqual([
+      'search colors',
+      'checkbox',
+      'filament colors',
+    ])
+    const bright = panel.querySelector('input[type=checkbox]')
+    expect(bright.checked).toBe(false)
+    fireEvent.click(bright)
+    expect(swatches()[0].style.background).toMatch(/#333333|rgb\(51, 51, 51\)/)
+    expect(swatches()[0].getAttribute('aria-label')).toBe(
+      'Black \u00b7 #333333',
+    )
+    fireEvent.click(swatches()[3])
+    expect(onChange).toHaveBeenCalledWith(brighten('#007dd6'), {
+      hex: '#007dd6',
+      bright: true,
+    })
+  })
+
+  test('a bright colour opens with Bright ticked and its swatch marked', () => {
+    fireEvent.click(
+      field(brighten('#007dd6'), () => {}, { hex: '#007dd6', bright: true }),
+    )
+    expect(
+      document.querySelector('[data-color-palette] input[type=checkbox]')
+        .checked,
+    ).toBe(true)
+    expect(marked()).toEqual([
+      `Pro Blue \u00b7 ${brighten('#007dd6').toUpperCase()}`,
+    ])
+  })
+
+  test('bright colours are checked first: Black made bright, not Gray', () => {
+    fireEvent.click(field('#333333'))
+    expect(marked()).toEqual(['Black \u00b7 #333333'])
   })
 
   test('nothing matching says so', () => {
@@ -138,7 +206,7 @@ describe('ColorField', () => {
     const onChange = vi.fn()
     const input = field('#000000', onChange)
     fireEvent.change(input, { target: { value: '#abcdef' } })
-    expect(onChange).toHaveBeenCalledWith('#abcdef')
+    expect(onChange).toHaveBeenCalledWith('#abcdef', null)
   })
 
   test('a palette that could not load says so', () => {

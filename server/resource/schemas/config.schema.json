@@ -369,9 +369,6 @@
             "type": "object",
             "required": ["label", "hex"],
             "properties": {
-              "line": {
-                "type": "string"
-              },
               "name": {
                 "type": "string"
               },
@@ -381,6 +378,12 @@
               "hex": {
                 "type": "string",
                 "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             }
           }

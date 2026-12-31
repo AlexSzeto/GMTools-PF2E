@@ -267,6 +267,9 @@ describe('Manage Tiles', () => {
     fireEvent.click(view.getByText('Save Tiles'))
     await waitFor(() => expect(saveInfo).toHaveBeenCalledTimes(1))
     expect(saveInfo.mock.calls[0][1].colors).toEqual(['#fbeec8'])
+    expect(saveInfo.mock.calls[0][1].paletteColors).toEqual([
+      { hex: '#fbeec8', bright: false },
+    ])
   })
 
   test('Delete asks first, then deletes the ticked tiles', async () => {
