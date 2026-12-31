@@ -19,6 +19,7 @@ import {
 } from '../../custom-ui/overlays/tooltip.mjs'
 import { log } from '../../custom-ui/logger.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { scrollingList } from '../scroll-list.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { SearchInput } from '../search-input.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
@@ -143,7 +144,7 @@ function gridClass(theme) {
     grid-auto-rows: ${SWATCH_PX}px;
     gap: ${SWATCH_GAP_PX}px;
     max-height: min(50vh, ${rows}px);
-    overflow-y: auto;
+    ${scrollingList(theme)}
     overscroll-behavior: contain;
     & > button {
       box-sizing: border-box;

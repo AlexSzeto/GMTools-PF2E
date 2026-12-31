@@ -38,4 +38,16 @@ describe('result list', () => {
     // happy-dom has no layout, so the height is the estimate before measuring.
     expect(list.style.maxHeight).toBe('17em')
   })
+
+  test('keeps a 4px gap between the results and the scroll bar', () => {
+    const view = render(
+      html`<${ResultList} label="Found">
+        <${ResultItem} onClick=${() => {}}>A<//>
+      <//>`,
+    )
+    const style = getComputedStyle(view.getByRole('list', { name: 'Found' }))
+    expect(style.overflowY).toBe('auto')
+    expect(style.paddingRight).toBe('4px')
+    expect(style.paddingLeft).toBe('0px')
+  })
 })

@@ -9,6 +9,7 @@ import { useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { scrollingList } from '../scroll-list.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { SaveStatusIcon } from '../documents/save-status.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
@@ -97,7 +98,7 @@ function sideClass(theme) {
     & > .scroll {
       flex: 1;
       min-height: 0;
-      overflow-y: auto;
+      ${scrollingList(theme)}
     }
   `
 }

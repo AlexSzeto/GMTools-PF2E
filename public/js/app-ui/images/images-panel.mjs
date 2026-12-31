@@ -12,6 +12,7 @@ import { Select } from '../../custom-ui/io/select.mjs'
 import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { scrollingList } from '../scroll-list.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import {
   imageLabelFromName,
@@ -126,14 +127,13 @@ function panelClass(theme) {
     & > .grid {
       flex: 1 1 auto;
       min-height: 0;
-      overflow-y: auto;
       align-content: start;
     }
     & .grid {
       list-style: none;
       margin: 0;
-      /* A gap between the rightmost items and the scroll bar. */
-      padding: 0 ${theme.spacing.small.padding} 0 0;
+      padding: 0;
+      ${scrollingList(theme)}
       display: grid;
       grid-template-columns: repeat(
         auto-fill,

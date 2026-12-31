@@ -25,6 +25,7 @@ import { Select } from '../../custom-ui/io/select.mjs'
 import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { scrollingList } from '../scroll-list.mjs'
 import {
   Caption,
   HorizontalLayout,
@@ -239,10 +240,10 @@ export function editRows(rows, pick, change) {
 /** How tall the tiles table may grow before it scrolls inside itself. */
 export const TILE_LIST_MAX_HEIGHT = 'min(45vh, 32rem)'
 
-function scrollClass() {
+function scrollClass(theme) {
   return css`
     max-height: ${TILE_LIST_MAX_HEIGHT};
-    overflow-y: auto;
+    ${scrollingList(theme)}
     min-width: 0;
   `
 }
@@ -679,7 +680,7 @@ export function ImportTilesModal({
                   }
                 <//>
                 <div
-                  class=${scrollClass()}
+                  class=${scrollClass(theme)}
                   data-import-scroll
                   data-results-scroll
                 >

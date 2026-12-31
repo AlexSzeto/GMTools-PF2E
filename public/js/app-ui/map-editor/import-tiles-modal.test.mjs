@@ -227,6 +227,8 @@ describe('Manage Tiles', () => {
     )
     const style = getComputedStyle(box)
     expect(style.overflowY).toBe('auto')
+    // A gap between the rows and the scroll bar, as in every scrolling list.
+    expect(style.paddingRight).toBe('4px')
     // min(45vh, 32rem), as the browser resolves it.
     expect(TILE_LIST_MAX_HEIGHT).toBe('min(45vh, 32rem)')
     expect(style.maxHeight).toMatch(/^min\(/)

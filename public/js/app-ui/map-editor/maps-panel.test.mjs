@@ -104,6 +104,22 @@ describe('MapsSidebar', () => {
     expect(onOpen).toHaveBeenCalledWith('keep')
   })
 
+  test('the list scrolls with a 4px gap before the scroll bar', () => {
+    render(
+      html`<${MapsSidebar}
+        maps=${[{ id: 'cave', name: 'Cave', tileCount: 2 }]}
+        onOpen=${() => {}}
+        onRename=${() => {}}
+        onDelete=${() => {}}
+      />`,
+    )
+    const scroll = getComputedStyle(
+      document.querySelector('ul[aria-label="Maps"]').parentElement,
+    )
+    expect(scroll.overflowY).toBe('auto')
+    expect(scroll.paddingRight).toBe('4px')
+  })
+
   test('the filter narrows the list, and collapsing hides it until expanded', () => {
     render(
       html`<${MapsSidebar}

@@ -8,6 +8,7 @@ import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { scrollingList } from '../scroll-list.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
@@ -66,14 +67,13 @@ function panelClass(theme) {
     & > .grid {
       flex: 1 1 auto;
       min-height: 0;
-      overflow-y: auto;
       align-content: start;
     }
     & .grid {
       list-style: none;
       margin: 0;
-      /* A gap between the rightmost items and the scroll bar. */
-      padding: 0 ${theme.spacing.small.padding} 0 0;
+      padding: 0;
+      ${scrollingList(theme)}
       display: grid;
       grid-template-columns: repeat(
         auto-fill,
