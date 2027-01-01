@@ -329,6 +329,9 @@ export function MapEditorPage({
   const [selectedCount, setSelectedCount] = useState(0)
   // The 45° preview stays on when another map is opened.
   const [tilted, setTilted] = useState(false)
+  // Height shading top down (temporary H toggle, for comparing): on at
+  // every visit, not saved.
+  const [heightShade, setHeightShade] = useState(true)
   // Which content shows (edges, props, labels), in both views and in
   // exported pictures; kept between visits.
   const [visibility, setVisibility] = useState(() => savedVisibility())
@@ -421,6 +424,7 @@ export function MapEditorPage({
           edges: visibility.edges,
           props: props ?? [],
           visibility,
+          heightShade,
         })
 
   const mapItems = [
@@ -487,6 +491,8 @@ export function MapEditorPage({
                   onDrawRotation=${setDrawRotation}
                   tilted=${tilted}
                   onTilted=${setTilted}
+                  heightShade=${heightShade}
+                  onHeightShade=${setHeightShade}
                   visibility=${visibility}
                   onVisibility=${changeVisibility}
                   onPickTile=${setPicked}

@@ -150,6 +150,19 @@ describe('EditableMap', () => {
     expect(seen).toEqual([])
   })
 
+  test('H asks to flip height shading, and the view follows the prop', () => {
+    const asked = []
+    const { view, key } = setup([], { onHeightShade: (on) => asked.push(on) })
+    expect(view.calls.heightShade.at(-1)).toBe(true)
+    key('h')
+    expect(asked).toEqual([false])
+    key('h', { ctrlKey: true })
+    expect(asked).toEqual([false])
+    cleanup()
+    const off = setup([], { heightShade: false })
+    expect(off.view.calls.heightShade).not.toContain(true)
+  })
+
   test('the north compass sits in the map area and turns with Shift+R', () => {
     const { key } = setup()
     const compass = () => document.querySelector('[data-north-compass]')

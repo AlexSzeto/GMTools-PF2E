@@ -118,9 +118,68 @@ export function createMissingGeometry() {
   return geometry
 }
 
-/** Tiles are flat-shaded in their instance colour. */
-export function createTileMaterial() {
-  return new MeshStandardMaterial({ color: 0xffffff, flatShading: true })
+/**
+ * Height shading's strength (Alex, 2027-01-01): top down, a surface at wall
+ * height or above is mixed this far towards white, and the table not at all.
+ */
+export const HEIGHT_SHADE = 0.25
+
+/** Where height shading reaches its full strength: wall height, in squares. */
+export const SHADE_TOP = 2 * SQUARES_PER_INCH
+
+/**
+ * How far height shading mixes a surface `height` squares above the table
+ * towards white at `strength`: the shader's formula, for tests.
+ */
+export function heightShadeAmount(height, strength = HEIGHT_SHADE) {
+  return strength * Math.min(1, Math.max(0, height / SHADE_TOP))
+}
+
+/**
+ * Tiles are flat-shaded in their instance colour. With `shade`, a uniform
+ * `{ value }` holding the height shading's strength (0 turns it off), each
+ * point is lightened by its height above the table (`heightShadeAmount`):
+ * the lit colour is mixed towards white just before it is output, so it
+ * lightens without clipping. The mix is in display (sRGB) values, where
+ * the shader's colour is linear, so 25% is what shows.
+ *
+ * @param {{ value: number } | null} [shade]
+ */
+export function createTileMaterial(shade = null) {
+  const material = new MeshStandardMaterial({
+    color: 0xffffff,
+    flatShading: true,
+  })
+  if (shade) {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.heightShade = shade
+      shader.vertexShader = shader.vertexShader
+        .replace('void main() {', 'varying float vShadeY;\nvoid main() {')
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+  vec4 shadeAt = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+    shadeAt = instanceMatrix * shadeAt;
+  #endif
+  vShadeY = ( modelMatrix * shadeAt ).y;`,
+        )
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          'void main() {',
+          'uniform float heightShade;\nvarying float vShadeY;\nvoid main() {',
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `vec3 shadeShown = pow( max( outgoingLight, 0.0 ), vec3( 1.0 / 2.2 ) );
+shadeShown = mix( shadeShown, vec3( 1.0 ), heightShade * clamp( vShadeY / ${SHADE_TOP.toFixed(1)}, 0.0, 1.0 ) );
+outgoingLight = pow( shadeShown, vec3( 2.2 ) );
+#include <opaque_fragment>`,
+        )
+    }
+    material.customProgramCacheKey = () => 'height-shade'
+  }
+  return material
 }
 
 /**
@@ -462,7 +521,14 @@ export function createMapView(
   const loading = new Set()
   const meshes = []
   const missingGeometry = createMissingGeometry()
-  const tileMaterial = createTileMaterial()
+  // Height shading, shared by the tile and prop materials: on top down only.
+  const shade = { value: 0 }
+  let heightShade = true
+  const showHeightShade = () => {
+    shade.value = heightShade && !tilted ? HEIGHT_SHADE : 0
+  }
+  showHeightShade()
+  const tileMaterial = createTileMaterial(shade)
   let current = {
     map: { tiles: [] },
     tiles: [],
@@ -478,7 +544,7 @@ export function createMapView(
   const propScene = new Scene()
   suns.push(addTileLights(propScene)[1])
   const propMeshList = []
-  const propMaterial = createTileMaterial()
+  const propMaterial = createTileMaterial(shade)
 
   const ghostMaterial = new MeshBasicMaterial({
     color: colors.ok,
@@ -914,6 +980,7 @@ export function createMapView(
     /** Look straight down (false) or down 45° and diagonally, in perspective (true). */
     setTilted(next) {
       tilted = Boolean(next)
+      showHeightShade()
       if (tilted) ghost.visible = false
       showEdgeLines()
       rebuildProps()
@@ -929,6 +996,15 @@ export function createMapView(
     turnView(by = 1) {
       turn = (((turn + by) % 4) + 4) % 4
       placeCamera()
+    },
+    /**
+     * Lighten surfaces by their height top down (`createTileMaterial`), or
+     * not (a temporary toggle, H, for comparing).
+     */
+    setHeightShade(on) {
+      heightShade = Boolean(on)
+      showHeightShade()
+      draw()
     },
     /** Show the tiles' wall edges over them (top down only), or not. */
     setEdges(show) {
