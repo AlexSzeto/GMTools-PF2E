@@ -80,6 +80,7 @@ export const HARD_KEYS = Object.freeze({
     { keys: 'Ctrl+Z', does: 'undo a map change' },
     { keys: 'Ctrl+Y', does: 'redo a map change' },
     { keys: 'Ctrl+Shift+Z', does: 'redo a map change' },
+    { keys: 'Ctrl+Shift+O', does: 'optimize the selected tiles' },
     ...TEXT_EDITING,
   ]),
 })

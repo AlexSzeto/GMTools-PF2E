@@ -56,6 +56,47 @@ function setup(start = [], props = {}, labels = undefined, placed = undefined) {
 }
 
 describe('EditableMap', () => {
+  test('Ctrl+Shift+O optimizes the selection as one edit, selects the new tiles and says what it did', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 2, y: 0, rotation: 0 },
+      { tile: 'wall', x: 1, y: 0, rotation: 0 },
+    ]
+    const notes = []
+    const counts = []
+    const { canvas, at, key, seen, last } = setup(start, {
+      onNote: (text) => notes.push(text),
+      onSelectionCount: (n) => counts.push(n),
+    })
+    // Nothing selected: nothing changes, and the note says what to select.
+    key('o', { ctrlKey: true, shiftKey: true })
+    expect(seen).toEqual([])
+    expect(notes.at(-1)).toBe(
+      'select the tiles to optimize, with every tile type to use among them',
+    )
+    // Select all three by box, then optimize.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 3) })
+    fireEvent.pointerMove(canvas, at(3, 0))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(3, 0) })
+    expect(counts.at(-1)).toBe(3)
+    const prevented = !fireEvent.keyDown(canvas, {
+      key: 'O',
+      ctrlKey: true,
+      shiftKey: true,
+    })
+    expect(prevented).toBe(true)
+    expect(last().tiles).toEqual([
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 2, y: 0, rotation: 0 },
+    ])
+    expect(notes.at(-1)).toBe('optimized 3 tiles into 2')
+    expect(counts.at(-1)).toBe(2)
+    // One undo puts the three back, and clears the note.
+    key('z', { ctrlKey: true })
+    expect(last().tiles).toEqual(start)
+    expect(notes.at(-1)).toBe('')
+  })
+
   test('a right-click places the drawing tile, a right-drag fills a box', () => {
     const { canvas, at, click, last } = setup([], { drawTile: 'wall' })
     click(1, 1, 2)
@@ -605,7 +646,7 @@ describe('the hint line and placing with a selection', () => {
     expect(
       hintLine({ tilted: false, drawing: { name: 'Wall' }, selected: 2 }),
     ).toBe(
-      'drag to move, R turns, D deletes, clicking outside selection deselects',
+      'drag to move, R turns, D deletes, Ctrl+Shift+O optimizes, clicking outside selection deselects',
     )
     expect(hintLine({ tilted: true, drawing: null, selected: 0 })).toMatch(
       /^45° view/,

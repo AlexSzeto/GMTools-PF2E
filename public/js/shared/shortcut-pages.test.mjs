@@ -28,6 +28,11 @@ describe('shortcut pages', () => {
       page: 'map-editor',
       does: 'undo a map change',
     })
+    expect(hardKeyClash('layer:tiles', 'Ctrl+Shift+O')).toMatchObject({
+      page: 'map-editor',
+      does: 'optimize the selected tiles',
+    })
+    expect(hardKeyClash('rules', 'Ctrl+Shift+O')).toBeNull()
     // Text fields' editing keys are on both pages.
     expect(hardKeyClash('rules', 'Ctrl+C')).toMatchObject({
       page: 'workspace',

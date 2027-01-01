@@ -28,6 +28,7 @@ Small improvements to GM Tools after the Battle Map Editor merged, starting with
 - [ ] `tiles-carry-props-and-labels.md` — Tiles Carry Props and Labels
 - [ ] `manage-one-library-item.md` — Manage One Library Item
 - [ ] `shortcut-clash-per-page.md` — Shortcut Clash Per Page
+- [ ] `tile-optimization.md` — Tile Optimization
 
 ## Tickets
 

@@ -330,6 +330,9 @@ export function MapEditorPage({
   const [drawRotation, setDrawRotation] = useState(0)
   // How many tiles are selected on the open map (for the status bar).
   const [selectedCount, setSelectedCount] = useState(0)
+  // What the map's last Ctrl+Shift+O (tile optimization) did, until the
+  // next edit or another map.
+  const [editNote, setEditNote] = useState('')
   // The 45° preview stays on when another map is opened.
   const [tilted, setTilted] = useState(false)
   // Counts picks from the Tiles and Props lists; each clears the map's
@@ -348,6 +351,8 @@ export function MapEditorPage({
   // The open map's 3D view, for exporting what it shows.
   const mapView = useRef(null)
   const maps = useBattleMaps(mapsApi ? { api: mapsApi } : undefined)
+  // Another map starts with no optimization note.
+  useEffect(() => setEditNote(''), [maps.openId, maps.generation])
   const placed = useMemo(
     () => (maps.map ? usage(maps.map, tiles ?? []) : []),
     [maps.map, tiles],
@@ -490,6 +495,7 @@ export function MapEditorPage({
                   tiles=${tiles ?? []}
                   props=${props ?? []}
                   onChange=${maps.edit}
+                  onNote=${setEditNote}
                   drawTile=${picked}
                   drawProp=${pickedProp}
                   drawPropRotation=${propRotation}
@@ -658,6 +664,7 @@ export function MapEditorPage({
                   })
           }<//
         >
+        <${Caption} data-edit-note>${editNote}<//>
         <${Caption} data-save-note>${maps.note}<//>
       </div>
       <${MapConflictModal} maps=${maps} />

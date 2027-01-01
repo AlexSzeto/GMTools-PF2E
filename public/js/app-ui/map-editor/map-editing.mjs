@@ -14,6 +14,8 @@
  * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. The 45° View button
  * (or V) tilts the view; tilted, the map is view only and left-drag pans.
  * Shift+R turns the map 90° clockwise on screen, top down or tilted.
+ * Ctrl+Shift+O fills the squares the selected tiles cover again with their
+ * tile types, largest first (`tile-optimize.mjs`).
  *
  * Only the open layer's content takes the pointer. In the Props layer the
  * same moves work on props, which centre on grid line crossings: right-click
@@ -31,6 +33,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { createHistory } from './history.mjs'
+import { optimizeTiles } from './tile-optimize.mjs'
 import { PROP_DRAG_TYPE, TILE_DRAG_TYPE } from './tile-library.mjs'
 import { MapCanvas } from './map-canvas.mjs'
 import { MapCompass } from './map-compass.mjs'
@@ -158,7 +161,7 @@ export function hintLine({
     return 'pick a prop in the list to place, or Alt+Click a prop to place copies of it'
   }
   if (selected > 0) {
-    return 'drag to move, R turns, D deletes, clicking outside selection deselects'
+    return 'drag to move, R turns, D deletes, Ctrl+Shift+O optimizes, clicking outside selection deselects'
   }
   if (drawing) {
     return 'right-click places, right-drag fills, R turns it, Alt+Click to pick another tile'
@@ -201,9 +204,12 @@ export function offMapKey(target) {
  *   drawPropRotation?: number,
  *   onDrawPropRotation?: (rotation: number) => void,
  *   onPickProp?: (id: string) => void,
+ *   onNote?: (text: string) => void,
  * }} props - `props` is the props library, `drawProp` the prop a
  *   right-click places in the Props layer at `drawPropRotation` degrees,
- *   and `onPickProp` hears Alt+Click on a placed prop.
+ *   and `onPickProp` hears Alt+Click on a placed prop. `onNote` hears what
+ *   Ctrl+Shift+O (tile optimization) did or why it did nothing, and ''
+ *   after any other edit, undo or redo.
  *   `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
  *   shows the 45° view, which is view only. A new `deselect` value clears
@@ -236,6 +242,7 @@ export function EditableMap({
   drawPropRotation = 0,
   onDrawPropRotation = () => {},
   onPickProp = () => {},
+  onNote = () => {},
 }) {
   const theme = currentTheme.value
   const lib = useMemo(() => libraryById(tiles), [tiles])
@@ -287,6 +294,24 @@ export function EditableMap({
     setSelection(nextSelection)
     history.push(next)
     onChange(next)
+    onNote('')
+  }
+
+  /**
+   * Ctrl+Shift+O: fill the squares the selected tiles cover again with
+   * their tile types, largest first (`optimizeTiles`), as one edit.
+   */
+  function optimize() {
+    const result = optimizeTiles(map, lib, [...selection])
+    if (result.error) {
+      onNote(result.error)
+      return
+    }
+    commit(result.map, new Set(result.added))
+    const made = result.added.length
+    onNote(
+      `optimized ${result.removed} ${result.removed === 1 ? 'tile' : 'tiles'} into ${made}`,
+    )
   }
 
   function cellOf(e) {
@@ -709,6 +734,7 @@ export function EditableMap({
     if (!next) return
     setSelection(NO_SELECTION)
     onChange(next)
+    onNote('')
   }
 
   function onKeyDown(e) {
@@ -733,6 +759,10 @@ export function EditableMap({
     } else if (ctrl && (key === 'y' || (key === 'z' && e.shiftKey))) {
       e.preventDefault()
       undoRedo('redo')
+    } else if (ctrl && e.shiftKey && key === 'o' && !e.altKey) {
+      // The browser's own Ctrl+Shift+O (its bookmarks) never runs here.
+      e.preventDefault()
+      if (tiling) optimize()
     } else if (ctrl || e.altKey) {
       return
     } else if (propping) {
@@ -777,15 +807,20 @@ export function EditableMap({
     }
   }
 
-  // R works wherever focus is (after a pick in the library list, say), not
-  // only on the focused map; the canvas's own handler already took it there.
-  // A text field keeps its R, and an open modal keeps every key.
+  // R and Ctrl+Shift+O work wherever focus is (after a pick in the library
+  // list, say), not only on the focused map; the canvas's own handler
+  // already took them there. A text field keeps its keys, and an open modal
+  // keeps every key.
   const keyDown = useRef(onKeyDown)
   keyDown.current = onKeyDown
   useEffect(() => {
     const down = (e) => {
-      if (e.defaultPrevented || e.key.toLowerCase() !== 'r') return
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.defaultPrevented || e.altKey) return
+      const key = e.key.toLowerCase()
+      const ctrl = e.ctrlKey || e.metaKey
+      const turn = key === 'r' && !ctrl
+      const optimizing = key === 'o' && ctrl && e.shiftKey
+      if (!turn && !optimizing) return
       if (!offMapKey(e.target)) return
       keyDown.current(e)
     }
