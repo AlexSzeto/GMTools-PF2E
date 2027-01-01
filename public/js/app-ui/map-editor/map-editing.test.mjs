@@ -56,6 +56,58 @@ function setup(start = [], props = {}, labels = undefined, placed = undefined) {
 }
 
 describe('EditableMap', () => {
+  test('Ctrl+Shift+E walls the selected floor as one edit, or says why not', () => {
+    const lib = [
+      ...tiles,
+      { id: 'floor', name: 'Floor', category: 'Floors', width: 1, depth: 1 },
+      {
+        id: 'post',
+        name: 'Post',
+        category: 'Columns',
+        width: 1,
+        depth: 1,
+        edges: { top: [0], right: [0], bottom: [], left: [] },
+      },
+      {
+        id: 'run',
+        name: 'Run',
+        category: 'Walls',
+        width: 1,
+        depth: 1,
+        edges: { top: [], right: [0], bottom: [], left: [0] },
+      },
+    ]
+    const start = [
+      { tile: 'floor', x: 2, y: 2, rotation: 0 },
+      { tile: 'post', x: 6, y: 6, rotation: 0 },
+      { tile: 'run', x: 7, y: 6, rotation: 0 },
+    ]
+    const notes = []
+    const { canvas, at, key, seen, last } = setup(start, {
+      tiles: lib,
+      onNote: (text) => notes.push(text),
+    })
+    // Only the floor selected: no wall, so nothing changes.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(1, 1) })
+    fireEvent.pointerMove(canvas, at(2, 2))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(2, 2) })
+    key('e', { ctrlKey: true, shiftKey: true })
+    expect(seen).toEqual([])
+    expect(notes.at(-1)).toMatch(
+      /^automatic walling needs at least 1 floor tile/,
+    )
+    // Floor and walls: eight walls round the one square.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(1, 1) })
+    fireEvent.pointerMove(canvas, at(8, 7))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(8, 7) })
+    key('E', { ctrlKey: true, shiftKey: true })
+    expect(last().tiles).toHaveLength(9)
+    expect(last().tiles.filter((t) => t.x >= 6)).toEqual([])
+    expect(notes.at(-1)).toBe('walled with 8 walls')
+    key('z', { ctrlKey: true })
+    expect(last().tiles).toEqual(start)
+  })
+
   test('Ctrl+Shift+O optimizes the selection as one edit, selects the new tiles and says what it did', () => {
     const start = [
       { tile: 'wall', x: 0, y: 0, rotation: 0 },
@@ -646,7 +698,7 @@ describe('the hint line and placing with a selection', () => {
     expect(
       hintLine({ tilted: false, drawing: { name: 'Wall' }, selected: 2 }),
     ).toBe(
-      'drag to move, R turns, D deletes, Ctrl+Shift+O optimizes, clicking outside selection deselects',
+      'drag to move, R turns, D deletes, Ctrl+Shift+O optimizes, Ctrl+Shift+E walls, clicking outside selection deselects',
     )
     expect(hintLine({ tilted: true, drawing: null, selected: 0 })).toMatch(
       /^45° view/,

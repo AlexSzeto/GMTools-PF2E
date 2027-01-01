@@ -330,7 +330,7 @@ export function MapEditorPage({
   const [drawRotation, setDrawRotation] = useState(0)
   // How many tiles are selected on the open map (for the status bar).
   const [selectedCount, setSelectedCount] = useState(0)
-  // What the map's last Ctrl+Shift+O (tile optimization) did, until the
+  // What the map's last Ctrl+Shift+O or Ctrl+Shift+E did, until the
   // next edit or another map.
   const [editNote, setEditNote] = useState('')
   // The 45° preview stays on when another map is opened.

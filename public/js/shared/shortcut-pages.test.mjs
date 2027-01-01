@@ -33,6 +33,10 @@ describe('shortcut pages', () => {
       does: 'optimize the selected tiles',
     })
     expect(hardKeyClash('rules', 'Ctrl+Shift+O')).toBeNull()
+    expect(hardKeyClash('layer:props', 'Ctrl+Shift+E')).toMatchObject({
+      page: 'map-editor',
+      does: 'wall the selected floor',
+    })
     // Text fields' editing keys are on both pages.
     expect(hardKeyClash('rules', 'Ctrl+C')).toMatchObject({
       page: 'workspace',

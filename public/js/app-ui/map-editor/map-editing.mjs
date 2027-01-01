@@ -15,7 +15,8 @@
  * (or V) tilts the view; tilted, the map is view only and left-drag pans.
  * Shift+R turns the map 90° clockwise on screen, top down or tilted.
  * Ctrl+Shift+O fills the squares the selected tiles cover again with their
- * tile types, largest first (`tile-optimize.mjs`).
+ * tile types, largest first (`tile-optimize.mjs`). Ctrl+Shift+E walls the
+ * selected floor with the selected walls (`tile-walling.mjs`).
  *
  * Only the open layer's content takes the pointer. In the Props layer the
  * same moves work on props, which centre on grid line crossings: right-click
@@ -34,6 +35,7 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { createHistory } from './history.mjs'
 import { optimizeTiles } from './tile-optimize.mjs'
+import { wallTiles } from './tile-walling.mjs'
 import { PROP_DRAG_TYPE, TILE_DRAG_TYPE } from './tile-library.mjs'
 import { MapCanvas } from './map-canvas.mjs'
 import { MapCompass } from './map-compass.mjs'
@@ -161,7 +163,7 @@ export function hintLine({
     return 'pick a prop in the list to place, or Alt+Click a prop to place copies of it'
   }
   if (selected > 0) {
-    return 'drag to move, R turns, D deletes, Ctrl+Shift+O optimizes, clicking outside selection deselects'
+    return 'drag to move, R turns, D deletes, Ctrl+Shift+O optimizes, Ctrl+Shift+E walls, clicking outside selection deselects'
   }
   if (drawing) {
     return 'right-click places, right-drag fills, R turns it, Alt+Click to pick another tile'
@@ -208,7 +210,8 @@ export function offMapKey(target) {
  * }} props - `props` is the props library, `drawProp` the prop a
  *   right-click places in the Props layer at `drawPropRotation` degrees,
  *   and `onPickProp` hears Alt+Click on a placed prop. `onNote` hears what
- *   Ctrl+Shift+O (tile optimization) did or why it did nothing, and ''
+ *   Ctrl+Shift+O (tile optimization) or Ctrl+Shift+E (automatic walling)
+ *   did or why it did nothing, and ''
  *   after any other edit, undo or redo.
  *   `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
@@ -312,6 +315,21 @@ export function EditableMap({
     onNote(
       `optimized ${result.removed} ${result.removed === 1 ? 'tile' : 'tiles'} into ${made}`,
     )
+  }
+
+  /**
+   * Ctrl+Shift+E: wall the selected floor with the selected walls
+   * (`wallTiles`), as one edit.
+   */
+  function wallUp() {
+    const result = wallTiles(map, lib, [...selection])
+    if (result.error) {
+      onNote(result.error)
+      return
+    }
+    commit(result.map, new Set(result.added))
+    const made = result.added.length
+    onNote(`walled with ${made} ${made === 1 ? 'wall' : 'walls'}`)
   }
 
   function cellOf(e) {
@@ -763,6 +781,9 @@ export function EditableMap({
       // The browser's own Ctrl+Shift+O (its bookmarks) never runs here.
       e.preventDefault()
       if (tiling) optimize()
+    } else if (ctrl && e.shiftKey && key === 'e' && !e.altKey) {
+      e.preventDefault()
+      if (tiling) wallUp()
     } else if (ctrl || e.altKey) {
       return
     } else if (propping) {
@@ -807,7 +828,7 @@ export function EditableMap({
     }
   }
 
-  // R and Ctrl+Shift+O work wherever focus is (after a pick in the library
+  // R, Ctrl+Shift+O and Ctrl+Shift+E work wherever focus is (after a pick in the library
   // list, say), not only on the focused map; the canvas's own handler
   // already took them there. A text field keeps its keys, and an open modal
   // keeps every key.
@@ -819,8 +840,8 @@ export function EditableMap({
       const key = e.key.toLowerCase()
       const ctrl = e.ctrlKey || e.metaKey
       const turn = key === 'r' && !ctrl
-      const optimizing = key === 'o' && ctrl && e.shiftKey
-      if (!turn && !optimizing) return
+      const building = (key === 'o' || key === 'e') && ctrl && e.shiftKey
+      if (!turn && !building) return
       if (!offMapKey(e.target)) return
       keyDown.current(e)
     }
