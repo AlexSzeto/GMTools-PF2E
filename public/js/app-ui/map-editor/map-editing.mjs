@@ -488,7 +488,11 @@ export function EditableMap({
     // only: other layers leave the tiles alone).
     if (e.button === 0 && e.altKey && tiling) {
       const index = tileAt(map, lib, cell)
-      if (index >= 0) onPickTile(map.tiles[index].tile)
+      // A pick clears the selection, as a pick from the list does.
+      if (index >= 0) {
+        onPickTile(map.tiles[index].tile)
+        setSelection(NO_SELECTION)
+      }
       return
     }
     e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -540,7 +544,10 @@ export function EditableMap({
     if (!point) return
     if (e.button === 0 && e.altKey) {
       const index = propAt(map, propLib, point)
-      if (index >= 0) onPickProp(propsOf(map)[index].prop)
+      if (index >= 0) {
+        onPickProp(propsOf(map)[index].prop)
+        setSelection(NO_SELECTION)
+      }
       return
     }
     e.currentTarget.setPointerCapture?.(e.pointerId)

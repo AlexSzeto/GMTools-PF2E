@@ -43,6 +43,13 @@ Alex's words:
   - Docs: `docs/map-editor.md` deselect paragraph.
   - Browser check on 3293: type in the Tiles filter with a tile selected on the map (the text goes in, the list filters, the selection stays); pick a tile in the list (the selection clears); the same in Props.
 
+- [x] Alt+Click picking a tile deselects too
+  - Alex, 2027-01-01: "A small polish: Alt+Clicking a tile to switch the currently selected tile also counts as an action that deselects all currently selected tiles."
+  - `public/js/app-ui/map-editor/map-editing.mjs` `onPointerDown`: an Alt+Click that picks a placed tile (Tiles layer) also clears the selection (`NO_SELECTION`), as a pick from the list does. `propPointerDown`: the same for an Alt+Click that picks a placed prop, so the two layers match. An Alt+Click on empty ground picks nothing and keeps the selection.
+  - Tests: `map-editing.test.mjs` — Alt+Click on a placed tile with another tile selected picks it and clears the selection, changing no tiles; on empty ground the selection stays; the same for a prop in the Props layer.
+  - Docs: `docs/map-editor.md` deselect paragraph.
+  - Browser check on 3293 with a test map of my own (deleted after): select a tile, Alt+Click another, the status bar shows no tile selected. Result (2027-01-01): with one of two tiles selected, an Alt+Click on empty ground kept "1 tile selected for editing"; an Alt+Click on the other tile made it the drawing tile ("drawing zz Claude A Floor @ 0°", the drawing hint) with nothing selected and the map unchanged. No console errors.
+
 ## Implementation Details
 
 - **Capture, not bubble:** the panel's own handlers may stop a click (a menu, the grid's drag), so the column listens in the capture phase; it never stops or changes the event.

@@ -684,6 +684,29 @@ describe('EditableMap', () => {
     expect(picked).toEqual(['wall'])
   })
 
+  test('an Alt+Click pick clears the selection; one on empty ground keeps it', () => {
+    const picked = []
+    const start = [
+      { tile: 'wall', x: 2, y: 2, rotation: 0 },
+      { tile: 'wall', x: 2, y: 6, rotation: 0 },
+    ]
+    const { canvas, at, click, view, seen } = setup(start, {
+      onPickTile: (id) => picked.push(id),
+    })
+    const selected = () => [...view.calls.setMap.at(-1).selection]
+    click(2, 2)
+    expect(selected()).toEqual([0])
+    fireEvent.pointerDown(canvas, { button: 0, altKey: true, ...at(8, 8) })
+    fireEvent.pointerUp(canvas, { button: 0, altKey: true, ...at(8, 8) })
+    expect(picked).toEqual([])
+    expect(selected()).toEqual([0])
+    fireEvent.pointerDown(canvas, { button: 0, altKey: true, ...at(3, 6) })
+    fireEvent.pointerUp(canvas, { button: 0, altKey: true, ...at(3, 6) })
+    expect(picked).toEqual(['wall'])
+    expect(selected()).toEqual([])
+    expect(seen).toEqual([])
+  })
+
   test('while Alt is held the pointer previews the tile an Alt+Click would pick', () => {
     const tiles2 = [
       ...tiles,
@@ -1134,6 +1157,15 @@ describe('the Props layer', () => {
     click(10.2, 2.3, 0, { altKey: true })
     expect(picked).toEqual(['barrel'])
     expect(seen).toEqual([])
+  })
+
+  test('an Alt+Click prop pick clears the prop selection', () => {
+    const { click, picked, shownSelection } = setupProps([TABLE, BARREL])
+    click(10.2, 2.3)
+    expect(shownSelection()).toEqual([1])
+    click(10.2, 2.3, 0, { altKey: true })
+    expect(picked).toEqual(['barrel'])
+    expect(shownSelection()).toEqual([])
   })
 
   test('a prop dropped from the Props list is placed at the crossing; a tile is not', () => {
