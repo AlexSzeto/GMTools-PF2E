@@ -259,6 +259,8 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   propertiesModalProps?: object,
  *   onDropFiles?: (files: File[]) => void,
  *   onManage?: (tile: object) => void,
+ *   heightShade?: boolean,
+ *   onHeightShade?: (on: boolean) => void,
  *   kind?: 'tiles'|'props',
  * }} props - `kind` picks the library (`LIBRARY_KINDS`): for props, `tiles`
  *   is the props and `picked` the drawing prop. `tiles` null while they load; `picked` is the id of the tile
@@ -273,7 +275,8 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   computer onto the panel outline it, and a drop hands them to
  *   `onDropFiles` (the page opens the Import modal with them). With
  *   `onManage` the right-click menu also has **Manage Tile** (a prop:
- *   **Manage Prop**), which hands it the item.
+ *   **Manage Prop**), which hands it the item. `heightShade` and
+ *   `onHeightShade` go to Define Edges (the map's height-shading toggle).
  */
 export function TileLibraryPanel({
   tiles,
@@ -287,6 +290,8 @@ export function TileLibraryPanel({
   propertiesModalProps = {},
   onDropFiles = null,
   onManage = null,
+  heightShade = true,
+  onHeightShade = () => {},
   kind = 'tiles',
 }) {
   const tip = useContext(TooltipContext)
@@ -535,6 +540,8 @@ export function TileLibraryPanel({
             setOrbiting(edging)
             setEdging(null)
           }}
+          heightShade=${heightShade}
+          onHeightShade=${onHeightShade}
           ...${loadGeometry ? { loadGeometry } : {}}
           ...${edgesModalProps}
         />`

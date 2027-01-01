@@ -199,6 +199,13 @@ describe('EditableMap', () => {
     expect(asked).toEqual([false])
     key('h', { ctrlKey: true })
     expect(asked).toEqual([false])
+    // With a modal open (Define Edges takes H itself) the map leaves it.
+    const modal = document.createElement('div')
+    modal.setAttribute('aria-modal', 'true')
+    document.body.append(modal)
+    key('h')
+    expect(asked).toEqual([false])
+    modal.remove()
     cleanup()
     const off = setup([], { heightShade: false })
     expect(off.view.calls.heightShade).not.toContain(true)

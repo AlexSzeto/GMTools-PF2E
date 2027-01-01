@@ -212,12 +212,12 @@ export function createTileMaterial(shade = null) {
         )
         .replace(
           '#include <opaque_fragment>',
-          `vec3 shadeShown = pow( max( outgoingLight, 0.0 ), vec3( 1.0 / 2.2 ) );
+          `vec3 shadeShown = sRGBTransferOETF( vec4( clamp( outgoingLight, 0.0, 1.0 ), 1.0 ) ).rgb;
 float shadeBy = clamp( heightShade * ( 1.0 - max( vShadeY, 0.0 ) / ${SHADE_TOP.toFixed(1)} ), -1.0, 1.0 );
 float shadeL = ( max( max( shadeShown.r, shadeShown.g ), shadeShown.b ) + min( min( shadeShown.r, shadeShown.g ), shadeShown.b ) ) * 0.5;
 float shadeToL = clamp( shadeL + shadeBy, 0.0, 1.0 );
 shadeShown = shadeToL + ( shadeShown - shadeL ) * ( 1.0 - abs( 2.0 * shadeToL - 1.0 ) ) / max( 1.0 - abs( 2.0 * shadeL - 1.0 ), 1e-5 );
-outgoingLight = pow( shadeShown, vec3( 2.2 ) );
+outgoingLight = sRGBTransferEOTF( vec4( clamp( shadeShown, 0.0, 1.0 ), 1.0 ) ).rgb;
 #include <opaque_fragment>`,
         )
     }

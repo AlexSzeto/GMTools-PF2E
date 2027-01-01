@@ -729,8 +729,10 @@ export function EditableMap({
       onTilted(!tilted)
       return
     }
-    // Temporary: H turns height shading on and off, to compare.
+    // Temporary: H turns height shading on and off, to compare. With a
+    // modal open (Define Edges) the modal takes it, so it turns over once.
     if (key === 'h' && !ctrl && !e.altKey) {
+      if (document.querySelector('[aria-modal="true"]')) return
       e.preventDefault()
       onHeightShade(!heightShade)
       return

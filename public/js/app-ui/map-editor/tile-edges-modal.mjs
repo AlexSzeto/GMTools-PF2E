@@ -9,14 +9,7 @@
  */
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import {
-  Mesh,
-  MeshStandardMaterial,
-  OrthographicCamera,
-  Scene,
-  Vector3,
-  WebGLRenderer,
-} from 'three'
+import { Mesh, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
@@ -33,6 +26,11 @@ import { ErrorPanel } from '../error-panel.mjs'
 import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { opaque } from './map-canvas.mjs'
 import { SQUARES_PER_INCH } from './map-model.mjs'
+import {
+  createTileMaterial,
+  HEIGHT_SHADE,
+  isUnshadedTile,
+} from './map-view.mjs'
 import { ARROW_OPACITY, orientationArrow } from './orientation-arrow.mjs'
 import {
   edgeLines,
@@ -69,11 +67,20 @@ export function squarePx(tile) {
  * Draw `geometry` top down on `canvas`, as the top-down map draws a tile:
  * its colour, the tiles' light, an orthographic camera looking straight
  * down with north up, `columns` × `rows` squares across the canvas and the
- * tile in the middle. Throws where WebGL is missing.
+ * tile in the middle. With `shaded` it is height shaded as the map's tiles
+ * are (`createTileMaterial`). Throws where WebGL is missing.
  */
-export function drawTileTopDown(canvas, geometry, color, columns, rows) {
+export function drawTileTopDown(
+  canvas,
+  geometry,
+  color,
+  columns,
+  rows,
+  shaded = false,
+) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
-  const material = new MeshStandardMaterial({ color, flatShading: true })
+  const material = createTileMaterial(shaded ? { value: HEIGHT_SHADE } : null)
+  material.color.set(color)
   try {
     renderer.setClearColor(0x000000, 0)
     renderer.setPixelRatio(window.devicePixelRatio || 1)
@@ -147,11 +154,15 @@ function scrollClass() {
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
  *   saveInfo?: (id: string, info: object) => Promise<object>,
  *   drawTile?: typeof drawTileTopDown,
+ *   heightShade?: boolean,
+ *   onHeightShade?: (on: boolean) => void,
  * }} props - `tile` is the library tile whose edges are set (null when
  *   closed); `onSaved` hears the stored info. `onOrbit`, when given, adds
  *   an **Orbit View** action that switches to the tile's Orbit View (after
  *   asking, when there are unsaved changes). `loadGeometry`, `saveInfo`
- *   and `drawTile` are stand-ins in tests.
+ *   and `drawTile` are stand-ins in tests. `heightShade` draws the tile
+ *   height shaded, as the map does (not a Floors tile); **H** in the modal
+ *   asks `onHeightShade` to turn it over, the map's temporary toggle.
  */
 export function TileEdgesModal({
   tile,
@@ -161,6 +172,8 @@ export function TileEdgesModal({
   loadGeometry = loadTileGeometry,
   saveInfo = saveTileInfo,
   drawTile = drawTileTopDown,
+  heightShade = true,
+  onHeightShade = () => {},
 }) {
   const canvas = useRef(null)
   const [edges, setEdges] = useState(() =>
@@ -185,6 +198,7 @@ export function TileEdgesModal({
             tile.colors?.[0] ?? '#8c8c8c',
             tile.width + 2,
             tile.depth + 2,
+            heightShade && !isUnshadedTile(tile),
           )
         } catch (e) {
           log('map-editor', 'warn', `No edge view: ${e.message}`)
@@ -195,7 +209,25 @@ export function TileEdgesModal({
     return () => {
       live = false
     }
-  }, [tile?.id])
+  }, [tile?.id, heightShade])
+
+  // H turns height shading over while the modal is open, wherever the focus
+  // is (it stays on the page when the modal opens), but not typed in a field.
+  useEffect(() => {
+    if (!tile) return undefined
+    const onKey = (e) => {
+      const typing =
+        e.target?.isContentEditable ||
+        /^(text|search|number|textarea)$/.test(e.target?.type ?? '')
+      if (e.key?.toLowerCase() !== 'h' || e.ctrlKey || e.altKey || typing) {
+        return
+      }
+      e.preventDefault()
+      onHeightShade(!heightShade)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [tile?.id, heightShade, onHeightShade])
 
   if (!tile) return null
   const px = squarePx(tile)

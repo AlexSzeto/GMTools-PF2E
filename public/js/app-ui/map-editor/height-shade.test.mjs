@@ -42,7 +42,7 @@ describe('height shading', () => {
     )
     expect(shader.fragmentShader).toContain('uniform float heightShade;')
     expect(shader.fragmentShader).toMatch(
-      /pow\( max\( outgoingLight, 0\.0 \), vec3\( 1\.0 \/ 2\.2 \) \);\s*float shadeBy = clamp\( heightShade \* \( 1\.0 - max\( vShadeY, 0\.0 \) \/ 4\.0 \), -1\.0, 1\.0 \);\s*float shadeL = \( max\( max\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \+ min\( min\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \) \* 0\.5;\s*float shadeToL = clamp\( shadeL \+ shadeBy, 0\.0, 1\.0 \);\s*shadeShown = shadeToL \+ \( shadeShown - shadeL \) \* \( 1\.0 - abs\( 2\.0 \* shadeToL - 1\.0 \) \) \/ max\( 1\.0 - abs\( 2\.0 \* shadeL - 1\.0 \), 1e-5 \);\s*outgoingLight = pow\( shadeShown, vec3\( 2\.2 \) \);\s*#include <opaque_fragment>/,
+      /sRGBTransferOETF\( vec4\( clamp\( outgoingLight, 0\.0, 1\.0 \), 1\.0 \) \)\.rgb;\s*float shadeBy = clamp\( heightShade \* \( 1\.0 - max\( vShadeY, 0\.0 \) \/ 4\.0 \), -1\.0, 1\.0 \);\s*float shadeL = \( max\( max\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \+ min\( min\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \) \* 0\.5;\s*float shadeToL = clamp\( shadeL \+ shadeBy, 0\.0, 1\.0 \);\s*shadeShown = shadeToL \+ \( shadeShown - shadeL \) \* \( 1\.0 - abs\( 2\.0 \* shadeToL - 1\.0 \) \) \/ max\( 1\.0 - abs\( 2\.0 \* shadeL - 1\.0 \), 1e-5 \);\s*outgoingLight = sRGBTransferEOTF\( vec4\( clamp\( shadeShown, 0\.0, 1\.0 \), 1\.0 \) \)\.rgb;\s*#include <opaque_fragment>/,
     )
     expect(shader.fragmentShader).not.toContain('vec3( 1.0 ), shadeBy')
     material.dispose()

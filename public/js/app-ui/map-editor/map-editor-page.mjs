@@ -563,6 +563,8 @@ export function MapEditorPage({
                       setTableOnly(tile.id)
                       setTableMode('manage')
                     }}
+                    heightShade=${heightShade}
+                    onHeightShade=${setHeightShade}
                   />`
                 : layer === 'labels'
                   ? html`<${LabelsPanel}

@@ -20,7 +20,7 @@ const pillar = {
   owned: 1,
 }
 
-function open(tile = pillar) {
+function open(tile = pillar, props = {}) {
   const saved = []
   const drawn = []
   const closed = []
@@ -35,6 +35,7 @@ function open(tile = pillar) {
         saved.push({ id, sent: info })
         return { id, ...info }
       }}
+      ...${props}
     />`,
   )
   const box = (slot) =>
@@ -62,7 +63,36 @@ describe('Define Edges', () => {
         .querySelector('[data-edge-slot="right-1"] input')
         .getAttribute('aria-label'),
     ).toBe('right edge, square 2')
-    await waitFor(() => expect(drawn).toEqual([['#8c8c8c', 3, 4]]))
+    await waitFor(() => expect(drawn).toEqual([['#8c8c8c', 3, 4, true]]))
+  })
+
+  test('height shaded as the map is: not a Floors tile, not with it off; H asks to turn it over', async () => {
+    const floor = { ...pillar, id: 'floor', category: 'Floors' }
+    const { drawn: floorDrawn } = open(floor)
+    await waitFor(() => expect(floorDrawn).toEqual([['#8c8c8c', 3, 4, false]]))
+    cleanup()
+    const toggled = []
+    const { drawn, view } = open(pillar, {
+      heightShade: false,
+      onHeightShade: (on) => toggled.push(on),
+    })
+    await waitFor(() => expect(drawn).toEqual([['#8c8c8c', 3, 4, false]]))
+    const modal = document.querySelector('[data-tile-edges]')
+    fireEvent.keyDown(modal, { key: 'h', ctrlKey: true })
+    expect(toggled).toEqual([])
+    fireEvent.keyDown(modal, { key: 'h' })
+    expect(toggled).toEqual([true])
+    // A new value redraws.
+    view.rerender(
+      html`<${TileEdgesModal}
+        tile=${pillar}
+        onClose=${() => {}}
+        loadGeometry=${async () => new BoxGeometry(1, 1, 2)}
+        drawTile=${(...args) => drawn.push(args.slice(2))}
+        heightShade=${true}
+      />`,
+    )
+    await waitFor(() => expect(drawn.at(-1)).toEqual(['#8c8c8c', 3, 4, true]))
   })
 
   test('an orientation arrow comes out of the +x side, under the right-hand boxes', () => {
