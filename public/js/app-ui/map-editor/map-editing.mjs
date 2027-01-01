@@ -45,7 +45,7 @@ import {
   footprint,
   libraryById,
   moveProps,
-  moveTiles,
+  moveTilesCarrying,
   placeProp,
   placeTile,
   PROP_ROTATION_STEP,
@@ -594,7 +594,8 @@ export function EditableMap({
       if (dx === current.dx && dy === current.dy) return
       current.dx = dx
       current.dy = dy
-      const moved = moveTiles(map, [...current.picked], dx, dy)
+      // Props and labels on the tiles go with them.
+      const moved = moveTilesCarrying(map, tiles, [...current.picked], dx, dy)
       current.result = moved
       setPreview(moved.map)
       setSelection(new Set(moved.indexes))

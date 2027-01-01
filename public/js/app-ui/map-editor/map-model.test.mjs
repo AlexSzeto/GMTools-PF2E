@@ -1,6 +1,8 @@
 import { describe, test, expect } from 'vitest'
 import {
   addLabel,
+  carriedBy,
+  moveTilesCarrying,
   boxBetween,
   deleteLabel,
   footprint,
@@ -272,5 +274,53 @@ describe('props', () => {
     expect(rotateProps(map, [1], -45).props[1].rotation).toBe(315)
     expect(deleteProps(map, [0]).props).toEqual([map.props[1]])
     expect(propsOf({ tiles: [] })).toEqual([])
+  })
+})
+
+describe('tiles carrying props and labels', () => {
+  const lib = [{ id: 'long', width: 3, depth: 1 }]
+  const map = {
+    tiles: [
+      { tile: 'long', x: 0, y: 0, rotation: 0 },
+      { tile: 'long', x: 0, y: 4, rotation: 90 },
+    ],
+    props: [
+      { prop: 'a', x: 1.5, y: 0.5, rotation: 0 },
+      { prop: 'b', x: 3, y: 0.5, rotation: 0 },
+      { prop: 'c', x: 0.5, y: 6.5, rotation: 45, note: 'kept' },
+    ],
+    labels: [
+      { x: 0, y: 0, text: 'corner', font: 'content' },
+      { x: 3, y: 1, text: 'far corner', font: 'content' },
+      { x: 0.5, y: 5, text: 'on the turned tile', font: 'header' },
+    ],
+  }
+
+  test('carriedBy takes points on the footprints, left and top edges in, right and bottom out', () => {
+    expect(carriedBy(map, lib, [0])).toEqual({ props: [0], labels: [0] })
+    // The turned tile is 1 × 3: it covers x 0–1, y 4–7.
+    expect(carriedBy(map, lib, [1])).toEqual({ props: [2], labels: [2] })
+    expect(carriedBy(map, lib, [])).toEqual({ props: [], labels: [] })
+  })
+
+  test('moveTilesCarrying moves them by the same offset and leaves the rest', () => {
+    const { map: next, indexes } = moveTilesCarrying(map, lib, [1], 2, -1)
+    expect(next.tiles.at(-1)).toMatchObject({ x: 2, y: 3, rotation: 90 })
+    expect(indexes).toEqual([1])
+    expect(next.props).toEqual([
+      map.props[0],
+      map.props[1],
+      { prop: 'c', x: 2.5, y: 5.5, rotation: 45, note: 'kept' },
+    ])
+    expect(next.labels).toEqual([
+      map.labels[0],
+      map.labels[1],
+      { x: 2.5, y: 4, text: 'on the turned tile', font: 'header' },
+    ])
+    // Nothing on it: the same as moveTiles, with no props or labels added.
+    const bare = moveTilesCarrying({ tiles: map.tiles }, lib, [0], 1, 0)
+    expect(bare.map).toEqual({
+      tiles: [map.tiles[1], { ...map.tiles[0], x: 1 }],
+    })
   })
 })

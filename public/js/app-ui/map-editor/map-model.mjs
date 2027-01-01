@@ -432,3 +432,45 @@ export function deleteProps(map, indexes) {
     propsOf(map).filter((_, i) => !gone.has(i)),
   )
 }
+
+/**
+ * The props and labels the tiles at `indexes` carry when they are dragged:
+ * those whose point (a prop's centre, a label's anchor) is on one of the
+ * tiles' footprints, the left and top edges included and the right and
+ * bottom ones not, as for squares. Whether they are shown does not matter.
+ *
+ * @returns {{ props: number[], labels: number[] }} Their indexes
+ */
+export function carriedBy(map, tiles, indexes) {
+  const rects = indexes.map((i) => placedRect(map.tiles[i], tiles))
+  const on = ({ x, y }) =>
+    rects.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.d)
+  const inside = (list) => list.flatMap((item, i) => (on(item) ? [i] : []))
+  return { props: inside(propsOf(map)), labels: inside(labelsOf(map)) }
+}
+
+/**
+ * `moveTiles`, carrying the props and labels on the moved tiles
+ * (`carriedBy`) by the same `dx`, `dy`; everything else stays as it was.
+ *
+ * @returns {{ map: object, indexes: number[] }} The new map and the moved tiles' new indexes
+ */
+export function moveTilesCarrying(map, tiles, indexes, dx, dy) {
+  const carried = carriedBy(map, tiles, indexes)
+  const moved = moveTiles(map, indexes, dx, dy)
+  if (!carried.props.length && !carried.labels.length) return moved
+  const shift = (list, picked) => {
+    const picks = new Set(picked)
+    return list.map((item, i) =>
+      picks.has(i) ? { ...item, x: item.x + dx, y: item.y + dy } : item,
+    )
+  }
+  let next = moved.map
+  if (carried.props.length) {
+    next = withProps(next, shift(propsOf(next), carried.props))
+  }
+  if (carried.labels.length) {
+    next = { ...next, labels: shift(labelsOf(next), carried.labels) }
+  }
+  return { map: next, indexes: moved.indexes }
+}

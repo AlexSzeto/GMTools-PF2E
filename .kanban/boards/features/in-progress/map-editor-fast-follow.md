@@ -25,6 +25,7 @@ Small improvements to GM Tools after the Battle Map Editor merged, starting with
 - [ ] `height-shading.md` — Height Shading
 - [ ] `orientation-arrow-and-north-compass.md` — Orientation Arrow and North Compass
 - [ ] `panel-actions-deselect.md` — Panel Actions Deselect
+- [ ] `tiles-carry-props-and-labels.md` — Tiles Carry Props and Labels
 
 ## Tickets
 

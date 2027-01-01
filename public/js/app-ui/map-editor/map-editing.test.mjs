@@ -22,7 +22,7 @@ const tiles = [
 ]
 
 /** The editor with its map kept in state, as the page keeps it. */
-function setup(start = [], props = {}, labels = undefined) {
+function setup(start = [], props = {}, labels = undefined, placed = undefined) {
   const { view, createView } = fakeMapView()
   const seen = []
   function Host() {
@@ -30,6 +30,7 @@ function setup(start = [], props = {}, labels = undefined) {
       name: 'Test',
       tiles: start,
       ...(labels ? { labels } : {}),
+      ...(placed ? { props: placed } : {}),
     })
     return html`<${EditableMap}
       map=${map}
@@ -72,6 +73,46 @@ describe('EditableMap', () => {
     expect(document.querySelector('[data-drawing-line]').textContent).toMatch(
       /pick a tile/,
     )
+  })
+
+  test('a tile drag carries the props and labels on it, shown or not; undo puts them back', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 5, y: 5, rotation: 0 },
+    ]
+    const labels = [
+      { x: 0, y: 0, text: 'On', font: 'content' },
+      { x: 2, y: 0, text: 'Past the edge', font: 'content' },
+      { x: 5.5, y: 5.5, text: 'Other tile', font: 'content' },
+    ]
+    const placed = [
+      { prop: 'barrel', x: 1.5, y: 0.5, rotation: 0 },
+      { prop: 'barrel', x: 6, y: 5.5, rotation: 0 },
+    ]
+    // Props and labels hidden: carried all the same.
+    const { canvas, at, click, key, last } = setup(
+      start,
+      { visibility: { edges: true, props: false, labels: false } },
+      labels,
+      placed,
+    )
+    click(0, 0)
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 0) })
+    fireEvent.pointerMove(canvas, at(2, 1))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(2, 1) })
+    expect(last().tiles[1]).toMatchObject({ x: 2, y: 1 })
+    expect(last().props).toEqual([
+      { prop: 'barrel', x: 3.5, y: 1.5, rotation: 0 },
+      { prop: 'barrel', x: 6, y: 5.5, rotation: 0 },
+    ])
+    expect(last().labels.map(({ x, y }) => [x, y])).toEqual([
+      [2, 1],
+      [2, 0],
+      [5.5, 5.5],
+    ])
+    key('z', { ctrlKey: true })
+    expect(last().props).toEqual(placed)
+    expect(last().labels).toEqual(labels)
   })
 
   test('select, move, rotate and delete with the keyboard, then undo and redo', () => {
