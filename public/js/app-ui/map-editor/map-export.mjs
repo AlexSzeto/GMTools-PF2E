@@ -172,10 +172,9 @@ export function exportChunks(width, height, size = EXPORT_CHUNK) {
  *   loadBackground?: () => Promise<CanvasImageSource>,
  *   edges?: boolean,
  *   props?: object[],
- *   heightShade?: boolean,
  * }} [options] - `props` is the props library, drawn over the tiles.
- *   `heightShade` lightens surfaces by their height, as the top-down view
- *   does while it is on (`createTileMaterial`).
+ *   Surfaces are shaded by their height, as the top-down view shades them
+ *   (`createTileMaterial`), Floors tiles left out.
  *   `region` is the squares to draw; by default the whole
  *   map with padding (`exportRegion`). `edges` draws the tiles' wall edges
  *   over them (as the map shows them), in the parchment theme's primary
@@ -192,7 +191,6 @@ export async function renderMapImage(
     loadBackground = loadParchment,
     edges = false,
     props = [],
-    heightShade = false,
   } = {},
 ) {
   const placedProps = propsOf(map)
@@ -223,11 +221,9 @@ export async function renderMapImage(
     alpha: true,
     preserveDrawingBuffer: true,
   })
-  const material = createTileMaterial(
-    heightShade ? { value: HEIGHT_SHADE } : null,
-  )
+  const material = createTileMaterial({ value: HEIGHT_SHADE })
   // Floors are never height shaded (`isUnshadedTile`).
-  const plainMaterial = heightShade ? createTileMaterial() : material
+  const plainMaterial = createTileMaterial()
   const edgeMaterial = createEdgeMaterial(parchmentColors.primary.background)
   const missingGeometry = createMissingGeometry()
   const meshes = []
@@ -346,7 +342,7 @@ export async function renderMapImage(
     for (const geometry of propGeometries.values()) geometry.dispose()
     missingGeometry.dispose()
     material.dispose()
-    if (plainMaterial !== material) plainMaterial.dispose()
+    plainMaterial.dispose()
     edgeMaterial.dispose()
     renderer.dispose()
     renderer.forceContextLoss()

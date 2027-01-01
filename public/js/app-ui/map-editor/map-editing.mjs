@@ -188,8 +188,6 @@ export function offMapKey(target) {
  *   onDrawRotation?: (rotation: number) => void,
  *   tilted?: boolean,
  *   onTilted?: (tilted: boolean) => void,
- *   heightShade?: boolean,
- *   onHeightShade?: (on: boolean) => void,
  *   deselect?: number,
  *   visibility?: { edges: boolean, props: boolean, labels: boolean },
  *   onVisibility?: (next: object) => void,
@@ -208,9 +206,7 @@ export function offMapKey(target) {
  *   and `onPickProp` hears Alt+Click on a placed prop.
  *   `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
- *   shows the 45° view, which is view only. `heightShade` lightens
- *   surfaces by their height top down, and H asks `onHeightShade` to flip
- *   it (a temporary toggle, for comparing). A new `deselect` value clears
+ *   shows the 45° view, which is view only. A new `deselect` value clears
  *   the selection, as a click on empty ground does (the page counts actions
  *   in the layer panel). `visibility` says whether the
  *   tiles' wall edges, the props and the labels show (`onVisibility` hears
@@ -227,8 +223,6 @@ export function EditableMap({
   onDrawRotation = () => {},
   tilted = false,
   onTilted = () => {},
-  heightShade = true,
-  onHeightShade = () => {},
   deselect = 0,
   visibility = ALL_VISIBLE,
   onVisibility = () => {},
@@ -426,16 +420,12 @@ export function EditableMap({
   useEffect(() => {
     view.current?.setEdges?.(visibility.edges)
   }, [visibility.edges])
-  useEffect(() => {
-    view.current?.setHeightShade?.(heightShade)
-  }, [heightShade])
 
   function onViewReady(v) {
     view.current = v
     setMadeView(v)
     v?.setTilted?.(tilted)
     v?.setEdges?.(visibility.edges)
-    v?.setHeightShade?.(heightShade)
     onView(v)
   }
 
@@ -727,14 +717,6 @@ export function EditableMap({
     if (key === 'v' && !ctrl && !e.altKey) {
       e.preventDefault()
       onTilted(!tilted)
-      return
-    }
-    // Temporary: H turns height shading on and off, to compare. With a
-    // modal open (Define Edges) the modal takes it, so it turns over once.
-    if (key === 'h' && !ctrl && !e.altKey) {
-      if (document.querySelector('[aria-modal="true"]')) return
-      e.preventDefault()
-      onHeightShade(!heightShade)
       return
     }
     // Shift+R turns the map, top down or tilted, in any layer.

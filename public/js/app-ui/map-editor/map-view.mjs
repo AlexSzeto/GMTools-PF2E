@@ -48,6 +48,7 @@ import {
   placeEntranceCircle,
 } from './tile-edges.mjs'
 import { addTileLights, turnSun } from './tile-lighting.mjs'
+import { drawnColor, isFloorsTile } from './color-palette.mjs'
 import { baseMatrix } from './prop-orientation.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import {
@@ -163,14 +164,13 @@ export function shadeLightness(rgb, amount) {
 
 /**
  * Whether height shading leaves `tile` out: tiles in the Floors category
- * (Alex, 2027-01-01). Categories are typed by hand, so case and spaces
- * around the word do not matter.
+ * (`isFloorsTile`; Alex, 2027-01-01).
  *
  * @param {{ category?: string }|null|undefined} tile
  * @returns {boolean}
  */
 export function isUnshadedTile(tile) {
-  return tile?.category?.trim().toLowerCase() === 'floors'
+  return isFloorsTile(tile)
 }
 
 /**
@@ -179,7 +179,7 @@ export function isUnshadedTile(tile) {
  * point is shaded by its height above the table (`heightShadeAmount`):
  * just before it is output, the amount is added to the lit colour's HSL
  * lightness, hue and saturation kept (`shadeLightness`; lighter low down,
- * darker above wall height), as the palette's Bright lightens. It works in
+ * darker above wall height), as Floors tiles are drawn brighter (`brighten`). It works in
  * display (sRGB) values, where the shader's colour is linear, so 20 points
  * is what shows. (A mix towards white, the first version, washed the
  * colours out.)
@@ -292,7 +292,7 @@ export function tileMeshes({
       turn.setFromAxisAngle(UP, (-placed.rotation * Math.PI) / 180)
       matrix.compose(place, turn, id === null ? one : inches)
       mesh.setMatrixAt(i, matrix)
-      tint.set(tile?.colors?.[0] ?? '#8c8c8c')
+      tint.set(drawnColor(tile))
       if (selectedColor && selection.has(index)) {
         tint.lerp(selectedColor, SELECTED_MIX)
       }
@@ -576,9 +576,8 @@ export function createMapView(
   const missingGeometry = createMissingGeometry()
   // Height shading, shared by the tile and prop materials: on top down only.
   const shade = { value: 0 }
-  let heightShade = true
   const showHeightShade = () => {
-    shade.value = heightShade && !tilted ? HEIGHT_SHADE : 0
+    shade.value = tilted ? 0 : HEIGHT_SHADE
   }
   showHeightShade()
   const tileMaterial = createTileMaterial(shade)
@@ -1051,15 +1050,6 @@ export function createMapView(
     turnView(by = 1) {
       turn = (((turn + by) % 4) + 4) % 4
       placeCamera()
-    },
-    /**
-     * Lighten surfaces by their height top down (`createTileMaterial`), or
-     * not (a temporary toggle, H, for comparing).
-     */
-    setHeightShade(on) {
-      heightShade = Boolean(on)
-      showHeightShade()
-      draw()
     },
     /** Show the tiles' wall edges over them (top down only), or not. */
     setEdges(show) {

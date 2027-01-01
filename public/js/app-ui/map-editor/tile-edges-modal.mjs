@@ -44,6 +44,7 @@ import {
   toggleEdge,
 } from './tile-edges.mjs'
 import { addTileLights } from './tile-lighting.mjs'
+import { drawnColor } from './color-palette.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 import { saveTileInfo } from './tiles-api.mjs'
 
@@ -154,15 +155,13 @@ function scrollClass() {
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
  *   saveInfo?: (id: string, info: object) => Promise<object>,
  *   drawTile?: typeof drawTileTopDown,
- *   heightShade?: boolean,
- *   onHeightShade?: (on: boolean) => void,
  * }} props - `tile` is the library tile whose edges are set (null when
  *   closed); `onSaved` hears the stored info. `onOrbit`, when given, adds
  *   an **Orbit View** action that switches to the tile's Orbit View (after
  *   asking, when there are unsaved changes). `loadGeometry`, `saveInfo`
- *   and `drawTile` are stand-ins in tests. `heightShade` draws the tile
- *   height shaded, as the map does (not a Floors tile); **H** in the modal
- *   asks `onHeightShade` to turn it over, the map's temporary toggle.
+ *   and `drawTile` are stand-ins in tests. The tile is drawn in its map
+ *   colour (`drawnColor`) and height shaded as the map shades it (not a
+ *   Floors tile).
  */
 export function TileEdgesModal({
   tile,
@@ -172,8 +171,6 @@ export function TileEdgesModal({
   loadGeometry = loadTileGeometry,
   saveInfo = saveTileInfo,
   drawTile = drawTileTopDown,
-  heightShade = true,
-  onHeightShade = () => {},
 }) {
   const canvas = useRef(null)
   const [edges, setEdges] = useState(() =>
@@ -195,10 +192,10 @@ export function TileEdgesModal({
           drawTile(
             canvas.current,
             geometry,
-            tile.colors?.[0] ?? '#8c8c8c',
+            drawnColor(tile),
             tile.width + 2,
             tile.depth + 2,
-            heightShade && !isUnshadedTile(tile),
+            !isUnshadedTile(tile),
           )
         } catch (e) {
           log('map-editor', 'warn', `No edge view: ${e.message}`)
@@ -209,25 +206,7 @@ export function TileEdgesModal({
     return () => {
       live = false
     }
-  }, [tile?.id, heightShade])
-
-  // H turns height shading over while the modal is open, wherever the focus
-  // is (it stays on the page when the modal opens), but not typed in a field.
-  useEffect(() => {
-    if (!tile) return undefined
-    const onKey = (e) => {
-      const typing =
-        e.target?.isContentEditable ||
-        /^(text|search|number|textarea)$/.test(e.target?.type ?? '')
-      if (e.key?.toLowerCase() !== 'h' || e.ctrlKey || e.altKey || typing) {
-        return
-      }
-      e.preventDefault()
-      onHeightShade(!heightShade)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [tile?.id, heightShade, onHeightShade])
+  }, [tile?.id])
 
   if (!tile) return null
   const px = squarePx(tile)

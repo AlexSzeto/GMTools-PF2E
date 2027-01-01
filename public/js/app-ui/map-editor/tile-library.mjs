@@ -34,6 +34,7 @@ import {
   tileThumb,
 } from './tile-thumbs.mjs'
 import { SearchInput } from '../search-input.mjs'
+import { withDrawnColor } from './color-palette.mjs'
 
 /** The drag data type a tile dragged from the list carries: its id. */
 export const TILE_DRAG_TYPE = 'application/x-gmtools-tile'
@@ -259,8 +260,6 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   propertiesModalProps?: object,
  *   onDropFiles?: (files: File[]) => void,
  *   onManage?: (tile: object) => void,
- *   heightShade?: boolean,
- *   onHeightShade?: (on: boolean) => void,
  *   kind?: 'tiles'|'props',
  * }} props - `kind` picks the library (`LIBRARY_KINDS`): for props, `tiles`
  *   is the props and `picked` the drawing prop. `tiles` null while they load; `picked` is the id of the tile
@@ -275,8 +274,9 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   computer onto the panel outline it, and a drop hands them to
  *   `onDropFiles` (the page opens the Import modal with them). With
  *   `onManage` the right-click menu also has **Manage Tile** (a prop:
- *   **Manage Prop**), which hands it the item. `heightShade` and
- *   `onHeightShade` go to Define Edges (the map's height-shading toggle).
+ *   **Manage Prop**), which hands it the item. Tiles' thumbnails and
+ *   Orbit View show them in their map colour (`withDrawnColor`: Floors
+ *   brighter).
  */
 export function TileLibraryPanel({
   tiles,
@@ -290,8 +290,6 @@ export function TileLibraryPanel({
   propertiesModalProps = {},
   onDropFiles = null,
   onManage = null,
-  heightShade = true,
-  onHeightShade = () => {},
   kind = 'tiles',
 }) {
   const tip = useContext(TooltipContext)
@@ -497,7 +495,7 @@ export function TileLibraryPanel({
                     class=${tile.owned === 0 ? 'thumb-wrap unowned' : 'thumb-wrap'}
                   >
                     <${TileThumb}
-                      tile=${tile}
+                      tile=${kind === 'tiles' ? withDrawnColor(tile) : tile}
                       loadGeometry=${thumbLoader}
                       prefix=${look.thumbPrefix}
                     />
@@ -509,7 +507,7 @@ export function TileLibraryPanel({
         </ul>`
       }
       <${TileOrbitModal}
-        tile=${orbiting}
+        tile=${kind === 'tiles' ? withDrawnColor(orbiting) : orbiting}
         onClose=${() => setOrbiting(null)}
         onEdges=${
           look.edges
@@ -540,8 +538,6 @@ export function TileLibraryPanel({
             setOrbiting(edging)
             setEdging(null)
           }}
-          heightShade=${heightShade}
-          onHeightShade=${onHeightShade}
           ...${loadGeometry ? { loadGeometry } : {}}
           ...${edgesModalProps}
         />`

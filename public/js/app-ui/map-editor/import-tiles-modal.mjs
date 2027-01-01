@@ -44,7 +44,7 @@ import { TilePreview } from './tile-preview.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import { deleteTile, saveTile, saveTileInfo } from './tiles-api.mjs'
 import { SearchInput } from '../search-input.mjs'
-import { ColorField } from './color-palette.mjs'
+import { ColorField, drawnColor } from './color-palette.mjs'
 import { loadFilamentPalette } from './palette-api.mjs'
 
 /** Colour a new tile starts with. */
@@ -742,7 +742,13 @@ export function ImportTilesModal({
               <${VerticalLayout} gap="small">
                 <${TilePreview}
                   geometry=${previewed?.geometry ?? null}
-                  color=${previewed?.info.colors[0] ?? DEFAULT_TILE_COLOR}
+                  color=${
+                    previewed
+                      ? kind === 'tiles'
+                        ? drawnColor(previewed.info, DEFAULT_TILE_COLOR)
+                        : (previewed.info.colors[0] ?? DEFAULT_TILE_COLOR)
+                      : DEFAULT_TILE_COLOR
+                  }
                   background=${theme.colors.background.secondary}
                   label=${previewed ? `preview of ${previewed.info.name}` : ''}
                 />
@@ -895,7 +901,6 @@ function ImportRow({
       <td>
         <${ColorField}
           value=${info.colors[0]}
-          palette=${info.paletteColors?.[0] ?? null}
           colors=${palette.colors}
           error=${palette.error}
           disabled=${unticked}

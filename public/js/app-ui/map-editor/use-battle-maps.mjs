@@ -423,14 +423,13 @@ export function useBattleMaps({
    * then remember the picture on the map.
    *
    * @param {object[]} tiles - The tile library
-   * @param {{ edges?: boolean, props?: object[], heightShade?: boolean }} [options]
+   * @param {{ edges?: boolean, props?: object[] }} [options]
    *   - `edges` draws the tiles' wall edges, as the map shows them; `props`
-   *   is the props library; `heightShade` lightens surfaces by their height,
-   *   as the top-down view does while it is on
+   *   is the props library
    */
   async function exportImage(
     tiles,
-    { edges = false, props = [], visibility = null, heightShade = false } = {},
+    { edges = false, props = [], visibility = null } = {},
   ) {
     await flush()
     const { id, map: current } = latest.current
@@ -449,11 +448,7 @@ export function useBattleMaps({
           api.renderImage(
             visibility ? visibleMap(m, visibility, props) : m,
             t,
-            {
-              edges,
-              props,
-              heightShade,
-            },
+            { edges, props },
           ),
         onRender: () => setNote('exporting…'),
       })

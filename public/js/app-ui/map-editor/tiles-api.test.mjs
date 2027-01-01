@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { brighten } from './color-palette.mjs'
 import { listTiles, modelLibraryApi, saveTileInfo } from './tiles-api.mjs'
 
 const stored = {
   id: 'heavy-wall',
   name: 'Heavy Wall A',
-  colors: ['#959599'], // stored while Bright added 10 points
+  colors: ['#959599'], // stored brightened, when the palette had Bright
   paletteColors: [{ hex: '#7b7b80', bright: true }],
 }
 const custom = { id: 'rug', name: 'Rug', colors: ['#abcdef'] }
@@ -20,23 +19,23 @@ function server(body) {
   return { calls, fetchImpl }
 }
 
-describe("the library calls draw Bright colours at today's strength", () => {
-  test('listTiles and a props list re-derive them, leaving the rest', async () => {
+describe('the library calls read stored colours as their base colour', () => {
+  test('listTiles and a props list give the palette colour, Bright dropped, leaving the rest', async () => {
     const { fetchImpl } = server([stored, custom])
     for (const list of [listTiles, modelLibraryApi('props').list]) {
       const [wall, rug] = await list(fetchImpl)
-      expect(wall.colors).toEqual([brighten('#7b7b80')])
-      expect(wall.colors).toEqual(['#afafb2'])
+      expect(wall.colors).toEqual(['#7b7b80'])
+      expect(wall.paletteColors).toEqual([{ hex: '#7b7b80', bright: false }])
       expect(rug).toEqual(custom)
     }
   })
 
-  test('a saved info comes back re-derived, and is sent as given', async () => {
+  test('a saved info comes back as its base colour, and is sent as given', async () => {
     const { calls, fetchImpl } = server(stored)
     const saved = await saveTileInfo('heavy-wall', stored, fetchImpl)
-    expect(saved.colors).toEqual([brighten('#7b7b80')])
+    expect(saved.colors).toEqual(['#7b7b80'])
     expect(JSON.parse(calls[0][1].body).colors).toEqual(['#959599'])
     const prop = await modelLibraryApi('props').saveInfo('p', stored, fetchImpl)
-    expect(prop.colors).toEqual([brighten('#7b7b80')])
+    expect(prop.colors).toEqual(['#7b7b80'])
   })
 })

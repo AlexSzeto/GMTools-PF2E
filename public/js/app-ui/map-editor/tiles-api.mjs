@@ -1,7 +1,7 @@
 /**
  * The campaign's tile library on the server (server/features/tiles).
  */
-import { withPaletteColor } from './color-palette.mjs'
+import { withBaseColor } from './color-palette.mjs'
 
 /** The address of a tile's model. */
 export function tileModelUrl(id) {
@@ -15,14 +15,12 @@ async function answer(res) {
 }
 
 /**
- * A library list or a stored info as the server sent it, with Bright
- * palette colours drawn at today's strength (`withPaletteColor`).
+ * A library list or a stored info as the server sent it, each colour read
+ * as its base palette colour (`withBaseColor`).
  */
 async function infoAnswer(res) {
   const body = await answer(res)
-  return Array.isArray(body)
-    ? body.map(withPaletteColor)
-    : withPaletteColor(body)
+  return Array.isArray(body) ? body.map(withBaseColor) : withBaseColor(body)
 }
 
 /** Every tile of the current campaign, by name. */

@@ -6,6 +6,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { ContextMenuHost } from '../workspace/context-menu.mjs'
 import { rowFor } from './import-tiles-modal.mjs'
 import { TileEdgesModal } from './tile-edges-modal.mjs'
+import { brighten } from './color-palette.mjs'
 import { TileLibraryPanel } from './tile-library.mjs'
 
 afterEach(cleanup)
@@ -66,33 +67,21 @@ describe('Define Edges', () => {
     await waitFor(() => expect(drawn).toEqual([['#8c8c8c', 3, 4, true]]))
   })
 
-  test('height shaded as the map is: not a Floors tile, not with it off; H asks to turn it over', async () => {
-    const floor = { ...pillar, id: 'floor', category: 'Floors' }
+  test('drawn as the map draws it: a Floors tile brighter and not height shaded', async () => {
+    const floor = {
+      ...pillar,
+      id: 'floor',
+      category: 'Floors',
+      colors: ['#7b7b80'],
+    }
     const { drawn: floorDrawn } = open(floor)
-    await waitFor(() => expect(floorDrawn).toEqual([['#8c8c8c', 3, 4, false]]))
-    cleanup()
-    const toggled = []
-    const { drawn, view } = open(pillar, {
-      heightShade: false,
-      onHeightShade: (on) => toggled.push(on),
-    })
-    await waitFor(() => expect(drawn).toEqual([['#8c8c8c', 3, 4, false]]))
-    const modal = document.querySelector('[data-tile-edges]')
-    fireEvent.keyDown(modal, { key: 'h', ctrlKey: true })
-    expect(toggled).toEqual([])
-    fireEvent.keyDown(modal, { key: 'h' })
-    expect(toggled).toEqual([true])
-    // A new value redraws.
-    view.rerender(
-      html`<${TileEdgesModal}
-        tile=${pillar}
-        onClose=${() => {}}
-        loadGeometry=${async () => new BoxGeometry(1, 1, 2)}
-        drawTile=${(...args) => drawn.push(args.slice(2))}
-        heightShade=${true}
-      />`,
+    await waitFor(() =>
+      expect(floorDrawn).toEqual([[brighten('#7b7b80'), 3, 4, false]]),
     )
-    await waitFor(() => expect(drawn.at(-1)).toEqual(['#8c8c8c', 3, 4, true]))
+    cleanup()
+    const wall = { ...pillar, category: 'Walls', colors: ['#7b7b80'] }
+    const { drawn } = open(wall)
+    await waitFor(() => expect(drawn).toEqual([['#7b7b80', 3, 4, true]]))
   })
 
   test('an orientation arrow comes out of the +x side, under the right-hand boxes', () => {

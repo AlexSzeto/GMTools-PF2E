@@ -15,7 +15,6 @@ export function fakeMapView() {
     turn: [],
     edges: [],
     center: [],
-    heightShade: [],
   }
   const listeners = new Set()
   let tilted = false
@@ -72,7 +71,6 @@ export function fakeMapView() {
     /** Map north on screen: up, turned a quarter clockwise per turn. */
     northAngle: () => 90 * turn,
     setEdges: (show) => calls.edges.push(show),
-    setHeightShade: (on) => calls.heightShade.push(on),
     centerOn: (rect) => calls.center.push(rect),
     resize: () => {},
     dispose: () => {},

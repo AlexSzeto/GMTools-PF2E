@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { BoxGeometry, ShaderLib } from 'three'
+import { BoxGeometry, Color, ShaderLib } from 'three'
 import { brighten } from './color-palette.mjs'
 import {
   createTileMaterial,
@@ -103,6 +103,47 @@ describe('height shading', () => {
     geometry.dispose()
     shaded.dispose()
     plain.dispose()
+  })
+
+  test('a Floors tile is tinted 20 points lighter, any other tile its colour', () => {
+    const geometry = new BoxGeometry(1, 1, 1)
+    const material = createTileMaterial()
+    const tiles = [
+      {
+        id: 'floor',
+        category: 'Floors',
+        width: 1,
+        depth: 1,
+        colors: ['#7b7b80'],
+      },
+      {
+        id: 'wall',
+        category: 'Walls',
+        width: 1,
+        depth: 1,
+        colors: ['#7b7b80'],
+      },
+    ]
+    const map = {
+      tiles: [
+        { tile: 'floor', x: 0, y: 0, rotation: 0 },
+        { tile: 'wall', x: 2, y: 0, rotation: 0 },
+      ],
+    }
+    const tints = tileMeshes({
+      map,
+      tiles,
+      geometryFor: () => geometry,
+      missingGeometry: geometry,
+      material,
+    }).map((mesh) => {
+      const color = new Color()
+      mesh.getColorAt(0, color)
+      return `#${color.getHexString()}`
+    })
+    expect(tints).toEqual([brighten('#7b7b80'), '#7b7b80'])
+    geometry.dispose()
+    material.dispose()
   })
 
   test('shadeLightness lightens as Bright does, keeping hue and saturation', () => {

@@ -332,9 +332,6 @@ export function MapEditorPage({
   const [selectedCount, setSelectedCount] = useState(0)
   // The 45° preview stays on when another map is opened.
   const [tilted, setTilted] = useState(false)
-  // Height shading top down (temporary H toggle, for comparing): on at
-  // every visit, not saved.
-  const [heightShade, setHeightShade] = useState(true)
   // Counts picks from the Tiles and Props lists; each clears the map's
   // selection.
   const [deselect, setDeselect] = useState(0)
@@ -437,7 +434,6 @@ export function MapEditorPage({
           edges: visibility.edges,
           props: props ?? [],
           visibility,
-          heightShade,
         })
 
   const mapItems = [
@@ -504,8 +500,6 @@ export function MapEditorPage({
                   onDrawRotation=${setDrawRotation}
                   tilted=${tilted}
                   onTilted=${setTilted}
-                  heightShade=${heightShade}
-                  onHeightShade=${setHeightShade}
                   deselect=${deselect}
                   visibility=${visibility}
                   onVisibility=${changeVisibility}
@@ -563,8 +557,6 @@ export function MapEditorPage({
                       setTableOnly(tile.id)
                       setTableMode('manage')
                     }}
-                    heightShade=${heightShade}
-                    onHeightShade=${setHeightShade}
                   />`
                 : layer === 'labels'
                   ? html`<${LabelsPanel}
