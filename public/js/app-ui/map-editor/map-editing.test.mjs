@@ -208,6 +208,37 @@ describe('EditableMap', () => {
     expect(last().labels).toEqual(labels)
   })
 
+  test('deleting tiles deletes the props and labels they carry, shown or not; undo restores them', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 5, y: 5, rotation: 0 },
+    ]
+    const labels = [
+      { x: 0, y: 0, text: 'On', font: 'content' },
+      { x: 2, y: 0, text: 'Past the edge', font: 'content' },
+      { x: 5.5, y: 5.5, text: 'Other tile', font: 'content' },
+    ]
+    const placed = [
+      { prop: 'barrel', x: 1.5, y: 0.5, rotation: 0 },
+      { prop: 'barrel', x: 6, y: 5.5, rotation: 0 },
+    ]
+    const { click, key, last } = setup(
+      start,
+      { visibility: { edges: true, props: false, labels: false } },
+      labels,
+      placed,
+    )
+    click(0, 0)
+    key('d')
+    expect(last().tiles).toEqual([start[1]])
+    expect(last().props).toEqual([placed[1]])
+    expect(last().labels).toEqual([labels[1], labels[2]])
+    key('z', { ctrlKey: true })
+    expect(last().tiles).toEqual(start)
+    expect(last().props).toEqual(placed)
+    expect(last().labels).toEqual(labels)
+  })
+
   test('select, move, rotate and delete with the keyboard, then undo and redo', () => {
     const start = [
       { tile: 'wall', x: 0, y: 0, rotation: 0 },

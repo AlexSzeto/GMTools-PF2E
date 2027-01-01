@@ -36,6 +36,13 @@ Alex's words:
   - Carried whether shown or not: the move works on the whole map, not the Visibility-filtered one.
   - Tests: `map-model.test.mjs` (`carriedBy` takes a prop centred on a selected tile and a label on its corner point, not ones on an unselected tile or past the far edge, and uses the turned footprint; `moveTilesCarrying` moves them by the offset, leaves the rest, and keeps fields); `map-editing.test.mjs` (a drag of a selected tile moves a prop and a label on it in the committed map, and a hidden one too; undo puts them back).
   - Docs: `docs/map-editor.md` editing table (the drag row).
+- [x] Deleting tiles deletes what they carry
+  - Alex, 2027-01-01: "Add the carry concept to tiles deletion as well - that is, if a prop or label would have been carried if that selected tile is dragged, it is also deleted if that selected tile is deleted."
+  - `public/js/app-ui/map-editor/map-model.mjs`: new `deleteTilesCarrying(map, tiles, indexes)`: `deleteTiles` plus the props and labels `carriedBy` the same tiles taken off (the same "on a tile" rule as a drag, shown or not); every other prop and label keeps its order and fields.
+  - `public/js/app-ui/map-editor/map-editing.mjs` `onKeyDown`, the Tiles layer's D / Delete / Backspace: commits `deleteTilesCarrying` instead of `deleteTiles`, so one Ctrl+Z restores the tiles, props and labels together. The Props layer's delete is unchanged.
+  - Tests: `map-model.test.mjs` (`deleteTilesCarrying` removes a prop and a label on a deleted tile, keeps ones on another tile and past the far edge, and keeps the map unchanged apart from that); `map-editing.test.mjs` (D on a selected tile deletes a prop and a hidden label on it; undo restores all three).
+  - Docs: `docs/map-editor.md` editing table (the delete row).
+  - Browser check on 3293 with a test map of my own (deleted after): delete a tile with a prop and a label on it, then Ctrl+Z. Result (2027-01-01): two 4 × 4 floor tiles, a prop and a label on the first, a label anchored on the second's left edge (the shared line) and a prop on the second. D on the first deleted it, its prop and its label; the edge label and the second tile's prop stayed. One Ctrl+Z restored all three. No console errors.
 
 ## Implementation Details
 

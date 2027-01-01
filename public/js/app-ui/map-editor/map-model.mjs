@@ -474,3 +474,23 @@ export function moveTilesCarrying(map, tiles, indexes, dx, dy) {
   }
   return { map: next, indexes: moved.indexes }
 }
+
+/**
+ * `deleteTiles`, also taking off the props and labels the deleted tiles
+ * would carry in a drag (`carriedBy`); everything else stays as it was.
+ */
+export function deleteTilesCarrying(map, tiles, indexes) {
+  const carried = carriedBy(map, tiles, indexes)
+  let next = deleteTiles(map, indexes)
+  const drop = (list, picked) => {
+    const gone = new Set(picked)
+    return list.filter((_, i) => !gone.has(i))
+  }
+  if (carried.props.length) {
+    next = withProps(next, drop(propsOf(next), carried.props))
+  }
+  if (carried.labels.length) {
+    next = { ...next, labels: drop(labelsOf(next), carried.labels) }
+  }
+  return next
+}

@@ -2,6 +2,7 @@ import { describe, test, expect } from 'vitest'
 import {
   addLabel,
   carriedBy,
+  deleteTilesCarrying,
   moveTilesCarrying,
   boxBetween,
   deleteLabel,
@@ -321,6 +322,21 @@ describe('tiles carrying props and labels', () => {
     const bare = moveTilesCarrying({ tiles: map.tiles }, lib, [0], 1, 0)
     expect(bare.map).toEqual({
       tiles: [map.tiles[1], { ...map.tiles[0], x: 1 }],
+    })
+  })
+
+  test('deleteTilesCarrying takes off what the deleted tiles carry, and nothing else', () => {
+    const next = deleteTilesCarrying(map, lib, [1])
+    expect(next.tiles).toEqual([map.tiles[0]])
+    expect(next.props).toEqual([map.props[0], map.props[1]])
+    expect(next.labels).toEqual([map.labels[0], map.labels[1]])
+    // The first tile: its prop and its corner label, not the far corner's.
+    const first = deleteTilesCarrying(map, lib, [0])
+    expect(first.props).toEqual([map.props[1], map.props[2]])
+    expect(first.labels).toEqual([map.labels[1], map.labels[2]])
+    // Nothing on it: the same as deleteTiles.
+    expect(deleteTilesCarrying({ tiles: map.tiles }, lib, [0])).toEqual({
+      tiles: [map.tiles[1]],
     })
   })
 })

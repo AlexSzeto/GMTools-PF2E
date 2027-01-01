@@ -45,7 +45,7 @@ import {
   addLabel,
   boxBetween,
   deleteProps,
-  deleteTiles,
+  deleteTilesCarrying,
   fillBox,
   footprint,
   libraryById,
@@ -802,7 +802,7 @@ export function EditableMap({
       selection.size
     ) {
       e.preventDefault()
-      commit(deleteTiles(map, [...selection]))
+      commit(deleteTilesCarrying(map, lib, [...selection]))
     } else if (key === 'escape') {
       setSelection(NO_SELECTION)
     }
