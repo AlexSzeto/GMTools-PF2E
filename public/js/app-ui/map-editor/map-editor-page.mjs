@@ -332,6 +332,9 @@ export function MapEditorPage({
   // Height shading top down (temporary H toggle, for comparing): on at
   // every visit, not saved.
   const [heightShade, setHeightShade] = useState(true)
+  // Counts actions in the layer panel; each clears the map's selection.
+  const [deselect, setDeselect] = useState(0)
+  const panelAction = () => setDeselect((n) => n + 1)
   // Which content shows (edges, props, labels), in both views and in
   // exported pictures; kept between visits.
   const [visibility, setVisibility] = useState(() => savedVisibility())
@@ -493,6 +496,7 @@ export function MapEditorPage({
                   onTilted=${setTilted}
                   heightShade=${heightShade}
                   onHeightShade=${setHeightShade}
+                  deselect=${deselect}
                   visibility=${visibility}
                   onVisibility=${changeVisibility}
                   onPickTile=${setPicked}
@@ -516,6 +520,8 @@ export function MapEditorPage({
             onResize=${resize}
             data-library-column
             data-layer=${layer}
+            onPointerDownCapture=${panelAction}
+            onInputCapture=${panelAction}
             actions=${
               (layer === 'tiles' &&
                 html`<${PanelMenuButton}

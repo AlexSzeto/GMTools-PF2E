@@ -1,0 +1,42 @@
+---
+version: 1
+id: 'panel-actions-deselect'
+boardId: 'features'
+status: 'in-progress'
+priority: 'medium'
+assignee: null
+dueDate: null
+created: '2027-01-01T19:50:00Z'
+modified: '2027-01-01T19:50:00Z'
+completedAt: null
+labels: ['polish']
+attachments: []
+order: 'i3'
+metadata:
+  feature: 'map-editor-fast-follow'
+---
+
+# Panel Actions Deselect
+
+## Goal
+
+Any action in the map editor's Tiles, Props or Labels panel clears the map's selection, just as a click on empty map ground does, so a pick or a search in the panel never leaves tiles or props selected behind it.
+
+Alex's words:
+
+> Small polish: when any action takes place in the Tiles / Props / Labels panel, it also deselects all of the currently selected tiles. treat it exactly the same as a user clicking on the map, but not on any existing tiles / props on the map.
+
+## Tasks
+
+### Phase 1 — Deselect on panel actions
+
+- [x] Complete initial implementation
+  - `public/js/app-ui/map-editor/map-editor-page.mjs`: a `deselect` counter in state; the layer panel's `DockedColumn` (`data-library-column`) gets `onPointerDownCapture` and `onInputCapture`, each adding one to it, so any click, right-click, drag start or typing in the panel (its header and menu button included; the resize bar beside it is not the panel) counts. `EditableMap` gets `deselect=${deselect}`.
+  - `public/js/app-ui/map-editor/map-editing.mjs` `EditableMap`: a `deselect` prop (default 0); when it changes (not on mount) the selection clears to `NO_SELECTION`, the same state change as a left-click on empty ground in the Tiles and Props layers (which also starts a box, which a click ends at once). In the Labels layer nothing is selected, and a click on the map adds a label, which a panel action must not do; so only the deselect is taken.
+  - Tests: `map-editing.test.mjs` (select a tile, then a new `deselect` value clears it and `onSelectionCount` hears 0; the first render does nothing); `map-editor-page.test.mjs` (a pointer-down in the Tiles panel and typing in its filter each clear a selected tile's selection, checked through the status bar's selected count or `data-selected` state).
+  - Docs: `docs/map-editor.md` editing section.
+
+## Implementation Details
+
+- **Capture, not bubble:** the panel's own handlers may stop a click (a menu, the grid's drag), so the column listens in the capture phase; it never stops or changes the event.
+- **Keys are not panel actions:** R, Shift+R and D reach the map from the panel as map shortcuts (`offMapKey`), so keydown is not captured; typing in a field is, through `input`.

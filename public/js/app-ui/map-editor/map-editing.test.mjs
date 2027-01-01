@@ -584,6 +584,33 @@ describe('the hint line and placing with a selection', () => {
     )
   })
 
+  test('a new deselect value clears the selection, as an empty-ground click does', () => {
+    const counts = []
+    const start = [{ tile: 'wall', x: 0, y: 0, rotation: 0 }]
+    const { view } = fakeMapView()
+    const at = (x, y) => ({ clientX: x * 10 + 5, clientY: y * 10 + 5 })
+    const props = (deselect) =>
+      html`<${EditableMap}
+        map=${{ name: 'Test', tiles: start }}
+        tiles=${tiles}
+        onChange=${() => {}}
+        createView=${() => view}
+        onSelectionCount=${(n) => counts.push(n)}
+        deselect=${deselect}
+      />`
+    const { rerender } = render(props(0))
+    const canvas = document.querySelector('[data-map-canvas]')
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 0) })
+    fireEvent.pointerUp(canvas, { button: 0, ...at(0, 0) })
+    expect(counts.at(-1)).toBe(1)
+    // The same value again (another render) leaves it.
+    rerender(props(0))
+    expect(counts.at(-1)).toBe(1)
+    rerender(props(1))
+    expect(counts.at(-1)).toBe(0)
+    expect([...view.calls.setMap.at(-1).selection]).toEqual([])
+  })
+
   test('with tiles selected a right-click places nothing; the hint and count follow the selection', () => {
     const counts = []
     const start = [{ tile: 'wall', x: 0, y: 0, rotation: 0 }]

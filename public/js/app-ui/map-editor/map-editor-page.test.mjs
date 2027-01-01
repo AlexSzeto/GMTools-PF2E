@@ -238,6 +238,65 @@ describe('the status bar tile info', () => {
   })
 })
 
+describe('panel actions', () => {
+  test('a click or typing in the layer panel deselects the map, as an empty-ground click does', async () => {
+    localStorage.removeItem('gmtools.mapEditor.layer')
+    const wall = {
+      id: 'wall',
+      name: 'Heavy Wall A',
+      category: 'Walls',
+      width: 2,
+      depth: 1,
+      colors: ['#8c8c8c'],
+      owned: 6,
+    }
+    const api = fakeMapsApi([
+      {
+        id: 'keep',
+        name: 'Keep',
+        tiles: [{ tile: 'wall', x: 0, y: 0, rotation: 0 }],
+      },
+    ])
+    const { view: mapView, createView } = fakeMapView()
+    const view = render(
+      html`<${MapEditorPage}
+        createView=${createView}
+        mapsApi=${api}
+        load=${async () => [wall]}
+        loadProps=${async () => []}
+        loadCampaign=${campaign}
+      />`,
+    )
+    fireEvent.click(await view.findByText('Keep'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-map-canvas]')).not.toBeNull(),
+    )
+    await waitFor(() => view.getByText('Heavy Wall A'))
+    await waitFor(() =>
+      expect(mapView.calls.setMap.at(-1)?.map.tiles).toHaveLength(1),
+    )
+    const info = () => document.querySelector('[data-tile-info]').textContent
+    const select = async () => {
+      const canvas = document.querySelector('[data-map-canvas]')
+      fireEvent.pointerDown(canvas, { button: 0, clientX: 5, clientY: 5 })
+      fireEvent.pointerUp(canvas, { button: 0, clientX: 5, clientY: 5 })
+      await waitFor(() => expect(info()).toBe('1 tile selected for editing'))
+    }
+    const column = () => document.querySelector('[data-library-column]')
+    await select()
+    // A press anywhere in the panel: its title here.
+    fireEvent.pointerDown(column().querySelector('h2'))
+    await waitFor(() => expect(info()).toBe('no tile selected'))
+    await select()
+    // Typing in its filter.
+    const filter = column().querySelector('input')
+    fireEvent.input(filter, { target: { value: 'wa' } })
+    await waitFor(() => expect(info()).toBe('no tile selected'))
+    // The map's own click still selects.
+    await select()
+  })
+})
+
 const BARREL = {
   id: 'barrel',
   name: 'Barrel',

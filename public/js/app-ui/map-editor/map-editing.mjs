@@ -190,6 +190,7 @@ export function offMapKey(target) {
  *   onTilted?: (tilted: boolean) => void,
  *   heightShade?: boolean,
  *   onHeightShade?: (on: boolean) => void,
+ *   deselect?: number,
  *   visibility?: { edges: boolean, props: boolean, labels: boolean },
  *   onVisibility?: (next: object) => void,
  *   onPickTile?: (id: string) => void,
@@ -209,7 +210,9 @@ export function offMapKey(target) {
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
  *   shows the 45° view, which is view only. `heightShade` lightens
  *   surfaces by their height top down, and H asks `onHeightShade` to flip
- *   it (a temporary toggle, for comparing). `visibility` says whether the
+ *   it (a temporary toggle, for comparing). A new `deselect` value clears
+ *   the selection, as a click on empty ground does (the page counts actions
+ *   in the layer panel). `visibility` says whether the
  *   tiles' wall edges, the props and the labels show (`onVisibility` hears
  *   the Visibility panel change it). `onPickTile` hears Alt+Click
  *   on a placed tile; `onSelectionCount` hears how many tiles are selected
@@ -226,6 +229,7 @@ export function EditableMap({
   onTilted = () => {},
   heightShade = true,
   onHeightShade = () => {},
+  deselect = 0,
   visibility = ALL_VISIBLE,
   onVisibility = () => {},
   onPickTile = () => {},
@@ -380,6 +384,15 @@ export function EditableMap({
     clearGhosts()
     if (layer !== 'labels') setLabelEdit(null)
   }, [layer])
+
+  // An action in the layer panel clears the selection, as a click on empty
+  // ground does (not on mount).
+  const deselected = useRef(deselect)
+  useEffect(() => {
+    if (deselected.current === deselect) return
+    deselected.current = deselect
+    setSelection(NO_SELECTION)
+  }, [deselect])
 
   /** Start typing a label: a new one at a grid point, or the one at `index`. */
   function editLabel(index, point) {
