@@ -66,6 +66,15 @@ The suggestion it refers to: a small change to the shared tile material that lig
   - Docs: `docs/map-editor.md` height-shading and Bright paragraphs.
   - Browser check with test stairs tiles, one in Floors and one in Stairs, beside a real castle floor and heavy wall: with H on the Floors tiles match H off, the others are shaded; a Bright test tile draws 20 points lighter.
 
+- [x] Shade in HSL lightness, keeping hue and saturation; props stay shaded
+  - Alex, 2027-01-01: "Keep props shaded. Can you explain to me the difference between how lightness is applied to the texture colors, versus how lightness is applied to the height shader? The shader's lightness makes the "bright" section of the tile looks white and washed out, while the lightness adjustment to the tile coloring is the type of adjustment I wanted, changing the color without losing the saturation of the color." Then: "Switch shader to HSL".
+  - What it did: the fragment shader mixed the lit colour (in sRGB) towards white by the amount (`mix( c, vec3( 1.0 ), amount )`), or towards black above wall height. A mix towards white shrinks the colour's chroma with its distance from white, so the lighter steps lose saturation and look chalky. Bright instead adds points of HSL lightness with hue and saturation kept.
+  - `public/js/app-ui/map-editor/map-view.mjs`: the shader adds the amount to the colour's HSL lightness instead, clamped to [0, 1], keeping hue and saturation: with `L = (max + min) / 2`, the new colour is `L' + (c − L) × (1 − |2L' − 1|) / (1 − |2L − 1|)` (an HSL colour's channels are `L + C × (x − ½)` for hue fractions x, and C = S × (1 − |2L − 1|), so scaling `c − L` by that ratio keeps H and S). Still in display (sRGB) values; grey stays grey. The mapping is unchanged: `heightShadeAmount` (+0.2, so 20 points, at the table, 0 at wall height, negative above), Floors left out, props shaded, top down only, H toggle.
+  - New `shadeLightness(rgb, amount)`, the same formula in JavaScript, for tests.
+  - Tests: `height-shade.test.mjs` — `shadeLightness` at +0.2 gives what Bright gives (`brighten`, within rounding) for a grey and for saturated colours, keeps hue and saturation, −0.2 darkens by 20 points, clamps at white and black, leaves grey grey; the fragment shader carries the formula instead of the mix.
+  - Docs: `docs/map-editor.md` height-shading paragraph.
+  - Browser check with test stairs tiles in a saturated colour and in grey, one in Floors: the low steps lighter but as saturated as H off, higher steps darker, Floors unchanged.
+
 ## Implementation Details
 
 - **Why the stairs look flat:** the top-down camera looks straight down and the light is a fixed sun from the north-west, 45° up, plus a hemisphere fill. Lambert light on a face depends only on its normal, so every upward face gets the same light whatever its height, and there are no cast shadows.

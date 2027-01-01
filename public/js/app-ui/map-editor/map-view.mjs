@@ -142,6 +142,26 @@ export function heightShadeAmount(height, strength = HEIGHT_SHADE) {
 }
 
 /**
+ * A display (sRGB) colour, channels 0 to 1, with `amount` added to its HSL
+ * lightness (clamped to 0..1), hue and saturation kept, as the palette's
+ * Bright does: the height shader's formula, for tests. An HSL colour's
+ * channels are `L + C × (x − ½)` for hue fractions x, with chroma
+ * C = S × (1 − |2L − 1|), so scaling `c − L` by the ratio of that factor
+ * at the new and old lightness keeps H and S.
+ *
+ * @param {number[]} rgb
+ * @param {number} amount
+ * @returns {number[]}
+ */
+export function shadeLightness(rgb, amount) {
+  const l = (Math.max(...rgb) + Math.min(...rgb)) / 2
+  const to = Math.min(1, Math.max(0, l + amount))
+  const ratio =
+    (1 - Math.abs(2 * to - 1)) / Math.max(1 - Math.abs(2 * l - 1), 1e-5)
+  return rgb.map((c) => to + (c - l) * ratio)
+}
+
+/**
  * Whether height shading leaves `tile` out: tiles in the Floors category
  * (Alex, 2027-01-01). Categories are typed by hand, so case and spaces
  * around the word do not matter.
@@ -157,10 +177,12 @@ export function isUnshadedTile(tile) {
  * Tiles are flat-shaded in their instance colour. With `shade`, a uniform
  * `{ value }` holding the height shading's strength (0 turns it off), each
  * point is shaded by its height above the table (`heightShadeAmount`):
- * just before it is output, the lit colour is mixed towards white (low
- * down) or black (above wall height), so it never clips. The mix is in
- * display (sRGB) values, where the shader's colour is linear, so 20% is
- * what shows.
+ * just before it is output, the amount is added to the lit colour's HSL
+ * lightness, hue and saturation kept (`shadeLightness`; lighter low down,
+ * darker above wall height), as the palette's Bright lightens. It works in
+ * display (sRGB) values, where the shader's colour is linear, so 20 points
+ * is what shows. (A mix towards white, the first version, washed the
+ * colours out.)
  *
  * @param {{ value: number } | null} [shade]
  */
@@ -192,7 +214,9 @@ export function createTileMaterial(shade = null) {
           '#include <opaque_fragment>',
           `vec3 shadeShown = pow( max( outgoingLight, 0.0 ), vec3( 1.0 / 2.2 ) );
 float shadeBy = clamp( heightShade * ( 1.0 - max( vShadeY, 0.0 ) / ${SHADE_TOP.toFixed(1)} ), -1.0, 1.0 );
-shadeShown = shadeBy >= 0.0 ? mix( shadeShown, vec3( 1.0 ), shadeBy ) : mix( shadeShown, vec3( 0.0 ), -shadeBy );
+float shadeL = ( max( max( shadeShown.r, shadeShown.g ), shadeShown.b ) + min( min( shadeShown.r, shadeShown.g ), shadeShown.b ) ) * 0.5;
+float shadeToL = clamp( shadeL + shadeBy, 0.0, 1.0 );
+shadeShown = shadeToL + ( shadeShown - shadeL ) * ( 1.0 - abs( 2.0 * shadeToL - 1.0 ) ) / max( 1.0 - abs( 2.0 * shadeL - 1.0 ), 1e-5 );
 outgoingLight = pow( shadeShown, vec3( 2.2 ) );
 #include <opaque_fragment>`,
         )

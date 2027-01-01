@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import { BoxGeometry, ShaderLib } from 'three'
+import { brighten } from './color-palette.mjs'
 import {
   createTileMaterial,
   HEIGHT_SHADE,
   heightShadeAmount,
   isUnshadedTile,
+  shadeLightness,
   tileMeshes,
   SHADE_TOP,
 } from './map-view.mjs'
@@ -23,7 +25,7 @@ describe('height shading', () => {
     expect(heightShadeAmount(1, 0)).toBe(0)
   })
 
-  test('a tile material with a shade uniform mixes its lit colour towards white by height', () => {
+  test("a tile material with a shade uniform shifts its lit colour's HSL lightness by height", () => {
     const shade = { value: HEIGHT_SHADE }
     const material = createTileMaterial(shade)
     const shader = {
@@ -40,8 +42,9 @@ describe('height shading', () => {
     )
     expect(shader.fragmentShader).toContain('uniform float heightShade;')
     expect(shader.fragmentShader).toMatch(
-      /pow\( max\( outgoingLight, 0\.0 \), vec3\( 1\.0 \/ 2\.2 \) \);\s*float shadeBy = clamp\( heightShade \* \( 1\.0 - max\( vShadeY, 0\.0 \) \/ 4\.0 \), -1\.0, 1\.0 \);\s*shadeShown = shadeBy >= 0\.0 \? mix\( shadeShown, vec3\( 1\.0 \), shadeBy \) : mix\( shadeShown, vec3\( 0\.0 \), -shadeBy \);\s*outgoingLight = pow\( shadeShown, vec3\( 2\.2 \) \);\s*#include <opaque_fragment>/,
+      /pow\( max\( outgoingLight, 0\.0 \), vec3\( 1\.0 \/ 2\.2 \) \);\s*float shadeBy = clamp\( heightShade \* \( 1\.0 - max\( vShadeY, 0\.0 \) \/ 4\.0 \), -1\.0, 1\.0 \);\s*float shadeL = \( max\( max\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \+ min\( min\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \) \* 0\.5;\s*float shadeToL = clamp\( shadeL \+ shadeBy, 0\.0, 1\.0 \);\s*shadeShown = shadeToL \+ \( shadeShown - shadeL \) \* \( 1\.0 - abs\( 2\.0 \* shadeToL - 1\.0 \) \) \/ max\( 1\.0 - abs\( 2\.0 \* shadeL - 1\.0 \), 1e-5 \);\s*outgoingLight = pow\( shadeShown, vec3\( 2\.2 \) \);\s*#include <opaque_fragment>/,
     )
+    expect(shader.fragmentShader).not.toContain('vec3( 1.0 ), shadeBy')
     material.dispose()
   })
 
@@ -100,5 +103,44 @@ describe('height shading', () => {
     geometry.dispose()
     shaded.dispose()
     plain.dispose()
+  })
+
+  test('shadeLightness lightens as Bright does, keeping hue and saturation', () => {
+    const rgb = (hex) =>
+      [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    const hex = (c) =>
+      '#' +
+      c
+        .map((v) =>
+          Math.round(v * 255)
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')
+    for (const color of ['#7b7b80', '#2e6b3a', '#b0302a', '#1d4fa0']) {
+      const mine = rgb(hex(shadeLightness(rgb(color), 0.2)))
+      const bright = rgb(brighten(color, 20))
+      mine.forEach((v, i) => expect(v).toBeCloseTo(bright[i], 1))
+    }
+    // HSL saturation is kept; a mix towards white would lose it.
+    const hsl = (c) => {
+      const max = Math.max(...c)
+      const min = Math.min(...c)
+      const l = (max + min) / 2
+      return [l, (max - min) / (1 - Math.abs(2 * l - 1))]
+    }
+    const green = rgb('#2e6b3a')
+    const lighter = shadeLightness(green, 0.2)
+    expect(hsl(lighter)[0]).toBeCloseTo(hsl(green)[0] + 0.2)
+    expect(hsl(lighter)[1]).toBeCloseTo(hsl(green)[1])
+    const darker = shadeLightness(green, -0.2)
+    expect(hsl(darker)[0]).toBeCloseTo(hsl(green)[0] - 0.2)
+    expect(hsl(darker)[1]).toBeCloseTo(hsl(green)[1])
+    // Grey stays grey; white and black are the limits.
+    expect(shadeLightness([0.5, 0.5, 0.5], 0.2)).toEqual([0.7, 0.7, 0.7])
+    shadeLightness(rgb('#ffeecc'), 0.5).forEach((v) => expect(v).toBeCloseTo(1))
+    shadeLightness(rgb('#201008'), -0.5).forEach((v) =>
+      expect(v).toBeCloseTo(0),
+    )
   })
 })
