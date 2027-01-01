@@ -27,6 +27,7 @@ Small improvements to GM Tools after the Battle Map Editor merged, starting with
 - [ ] `panel-actions-deselect.md` — Panel Actions Deselect
 - [ ] `tiles-carry-props-and-labels.md` — Tiles Carry Props and Labels
 - [ ] `manage-one-library-item.md` — Manage One Library Item
+- [ ] `shortcut-clash-per-page.md` — Shortcut Clash Per Page
 
 ## Tickets
 

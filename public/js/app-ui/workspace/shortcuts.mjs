@@ -60,8 +60,9 @@ export function runMenuShortcut(event, state, menu = menuShortcuts.value) {
   if (event.repeat || event.defaultPrevented) return false
   const combo = comboFromEvent(event)
   if (!combo) return false
-  const id = entryForCombo(combo, menu)
-  const entry = id && state.menuEntries.value.find((e) => e.id === id)
+  // Entries on different pages may share a combination: run this page's.
+  const ids = Object.keys(menu).filter((id) => menu[id] === combo)
+  const entry = state.menuEntries.value.find((e) => ids.includes(e.id))
   if (!entry) return false
   event.preventDefault()
   event.stopPropagation()
