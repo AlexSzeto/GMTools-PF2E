@@ -8,8 +8,9 @@
  * and is filled with I walls whose lengths add up to as much of it as fits,
  * longest first, each turned so its face is toward the floor. A convex
  * corner of the floor takes an L wall in the square between two bands; at a
- * concave corner the vertical band is shortened where the horizontal one
- * already is. Two rooms a wall's thickness apart share one band. It is a
+ * concave corner, where the wall bends round the outside of the floor's
+ * turn, the block the two bands share takes an L that fits (the Quarry
+ * Wall IOS's shape), or else the horizontal band runs on across it. Two rooms a wall's thickness apart share one band. It is a
  * best effort (Alex, 2027-01-01): what does not fit is left empty and
  * counted, with only L walls just the corners are filled, and with only I
  * walls just the runs.
@@ -219,9 +220,11 @@ function cutBand(band, cut) {
  * vertical bands shortened at concave corners. `side` is the band's side
  * of the floor. Best effort: where two bands still cross, the later one
  * gives way (cut around the overlap), and a band is cut around any floor
- * it would cover.
+ * it would cover. `concave` lists the blocks where a vertical band gave
+ * way to a horizontal one, for an L: each with the `sides` it joins and
+ * those bands' floor sides (`bandSides`).
  *
- * @returns {{ x, y, w, d, side }[]}
+ * @returns {{ bands: { x, y, w, d, side }[], concave: object[] }}
  */
 export function wallBands(floor, runs, thickness, extra = []) {
   const t = thickness
@@ -268,17 +271,31 @@ export function wallBands(floor, runs, thickness, extra = []) {
       }
     }
   }
-  // Concave corners: the vertical band gives way to the horizontal one.
+  // Concave corners: the vertical band gives way to the horizontal one,
+  // and the block they shared is noted for an L.
+  const concave = []
   for (const h of bands.filter((b) => horizontalSide(b.side))) {
     for (const v of bands.filter((b) => !horizontalSide(b.side))) {
       const o = intersect(h, v)
       if (!o) continue
       const spans = o.x === v.x && o.w === v.w
+      let toward = null
       if (spans && o.y === v.y) {
         v.y += o.d
         v.d -= o.d
+        toward = 'bottom'
       } else if (spans && o.y + o.d === v.y + v.d) {
         v.d -= o.d
+        toward = 'top'
+      }
+      // The L joins the horizontal band's rest and the vertical band.
+      const across = h.x < o.x ? 'left' : h.x + h.w > o.x + o.w ? 'right' : null
+      if (toward && across && o.w === t && o.d === t) {
+        concave.push({
+          ...o,
+          sides: [across, toward],
+          bandSides: { [across]: h.side, [toward]: v.side },
+        })
       }
     }
   }
@@ -291,7 +308,7 @@ export function wallBands(floor, runs, thickness, extra = []) {
     kept.push(...pieces)
   }
   // No wall over floor: cut each band around the floor it would cover.
-  return kept.flatMap((band) => {
+  const cut = kept.flatMap((band) => {
     let pieces = [band]
     for (let y = band.y; y < band.y + band.d; y++) {
       for (let x = band.x; x < band.x + band.w; x++) {
@@ -302,6 +319,7 @@ export function wallBands(floor, runs, thickness, extra = []) {
     }
     return pieces
   })
+  return { bands: cut, concave }
 }
 
 /**
@@ -421,10 +439,10 @@ function wallAt(floor, runs, thickness, iWalls, lWalls) {
         : 'bottom'
     extra.push({ x: corner.x, y: corner.y, w: corner.w, d: corner.d, side })
   }
-  const bands = wallBands(floor, runs, thickness, extra)
-  const inBand = (x, y) =>
-    bands.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d)
+  const found = wallBands(floor, runs, thickness, extra)
+  let bands = found.bands
   const placed = []
+  const taken = []
   let walls = 0
   let unfilled = 0
   const pieces = iWalls.filter(({ piece }) => piece.across === thickness)
@@ -433,6 +451,52 @@ function wallAt(floor, runs, thickness, iWalls, lWalls) {
   for (const wall of pieces) {
     if (!byLength.has(wall.piece.along)) byLength.set(wall.piece.along, wall)
   }
+  // Where a band's wall line will lie across it, from its first I wall.
+  const bandLine = (side) => {
+    const wall = pieces[0]
+    if (!wall) return undefined
+    const axis = horizontalSide(side) ? 'x' : 'y'
+    const rotation = iRotation(wall.piece, axis, opposite(side))
+    if (rotation === undefined) return undefined
+    const line = lineAcross(wall.piece, rotation, thickness)
+    return Number.isInteger(line) ? line : undefined
+  }
+  // Concave corners: the wall bends round the outside of the floor's turn.
+  // An L that joins the two bands there takes the block, which the
+  // horizontal band gives up; with none, the band runs on across it.
+  for (const block of found.concave) {
+    const inside = bands.some(
+      (b) => horizontalSide(b.side) && intersect(b, block)?.w === block.w,
+    )
+    let clear = inside
+    for (let y = block.y; y < block.y + block.d; y++) {
+      for (let x = block.x; x < block.x + block.w; x++) {
+        if (floor.has(key(x, y))) clear = false
+      }
+    }
+    if (!clear || taken.some((other) => intersect(other, block))) continue
+    const lines = {}
+    for (const side of block.sides) {
+      const line = bandLine(block.bandSides[side])
+      if (line !== undefined) lines[side] = line
+    }
+    const wall = lWalls.find(
+      ({ piece }) =>
+        piece.size === thickness &&
+        lRotation(piece, block.sides, lines) !== undefined,
+    )
+    if (!wall) continue
+    bands = bands.flatMap((b) => cutBand(b, block))
+    taken.push(block)
+    placed.push({
+      tile: wall.tile.id,
+      x: block.x,
+      y: block.y,
+      rotation: lRotation(wall.piece, block.sides, lines),
+    })
+  }
+  const inBand = (x, y) =>
+    bands.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d)
   // Fill each band as far as the lengths go; the rest, at its far end,
   // stays empty.
   for (const band of bands) {
@@ -478,7 +542,6 @@ function wallAt(floor, runs, thickness, iWalls, lWalls) {
   }
   // Each corner takes an L where one fits; otherwise its open squares stay
   // empty.
-  const taken = []
   for (const corner of corners) {
     let open = 0
     let blocked = false

@@ -64,6 +64,25 @@ const lib = [
     depth: 2,
     edges: edges([], [], [1], [0]),
   },
+  // 2 thick and 2 long, its line in row 0 like Thick 4.
+  {
+    id: 'thick2',
+    name: 'Thick 2',
+    category: 'Walls',
+    width: 2,
+    depth: 2,
+    edges: edges([], [0], [], [0]),
+  },
+  // The inside corner (the Quarry Wall IOS's edges): fits where the floor
+  // turns an inside corner and the wall bends round it.
+  {
+    id: 'thick-inner',
+    name: 'Thick Inner',
+    category: 'Walls',
+    width: 2,
+    depth: 2,
+    edges: edges([0], [], [], [0]),
+  },
   // The same corner with its lines where no 2-thick wall's line meets them.
   {
     id: 'thick-corner-off',
@@ -285,11 +304,44 @@ describe('wallTiles', () => {
     ).toBe(true)
   })
 
-  test('an L-shaped room: the vertical wall gives way at the concave corner', () => {
+  test('an L-shaped room: the concave corner takes an L too', () => {
     const floor = new Set([...box(0, 0, 2, 2), ...box(0, 2, 4, 2)])
     const { result } = wall(floor, ['wall1', 'wall2', 'corner'])
     expect(result.error).toBeUndefined()
     expectRingWalled(floor, result)
+    const added = result.added.map((i) => result.map.tiles[i])
+    expect(added.find((t) => t.x === 2 && t.y === 1)?.tile).toBe('corner')
+    expect(result.corners).toBe(6)
+  })
+
+  test('2-thick walls bend round an inside corner with the inside L', () => {
+    // A 4 × 4 arm over an 8 × 4 one: the wall bends at x 4–5, y 2–3.
+    const floor = new Set([...box(0, 0, 4, 4), ...box(0, 4, 8, 4)])
+    const ids = ['thick2', 'thick4', 'thick-corner', 'thick-inner']
+    const { result } = wall(floor, ids)
+    expect(result).toMatchObject({ corners: 6, unfilled: 0 })
+    const added = result.added.map((i) => result.map.tiles[i])
+    const at = (x, y) => added.find((t) => t.x === x && t.y === y)
+    // The floor is left of it and below: its lines on the far sides, the
+    // top side's right square and the right side's top one (turned 90°).
+    expect(at(4, 2)).toEqual({
+      tile: 'thick-inner',
+      x: 4,
+      y: 2,
+      rotation: 90,
+    })
+    // The bands either side are 2 long now.
+    expect(at(6, 2).tile).toBe('thick2')
+    expect(at(4, 0).tile).toBe('thick2')
+    expect(added.filter((t) => t.tile === 'thick-corner')).toHaveLength(5)
+    const counts = covered(result.map, result.added)
+    expect([...counts.values()].every((n) => n === 1)).toBe(true)
+    expect([...counts.keys()].some((k) => floor.has(k))).toBe(false)
+    // Without the inside L, the horizontal wall runs on across the bend.
+    const straight = wall(floor, ['thick2', 'thick4', 'thick-corner']).result
+    expect(straight).toMatchObject({ corners: 5, unfilled: 0 })
+    const runOn = straight.added.map((i) => straight.map.tiles[i])
+    expect(runOn.find((t) => t.x === 4 && t.y === 2).tile).toBe('thick4')
   })
 
   test('two rooms a square apart share the wall between them', () => {
@@ -334,7 +386,7 @@ describe('wallTiles', () => {
     // Two rooms one square apart, with 2-thick walls: the wall between
     // them would cover the other room.
     const floor = new Set([...box(0, 0, 2, 2), ...box(3, 0, 2, 2)])
-    const bands = wallBands(floor, floorRuns(floor), 2)
+    const { bands } = wallBands(floor, floorRuns(floor), 2)
     for (const b of bands) {
       for (let y = b.y; y < b.y + b.d; y++) {
         for (let x = b.x; x < b.x + b.w; x++) {
