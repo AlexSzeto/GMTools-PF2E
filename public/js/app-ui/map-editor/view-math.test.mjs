@@ -5,6 +5,7 @@ import {
   groundAt,
   orbitCamera,
   orbitDrag,
+  screenAngle,
   tiltedCamera,
 } from './view-math.mjs'
 
@@ -176,5 +177,27 @@ describe('orbitDrag', () => {
       azimuth: 45,
       elevation: 40,
     })
+  })
+})
+
+describe('screenAngle', () => {
+  const from = { left: 10, top: 10 }
+  test('is clockwise from screen up, in degrees', () => {
+    expect(screenAngle(from, { left: 10, top: 0 })).toBe(0)
+    expect(screenAngle(from, { left: 20, top: 10 })).toBe(90)
+    expect(screenAngle(from, { left: 10, top: 20 })).toBe(180)
+    expect(screenAngle(from, { left: 0, top: 10 })).toBe(270)
+    expect(screenAngle(from, { left: 20, top: 0 })).toBe(45)
+  })
+
+  test('map north top down turns a quarter clockwise per Shift+R turn', () => {
+    const angles = [0, 1, 2, 3].map((turn) => {
+      const at = { ...camera, turn }
+      return screenAngle(
+        flatToScreen(at, at.centerX, at.centerZ),
+        flatToScreen(at, at.centerX, at.centerZ - 1),
+      )
+    })
+    expect(angles).toEqual([0, 90, 180, 270])
   })
 })

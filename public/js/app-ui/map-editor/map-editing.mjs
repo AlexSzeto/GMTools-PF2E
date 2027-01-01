@@ -33,6 +33,7 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { createHistory } from './history.mjs'
 import { PROP_DRAG_TYPE, TILE_DRAG_TYPE } from './tile-library.mjs'
 import { MapCanvas } from './map-canvas.mjs'
+import { MapCompass } from './map-compass.mjs'
 import { MapLabels } from './map-labels.mjs'
 import { layerHidden, visibleMap, VisibilityPanel } from './visibility.mjs'
 import {
@@ -870,6 +871,7 @@ export function EditableMap({
         onEditDone=${finishLabel}
         onChange=${(next) => commit(next, selection)}
       />
+      <${MapCompass} view=${madeView} />
       <div class=${overlayClass(theme)}>
         <div data-drawing-line>
           ${hintLine({

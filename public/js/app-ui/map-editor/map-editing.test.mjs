@@ -150,6 +150,27 @@ describe('EditableMap', () => {
     expect(seen).toEqual([])
   })
 
+  test('the north compass sits in the map area and turns with Shift+R', () => {
+    const { key } = setup()
+    const compass = () => document.querySelector('[data-north-compass]')
+    const arrow = () =>
+      compass().querySelector('[data-compass-arrow]').getAttribute('transform')
+    const letter = () => compass().querySelector('text')
+    expect(compass().closest('[data-map-area]')).toBeTruthy()
+    expect(letter().textContent.trim()).toBe('N')
+    expect(arrow()).toBe('rotate(0)')
+    // The "N" stands past the arrow's tip, above the middle.
+    expect(Number(letter().getAttribute('y'))).toBeLessThan(0)
+    key('R', { shiftKey: true })
+    expect(arrow()).toBe('rotate(90)')
+    expect(Number(letter().getAttribute('x'))).toBeGreaterThan(0)
+    expect(letter().getAttribute('transform')).toBeNull()
+    key('R', { shiftKey: true })
+    key('R', { shiftKey: true })
+    key('R', { shiftKey: true })
+    expect(arrow()).toBe('rotate(0)')
+  })
+
   test('top down, Shift+R turns the map, not the selection or the drawing tile', () => {
     const turns = []
     const start = [{ tile: 'wall', x: 0, y: 0, rotation: 0 }]

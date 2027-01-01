@@ -50,7 +50,13 @@ import {
 import { addTileLights, turnSun } from './tile-lighting.mjs'
 import { baseMatrix } from './prop-orientation.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
-import { flatAxes, flatToScreen, groundAt, tiltedCamera } from './view-math.mjs'
+import {
+  flatAxes,
+  flatToScreen,
+  groundAt,
+  screenAngle,
+  tiltedCamera,
+} from './view-math.mjs'
 
 /** Pixels per grid square: the least, the most and at first. */
 export const MIN_SCALE = 4
@@ -858,6 +864,17 @@ export function createMapView(
     screenToPoint(px, py) {
       const point = groundAt(cameraState(), px, py)
       return point && { x: point.x, y: point.z }
+    },
+    /**
+     * Which way map north (−z) points on the canvas at the view centre, as
+     * a clockwise angle from screen up in degrees: 90 × the turn top down,
+     * the projected direction tilted.
+     */
+    northAngle() {
+      const at = groundToScreen(centerX, centerZ)
+      const north = groundToScreen(centerX, centerZ - 1)
+      if (!at || !north) return 90 * turn
+      return screenAngle(at, north)
     },
     /** Call `listener` whenever the camera moves; returns a remover. */
     onCameraChange(listener) {

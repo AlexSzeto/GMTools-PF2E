@@ -33,6 +33,7 @@ import { ErrorPanel } from '../error-panel.mjs'
 import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { opaque } from './map-canvas.mjs'
 import { SQUARES_PER_INCH } from './map-model.mjs'
+import { ARROW_OPACITY, orientationArrow } from './orientation-arrow.mjs'
 import {
   edgeLines,
   edgeSlots,
@@ -118,6 +119,8 @@ function gridClass(theme) {
     }
     & > svg {
       pointer-events: none;
+      /* the orientation arrow runs half a square past the grid */
+      overflow: visible;
     }
     & > [data-edge-slot] {
       position: absolute;
@@ -240,6 +243,11 @@ export function TileEdgesModal({
     ...Array.from({ length: rows + 1 }, (_, i) => [0, i, columns, i]),
   ]
   const sideName = (side) => `${side} edge`
+  // Out of the tile's +x side, under the right-hand checkboxes.
+  const arrow = orientationArrow({
+    maxX: tile.width + 1,
+    centerZ: 1 + tile.depth / 2,
+  })
 
   return html`<${Modal}
     isOpen=${true}
@@ -294,6 +302,22 @@ export function TileEdgesModal({
                 fill=${primary}
               />`
             }
+            <g data-orientation-arrow>
+              ${arrow.map(
+                ([x1, y1, x2, y2]) =>
+                  html`<line
+                    x1=${x1}
+                    y1=${y1}
+                    x2=${x2}
+                    y2=${y2}
+                    stroke=${primary}
+                    stroke-opacity=${ARROW_OPACITY}
+                    stroke-width=${theme.border.width}
+                    stroke-linecap="round"
+                    vector-effect="non-scaling-stroke"
+                  />`,
+              )}
+            </g>
           </svg>
           ${edgeSlots(tile).map(
             (slot) =>

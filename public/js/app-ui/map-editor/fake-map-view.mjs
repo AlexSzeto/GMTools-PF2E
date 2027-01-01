@@ -18,6 +18,7 @@ export function fakeMapView() {
   }
   const listeners = new Set()
   let tilted = false
+  let turn = 0
   const view = {
     calls,
     scale: 10,
@@ -62,7 +63,13 @@ export function fakeMapView() {
     },
     /** Tell the camera listeners it moved, as a pan or zoom would. */
     moveCamera: () => [...listeners].forEach((listener) => listener()),
-    turnView: (by) => calls.turn.push(by),
+    turnView: (by) => {
+      calls.turn.push(by)
+      turn = (((turn + by) % 4) + 4) % 4
+      listeners.forEach((listener) => listener())
+    },
+    /** Map north on screen: up, turned a quarter clockwise per turn. */
+    northAngle: () => 90 * turn,
     setEdges: (show) => calls.edges.push(show),
     centerOn: (rect) => calls.center.push(rect),
     resize: () => {},

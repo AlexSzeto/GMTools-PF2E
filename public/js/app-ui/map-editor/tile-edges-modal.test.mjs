@@ -2,6 +2,7 @@ import { describe, test, expect, afterEach } from 'vitest'
 import { html } from 'htm/preact'
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/preact'
 import { BoxGeometry } from 'three'
+import { currentTheme } from '../../custom-ui/theme.mjs'
 import { ContextMenuHost } from '../workspace/context-menu.mjs'
 import { rowFor } from './import-tiles-modal.mjs'
 import { TileEdgesModal } from './tile-edges-modal.mjs'
@@ -62,6 +63,32 @@ describe('Define Edges', () => {
         .getAttribute('aria-label'),
     ).toBe('right edge, square 2')
     await waitFor(() => expect(drawn).toEqual([['#8c8c8c', 3, 4]]))
+  })
+
+  test('an orientation arrow comes out of the +x side, under the right-hand boxes', () => {
+    open()
+    const lines = [
+      ...document.querySelectorAll('[data-orientation-arrow] line'),
+    ]
+    expect(lines).toHaveLength(3)
+    // The 1 × 2 tile spans grid columns 1 to 2 and rows 1 to 3: the shaft
+    // starts half a square right of it, in the right-hand boxes' column,
+    // and is one square long, level with the tile's middle.
+    const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((a) =>
+      Number(lines[0].getAttribute(a)),
+    )
+    expect([x1, y1, x2, y2]).toEqual([2.5, 2, 3.5, 2])
+    const theme = currentTheme.value
+    for (const line of lines) {
+      expect(line.getAttribute('stroke-opacity')).toBe('0.5')
+      expect(line.getAttribute('stroke-width')).toBe(theme.border.width)
+    }
+    // Drawn before the boxes, so it sits under them.
+    const svg = lines[0].closest('svg')
+    const slot = document.querySelector('[data-edge-slot="right-0"]')
+    expect(
+      svg.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   test('ticking boxes draws the lines at once; Save stores the edges and closes', async () => {

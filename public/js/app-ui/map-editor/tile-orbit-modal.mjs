@@ -8,7 +8,11 @@ import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import {
   Box3,
+  BufferAttribute,
+  BufferGeometry,
+  DoubleSide,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
@@ -22,6 +26,13 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
+import { opaque } from './map-canvas.mjs'
+import { SQUARES_PER_INCH } from './map-model.mjs'
+import {
+  ARROW_OPACITY,
+  arrowRibbon,
+  orientationArrow,
+} from './orientation-arrow.mjs'
 import { baseMatrix } from './prop-orientation.mjs'
 import { addTileLights } from './tile-lighting.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
@@ -33,12 +44,21 @@ const ZOOM_STEP = 1.15
 /**
  * Show `geometry` on `canvas`, orbiting with the pointer. `rotation` is a
  * prop's base rotation (`prop-orientation.mjs`), which stands the model
- * before it is shown; `orient` stands it another way. Throws where WebGL is
- * missing.
+ * before it is shown; `orient` stands it another way. `arrow`, when given,
+ * draws the orientation arrow (`orientation-arrow.mjs`) out of the standing
+ * model's +x side, on the table at its base, in `color` and `width` CSS
+ * pixels wide on screen; it is in the scene, so the model hides the part
+ * behind it. Throws where WebGL is missing.
  *
  * @returns {{ orbit: (dx: number, dy: number) => void, zoom: (factor: number) => void, orient: (rotation: number[]) => void, dispose: () => void }}
  */
-export function createOrbitView(canvas, geometry, color, rotation = null) {
+export function createOrbitView(
+  canvas,
+  geometry,
+  color,
+  rotation = null,
+  { arrow = null } = {},
+) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
   renderer.setPixelRatio(window.devicePixelRatio || 1)
@@ -49,6 +69,18 @@ export function createOrbitView(canvas, geometry, color, rotation = null) {
   const mesh = new Mesh(geometry, material)
   mesh.matrixAutoUpdate = false
   scene.add(mesh)
+  const arrowGeometry = new BufferGeometry()
+  const arrowMaterial = new MeshBasicMaterial({
+    color: arrow?.color ?? 0,
+    transparent: true,
+    opacity: ARROW_OPACITY,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const arrowMesh = new Mesh(arrowGeometry, arrowMaterial)
+  arrowMesh.visible = Boolean(arrow)
+  arrowMesh.frustumCulled = false
+  scene.add(arrowMesh)
 
   geometry.computeBoundingBox()
   const box = geometry.boundingBox.clone()
@@ -56,6 +88,7 @@ export function createOrbitView(canvas, geometry, color, rotation = null) {
   // distance and aims at the middle of the model as it stands.
   const size = box.getSize(new Vector3()).length()
   const center = new Vector3()
+  const standing = new Box3()
   function stand(turn) {
     if (turn) {
       mesh.matrix.copy(baseMatrix(turn, box))
@@ -63,7 +96,7 @@ export function createOrbitView(canvas, geometry, color, rotation = null) {
       mesh.matrix.identity()
     }
     mesh.matrixWorldNeedsUpdate = true
-    new Box3().copy(box).applyMatrix4(mesh.matrix).getCenter(center)
+    standing.copy(box).applyMatrix4(mesh.matrix).getCenter(center)
   }
   stand(rotation)
   const camera = new PerspectiveCamera(
@@ -83,7 +116,26 @@ export function createOrbitView(canvas, geometry, color, rotation = null) {
     state.elevation = elevation
     camera.position.set(...position)
     camera.lookAt(center)
+    camera.updateMatrixWorld()
+    if (arrow) placeArrow()
     renderer.render(scene, camera)
+  }
+
+  /** Rebuild the arrow's ribbon for the camera as it now is. */
+  function placeArrow() {
+    const segments = orientationArrow({
+      maxX: standing.max.x,
+      centerZ: center.z,
+      unit: 1 / SQUARES_PER_INCH,
+    })
+    const corners = arrowRibbon(
+      camera,
+      segments,
+      standing.min.y,
+      arrow.width,
+      canvas.clientHeight || 360,
+    )
+    arrowGeometry.setAttribute('position', new BufferAttribute(corners, 3))
   }
   draw()
 
@@ -104,6 +156,8 @@ export function createOrbitView(canvas, geometry, color, rotation = null) {
       draw()
     },
     dispose() {
+      arrowGeometry.dispose()
+      arrowMaterial.dispose()
       material.dispose()
       geometry.dispose()
       renderer.dispose()
@@ -118,11 +172,13 @@ export function createOrbitView(canvas, geometry, color, rotation = null) {
  *   onEdges?: () => void,
  *   onProperties?: () => void,
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
+ *   createView?: typeof createOrbitView,
  * }} props - `tile` is the library tile or prop shown (null when closed),
  *   standing by its `baseRotation` when it has one; `onEdges`, when given,
  *   adds a **Define Edges** action that switches to the tile's Define Edges
  *   modal, and `onProperties` an **Edit Properties** action that switches
- *   to a prop's Edit Properties modal
+ *   to a prop's Edit Properties modal; `loadGeometry` and `createView` are
+ *   stand-ins in tests
  */
 export function TileOrbitModal({
   tile,
@@ -130,6 +186,7 @@ export function TileOrbitModal({
   onEdges = null,
   onProperties = null,
   loadGeometry = loadTileGeometry,
+  createView = createOrbitView,
 }) {
   const canvas = useRef(null)
   const view = useRef(null)
@@ -145,11 +202,17 @@ export function TileOrbitModal({
       .then((geometry) => {
         if (!live || !canvas.current) return geometry.dispose()
         try {
-          view.current = createOrbitView(
+          view.current = createView(
             canvas.current,
             geometry,
             tile.colors?.[0] ?? '#8c8c8c',
             tile.baseRotation,
+            {
+              arrow: {
+                color: opaque(theme.colors.primary.background),
+                width: parseFloat(theme.border.width) || 2,
+              },
+            },
           )
         } catch (e) {
           geometry.dispose()
