@@ -119,29 +119,36 @@ export function createMissingGeometry() {
 }
 
 /**
- * Height shading's strength (Alex, 2027-01-01): top down, a surface at wall
- * height or above is mixed this far towards white, and the table not at all.
+ * Height shading's strength (Alex, 2027-01-01): top down, a surface at the
+ * table is mixed this far towards white, one at wall height not at all, and
+ * one above wall height towards black on the same slope. Walls are drawn in
+ * darker colours so they stand out, and stairs between a floor and a wall
+ * level blend from the floors' light tint to the walls' own colour.
  */
-export const HEIGHT_SHADE = 0.25
+export const HEIGHT_SHADE = 0.2
 
-/** Where height shading reaches its full strength: wall height, in squares. */
+/** Where height shading makes no change: wall height, in squares. */
 export const SHADE_TOP = 2 * SQUARES_PER_INCH
 
 /**
  * How far height shading mixes a surface `height` squares above the table
- * towards white at `strength`: the shader's formula, for tests.
+ * at `strength`: towards white when positive, towards black when negative;
+ * the shader's formula, for tests. Below the table counts as the table,
+ * and it never passes black or white.
  */
 export function heightShadeAmount(height, strength = HEIGHT_SHADE) {
-  return strength * Math.min(1, Math.max(0, height / SHADE_TOP))
+  const amount = strength * (1 - Math.max(0, height) / SHADE_TOP)
+  return Math.min(1, Math.max(-1, amount)) + 0
 }
 
 /**
  * Tiles are flat-shaded in their instance colour. With `shade`, a uniform
  * `{ value }` holding the height shading's strength (0 turns it off), each
- * point is lightened by its height above the table (`heightShadeAmount`):
- * the lit colour is mixed towards white just before it is output, so it
- * lightens without clipping. The mix is in display (sRGB) values, where
- * the shader's colour is linear, so 25% is what shows.
+ * point is shaded by its height above the table (`heightShadeAmount`):
+ * just before it is output, the lit colour is mixed towards white (low
+ * down) or black (above wall height), so it never clips. The mix is in
+ * display (sRGB) values, where the shader's colour is linear, so 20% is
+ * what shows.
  *
  * @param {{ value: number } | null} [shade]
  */
@@ -172,7 +179,8 @@ export function createTileMaterial(shade = null) {
         .replace(
           '#include <opaque_fragment>',
           `vec3 shadeShown = pow( max( outgoingLight, 0.0 ), vec3( 1.0 / 2.2 ) );
-shadeShown = mix( shadeShown, vec3( 1.0 ), heightShade * clamp( vShadeY / ${SHADE_TOP.toFixed(1)}, 0.0, 1.0 ) );
+float shadeBy = clamp( heightShade * ( 1.0 - max( vShadeY, 0.0 ) / ${SHADE_TOP.toFixed(1)} ), -1.0, 1.0 );
+shadeShown = shadeBy >= 0.0 ? mix( shadeShown, vec3( 1.0 ), shadeBy ) : mix( shadeShown, vec3( 0.0 ), -shadeBy );
 outgoingLight = pow( shadeShown, vec3( 2.2 ) );
 #include <opaque_fragment>`,
         )
