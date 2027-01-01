@@ -1,0 +1,120 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Battle map",
+  "description": "A map built from the campaign's tiles in the map editor (campaigns/<id>/battle-maps/<id>.json).",
+  "type": "object",
+  "required": ["name", "tiles"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "default": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "image": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$",
+      "description": "The picture this map was last exported to, as a path under images/"
+    },
+    "tiles": {
+      "type": "array",
+      "maxItems": 5000,
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": ["tile", "x", "y", "rotation"],
+        "additionalProperties": false,
+        "properties": {
+          "tile": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "x": {
+            "type": "integer",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "y": {
+            "type": "integer",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "rotation": {
+            "enum": [0, 90, 180, 270]
+          }
+        }
+      }
+    },
+    "labels": {
+      "type": "array",
+      "maxItems": 2000,
+      "default": [],
+      "description": "Text labels on the map. x and y are ground coordinates in grid squares (free units: [0.5, 0.5] is the middle of square [0, 0]; whole numbers are grid line crossings).",
+      "items": {
+        "type": "object",
+        "required": ["x", "y", "text", "font"],
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "y": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "font": {
+            "enum": ["header", "content"]
+          }
+        }
+      }
+    },
+    "props": {
+      "type": "array",
+      "maxItems": 5000,
+      "default": [],
+      "description": "Props on the map. x and y are the prop's centre in ground coordinates, in grid squares (free units, as labels'); rotation is degrees clockwise seen from above.",
+      "items": {
+        "type": "object",
+        "required": ["prop", "x", "y", "rotation"],
+        "additionalProperties": false,
+        "properties": {
+          "prop": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "x": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "y": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "rotation": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360
+          }
+        }
+      }
+    }
+  }
+}

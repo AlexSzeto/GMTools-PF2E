@@ -35,7 +35,11 @@ import {
   statBlockClass,
 } from '../rules/entry-block.mjs'
 import { findByName } from '../rules/rules-api.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import {
+  HeaderActions,
+  PanelActions,
+  PanelMenuButton,
+} from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -1393,7 +1397,7 @@ export function VisualCardEditor({
     class=${editorClass(theme)}
     data-visual-card-editor=${originalName}
   >
-    <${PanelActions} label="Homebrew editor actions">
+    <${HeaderActions} label="Homebrew editor actions">
       <${PanelMenuButton}
         label="homebrew editor actions"
         items=${[

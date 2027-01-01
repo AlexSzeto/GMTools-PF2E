@@ -37,13 +37,20 @@ function savedAtOf(id) {
 }
 
 /**
- * @param {{ getFolder: () => string, now?: () => Date }} deps - `getFolder`
- *   returns the campaign folder
+ * @param {{ getFolder: () => string, now?: () => Date, root?: string, ext?: string }} deps
+ *   `getFolder` returns the campaign folder; `root` is the hidden folder the
+ *   versions go in (`.history` for documents) and `ext` the extension of the
+ *   files kept (`.md` for documents, `.json` for battle maps)
  */
-export function createDocumentHistory({ getFolder, now = () => new Date() }) {
-  /** The history folder of one document (not created). */
+export function createDocumentHistory({
+  getFolder,
+  now = () => new Date(),
+  root = '.history',
+  ext = '.md',
+}) {
+  /** The history folder of one record (not created). */
   function folderOf(docPath) {
-    const base = path.join(getFolder(), '.history')
+    const base = path.join(getFolder(), root)
     const dir = path.resolve(base, String(docPath).replace(/\.md$/i, ''))
     if (!dir.startsWith(base + path.sep)) {
       throw new CampaignPathError('Path is outside the campaign folder')
@@ -57,8 +64,8 @@ export function createDocumentHistory({ getFolder, now = () => new Date() }) {
     if (!fs.existsSync(dir)) return []
     return fs
       .readdirSync(dir)
-      .filter((name) => name.endsWith('.md'))
-      .map((name) => name.slice(0, -3))
+      .filter((name) => name.endsWith(ext))
+      .map((name) => name.slice(0, -ext.length))
       .filter((id) => ID_PATTERN.test(id))
       .sort()
       .reverse()
@@ -69,7 +76,7 @@ export function createDocumentHistory({ getFolder, now = () => new Date() }) {
     if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
       throw new CampaignPathError('No such version', 404)
     }
-    const file = path.join(folderOf(docPath), `${id}.md`)
+    const file = path.join(folderOf(docPath), `${id}${ext}`)
     if (!fs.existsSync(file))
       throw new CampaignPathError('No such version', 404)
     return file
@@ -83,7 +90,7 @@ export function createDocumentHistory({ getFolder, now = () => new Date() }) {
   function list(docPath) {
     const dir = folderOf(docPath)
     return ids(docPath).map((id) => {
-      const file = path.join(dir, `${id}.md`)
+      const file = path.join(dir, `${id}${ext}`)
       return {
         id,
         savedAt: savedAtOf(id),
@@ -103,7 +110,7 @@ export function createDocumentHistory({ getFolder, now = () => new Date() }) {
   function prune(docPath) {
     const dir = folderOf(docPath)
     for (const id of ids(docPath).slice(HISTORY_LIMIT)) {
-      fs.rmSync(path.join(dir, `${id}.md`), { force: true })
+      fs.rmSync(path.join(dir, `${id}${ext}`), { force: true })
     }
   }
 
@@ -126,10 +133,10 @@ export function createDocumentHistory({ getFolder, now = () => new Date() }) {
     fs.mkdirSync(dir, { recursive: true })
     const stamp = stampOf(now())
     let id = `${stamp}--${reason}`
-    for (let n = 2; fs.existsSync(path.join(dir, `${id}.md`)); n += 1) {
+    for (let n = 2; fs.existsSync(path.join(dir, `${id}${ext}`)); n += 1) {
       id = `${stamp}-${n}--${reason}`
     }
-    writeFileAtomic(path.join(dir, `${id}.md`), text)
+    writeFileAtomic(path.join(dir, `${id}${ext}`), text)
     prune(docPath)
     return id
   }

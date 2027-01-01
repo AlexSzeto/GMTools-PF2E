@@ -8,6 +8,7 @@ import { html } from 'htm/preact'
 import { currentTheme, themes } from '../../custom-ui/theme.mjs'
 import { parchmentTheme, THEME_CHOICES } from './parchment-theme.mjs'
 import { ThemeSettings } from './theme-settings.mjs'
+import { linkUnderline } from '../workspace/workspace-link.mjs'
 
 const original = currentTheme.value
 
@@ -64,6 +65,21 @@ describe('the parchment theme', () => {
     expect(parchmentTheme.colors.background.pageImage).toContain(
       'parchment-background.jpg',
     )
+  })
+})
+
+describe('link underline', () => {
+  test('parchment links are dotted-underlined at rest, in the secondary text colour', () => {
+    const css = linkUnderline(themes.parchment)
+    expect(css).toContain('text-decoration-style: dotted')
+    expect(css).toContain(
+      `text-decoration-color: ${themes.parchment.colors.text.secondary}`,
+    )
+  })
+
+  test('light and dark links keep no underline until hover', () => {
+    expect(linkUnderline(themes.light)).toBe('')
+    expect(linkUnderline(themes.dark)).toBe('')
   })
 })
 

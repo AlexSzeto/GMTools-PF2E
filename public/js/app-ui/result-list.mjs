@@ -5,6 +5,7 @@ import { html } from 'htm/preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { css } from '../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../custom-ui/theme.mjs'
+import { scrollingList } from './scroll-list.mjs'
 import { useTooltipHandlers } from '../custom-ui/overlays/tooltip.mjs'
 
 /** How many rows show before the list scrolls. */
@@ -18,7 +19,7 @@ function listClass(theme) {
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing.tiny.gap};
-    overflow-y: auto;
+    ${scrollingList(theme)}
   `
 }
 

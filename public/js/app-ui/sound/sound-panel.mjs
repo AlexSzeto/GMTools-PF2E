@@ -7,14 +7,14 @@
 import { html } from 'htm/preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { scrollingList } from '../scroll-list.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { FavoriteButton } from '../workspace/favorite-button.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { HeaderActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import {
@@ -24,6 +24,7 @@ import {
 import { MUSIC_PREVIEW_SIZE, MusicPreview } from './music-preview.mjs'
 import {
   announceSoundLibraryChange,
+  deleteTrack,
   fetchSoundLibrary,
   filterTracks,
   musicTarget,
@@ -34,11 +35,15 @@ import {
 } from './sound-library.mjs'
 import { endAudioDrag, startAudioDrag } from './audio-drag.mjs'
 import { audioUrl } from './sound-player.mjs'
-import { TrackDetailsModal } from './track-details-modal.mjs'
+import {
+  TrackDetailsModal,
+  confirmTrackDelete,
+} from './track-details-modal.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
 } from '../../custom-ui/overlays/tooltip.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 /** A track's type and category as one line: "Music · Combat". */
 export function trackDetail(track) {
@@ -52,10 +57,23 @@ function panelClass(theme) {
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
     width: 100%;
+    /* The panel fills its column; only the results scroll, under a still
+       filter, as Search Documents' and Search Rules' results do. */
+    height: 100%;
+    min-height: 0;
+    & > :not(.grid) {
+      flex: none;
+    }
+    & > .grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      align-content: start;
+    }
     & .grid {
       list-style: none;
       margin: 0;
       padding: 0;
+      ${scrollingList(theme)}
       display: grid;
       grid-template-columns: repeat(
         auto-fill,
@@ -185,6 +203,18 @@ export function SoundPanel({
     announceSoundLibraryChange()
   }
 
+  // The list's right-click Delete: asked first, as in the details modal.
+  const removeTrack = async (track) => {
+    if (!(await confirmTrackDelete(track))) return
+    setError(null)
+    try {
+      await deleteTrack(track.path)
+      deleted(track.path)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   // Upload opens the file browser at once. The chosen file is uploaded
   // straight away with a name and category guessed from its file name, then
   // its properties open.
@@ -224,7 +254,21 @@ export function SoundPanel({
     showContextMenu({
       x: event.clientX,
       y: event.clientY,
-      items: links.getLinkActions(musicTarget(track.path)),
+      items: [
+        ...links.getLinkActions(musicTarget(track.path)),
+        // Not while picking: a pick list is for choosing.
+        ...(onPick
+          ? []
+          : [
+              {
+                id: 'delete',
+                label: 'Delete',
+                icon: 'trash',
+                dividerBefore: true,
+                run: () => removeTrack(track),
+              },
+            ]),
+      ],
     })
   }
 
@@ -249,7 +293,7 @@ export function SoundPanel({
     />
     ${
       !onPick &&
-      html`<${PanelActions} label="Audio library actions">
+      html`<${HeaderActions} label="Audio library actions">
         <${PanelMenuButton}
           label="audio library actions"
           items=${menuItems}
@@ -258,7 +302,7 @@ export function SoundPanel({
         />
       <//>`
     }
-    <${Input}
+    <${SearchInput}
       label="Filter"
       id=${onPick ? 'sound-pick-filter' : 'sound-panel-filter'}
       widthScale="full"
@@ -268,6 +312,7 @@ export function SoundPanel({
       autoFocus=${autoFocus}
       data-panel-focus
       onInput=${(e) => setText(e.target.value)}
+      onClear=${() => setText('')}
     />
     <${ErrorPanel} error=${error} />
     ${tracks === null && !error && html`<${Caption}>Loading audio…<//>`}
@@ -282,7 +327,7 @@ export function SoundPanel({
     }
     ${
       shown.length > 0 &&
-      html`<ul class="grid" aria-label="Audio">
+      html`<ul class="grid" data-results-scroll aria-label="Audio">
         ${shown.map((track) => {
           const { type, category } = trackTypeAndCategory(track)
           return html`<li

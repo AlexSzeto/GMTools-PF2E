@@ -60,7 +60,7 @@ describe('the top menu', () => {
     expect(groups).toEqual(['system', 'assets', 'reference', 'table'])
     const all = [...view.container.querySelectorAll('nav button')]
     expect(all).toHaveLength(5)
-    expect(all[0].textContent).toContain('label panel:shortcuts')
+    expect(all[0].textContent).toContain('Shortcuts')
     expect(all[1].textContent).toContain('System')
     expect(all[2].textContent).toContain('Assets')
     expect(all[3].textContent).toContain('Reference')
@@ -72,14 +72,14 @@ describe('the top menu', () => {
     fireEvent.click(view.container.querySelector('[data-menu-group="system"]'))
     const items = await within(document.body).findAllByRole('menuitem')
     expect(items.map((i) => i.textContent)).toEqual([
-      expect.stringContaining('label panel:settings'),
-      expect.stringContaining('label panel:statistics'),
+      expect.stringContaining('Settings'),
+      expect.stringContaining('Statistics'),
     ])
     fireEvent.click(items[1])
     expect(ran).toEqual(['panel:statistics'])
   })
 
-  test('a group opens its entries, named as the layout says; a pick runs one', async () => {
+  test('a group opens its entries, named as the layout says (every entry has its name there); a pick runs one', async () => {
     const { view, ran } = setup()
     fireEvent.click(
       view.container.querySelector('[data-menu-group="reference"]'),
@@ -87,7 +87,7 @@ describe('the top menu', () => {
     const items = await within(document.body).findAllByRole('menuitem')
     expect(items.map((i) => i.textContent)).toEqual([
       expect.stringContaining('Search'),
-      expect.stringContaining('label rulebook'),
+      expect.stringContaining('Rulebook'),
       expect.stringContaining('Card Grid'),
       expect.stringContaining('New Document…'),
       expect.stringContaining('New Homebrew…'),
@@ -98,9 +98,9 @@ describe('the top menu', () => {
     const game = await within(document.body).findAllByRole('menuitem')
     expect(game.map((i) => i.textContent)).toEqual([
       expect.stringContaining('Visuals'),
-      expect.stringContaining('label mixer'),
-      expect.stringContaining('label initiative'),
-      expect.stringContaining('label party'),
+      expect.stringContaining('Mixer'),
+      expect.stringContaining('Initiative'),
+      expect.stringContaining('Party'),
     ])
   })
 

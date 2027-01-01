@@ -375,9 +375,7 @@ describe('monster adjustments', () => {
       { title: 'Elite Abyssal Hound' },
     )
     await block('Abyssal Hound')
-    fireEvent.click(
-      document.querySelector('[data-card-view] [data-actions-menu]'),
-    )
+    fireEvent.click(document.querySelector('[data-actions-menu]'))
     fireEvent.click(
       await within(document.body).findByRole('menuitem', {
         name: /Edit Homebrew$/,

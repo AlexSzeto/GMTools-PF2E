@@ -12,6 +12,7 @@ import { Select } from '../../custom-ui/io/select.mjs'
 import { showDialog } from '../../custom-ui/overlays/dialog.mjs'
 import { Modal } from '../../custom-ui/overlays/modal.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { scrollingList } from '../scroll-list.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import {
   imageLabelFromName,
@@ -19,7 +20,7 @@ import {
 } from '../../shared/image-subtypes.mjs'
 import { showContextMenu } from '../workspace/context-menu.mjs'
 import { FavoriteButton } from '../workspace/favorite-button.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { HeaderActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
@@ -45,12 +46,28 @@ import {
   TooltipContext,
   tooltipHandlers,
 } from '../../custom-ui/overlays/tooltip.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 /** The side of the square previews in the grid, and of other image thumbs. */
 export const IMAGE_THUMB_SIZE = '96px'
 
 /** Action ids the details modal leaves out of its menu (it is the editor). */
 const HIDDEN_ACTIONS = new Set(['edit-details'])
+
+/**
+ * Asks before an image is deleted; true when Delete is chosen. The details
+ * modal's Delete and the list's right-click Delete ask the same.
+ *
+ * @param {{ path: string, label?: string }} image
+ */
+export async function confirmImageDelete(image) {
+  const choice = await showDialog(
+    `Delete ${image.label || image.path}? It leaves the library, and its file moves to the campaign's deleted/images folder.`,
+    'Delete Image',
+    ['Delete', 'Cancel'],
+  )
+  return choice === 'Delete'
+}
 
 /**
  * Shows an image's actions in the context menu at the pointer.
@@ -100,10 +117,23 @@ function panelClass(theme) {
     flex-direction: column;
     gap: ${theme.spacing.medium.gap};
     width: 100%;
+    /* The panel fills its column; only the results scroll, under a still
+       filter, as Search Documents' and Search Rules' results do. */
+    height: 100%;
+    min-height: 0;
+    & > :not(.grid) {
+      flex: none;
+    }
+    & > .grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      align-content: start;
+    }
     & .grid {
       list-style: none;
       margin: 0;
       padding: 0;
+      ${scrollingList(theme)}
       display: grid;
       grid-template-columns: repeat(
         auto-fill,
@@ -321,12 +351,7 @@ export function ImageDetailsModal({
   const viewAction = actions.find((action) => action.id === 'view')
 
   const remove = async () => {
-    const choice = await showDialog(
-      `Delete ${image.label || image.path}? It leaves the library, and its file moves to the campaign's deleted/images folder.`,
-      'Delete Image',
-      ['Delete', 'Cancel'],
-    )
-    if (choice !== 'Delete') return
+    if (!(await confirmImageDelete(image))) return
     setDeleting(true)
     try {
       await deleteImage(image.path)
@@ -493,6 +518,18 @@ export function ImagesPanel({
     announceLibraryChange()
   }
 
+  // The list's right-click Delete: asked first, as in the details modal.
+  const removeImage = async (image) => {
+    if (!(await confirmImageDelete(image))) return
+    setError(null)
+    try {
+      await deleteImage(image.path)
+      deleted(image.path)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   const actions = current
     ? links
         .getLinkActions(imageTarget(current.path))
@@ -521,7 +558,7 @@ export function ImagesPanel({
       />
       ${
         !onPick &&
-        html`<${PanelActions} label="Image library actions">
+        html`<${HeaderActions} label="Image library actions">
           <${PanelMenuButton}
             label="image library actions"
             items=${menuItems}
@@ -530,7 +567,7 @@ export function ImagesPanel({
           />
         <//>`
       }
-      <${Input}
+      <${SearchInput}
         label="Filter"
         id=${onPick ? 'images-pick-filter' : 'images-panel-filter'}
         widthScale="full"
@@ -540,6 +577,7 @@ export function ImagesPanel({
         autoFocus=${autoFocus}
         data-panel-focus
         onInput=${(e) => setText(e.target.value)}
+        onClear=${() => setText('')}
       />
       <${ErrorPanel} error=${error} />
       ${images === null && !error && html`<${Caption}>Loading images…<//>`}
@@ -554,7 +592,7 @@ export function ImagesPanel({
       }
       ${
         shown.length > 0 &&
-        html`<ul class="grid" aria-label="Images">
+        html`<ul class="grid" data-results-scroll aria-label="Images">
           ${shown.map(
             (image) =>
               html`<li key=${image.path}>
@@ -575,10 +613,21 @@ export function ImagesPanel({
                   onClick=${() =>
                     onPick ? onPick(image) : setSelected(image.path)}
                   onContextMenu=${(event) =>
-                    imageMenu(
-                      event,
-                      links.getLinkActions(imageTarget(image.path)),
-                    )}
+                    imageMenu(event, [
+                      ...links.getLinkActions(imageTarget(image.path)),
+                      // Not while picking: a pick list is for choosing.
+                      ...(onPick
+                        ? []
+                        : [
+                            {
+                              id: 'delete',
+                              label: 'Delete',
+                              icon: 'trash',
+                              dividerBefore: true,
+                              run: () => removeImage(image),
+                            },
+                          ]),
+                    ])}
                 >
                   <span class="name" ...${tooltipHandlers(tip, image.label)}
                     >${image.label}</span

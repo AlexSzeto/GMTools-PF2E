@@ -6,6 +6,7 @@ import { expectTooltip } from '../../app-ui/expect-tooltip.test-helper.mjs'
 import { documentsFor } from './index.mjs'
 import { MATCH_MARK_MS } from './heading-links.mjs'
 import { relativeDocumentLink, resolveDocumentLink } from './document-links.mjs'
+import { documentExcerpt } from './document-preview.mjs'
 import {
   WorkspaceShell,
   createWorkspace,
@@ -96,19 +97,27 @@ async function open() {
 }
 
 describe('document links in the formatted view', () => {
-  test('a document link opens the document beside', async () => {
+  test('a document link opens the document in the same panel, with a trail back', async () => {
     const { state, view } = await open()
     fireEvent.click(view.getByText('the Keep'))
-    await waitFor(() => expect(state.columns.value).toHaveLength(2))
-    expect(state.columns.value[1]).toMatchObject({
+    await view.findByText('A ruin.')
+    expect(state.columns.value).toHaveLength(1)
+    expect(state.columns.value[0]).toMatchObject({
       target: { kind: 'document', path: 'places/keep.md' },
-      role: 'resource',
       title: 'Keep',
     })
-    await view.findByText('A ruin.')
+    const trail = () => document.querySelector('[data-document-trail]')
+    expect(trail().textContent.replace(/\s+/g, '')).toBe('Iga›Keep')
+    // The crumb reopens Iga here; a trail of one shows nothing.
+    fireEvent.click(trail().querySelector('[data-crumb="npcs/iga.md"]'))
+    await view.findByText('the Keep')
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:npcs/iga.md',
+    ])
+    expect(trail()).toBeNull()
   })
 
-  test('a document link opens right after its document, full height, skipping empty rows', async () => {
+  test('Open in New Panel opens it right after its document, full height, skipping empty rows', async () => {
     const { state, view } = await open()
     // Another panel at the end, with an empty bottom row waiting.
     state.openColumn(
@@ -116,7 +125,11 @@ describe('document links in the formatted view', () => {
       { placement: 'beside', focus: false },
     )
     state.splitColumn('images:images')
-    fireEvent.click(view.getByText('the Keep'))
+    fireEvent.contextMenu(view.getByText('the Keep'), {
+      clientX: 10,
+      clientY: 10,
+    })
+    fireEvent.click(await view.findByText('Open in New Panel'))
     await waitFor(() => expect(state.columns.value).toHaveLength(3))
     expect(state.columns.value.map((c) => [c.id, c.row ?? 'full'])).toEqual([
       ['document:npcs/iga.md', 'full'],
@@ -126,19 +139,68 @@ describe('document links in the formatted view', () => {
     expect(state.columns.value[2].split).toBe(true)
   })
 
-  test('clicking the same link again focuses the open column', async () => {
+  test('a link to a document open in another panel focuses it there', async () => {
     const { state, view } = await open()
+    state.openColumn(
+      { kind: 'document', path: 'npcs/brisa.md' },
+      { placement: 'beside', focus: false, title: 'Brisa' },
+    )
     const link = () =>
       view.container.querySelector(
         '[data-snippet] [data-target="document:npcs/brisa.md"]',
       )
+    await waitFor(() => expect(link()).toBeTruthy())
     fireEvent.click(link())
-    await waitFor(() => expect(state.columns.value).toHaveLength(2))
-    fireEvent.click(link())
-    expect(state.columns.value).toHaveLength(2)
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:npcs/iga.md',
+      'document:npcs/brisa.md',
+    ])
     expect(state.focusRequest.value).toMatchObject({
       id: 'document:npcs/brisa.md',
     })
+  })
+
+  test('a crumb to a document open in another panel focuses it there', async () => {
+    const { state, view } = await open()
+    fireEvent.click(view.getByText('the Keep'))
+    await view.findByText('A ruin.')
+    state.openColumn(
+      { kind: 'document', path: 'npcs/iga.md' },
+      { placement: 'beside', focus: false, title: 'Iga' },
+    )
+    fireEvent.click(
+      document.querySelector(
+        '[data-document-trail] [data-crumb="npcs/iga.md"]',
+      ),
+    )
+    expect(state.columns.value.map((c) => c.id)).toEqual([
+      'document:places/keep.md',
+      'document:npcs/iga.md',
+    ])
+    expect(state.focusRequest.value).toMatchObject({
+      id: 'document:npcs/iga.md',
+    })
+  })
+
+  test('hovering a document link previews the document: title, type and text', async () => {
+    const { view } = await open()
+    fireEvent.mouseEnter(view.getByText('the Keep'), {
+      clientX: 40,
+      clientY: 40,
+    })
+    const card = await waitFor(() => {
+      const el = document.querySelector(
+        '#custom-ui-tooltip-box [data-link-preview="document:places/keep.md"]',
+      )
+      expect(el).toBeTruthy()
+      return el
+    })
+    expect(card.querySelector('.name').textContent).toBe('Keep')
+    expect(card.querySelector('.type').textContent).toBe('location')
+    // The heading is left out; the text follows.
+    expect(card.querySelector('[data-condensed-excerpt]').textContent).toBe(
+      'A ruin.',
+    )
   })
 
   test('a link to a missing document is struck through and opens nothing', async () => {
@@ -265,16 +327,21 @@ describe('links to headings', () => {
     expect(scrolled).toEqual([])
   })
 
-  test('a link to another document’s heading opens it and scrolls there', async () => {
+  test('a link to another document’s heading, open in another panel, scrolls it there', async () => {
     const { state, view } = await openGuide()
+    // Setup is open in a panel of its own, so the links focus it there.
+    state.openColumn(
+      { kind: 'document', path: 'setup.md' },
+      { placement: 'beside', focus: false, title: 'Setup' },
+    )
+    await view.findByText('Steps.')
     // `./docs/setup.md` is read from the campaign docs folder.
     fireEvent.click(view.getByText('Installation Guide'))
-    await waitFor(() => expect(state.columns.value).toHaveLength(2))
+    expect(state.columns.value).toHaveLength(2)
     expect(state.columns.value[1].target).toEqual({
       kind: 'document',
       path: 'setup.md',
     })
-    await view.findByText('Steps.')
     await waitFor(() => expect(scrolled).toEqual(['setup--installation']))
     // Open already: the next link scrolls it again.
     fireEvent.click(view.getByText('its notes'))
@@ -287,5 +354,32 @@ describe('links to headings', () => {
         'No heading #nowhere in Setup.',
       ),
     )
+  })
+})
+
+describe('documentExcerpt', () => {
+  test('leaves out front matter, headings, images and comments, and keeps link text', () => {
+    const text = [
+      '---',
+      'type: location',
+      '---',
+      '# Keep',
+      '',
+      '![the gate](images/gate.jpg)',
+      '',
+      'A **ruin** on [the hill](hill.md),',
+      'held by _bandits_. <!-- secret -->',
+      '',
+      '## Rooms',
+      '',
+      '- The `hall`',
+      '- [x] The cellar',
+      '',
+    ].join('\n')
+    expect(documentExcerpt(text)).toEqual([
+      'A ruin on the hill, held by bandits.',
+      'The hall',
+      'The cellar',
+    ])
   })
 })

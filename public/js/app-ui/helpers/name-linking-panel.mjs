@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { scrollingList } from '../scroll-list.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { documentSessionFor } from '../documents/document-session.mjs'
 import {
@@ -36,7 +37,7 @@ function panelClass(theme) {
       flex-direction: column;
       gap: ${theme.spacing.small.gap};
       max-height: 55vh;
-      overflow-y: auto;
+      ${scrollingList(theme)}
     }
     li {
       display: flex;

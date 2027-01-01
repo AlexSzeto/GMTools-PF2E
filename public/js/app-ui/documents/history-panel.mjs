@@ -1,9 +1,10 @@
 // The History modal of a document: the versions DM Tools kept of it, the
-// text of the one chosen, and Restore. A restore keeps the text it replaces,
+// text of the one chosen, and Restore. `VersionHistory` is the same list for
+// any kind of record (battle maps use it too). A restore keeps the text it replaces,
 // so it can be undone straight away.
 import { html } from 'htm/preact'
 import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
-import { useEffect, useState } from 'preact/hooks'
+import { useCallback, useEffect, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -30,7 +31,6 @@ async function getOk(url, as) {
   return as === 'text' ? res.text() : res.json()
 }
 
-/** A document's kept versions, newest first. */
 /** A version's detail line: reason · characters · size. */
 export function historyDetail(entry) {
   return [
@@ -42,6 +42,7 @@ export function historyDetail(entry) {
     .join(' · ')
 }
 
+/** A document's kept versions, newest first. */
 export function fetchDocumentHistory(path) {
   return getOk(
     `/api/campaign/documents/history?path=${encodeURIComponent(path)}`,
@@ -98,9 +99,6 @@ function actionsClass(theme) {
 const when = (iso) => new Date(iso).toLocaleString()
 
 /**
- * @param {{ path: string, state: object }} props
- */
-/**
  * Opens the History modal of the document a column shows.
  *
  * @param {object} registry - The panel registry
@@ -114,8 +112,23 @@ export function openHistory(registry, column) {
   )
 }
 
-export function HistoryPanel({ path, state }) {
-  const session = documentSessionFor(state)
+/**
+ * The kept versions of any kind of record: the list, the chosen one's
+ * preview, Restore This Version, and Undo Restore straight after.
+ *
+ * @param {{ kind?: string, load: () => Promise<object[]>, loadPreview: (entry: object) => Promise<*>, renderPreview?: (preview: *, entry: object) => *, restore: (id: string) => Promise<{ undo: string }>, detail?: (entry: object) => string }} props
+ *   `kind` names the record in the text (`document`, `map`); `loadPreview`
+ *   fetches what `renderPreview` draws (by default text in a scrolling box)
+ */
+export function VersionHistory({
+  kind = 'document',
+  load,
+  loadPreview,
+  renderPreview,
+  restore: restoreVersion,
+  detail = historyDetail,
+  ...rest
+}) {
   const [entries, setEntries] = useState(null)
   const [chosen, setChosen] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -125,20 +138,20 @@ export function HistoryPanel({ path, state }) {
   const theme = currentTheme.value
 
   const reload = () =>
-    fetchDocumentHistory(path)
+    load()
       .then(setEntries)
       .catch((err) => setError(`Could not read the history: ${err.message}`))
 
   useEffect(() => {
     reload()
-  }, [path])
+  }, [load])
 
   useEffect(() => {
     if (!chosen) return
     let live = true
     setPreview(null)
-    fetchHistoryVersion(path, chosen.id)
-      .then((text) => live && setPreview(text))
+    loadPreview(chosen)
+      .then((value) => live && setPreview(value))
       .catch((err) => live && setError(err.message))
     return () => {
       live = false
@@ -149,7 +162,7 @@ export function HistoryPanel({ path, state }) {
     setBusy(true)
     setError(null)
     try {
-      const { undo } = await session.restore(path, entry.id)
+      const { undo } = await restoreVersion(entry.id)
       setRestored(undoing ? null : { entry, undo })
       setChosen(null)
       await reload()
@@ -160,9 +173,21 @@ export function HistoryPanel({ path, state }) {
     }
   }
 
-  return html`<div class=${panelClass(theme)} data-document-history>
+  const label = chosen && `Version from ${when(chosen.savedAt)}`
+  const shown = !chosen
+    ? null
+    : renderPreview
+      ? renderPreview(preview, chosen)
+      : html`<pre
+          class=${previewClass(theme)}
+          aria-label=${label}
+          data-history-preview
+        >
+${preview ?? 'Loading…'}</pre>`
+
+  return html`<div class=${panelClass(theme)} data-version-history ...${rest}>
     <${Caption}>
-      DM Tools keeps a version of this document when you save it after an hour
+      DM Tools keeps a version of this ${kind} when you save it after an hour
       away, and before an overwrite or a restore. The newest 10 are kept.
     <//>
     ${
@@ -184,7 +209,7 @@ export function HistoryPanel({ path, state }) {
     ${entries === null && !error && html`<${Caption}>Loading…<//>`}
     ${
       entries?.length === 0 &&
-      html`<p>No earlier versions of this document have been kept yet.</p>`
+      html`<p>No earlier versions of this ${kind} have been kept yet.</p>`
     }
     ${
       entries?.length > 0 &&
@@ -194,7 +219,7 @@ export function HistoryPanel({ path, state }) {
             html`<${ResultItem}
               key=${entry.id}
               aria-pressed=${chosen?.id === entry.id}
-              detail=${historyDetail(entry)}
+              detail=${detail(entry)}
               onClick=${() => setChosen(entry)}
               >${when(entry.savedAt)}<//
             >`,
@@ -203,12 +228,7 @@ export function HistoryPanel({ path, state }) {
     }
     ${
       chosen &&
-      html`<pre
-          class=${previewClass(theme)}
-          aria-label=${`Version from ${when(chosen.savedAt)}`}
-          data-history-preview
-        >
-${preview ?? 'Loading…'}</pre>
+      html`${shown}
         <div
           class=${actionsClass(theme)}
           style=${MODAL_ACTIONS_STYLE}
@@ -227,4 +247,19 @@ ${preview ?? 'Loading…'}</pre>
     }
     <${ErrorPanel} error=${error} />
   </div>`
+}
+
+/**
+ * @param {{ path: string, state: object }} props
+ */
+export function HistoryPanel({ path, state }) {
+  const session = documentSessionFor(state)
+  const load = useCallback(() => fetchDocumentHistory(path), [path])
+  return html`<${VersionHistory}
+    kind="document"
+    load=${load}
+    loadPreview=${(entry) => fetchHistoryVersion(path, entry.id)}
+    restore=${(id) => session.restore(path, id)}
+    data-document-history
+  />`
 }

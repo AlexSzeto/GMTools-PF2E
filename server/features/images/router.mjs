@@ -77,6 +77,22 @@ export function createImagesRouter({ service }) {
     },
   )
 
+  // New bytes for an existing image, which keeps its name and details.
+  router.put(
+    '/api/campaign/images/file',
+    express.raw({ type: 'image/*', limit: MAX_UPLOAD_BYTES }),
+    (req, res) => {
+      withImageErrors(res, () => {
+        res.json(
+          service.replaceFile(
+            req.query.path,
+            Buffer.isBuffer(req.body) ? req.body : null,
+          ),
+        )
+      })
+    },
+  )
+
   // A body over the limit reaches here as a 413 from express.raw.
   router.use((error, req, res, next) => {
     if (error?.type === 'entity.too.large') {

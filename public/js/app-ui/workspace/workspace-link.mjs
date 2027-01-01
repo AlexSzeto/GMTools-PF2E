@@ -14,11 +14,26 @@ const DefaultLink = styled('button')`
   cursor: pointer;
   font: inherit;
   color: ${() => currentTheme.value.colors.primary.background};
+  /* A theme whose links match its text (Parchment) sets \`linkUnderline:
+     'dotted'\`: links then carry the initiative track's condition underline,
+     dotted in the secondary text colour, solid on hover. */
+  ${() => linkUnderline(currentTheme.value)}
   &:hover {
     color: ${() => currentTheme.value.colors.primary.hover};
     text-decoration: underline;
+    text-decoration-style: solid;
+    text-decoration-color: currentColor;
   }
 `
+
+/** The resting underline a theme asks links for, as CSS ('' for none). */
+export function linkUnderline(theme) {
+  if (theme.linkUnderline !== 'dotted') return ''
+  return `text-decoration: underline;
+    text-decoration-style: dotted;
+    text-decoration-color: ${theme.colors.text.secondary};
+    text-underline-offset: 2px;`
+}
 
 /**
  * @param {object} props

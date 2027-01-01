@@ -184,7 +184,7 @@ describe('audio links in documents', () => {
   test('Insert audio puts the link at the cursor', async () => {
     const { view, registry } = await open('iga.md')
     fireEvent.click(
-      await view.findByRole('button', { name: 'Document actions' }),
+      await view.findByRole('button', { name: 'document actions' }),
     )
     fireEvent.click(await view.findByRole('menuitem', { name: /Edit$/ }))
     const editor = view.getByLabelText('Document markdown')

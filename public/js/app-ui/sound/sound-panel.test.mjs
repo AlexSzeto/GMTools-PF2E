@@ -406,7 +406,27 @@ describe('Sound column', () => {
       'Play in Channel 2',
       'Play in Channel 3',
       'Edit Details',
+      'Delete',
     ])
+    expect(contextMenu.value.items.at(-1).dividerBefore).toBe(true)
+  })
+
+  test("a track's right-click Delete asks first, then takes it out of the list", async () => {
+    const view = await open()
+    fireEvent.contextMenu(view.getByText('En Garde or Die'))
+    contextMenu.value.items.find((i) => i.id === 'delete').run()
+    const confirm = await waitFor(() => {
+      expect(document.body.textContent).toMatch(/deleted\/audio folder/)
+      return within(document.body)
+        .getAllByRole('button', { name: /Delete$/ })
+        .at(-1)
+    })
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(rows(view)).toEqual(['market-day.mp3', 'rain.ogg']),
+    )
+    const del = requests.find((r) => r.method === 'DELETE')
+    expect(del.url.searchParams.get('path')).toBe('bgm-engarde-or-die.mp3')
   })
 
   test('upload sends the file and opens the new track’s details', async () => {
@@ -462,5 +482,27 @@ describe('Sound column', () => {
       tags: ['otari'],
     })
     expect(document.querySelector('[role="status"]').textContent).toBe('Saved.')
+  })
+})
+
+describe('the results scroll, the filter stays', () => {
+  test('only the grid scrolls; the filter is outside it', async () => {
+    await open()
+    const scroll = document.querySelectorAll('[data-results-scroll]')
+    expect(scroll).toHaveLength(1)
+    expect(scroll[0].getAttribute('aria-label')).toBe('Audio')
+    expect(
+      scroll[0].contains(document.querySelector('#sound-panel-filter')),
+    ).toBe(false)
+    expect(document.querySelector('#sound-panel-filter')).toBeTruthy()
+  })
+
+  test('the list keeps a 4px gap before the scroll bar', async () => {
+    await open()
+    const list = getComputedStyle(
+      document.querySelector('[data-results-scroll]'),
+    )
+    expect(list.paddingRight).toBe('4px')
+    expect(list.paddingLeft).toBe('0px')
   })
 })

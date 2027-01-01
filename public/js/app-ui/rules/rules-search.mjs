@@ -5,7 +5,6 @@
 import { html } from 'htm/preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Input } from '../../custom-ui/io/input.mjs'
 import { MultiSelect } from '../../custom-ui/io/multi-select.mjs'
 import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
@@ -32,6 +31,7 @@ import {
 import { useStore } from '../workspace/store.mjs'
 import { ActionGlyph } from './entry-block.mjs'
 import { rulesTarget, searchRules } from './rules-api.mjs'
+import { SearchInput } from '../search-input.mjs'
 
 export const SEARCH_DELAY_MS = 200
 
@@ -211,7 +211,7 @@ export function RulesSearch({
 
   return html`<div class=${searchClass(theme, fill)} data-rules-search>
     ${actions}
-    <${Input}
+    <${SearchInput}
       label=${label}
       id=${`${idPrefix}-query`}
       widthScale="full"
@@ -222,6 +222,7 @@ export function RulesSearch({
       autoFocus
       data-panel-focus
       onInput=${(e) => setQuery(e.target.value)}
+      onClear=${() => setQuery('')}
     />
     <${HorizontalLayout} gap="medium" style=${{ alignItems: 'flex-end' }}>
       <div data-kinds=${idPrefix}>

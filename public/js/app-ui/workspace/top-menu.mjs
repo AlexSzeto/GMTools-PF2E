@@ -6,7 +6,7 @@ import { styled } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { showContextMenu } from './context-menu.mjs'
-import { arrangeMenu } from './menu-layout.mjs'
+import { TOP_MENU, arrangeMenu } from './menu-layout.mjs'
 import { useStore } from './store.mjs'
 import { panels } from './panel-registry.mjs'
 import { menuShortcuts } from './shortcuts.mjs'
@@ -73,26 +73,40 @@ function openGroup(event, items, keys = menuShortcuts.value) {
 }
 
 /**
- * @param {{ state?: object, registry?: object }} props - Workspace state and
- *   panel registry (default to the app's)
+ * @param {{
+ *   state?: object,
+ *   registry?: object,
+ *   onNameClick?: () => void,
+ *   nameTooltip?: string,
+ *   layout?: readonly object[],
+ * }} props - Workspace state and panel registry (default to the app's).
+ *   `layout` arranges the entries into buttons and groups (`TOP_MENU`).
+ *   Another page (the map editor) passes its own `state` with `campaign` and
+ *   `menuEntries` stores, and what a click on the campaign name does there.
  */
-export function TopMenu({ state = workspace, registry = panels }) {
+export function TopMenu({
+  state = workspace,
+  registry = panels,
+  onNameClick = () => registry.openPanel('campaigns'),
+  nameTooltip = 'campaigns',
+  layout = TOP_MENU,
+}) {
   const campaign = useStore(state.campaign)
   const entries = useStore(state.menuEntries)
   const keys = useStore(menuShortcuts)
-  const hover = useTooltipHandlers('campaigns')
+  const hover = useTooltipHandlers(nameTooltip)
   return html`
     <${Bar}>
       <${CampaignName}
         ...${hover}
         data-campaign-name
-        aria-haspopup="dialog"
-        onClick=${() => registry.openPanel('campaigns')}
+        aria-haspopup=${nameTooltip === 'campaigns' ? 'dialog' : undefined}
+        onClick=${onNameClick}
         >${campaign?.name ?? 'GMTools'}<//
       >
       <${Description}>${campaign?.description ?? ''}<//>
       <${Entries}>
-        ${arrangeMenu(entries).map(({ entry, group, items }) =>
+        ${arrangeMenu(entries, layout).map(({ entry, group, items }) =>
           entry
             ? html`<${Button}
                 key=${entry.id}

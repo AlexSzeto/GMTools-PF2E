@@ -132,6 +132,9 @@ export const parchmentTheme = {
   },
   monotype: { ...themes.light.monotype, fontFamily: PARCHMENT_MONOSPACE },
   colors: parchmentColors,
+  // Links are the text's brown, so they get a dotted underline at rest
+  // (`linkUnderline` in workspace/workspace-link.mjs).
+  linkUnderline: 'dotted',
 }
 
 registerTheme('parchment', parchmentTheme)

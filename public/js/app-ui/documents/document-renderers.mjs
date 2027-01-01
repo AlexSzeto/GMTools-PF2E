@@ -13,6 +13,7 @@ import {
 } from '../workspace/link-schemes.mjs'
 import { WorkspaceLink } from '../workspace/workspace-link.mjs'
 import { useLinkPreview } from '../cards/link-preview.mjs'
+import { useDocumentPreview } from './document-preview.mjs'
 import { ImageActionsImg } from '../images/image-actions.mjs'
 import { targetId } from '../workspace/workspace-state.mjs'
 import { resolveDocumentLink } from './document-links.mjs'
@@ -272,6 +273,25 @@ function SchemeLink({ target, name, links, children }) {
 }
 
 /**
+ * A link to a campaign document: a workspace link that previews the
+ * document on hover (`useDocumentPreview`).
+ */
+function DocumentLink({ doc, path, fromPath, heading, links, children }) {
+  const preview = useDocumentPreview(doc, (links ?? linkActions).state)
+  return html`<${WorkspaceLink}
+    target=${{ kind: 'document', path }}
+    placement="beside"
+    after=${fromPath ? targetId({ kind: 'document', path: fromPath }) : undefined}
+    title=${doc.label}
+    links=${links}
+    afterView=${heading ? () => requestHeading(path, heading) : undefined}
+    data-document-heading=${heading ?? undefined}
+    ...${preview}
+    >${children}<//
+  >`
+}
+
+/**
  * Renderer overrides: document-scale headings, inline campaign images,
  * links to other documents and fenced blocks whose lines wrap.
  *
@@ -403,15 +423,13 @@ export function documentRenderers({
           >${content}<//
         >`
       }
-      return html`<${WorkspaceLink}
+      return html`<${DocumentLink}
         key=${token.key}
-        target=${{ kind: 'document', path }}
-        placement="beside"
-        after=${fromPath ? targetId({ kind: 'document', path: fromPath }) : undefined}
-        title=${doc.label}
+        doc=${doc}
+        path=${path}
+        fromPath=${fromPath}
+        heading=${heading}
         links=${links}
-        afterView=${heading ? () => requestHeading(path, heading) : undefined}
-        data-document-heading=${heading ?? undefined}
         >${content}<//
       >`
     },

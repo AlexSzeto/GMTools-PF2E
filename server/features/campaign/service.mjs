@@ -1,6 +1,6 @@
 /**
  * Campaign service: resolves the campaign folder named in GM data and reads
- * from it in place, in the pf2e-drakonis-data layout.
+ * from it in place, in the pf2e-gmtools-data format.
  */
 import crypto from 'crypto'
 import fs from 'fs'
@@ -17,7 +17,7 @@ import {
   setFrontMatterField,
 } from '../../../public/js/shared/front-matter.mjs'
 
-/** Sub-folders every campaign folder has (pf2e-drakonis-data layout). */
+/** Sub-folders every campaign folder has (the pf2e-gmtools-data format). */
 export const CAMPAIGN_SUBFOLDERS = [
   'docs',
   'images',
@@ -26,6 +26,9 @@ export const CAMPAIGN_SUBFOLDERS = [
   'files',
   'cards',
   'card-illustrations',
+  'tiles',
+  'props',
+  'battle-maps',
 ]
 
 /** First document in a campaign folder GMTools creates itself. */

@@ -18,3 +18,20 @@ export function dropAreaBorder(theme, active) {
     active ? theme.colors.border.highlight : 'transparent'
   }`
 }
+
+/** How strongly a drop area's resting outline shows, as a share of full. */
+export const DROP_AREA_HINT_STRENGTH = '40%'
+
+/**
+ * The CSS `border` value for a drop area that shows where to drop even
+ * when nothing is dragged over it (the Import Tiles file drop): the same
+ * dashed outline at lower strength, full strength while active.
+ *
+ * @param {object} theme - `currentTheme.value`
+ * @param {boolean} active - Whether something droppable is over it
+ * @returns {string}
+ */
+export function dropAreaHint(theme, active) {
+  if (active) return dropAreaBorder(theme, true)
+  return `${DROP_AREA_BORDER_WIDTH} dashed color-mix(in srgb, ${theme.colors.border.highlight} ${DROP_AREA_HINT_STRENGTH}, transparent)`
+}

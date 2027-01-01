@@ -98,7 +98,7 @@ currentTheme.value = currentTheme.value.name === 'dark' ? lightTheme : darkTheme
 
 ### Registered themes and optional tokens
 
-`registerTheme(name, theme)` adds a theme beside `light` and `dark`, so `setTheme(name)` can choose it; if the saved `theme` cookie names it, it becomes current when it registers (an unknown saved name is kept, not overwritten, until then). GM Tools registers **Parchment** this way (`app-ui/theme/parchment-theme.mjs`), and Settings › Appearance › Theme picks among the three. The same module gives Light and Dark the monospace font Google Sans Code (custom-ui's own default stays Courier New); Parchment uses Source Code Pro.
+`registerTheme(name, theme)` adds a theme beside `light` and `dark`, so `setTheme(name)` can choose it; if the saved `theme` cookie names it, it becomes current when it registers (an unknown saved name is kept, not overwritten, until then). GM Tools registers **Parchment** this way (`app-ui/theme/parchment-theme.mjs`), and Settings › Appearance › Theme picks among the three. The same module gives Light and Dark the monospace font Google Sans Code (custom-ui's own default stays Courier New); Parchment uses Source Code Pro. Parchment also sets `linkUnderline: 'dotted'`: its links are the text's brown, so `WorkspaceLink`'s default style (`linkUnderline(theme)` in `workspace/workspace-link.mjs`) underlines them dotted in the secondary text colour, as the initiative track's conditions are, and solid on hover; Light and Dark links have no underline until hover.
 
 A registered theme may set optional tokens that the built-in themes leave out; each falls back to the old look when absent:
 

@@ -32,20 +32,24 @@ function choicesClass(theme) {
 }
 
 /**
- * @param {{ path: string, state: object, session: object, close: () => void }} props
- *   `session` is the document session holding the conflict
+ * The text and three choices of a refused save, for any kind of record.
+ * Each choice runs its callback, then closes; a failure shows in an
+ * ErrorPanel and leaves the choices up.
+ *
+ * @param {{ name: string, kind?: string, onKeep: () => Promise<void>|void, onOverwrite: () => Promise<void>|void, onCopy: () => Promise<void>|void, close: () => void }} props
+ *   `name` names the record and `kind` says what it is (`document`, `map`)
  */
-export function SaveConflictPanel({ path, state, session, close }) {
+export function SaveConflictChoices({
+  name,
+  kind = 'document',
+  onKeep,
+  onOverwrite,
+  onCopy,
+  close,
+}) {
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
   const theme = currentTheme.value
-  const title = state.documentTitle(path)
-
-  if (!session.conflictFor(path)) {
-    return html`<div class=${panelClass(theme)} data-save-conflict>
-      <p>${title} is saved.</p>
-    </div>`
-  }
 
   const choose = (id, run) => async () => {
     setBusy(id)
@@ -60,28 +64,16 @@ export function SaveConflictPanel({ path, state, session, close }) {
     }
   }
 
-  const keep = choose('keep', () => session.keepServer(path))
-  const overwrite = choose('overwrite', () => session.overwrite(path))
-  const copy = choose('copy', async () => {
-    const info = await session.saveCopy(path)
-    if (info) {
-      state.openColumn(
-        { kind: 'document', path: info.path },
-        { title: info.label, placement: 'beside' },
-      )
-    }
-  })
-
   return html`<div class=${panelClass(theme)} data-save-conflict>
     <p>
-      <strong>${title}</strong> was changed somewhere else (another tab or
+      <strong>${name}</strong> was changed somewhere else (another tab or
       device) after you opened it here, so your latest edits have not been
       saved.
     </p>
     <${Caption}>
       Keep the saved version to drop your edits, overwrite it with yours, or
       save yours as a separate copy beside it. The version you overwrite is kept
-      in the document's history.
+      in the ${kind}'s history.
     <//>
     <${ErrorPanel} error=${error} />
     <div
@@ -95,7 +87,7 @@ export function SaveConflictPanel({ path, state, session, close }) {
         color="secondary"
         disabled=${busy !== null}
         loading=${busy === 'keep'}
-        onClick=${keep}
+        onClick=${choose('keep', onKeep)}
         >Keep the Saved Version<//
       >
       <${Button}
@@ -104,7 +96,7 @@ export function SaveConflictPanel({ path, state, session, close }) {
         color="secondary"
         disabled=${busy !== null}
         loading=${busy === 'copy'}
-        onClick=${copy}
+        onClick=${choose('copy', onCopy)}
         >Save Mine as a Copy<//
       >
       <${Button}
@@ -113,9 +105,40 @@ export function SaveConflictPanel({ path, state, session, close }) {
         color="danger"
         disabled=${busy !== null}
         loading=${busy === 'overwrite'}
-        onClick=${overwrite}
+        onClick=${choose('overwrite', onOverwrite)}
         >Overwrite with Mine<//
       >
     </div>
   </div>`
+}
+
+/**
+ * @param {{ path: string, state: object, session: object, close: () => void }} props
+ *   `session` is the document session holding the conflict
+ */
+export function SaveConflictPanel({ path, state, session, close }) {
+  const theme = currentTheme.value
+  const title = state.documentTitle(path)
+
+  if (!session.conflictFor(path)) {
+    return html`<div class=${panelClass(theme)} data-save-conflict>
+      <p>${title} is saved.</p>
+    </div>`
+  }
+
+  return html`<${SaveConflictChoices}
+    name=${title}
+    onKeep=${() => session.keepServer(path)}
+    onOverwrite=${() => session.overwrite(path)}
+    onCopy=${async () => {
+      const info = await session.saveCopy(path)
+      if (info) {
+        state.openColumn(
+          { kind: 'document', path: info.path },
+          { title: info.label, placement: 'beside' },
+        )
+      }
+    }}
+    close=${close}
+  />`
 }

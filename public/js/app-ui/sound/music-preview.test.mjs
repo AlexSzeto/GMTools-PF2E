@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render } from '@testing-library/preact'
 import { html } from 'htm/preact'
 import { globalAudioPlayer } from '../../custom-ui/global-audio-player.mjs'
 import { MusicPreview, formatPreviewTime } from './music-preview.mjs'
+import { currentTheme, themes } from '../../custom-ui/theme.mjs'
+// Registers the Parchment theme as themes.parchment.
+import '../theme/parchment-theme.mjs'
 
 afterEach(() => {
   cleanup()
@@ -30,6 +33,46 @@ describe('MusicPreview', () => {
     expect(
       view.container.querySelector('[data-preview-time]').textContent,
     ).toBe('00:00')
+  })
+
+  test('in Parchment, on the dark background, the type, category and time are white; Dark keeps its own colours', () => {
+    const before = currentTheme.value
+    const preview = () =>
+      render(
+        html`<${MusicPreview}
+          url="/campaign-audio/duel.mp3"
+          type="Music"
+          category="Combat"
+          name="Duel"
+        />`,
+      ).container
+    try {
+      currentTheme.value = themes.parchment
+      const white = themes.parchment.colors.overImageText ?? '#ffffff'
+      let root = preview()
+      expect(getComputedStyle(root.querySelector('.type')).color).toBe(white)
+      expect(getComputedStyle(root.querySelector('.category')).color).toBe(
+        white,
+      )
+      expect(
+        getComputedStyle(root.querySelector('[data-preview-time]')).color,
+      ).toBe(white)
+      // The timeline's fill is the buttons' light brown.
+      const fill = (el) =>
+        getComputedStyle(
+          el.querySelector('[data-preview-timeline] > div > div'),
+        ).backgroundColor
+      expect(fill(root)).toBe(themes.parchment.colors.secondary.background)
+      cleanup()
+      currentTheme.value = themes.dark
+      root = preview()
+      expect(
+        getComputedStyle(root.querySelector('[data-preview-time]')).color,
+      ).toBe(themes.dark.colors.text.secondary)
+      expect(fill(root)).toBe(themes.dark.colors.primary.background)
+    } finally {
+      currentTheme.value = before
+    }
   })
 
   test('the time is right-aligned and the buttons sit 4px under the timeline', () => {

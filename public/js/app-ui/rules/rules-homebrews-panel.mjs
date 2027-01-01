@@ -9,7 +9,7 @@ import { rulesTarget } from './rules-api.mjs'
 import { RulesSearch } from './rules-search.mjs'
 
 /** The panel's title, in the menu and on the panel. */
-export const SEARCH_TITLE = 'Search'
+export const SEARCH_TITLE = 'Search Rules'
 
 /**
  * @param {{ state?: object, links?: object, search?: Function }} props

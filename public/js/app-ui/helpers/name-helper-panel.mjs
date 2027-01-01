@@ -8,6 +8,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Textarea } from '../../custom-ui/io/textarea.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
+import { scrollingList } from '../scroll-list.mjs'
 import { H2 } from '../../custom-ui/themed-base.mjs'
 import { sendToClipboard } from '../../custom-ui/util.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
@@ -84,7 +85,7 @@ function resultsClass(theme) {
     flex-direction: column;
     gap: ${theme.spacing.small.gap};
     max-height: 50vh;
-    overflow-y: auto;
+    ${scrollingList(theme)}
     & > li {
       position: relative;
       display: grid;

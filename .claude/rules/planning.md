@@ -11,7 +11,7 @@ Two repositories are the feature references for everything being rebuilt:
 | Reference                          | What it holds                                                                                                                                                                                                     |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AlexSzeto/pf2e-remaster-dm-tools` | The previous DM tools app: DM screen, documents, reference cards, rules search, initiative tracker, treasure/budget tracking, audio, images, maps, creature creator, name generator, card printer, player screen. |
-| `AlexSzeto/pf2e-drakonis-data`     | Campaign data the old app consumed (campaign folders with `docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`).                                                                                |
+| `AlexSzeto/pf2e-drakonis-data`     | Campaign data the old app consumed (campaign folders with `docs/`, `images/`, `audio/`, `maps/`, `files/`, `card-illustrations/`), in what this app calls the pf2e-gmtools-data format (`docs/architecture.md`).  |
 
 When a card rebuilds something that existed before, read the old implementation and data shape before speccing or building it. Keep local clones of the references under `reference/` (gitignored), e.g. `reference/pf2e-remaster-dm-tools/` and `reference/pf2e-drakonis-data/`; clone them there if they are missing. Treat them as references for **behavior and data**, not as code to copy: the new app has its own architecture.
 

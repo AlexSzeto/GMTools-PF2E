@@ -76,6 +76,15 @@ function previewClass(theme, size, background, fullWidth, padding) {
     & .time {
       color: ${theme.colors.text.secondary};
     }
+    /* Parchment's previews take the dark background, under its dark text:
+       every line is white there instead, and the timeline's fill is the
+       buttons' light brown, not the dark brown that vanishes on it. */
+    ${
+      theme.name === 'parchment'
+        ? `&, & .names .category, & .time { color: ${theme.colors.overImageText ?? '#ffffff'}; }
+           & .timeline > div > div { background-color: ${theme.colors.secondary.background}; }`
+        : ''
+    }
     & .time {
       font-family: monospace;
       text-align: right;

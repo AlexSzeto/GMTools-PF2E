@@ -46,6 +46,50 @@
       "url": "https://unpkg.com/boxicons@latest/dist/boxicons.js",
       "path": "boxicons/boxicons.js",
       "injectAs": "script"
+    },
+    {
+      "url": "https://unpkg.com/three@0.188.0/build/three.module.js",
+      "path": "three/three.module.js",
+      "injectAs": "importmap",
+      "importMapKey": "three"
+    },
+    {
+      "url": "https://unpkg.com/three@0.188.0/build/three.core.js",
+      "path": "three/three.core.js"
+    },
+    {
+      "url": "https://unpkg.com/three@0.188.0/LICENSE",
+      "path": "three/LICENSE"
+    },
+    {
+      "url": "https://unpkg.com/three@0.188.0/examples/jsm/loaders/STLLoader.js",
+      "path": "three/addons/loaders/STLLoader.js"
+    },
+    {
+      "url": "https://unpkg.com/three@0.188.0/examples/jsm/loaders/GLTFLoader.js",
+      "path": "three/addons/loaders/GLTFLoader.js"
+    },
+    {
+      "url": "https://unpkg.com/three@0.188.0/examples/jsm/exporters/GLTFExporter.js",
+      "path": "three/addons/exporters/GLTFExporter.js"
+    },
+    {
+      "url": "https://unpkg.com/three@0.188.0/examples/jsm/utils/BufferGeometryUtils.js",
+      "path": "three/addons/utils/BufferGeometryUtils.js"
+    },
+    {
+      "url": "https://unpkg.com/three@0.188.0/examples/jsm/utils/SkeletonUtils.js",
+      "path": "three/addons/utils/SkeletonUtils.js"
+    },
+    {
+      "url": "https://unpkg.com/meshoptimizer@1.3.0/meshopt_simplifier.js",
+      "path": "meshoptimizer/meshopt_simplifier.js",
+      "injectAs": "importmap",
+      "importMapKey": "meshoptimizer"
+    },
+    {
+      "url": "https://unpkg.com/meshoptimizer@1.3.0/LICENSE.md",
+      "path": "meshoptimizer/LICENSE.md"
     }
   ],
   "fonts": [

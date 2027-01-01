@@ -7,7 +7,7 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import { HeaderActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
 import { GridCloseButton } from '../workspace/card-grid.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
@@ -112,7 +112,7 @@ export function CardView({ column, links = linkActions, state = workspace }) {
   return html`<div class=${viewClass(theme)} data-card-view=${name}>
     ${
       (actions.length > 0 || column.grid) &&
-      html`<${PanelActions} label="Homebrew actions">
+      html`<${HeaderActions} label="Homebrew actions">
         ${
           column.grid
             ? html`<${GridCloseButton} column=${column} state=${state} />`

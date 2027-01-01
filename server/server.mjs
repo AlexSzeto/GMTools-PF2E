@@ -29,6 +29,15 @@ import { createCampaignList } from './features/campaign/campaigns.mjs'
 import { createCampaignsRouter } from './features/campaign/campaigns-router.mjs'
 import { createImageLibraryService } from './features/images/service.mjs'
 import { createImagesRouter } from './features/images/router.mjs'
+import { createTileLibraryService } from './features/tiles/service.mjs'
+import { createTilesRouter } from './features/tiles/router.mjs'
+import { createPropLibraryService } from './features/props/service.mjs'
+import { createPropsRouter } from './features/props/router.mjs'
+import { createBattleMapService } from './features/battle-maps/service.mjs'
+import {
+  battleMapBodies,
+  createBattleMapsRouter,
+} from './features/battle-maps/router.mjs'
 import { createSoundLibraryService } from './features/sound/service.mjs'
 import { createSoundRouter } from './features/sound/router.mjs'
 import { createCardLibraryService } from './features/cards/service.mjs'
@@ -51,6 +60,7 @@ import { createAnyTaleHosts } from './features/anytale/hosts.mjs'
 import { createAnyTaleHostsRouter } from './features/anytale/router.mjs'
 import { createShortcutService } from './features/shortcuts/service.mjs'
 import { createShortcutsRouter } from './features/shortcuts/router.mjs'
+import { createPaletteRouter } from './features/palette/router.mjs'
 import { backupStatus } from './features/backup/service.mjs'
 import { createBackupRouter } from './features/backup/router.mjs'
 
@@ -201,6 +211,9 @@ app.use((req, res, next) => {
 })
 
 app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }))
+// Maps outgrow the default 100KB body limit; parsed here first, the app's
+// parser below leaves them alone.
+app.use('/api/campaign/battle-maps', battleMapBodies)
 app.use(express.json())
 
 // Expose shared dependencies to feature routers via app.locals
@@ -215,6 +228,21 @@ app.use(createCombatRouter({ service: combatService }))
 app.use(createCampaignRouter({ service: campaignService }))
 app.use(createCampaignsRouter({ campaigns: campaignList }))
 app.use(createImagesRouter({ service: imageLibraryService }))
+app.use(
+  createTilesRouter({
+    service: createTileLibraryService({ campaign: campaignService }),
+  }),
+)
+app.use(
+  createPropsRouter({
+    service: createPropLibraryService({ campaign: campaignService }),
+  }),
+)
+app.use(
+  createBattleMapsRouter({
+    service: createBattleMapService({ campaign: campaignService }),
+  }),
+)
 app.use(
   createSoundRouter({ service: soundLibraryService, appearance: config.audio }),
 )
@@ -235,6 +263,7 @@ app.use(
   }),
 )
 app.use(createImageGenerationRouter({ service: imageGenerationService }))
+app.use(createPaletteRouter({ palette: config.filamentPalette }))
 app.use(createBackupRouter({ status: () => backupStatus(config) }))
 app.use(
   createAnyTaleHostsRouter({

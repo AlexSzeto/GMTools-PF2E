@@ -9,13 +9,18 @@ import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { Caption, HorizontalLayout } from '../../custom-ui/themed-base.mjs'
 import { parseRulesHref } from '../../shared/rules-format.mjs'
+import { BreadcrumbTrail } from '../breadcrumbs.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { ResultItem, ResultList } from '../result-list.mjs'
 import { droppedCardTarget, isRulebookDrag } from '../workspace/card-grid.mjs'
 import { dropAreaBorder } from '../workspace/drop-area.mjs'
 import { isFavorite, toggleFavorite } from '../workspace/favorites.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import {
+  HeaderActions,
+  PanelFavoriteButton,
+  PanelMenuButton,
+} from '../workspace/panel-actions.mjs'
 import { createStore, useStore } from '../workspace/store.mjs'
 import { workspace } from '../workspace/workspace-state.mjs'
 import { EntryBlock } from './entry-block.mjs'
@@ -106,33 +111,6 @@ function nameOf(href) {
   return (id && summaryOf(id)?.name) || rulesTitle(href)
 }
 
-function crumbsClass(theme) {
-  return css`
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: ${theme.spacing.small.gap};
-    font-size: ${theme.typography.fontSize.small};
-    color: ${theme.colors.text.secondary};
-    & button {
-      display: inline;
-      border: none;
-      background: none;
-      padding: 0;
-      cursor: pointer;
-      font: inherit;
-      color: ${theme.colors.primary.background};
-    }
-    & button:hover {
-      color: ${theme.colors.primary.hover};
-      text-decoration: underline;
-    }
-    & [aria-current] {
-      color: ${theme.colors.text.primary};
-    }
-  `
-}
-
 /**
  * The breadcrumb trail: every entry but the last is a link back to it.
  * Nothing shows for a trail of one.
@@ -141,31 +119,13 @@ function crumbsClass(theme) {
  */
 export function Breadcrumbs({ trail, onPick }) {
   useStore(summaryCache)
-  if (trail.length < 2) return null
-  const theme = currentTheme.value
-  return html`<nav
-    class=${crumbsClass(theme)}
-    aria-label="Rulebook trail"
+  return html`<${BreadcrumbTrail}
+    trail=${trail}
+    nameOf=${nameOf}
+    onPick=${onPick}
+    label="Rulebook trail"
     data-rulebook-trail
-  >
-    ${trail.map((href, index) => {
-      const last = index === trail.length - 1
-      return html`${index > 0 && html`<span aria-hidden="true">›</span>`}
-      ${
-        last
-          ? html`<span aria-current="page" data-crumb=${href}
-              >${nameOf(href)}</span
-            >`
-          : html`<button
-              type="button"
-              data-crumb=${href}
-              onClick=${() => onPick(href)}
-            >
-              ${nameOf(href)}
-            </button>`
-      }`
-    })}
-  </nav>`
+  />`
 }
 
 function viewClass(theme, dropping) {
@@ -308,7 +268,7 @@ export function RulebookView({
     data-drop-over=${dropping ? '' : undefined}
     ...${drop}
   >
-    <${PanelActions} label="Rulebook actions">
+    <${HeaderActions} label="Rulebook actions">
       ${
         entry &&
         html`<${FavoriteHeart}
@@ -352,16 +312,11 @@ function FavoriteHeart({ state, id, name }) {
   useStore(state.favorites)
   const key = `${FAVORITE_PREFIX}${id}`
   const favorite = isFavorite(state, key)
-  return html`<${Button}
-    type="button"
-    size="small"
-    icon="heart"
-    color=${favorite ? 'primary' : 'secondary'}
-    aria-pressed=${favorite}
-    aria-label=${`Favorite ${name}`}
-    tooltip=${favorite ? 'remove from favorites' : 'add to favorites'}
+  return html`<${PanelFavoriteButton}
+    favorite=${favorite}
+    label=${`Favorite ${name}`}
     data-rulebook-favorite
-    onClick=${() => toggleFavorite(state, key, name)}
+    onToggle=${() => toggleFavorite(state, key, name)}
   />`
 }
 

@@ -215,5 +215,30 @@ export function createImageLibraryService({ campaign }) {
     return { path: key, movedTo }
   }
 
-  return { list, get, setDetails, deleteImage, upload }
+  /**
+   * Put new bytes in an image's file, keeping its name and its data.json
+   * details (the map editor re-exporting a map's picture). The old file
+   * moves to the campaign's `deleted/images/` first, so nothing is lost.
+   *
+   * @param {string} imagePath - Path under images/
+   * @param {Buffer} data - The new image
+   * @returns {object} The library entry
+   */
+  function replaceFile(imagePath, data) {
+    const file = campaign.mediaFile(imagePath)
+    if (!Buffer.isBuffer(data) || data.length === 0) {
+      throw new CampaignPathError('The upload has no image in it')
+    }
+    const key = normalizeEntryPath(imagePath)
+    const movedTo = moveToDeleted(campaign.getFolder(), 'images', file, key)
+    fs.writeFileSync(file, data)
+    log(
+      'images',
+      'info',
+      `Replaced ${key} (${data.length} bytes); the old file is in ${movedTo}`,
+    )
+    return get(key)
+  }
+
+  return { list, get, setDetails, deleteImage, upload, replaceFile }
 }

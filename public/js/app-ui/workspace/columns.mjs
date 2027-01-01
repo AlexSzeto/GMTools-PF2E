@@ -37,6 +37,7 @@ import { dockIntoGrid, gridDropAt, gridPointerOver } from './card-grid.mjs'
 import { DROP_AREA_BORDER_WIDTH, dropAreaBorder } from './drop-area.mjs'
 import { placeNear } from './click-point.mjs'
 import { focusRequestedField } from './panel-focus.mjs'
+import { HeaderActionsContext } from './panel-actions.mjs'
 import {
   TooltipContext,
   tooltipHandlers,
@@ -235,6 +236,20 @@ export function setColumnDragImage(event, frame, column, theme) {
 }
 
 /**
+ * Where a panel's own favorite and menu buttons go in its header
+ * (`HeaderActions` portals them here). It lays its children out as header
+ * items (`display: contents`), so it takes no room while empty, and it stays
+ * in a locked layout, which hides only the layout buttons.
+ */
+function HeaderSlot({ onSlot }) {
+  return html`<span
+    data-header-actions
+    style=${{ display: 'contents' }}
+    ref=${onSlot}
+  ></span>`
+}
+
+/**
  * The header button that splits a full column into two rows. Only a full
  * column shows it: once a column has two rows, empty or not, it is hidden.
  */
@@ -275,6 +290,7 @@ function Column({ column, group, state, registry, links, rowStyle }) {
   const ref = useRef(null)
   const [flashing, setFlashing] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [slot, setSlot] = useState(null)
   const drop = useDocumentDrop(
     (doc) =>
       state.replaceColumn(
@@ -365,24 +381,29 @@ function Column({ column, group, state, registry, links, rowStyle }) {
         ${
           !locked &&
           html`<${FloatButton} column=${column} state=${state} />
-            <${SplitButton} column=${column} group=${group} state=${state} />
-            <${Button}
-              size="small"
-              icon="x"
-              color="transparent"
-              tooltip="close"
-              data-close-button
-              onClick=${() => state.closeColumn(column.id)}
-            />`
+            <${SplitButton} column=${column} group=${group} state=${state} />`
+        }
+        <${HeaderSlot} onSlot=${setSlot} />
+        ${
+          !locked &&
+          html`<${Button}
+            size="small"
+            icon="x"
+            color="transparent"
+            tooltip="close"
+            data-close-button
+            onClick=${() => state.closeColumn(column.id)}
+          />`
         }
       <//>
       <${Body}
-        ><${View}
-          column=${column}
-          state=${state}
-          registry=${registry}
-          links=${links}
-      /><//>
+        ><${HeaderActionsContext.Provider} value=${slot}
+          ><${View}
+            column=${column}
+            state=${state}
+            registry=${registry}
+            links=${links} /><//
+      ><//>
     </section>
   `
 }
@@ -598,6 +619,7 @@ function FloatingColumn({ panel, index, state, registry, links }) {
       parseFloat(currentTheme.value.spacing.small.gap),
     )
   })
+  const [slot, setSlot] = useState(null)
   const [flashing, setFlashing] = useState(false)
   const request = useStore(state.focusRequest)
 
@@ -695,31 +717,36 @@ function FloatingColumn({ panel, index, state, registry, links }) {
         ${
           !locked &&
           html`<${Button}
-              size="small"
-              icon="dock-bottom-1"
-              color="transparent"
-              data-dock-button
-              aria-label="Dock"
-              tooltip="dock"
-              onClick=${() => state.dockFloating(panel.id)}
-            />
-            <${Button}
-              size="small"
-              icon="x"
-              color="transparent"
-              tooltip="close"
-              aria-label="Close"
-              onClick=${() => state.closeFloating(panel.id)}
-            />`
+            size="small"
+            icon="dock-bottom-1"
+            color="transparent"
+            data-dock-button
+            aria-label="Dock"
+            tooltip="dock"
+            onClick=${() => state.dockFloating(panel.id)}
+          />`
+        }
+        <${HeaderSlot} onSlot=${setSlot} />
+        ${
+          !locked &&
+          html`<${Button}
+            size="small"
+            icon="x"
+            color="transparent"
+            tooltip="close"
+            aria-label="Close"
+            onClick=${() => state.closeFloating(panel.id)}
+          />`
         }
       <//>
       <${Body}
-        ><${View}
-          column=${column}
-          state=${state}
-          registry=${registry}
-          links=${links}
-      /><//>
+        ><${HeaderActionsContext.Provider} value=${slot}
+          ><${View}
+            column=${column}
+            state=${state}
+            registry=${registry}
+            links=${links} /><//
+      ><//>
     </section>
   `
 }
@@ -830,4 +857,160 @@ export function Columns({
       />
     <//>
   `
+}
+
+/**
+ * One column frame that a page docks itself, outside the workspace's column
+ * list: the same frame, header and body as a workspace column, with the
+ * column drag bar on its right edge to resize it. It has no close, split,
+ * float or swap; the page owns it (the map editor's tile library).
+ *
+ * @param {{
+ *   title: string,
+ *   width: number,
+ *   onResize: (width: number) => void,
+ *   side?: 'left'|'right',
+ *   actions?: any,
+ *   children?: any,
+ * }} props - `width` in px; `onResize` hears every width a drag passes,
+ *   never below `MIN_COLUMN_WIDTH`. `side` is the page edge it is docked
+ *   at: the drag bar is on its other edge. `actions` go at the header's right.
+ */
+export function DockedColumn({
+  title,
+  width,
+  onResize,
+  side = 'left',
+  actions = null,
+  children,
+  ...rest
+}) {
+  const tip = useContext(TooltipContext)
+  const toward = side === 'right' ? -1 : 1
+  function start(event) {
+    event.preventDefault()
+    const startX = event.clientX
+    const move = (e) =>
+      onResize(
+        Math.max(MIN_COLUMN_WIDTH, width + toward * (e.clientX - startX)),
+      )
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+  const frame = html`<section
+    class=${frameClass(currentTheme.value, false, false, false)}
+    style=${{ width: `${width}px` }}
+    data-docked-column
+    ...${rest}
+  >
+    <${Header} style=${{ cursor: 'default' }}>
+      <${Title}>${title}<//>
+      ${actions}
+    <//>
+    <${Body}>${children}<//>
+  </section>`
+  const bar = html`<${Divider}
+    role="separator"
+    aria-orientation="vertical"
+    data-docked-resize
+    ...${tooltipHandlers(tip, `drag to resize (at least ${MIN_COLUMN_WIDTH}px)`)}
+    onPointerDown=${start}
+  />`
+  return html`
+    <${Fragment}>${side === 'right' ? [bar, frame] : [frame, bar]}<//>
+  `
+}
+
+/**
+ * One floating panel that a page opens itself, outside the workspace's
+ * floating list: the same frame, header and body as a workspace floating
+ * panel (drag the header to move it, Close at its right), with no Dock;
+ * the page owns it (the map editor's Tiles Inventory).
+ *
+ * @param {{
+ *   title: string,
+ *   onClose: () => void,
+ *   width?: number,
+ *   height?: number,
+ *   start?: { left: number, top: number },
+ *   status?: any,
+ *   children?: any,
+ * }} props - `width` and `height` in px (`height` unset fits the content);
+ *   `start` is where it first appears; `status` goes left of the title.
+ */
+export function FloatingWindow({
+  title,
+  onClose,
+  width = 320,
+  height,
+  start = startPosition(0),
+  status = null,
+  children,
+  ...rest
+}) {
+  const tip = useContext(TooltipContext)
+  const [position, setPosition] = useState(() => clampPosition(start))
+
+  function startMove(event) {
+    if (event.button !== undefined && event.button !== 0) return
+    if (event.target.closest?.('button')) return
+    event.preventDefault()
+    const startX = event.clientX
+    const startY = event.clientY
+    const from = position
+    const move = (e) =>
+      setPosition(
+        clampPosition({
+          left: from.left + e.clientX - startX,
+          top: from.top + e.clientY - startY,
+        }),
+      )
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+
+  return createPortal(
+    html`<section
+      class=${frameClass(currentTheme.value, false, false, false, true)}
+      data-floating-window
+      style=${{
+        position: 'fixed',
+        left: `${position.left}px`,
+        top: `${position.top}px`,
+        width: `${width}px`,
+        ...(height ? { height: `${height}px` } : { maxHeight: '70vh' }),
+        zIndex: 900,
+        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+      }}
+      ...${rest}
+    >
+      <${Header}
+        style=${{ cursor: 'move' }}
+        ...${tooltipHandlers(tip, 'drag to move')}
+        data-floating-window-handle
+        onPointerDown=${startMove}
+      >
+        ${status}
+        <${Title}>${title}<//>
+        <${Button}
+          size="small"
+          icon="x"
+          color="transparent"
+          tooltip="close"
+          aria-label="Close"
+          onClick=${onClose}
+        />
+      <//>
+      <${Body}>${children}<//>
+    </section>`,
+    document.body,
+  )
 }

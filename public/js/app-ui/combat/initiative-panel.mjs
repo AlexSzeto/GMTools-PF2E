@@ -71,7 +71,11 @@ import {
 } from '../workspace/drop-area.mjs'
 import { linkActions } from '../workspace/link-actions.mjs'
 import { showNumberPrompt } from '../workspace/number-prompt.mjs'
-import { PanelActions, PanelMenuButton } from '../workspace/panel-actions.mjs'
+import {
+  HeaderActions,
+  PanelActions,
+  PanelMenuButton,
+} from '../workspace/panel-actions.mjs'
 import { useStore } from '../workspace/store.mjs'
 import {
   addRequest,
@@ -1201,6 +1205,8 @@ export function InitiativePanel({ links = linkActions, onDropTarget }) {
               >Start Encounter<//
             >`
       }
+    <//>
+    <${HeaderActions} label="Encounter menu">
       <${PanelMenuButton}
         label="encounter menu"
         items=${encounterMenu}

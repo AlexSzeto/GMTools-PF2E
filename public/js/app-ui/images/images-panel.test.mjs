@@ -139,6 +139,16 @@ describe('library helpers', () => {
 })
 
 describe('Images panel', () => {
+  test('the list keeps a 4px gap before the scroll bar', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    await view.findByText('Zekie')
+    const list = getComputedStyle(
+      document.querySelector('[data-results-scroll]'),
+    )
+    expect(list.paddingRight).toBe('4px')
+    expect(list.paddingLeft).toBe('0px')
+  })
+
   test('one Filter line takes words and category words', async () => {
     const view = render(html`<${ImagesPanel} />`)
     await view.findByText('Zekie')
@@ -453,12 +463,51 @@ describe('Images panel', () => {
     expect(shownTo).toEqual(['portrait-zekie.png'])
 
     fireEvent.contextMenu(view.getByText('Keep').closest('button'))
+    // A list item's menu ends with Delete, under a divider.
     expect(contextMenu.value.items.map((i) => i.label)).toEqual([
       'Edit Details',
       'Show on the Left',
+      'Delete',
     ])
+    expect(contextMenu.value.items[2].dividerBefore).toBe(true)
     contextMenu.value.items[1].run()
     expect(shownTo).toEqual(['portrait-zekie.png', 'maps/keep.png'])
+  })
+
+  test("a list item's right-click Delete asks first; Cancel keeps it, Delete deletes it", async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    await view.findByText('Zekie')
+    const del = () => {
+      fireEvent.contextMenu(view.getByText('Zekie').closest('button'))
+      contextMenu.value.items.find((i) => i.id === 'delete').run()
+    }
+    del()
+    fireEvent.click(await view.findByRole('button', { name: /Cancel$/ }))
+    await waitFor(() =>
+      expect(document.body.textContent).not.toMatch(/deleted\/images folder/),
+    )
+    expect(requests.some((r) => r.method === 'DELETE')).toBe(false)
+    del()
+    const confirm = await waitFor(() => {
+      const found = within(document.body)
+        .getAllByRole('button', { name: /Delete$/ })
+        .at(-1)
+      expect(document.body.textContent).toMatch(/deleted\/images folder/)
+      return found
+    })
+    fireEvent.click(confirm)
+    await waitFor(() => expect(shown(view)).not.toContain('Zekie'))
+    const removed = requests.find((r) => r.method === 'DELETE')
+    expect(removed.url.searchParams.get('path')).toBe('portrait-zekie.png')
+  })
+
+  test('a pick list has no Delete', async () => {
+    const view = render(html`<${ImagesPanel} onPick=${() => {}} />`)
+    await view.findByText('Zekie')
+    fireEvent.contextMenu(view.getByText('Zekie').closest('button'))
+    expect(
+      (contextMenu.value?.items ?? []).some((i) => i.id === 'delete'),
+    ).toBe(false)
   })
 
   test('Upload opens the file browser, uploads the file at once and opens its details', async () => {
@@ -505,5 +554,19 @@ describe('Images panel', () => {
     })
     // As text it is the image's markdown, for a drop into the editor.
     expect(data.get('text/plain')).toBe('![Zekie](portrait-zekie.png)')
+  })
+})
+
+describe('the results scroll, the filter stays', () => {
+  test('only the grid scrolls; the filter is outside it', async () => {
+    const view = render(html`<${ImagesPanel} />`)
+    await view.findByText('Zekie')
+    const scroll = document.querySelectorAll('[data-results-scroll]')
+    expect(scroll).toHaveLength(1)
+    expect(scroll[0].getAttribute('aria-label')).toBe('Images')
+    expect(
+      scroll[0].contains(document.querySelector('#images-panel-filter')),
+    ).toBe(false)
+    expect(document.querySelector('#images-panel-filter')).toBeTruthy()
   })
 })

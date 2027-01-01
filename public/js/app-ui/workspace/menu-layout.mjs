@@ -1,22 +1,31 @@
 // The top menu's order and names, in one place so a rename is one edit.
 // Each item is a top-level button (`entry`: a registered menu entry's id)
 // or a group (`id`, `label`, `icon`, `items`) that opens a menu of entries.
-// `label` replaces the registered entry's own label in the menu.
+// `label` replaces the registered entry's own label in the menu. Every entry
+// carries one, so another page (the map editor) can list the workspace's
+// entries, for their keyboard shortcuts, from this layout alone.
 
 /** The top menu, left to right. */
 export const TOP_MENU = Object.freeze([
-  { entry: 'panel:shortcuts' },
+  { entry: 'panel:shortcuts', label: 'Shortcuts' },
   {
     id: 'system',
     label: 'System',
     icon: 'cog',
-    items: [{ entry: 'panel:settings' }, { entry: 'panel:statistics' }],
+    items: [
+      { entry: 'panel:settings', label: 'Settings' },
+      { entry: 'panel:statistics', label: 'Statistics' },
+    ],
   },
   {
     id: 'assets',
     label: 'Assets',
     icon: 'image',
-    items: [{ entry: 'images' }, { entry: 'sound', label: 'Audio' }],
+    items: [
+      { entry: 'images', label: 'Images' },
+      { entry: 'sound', label: 'Audio' },
+      { entry: 'map-editor', label: 'Map Editor' },
+    ],
   },
   {
     id: 'reference',
@@ -25,7 +34,7 @@ export const TOP_MENU = Object.freeze([
     items: [
       { entry: 'document-search', label: 'Search Documents' },
       { entry: 'rules', label: 'Search Rules' },
-      { entry: 'rulebook' },
+      { entry: 'rulebook', label: 'Rulebook' },
       { entry: 'card-grid', label: 'Card Grid' },
       { entry: 'panel:new-document', label: 'New Document…' },
       { entry: 'new-homebrew', label: 'New Homebrew…' },
@@ -37,12 +46,41 @@ export const TOP_MENU = Object.freeze([
     icon: 'dice-5',
     items: [
       { entry: 'player-display', label: 'Visuals' },
-      { entry: 'mixer' },
-      { entry: 'initiative' },
-      { entry: 'party' },
+      { entry: 'mixer', label: 'Mixer' },
+      { entry: 'initiative', label: 'Initiative' },
+      { entry: 'party', label: 'Party' },
     ],
   },
 ])
+
+/**
+ * The menu entries both pages (the workspace and the map editor) have, with
+ * the same ids, so one combination opens them on either.
+ */
+export const SHARED_ENTRIES = Object.freeze([
+  'panel:shortcuts',
+  'panel:settings',
+  'panel:statistics',
+])
+
+/**
+ * A layout's entries as the layout itself names them, in menu order, each
+ * with its group's label: what a page lists of another page's menu.
+ *
+ * @param {readonly object[]} [layout]
+ * @returns {{ id: string, label: string, group?: string }[]}
+ */
+export function layoutEntries(layout = TOP_MENU) {
+  return layout.flatMap((item) =>
+    item.entry
+      ? [{ id: item.entry, label: item.label ?? item.entry }]
+      : item.items.map(({ entry, label }) => ({
+          id: entry,
+          label: label ?? entry,
+          group: item.label,
+        })),
+  )
+}
 
 /**
  * The menu to draw from the registered entries: `{ entry }` buttons and
