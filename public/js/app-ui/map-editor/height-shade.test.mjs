@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { ShaderLib } from 'three'
+import { BoxGeometry, ShaderLib } from 'three'
 import {
   createTileMaterial,
   HEIGHT_SHADE,
   heightShadeAmount,
+  isUnshadedTile,
+  tileMeshes,
   SHADE_TOP,
 } from './map-view.mjs'
 
@@ -47,5 +49,56 @@ describe('height shading', () => {
     const material = createTileMaterial()
     expect(material.onBeforeCompile.toString()).not.toContain('heightShade')
     material.dispose()
+  })
+
+  test('tiles in the Floors category are left out, whatever the case', () => {
+    expect(isUnshadedTile({ category: 'Floors' })).toBe(true)
+    expect(isUnshadedTile({ category: ' floors ' })).toBe(true)
+    expect(isUnshadedTile({ category: 'Walls' })).toBe(false)
+    expect(isUnshadedTile({ category: 'Stairs' })).toBe(false)
+    expect(isUnshadedTile({ category: 'Floor' })).toBe(false)
+    expect(isUnshadedTile({})).toBe(false)
+    expect(isUnshadedTile(null)).toBe(false)
+  })
+
+  test('a Floors kind is drawn with the plain material, every other with the shaded one', () => {
+    const geometry = new BoxGeometry(1, 1, 1)
+    const tiles = [
+      { id: 'floor', category: 'Floors', width: 2, depth: 2 },
+      { id: 'wall', category: 'Walls', width: 2, depth: 1 },
+    ]
+    const map = {
+      tiles: [
+        { tile: 'floor', x: 0, y: 0, rotation: 0 },
+        { tile: 'wall', x: 0, y: 4, rotation: 0 },
+        { tile: 'gone', x: 8, y: 0, rotation: 0 },
+      ],
+    }
+    const shaded = createTileMaterial({ value: HEIGHT_SHADE })
+    const plain = createTileMaterial()
+    const drawn = (options) =>
+      Object.fromEntries(
+        tileMeshes({
+          map,
+          tiles,
+          geometryFor: () => geometry,
+          missingGeometry: geometry,
+          ...options,
+        }).map((mesh, i) => [['floor', 'wall', 'missing'][i], mesh.material]),
+      )
+    expect(drawn({ material: shaded, plainMaterial: plain })).toEqual({
+      floor: plain,
+      wall: shaded,
+      missing: shaded,
+    })
+    // Without a plain material every kind takes the one given.
+    expect(drawn({ material: shaded })).toEqual({
+      floor: shaded,
+      wall: shaded,
+      missing: shaded,
+    })
+    geometry.dispose()
+    shaded.dispose()
+    plain.dispose()
   })
 })

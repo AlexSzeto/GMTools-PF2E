@@ -5,7 +5,7 @@ import { listTiles, modelLibraryApi, saveTileInfo } from './tiles-api.mjs'
 const stored = {
   id: 'heavy-wall',
   name: 'Heavy Wall A',
-  colors: ['#afafb2'],
+  colors: ['#959599'], // stored while Bright added 10 points
   paletteColors: [{ hex: '#7b7b80', bright: true }],
 }
 const custom = { id: 'rug', name: 'Rug', colors: ['#abcdef'] }
@@ -26,6 +26,7 @@ describe("the library calls draw Bright colours at today's strength", () => {
     for (const list of [listTiles, modelLibraryApi('props').list]) {
       const [wall, rug] = await list(fetchImpl)
       expect(wall.colors).toEqual([brighten('#7b7b80')])
+      expect(wall.colors).toEqual(['#afafb2'])
       expect(rug).toEqual(custom)
     }
   })
@@ -34,7 +35,7 @@ describe("the library calls draw Bright colours at today's strength", () => {
     const { calls, fetchImpl } = server(stored)
     const saved = await saveTileInfo('heavy-wall', stored, fetchImpl)
     expect(saved.colors).toEqual([brighten('#7b7b80')])
-    expect(JSON.parse(calls[0][1].body).colors).toEqual(['#afafb2'])
+    expect(JSON.parse(calls[0][1].body).colors).toEqual(['#959599'])
     const prop = await modelLibraryApi('props').saveInfo('p', stored, fetchImpl)
     expect(prop.colors).toEqual([brighten('#7b7b80')])
   })

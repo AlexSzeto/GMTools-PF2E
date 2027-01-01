@@ -52,10 +52,10 @@ export function sameHex(a, b) {
 }
 
 /**
- * How many points of HSL lightness Bright adds: 10, down from 20 once
- * height shading lightened the map too (Alex, 2027-01-01).
+ * How many points of HSL lightness Bright adds: 20 (it was 10 for a while
+ * in the height-shading trial, 2027-01-01).
  */
-export const BRIGHT_LIGHTNESS = 10
+export const BRIGHT_LIGHTNESS = 20
 
 /** `hex` with `BRIGHT_LIGHTNESS` more points of HSL lightness (at most 100). */
 export function brighten(hex, points = BRIGHT_LIGHTNESS) {
@@ -103,7 +103,7 @@ export function brighten(hex, points = BRIGHT_LIGHTNESS) {
 /**
  * A tile's or prop's info with a Bright palette colour drawn at today's
  * `BRIGHT_LIGHTNESS`: `colors[0]` is stored already brightened, so a colour
- * saved when Bright added more is re-derived from `paletteColors[0]`. A
+ * saved when Bright added a different amount is re-derived from `paletteColors[0]`. A
  * plain palette colour, a custom colour or a bad hex is left as it is.
  *
  * @param {object} info

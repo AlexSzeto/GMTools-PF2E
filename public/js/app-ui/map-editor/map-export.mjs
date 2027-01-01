@@ -226,6 +226,8 @@ export async function renderMapImage(
   const material = createTileMaterial(
     heightShade ? { value: HEIGHT_SHADE } : null,
   )
+  // Floors are never height shaded (`isUnshadedTile`).
+  const plainMaterial = heightShade ? createTileMaterial() : material
   const edgeMaterial = createEdgeMaterial(parchmentColors.primary.background)
   const missingGeometry = createMissingGeometry()
   const meshes = []
@@ -250,6 +252,7 @@ export async function renderMapImage(
         tiles,
         geometryFor: (id) => geometries.get(id),
         material,
+        plainMaterial,
         missingGeometry,
       }),
     )
@@ -343,6 +346,7 @@ export async function renderMapImage(
     for (const geometry of propGeometries.values()) geometry.dispose()
     missingGeometry.dispose()
     material.dispose()
+    if (plainMaterial !== material) plainMaterial.dispose()
     edgeMaterial.dispose()
     renderer.dispose()
     renderer.forceContextLoss()

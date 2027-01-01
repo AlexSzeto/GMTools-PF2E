@@ -142,6 +142,18 @@ export function heightShadeAmount(height, strength = HEIGHT_SHADE) {
 }
 
 /**
+ * Whether height shading leaves `tile` out: tiles in the Floors category
+ * (Alex, 2027-01-01). Categories are typed by hand, so case and spaces
+ * around the word do not matter.
+ *
+ * @param {{ category?: string }|null|undefined} tile
+ * @returns {boolean}
+ */
+export function isUnshadedTile(tile) {
+  return tile?.category?.trim().toLowerCase() === 'floors'
+}
+
+/**
  * Tiles are flat-shaded in their instance colour. With `shade`, a uniform
  * `{ value }` holding the height shading's strength (0 turns it off), each
  * point is shaded by its height above the table (`heightShadeAmount`):
@@ -197,11 +209,15 @@ outgoingLight = pow( shadeShown, vec3( 2.2 ) );
  * model `geometryFor` does not have yet is left out; a tile not in the
  * library is drawn with `missingGeometry`.
  *
+ * A kind whose tile `isUnshadedTile` is drawn with `plainMaterial` when one
+ * is given (a height-shaded `material` leaves Floors out).
+ *
  * @param {{
  *   map: { tiles: object[] },
  *   tiles: object[],
  *   geometryFor: (id: string) => import('three').BufferGeometry|undefined,
  *   material: import('three').Material,
+ *   plainMaterial?: import('three').Material,
  *   missingGeometry: import('three').BufferGeometry,
  *   selection?: Set<number>,
  *   selectedColor?: import('three').Color,
@@ -213,6 +229,7 @@ export function tileMeshes({
   tiles,
   geometryFor,
   material,
+  plainMaterial = material,
   missingGeometry,
   selection = new Set(),
   selectedColor = null,
@@ -239,7 +256,11 @@ export function tileMeshes({
     const geometry = id === null ? missingGeometry : geometryFor(id)
     if (!geometry) continue
     const tile = id === null ? null : lib.get(id)
-    const mesh = new InstancedMesh(geometry, material, indexes.length)
+    const mesh = new InstancedMesh(
+      geometry,
+      isUnshadedTile(tile) ? plainMaterial : material,
+      indexes.length,
+    )
     indexes.forEach((index, i) => {
       const placed = map.tiles[index]
       const { w, d } = footprint(tile ?? {}, placed.rotation)
@@ -537,6 +558,7 @@ export function createMapView(
   }
   showHeightShade()
   const tileMaterial = createTileMaterial(shade)
+  const plainTileMaterial = createTileMaterial()
   let current = {
     map: { tiles: [] },
     tiles: [],
@@ -750,6 +772,7 @@ export function createMapView(
         return geometries.get(id)
       },
       material: tileMaterial,
+      plainMaterial: plainTileMaterial,
       missingGeometry,
       selection: current.selection,
       selectedColor,
@@ -1044,6 +1067,7 @@ export function createMapView(
       for (const geometry of geometries.values()) geometry.dispose()
       missingGeometry.dispose()
       tileMaterial.dispose()
+      plainTileMaterial.dispose()
       ghostMaterial.dispose()
       dropMeshes(scene, edges)
       dropMeshes(ghostScene, ghostEdges)

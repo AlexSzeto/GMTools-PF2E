@@ -55,6 +55,17 @@ The suggestion it refers to: a small change to the shared tile material that lig
   - Docs: `docs/map-editor.md` where Bright is described.
   - Browser check with a test tile saved with a Bright colour at the old 20%: it draws at 10% on the map.
 
+- [x] Height shading on every tile but Floors; Bright back to 20 points
+  - Alex, 2027-01-01: "we'll tie the height shader to specific tile types. All tiles with the exception of tiles in the Floors category gets the shader, and for now, return the brightness adjustment back to 20%."
+  - `public/js/app-ui/map-editor/map-view.mjs`: new `isUnshadedTile(tile)`, true when the tile's `category` (trimmed, any case) is `Floors`. `tileMeshes` takes an optional `plainMaterial`; a kind whose tile is unshaded is drawn with it, every other kind (and a missing tile) with `material`. `createMapView` makes `plainTileMaterial = createTileMaterial()` (no shade) and passes it; it is disposed with the others.
+  - `public/js/app-ui/map-editor/map-export.mjs` `renderMapImage`: with `heightShade` on, tiles get the shaded material and Floors the plain one; with it off, both are the plain one as before.
+  - Props are not tiles, and the request does not name them, so they keep the shading as they have it now (to be confirmed with Alex).
+  - `public/js/app-ui/map-editor/color-palette.mjs`: `BRIGHT_LIGHTNESS` back to 20. `withPaletteColor` stays, so a tile saved while it was 10 draws at 20 again.
+  - The H toggle stays as it is.
+  - Tests: `height-shade.test.mjs` (`isUnshadedTile`: Floors, " floors ", not Walls, Stairs, no category; `tileMeshes` draws a Floors kind with `plainMaterial` and a Walls kind with `material`, and falls back to `material` without `plainMaterial`); `color-palette.test.mjs` back to 20-point values; `tiles-api.test.mjs` re-derives a colour stored at 10 points to the 20-point one.
+  - Docs: `docs/map-editor.md` height-shading and Bright paragraphs.
+  - Browser check with test stairs tiles, one in Floors and one in Stairs, beside a real castle floor and heavy wall: with H on the Floors tiles match H off, the others are shaded; a Bright test tile draws 20 points lighter.
+
 ## Implementation Details
 
 - **Why the stairs look flat:** the top-down camera looks straight down and the light is a fixed sun from the north-west, 45° up, plus a hemisphere fill. Lambert light on a face depends only on its normal, so every upward face gets the same light whatever its height, and there are no cast shadows.
