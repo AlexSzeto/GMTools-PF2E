@@ -7,11 +7,13 @@ import {
   PALETTE_COLUMNS,
   SWATCH_GAP_PX,
   SWATCH_PX,
+  BRIGHT_LIGHTNESS,
   brighten,
   colorTip,
   paletteMatch,
   filterPalette,
   sameHex,
+  withPaletteColor,
 } from './color-palette.mjs'
 
 afterEach(() => {
@@ -22,7 +24,7 @@ afterEach(() => {
 const colors = [
   { label: 'Black', hex: '#000000' },
   { label: 'Blue (Basic)', hex: '#004991' },
-  { label: 'Gray (Basic)', hex: '#333333' },
+  { label: 'Gray (Basic)', hex: '#1a1a1a' },
   { label: 'Pro Blue', hex: '#007DD6' },
   { label: 'Tough Sand', hex: '#FBEEC8' },
 ]
@@ -67,16 +69,17 @@ describe('palette helpers', () => {
     expect(filterPalette(colors, '')).toBe(colors)
   })
 
-  test('Bright adds 20 points of HSL lightness, up to white', () => {
-    expect(brighten('#000000')).toBe('#333333')
-    expect(brighten('#ff0000')).toBe('#ff6666')
+  test('Bright adds 10 points of HSL lightness, up to white', () => {
+    expect(BRIGHT_LIGHTNESS).toBe(10)
+    expect(brighten('#000000')).toBe('#1a1a1a')
+    expect(brighten('#ff0000')).toBe('#ff3333')
     expect(brighten('#ffffff')).toBe('#ffffff')
     expect(brighten('#f0f0f0')).toBe('#ffffff')
   })
 
   test('a colour matches a bright palette colour first, then a plain one', () => {
-    // #333333 is both Black made bright and Gray (Basic) itself.
-    expect(paletteMatch(colors, '#333333')).toEqual({
+    // #1a1a1a is both Black made bright and Gray (Basic) itself.
+    expect(paletteMatch(colors, '#1a1a1a')).toEqual({
       color: colors[0],
       bright: true,
     })
@@ -85,6 +88,38 @@ describe('palette helpers', () => {
       bright: false,
     })
     expect(paletteMatch(colors, '#123456')).toBeNull()
+  })
+
+  test("a Bright colour saved at the old 20 points is drawn at today's", () => {
+    // Heavy Wall A: #7b7b80 with Bright, stored when Bright added 20.
+    const wall = {
+      name: 'Heavy Wall A',
+      colors: ['#afafb2', '#123456'],
+      paletteColors: [{ hex: '#7b7b80', bright: true }],
+    }
+    const drawn = withPaletteColor(wall)
+    expect(drawn.colors).toEqual([brighten('#7b7b80'), '#123456'])
+    expect(drawn.colors[0]).not.toBe('#afafb2')
+    expect(drawn.paletteColors).toBe(wall.paletteColors)
+    expect(wall.colors[0]).toBe('#afafb2')
+    // Already right, plain, custom or broken: left as it is.
+    const current = {
+      colors: [brighten('#7b7b80')],
+      paletteColors: [{ hex: '#7b7b80', bright: true }],
+    }
+    expect(withPaletteColor(current)).toBe(current)
+    const plain = {
+      colors: ['#7b7b80'],
+      paletteColors: [{ hex: '#7b7b80', bright: false }],
+    }
+    expect(withPaletteColor(plain)).toBe(plain)
+    const custom = { colors: ['#abcdef'] }
+    expect(withPaletteColor(custom)).toBe(custom)
+    const broken = {
+      colors: ['#abcdef'],
+      paletteColors: [{ hex: 'nope', bright: true }],
+    }
+    expect(withPaletteColor(broken)).toBe(broken)
   })
 
   test('8 columns of 20px squares, 2px apart', () => {
@@ -136,9 +171,9 @@ describe('ColorField', () => {
     const bright = panel.querySelector('input[type=checkbox]')
     expect(bright.checked).toBe(false)
     fireEvent.click(bright)
-    expect(swatches()[0].style.background).toMatch(/#333333|rgb\(51, 51, 51\)/)
+    expect(swatches()[0].style.background).toMatch(/#1a1a1a|rgb\(26, 26, 26\)/)
     expect(swatches()[0].getAttribute('aria-label')).toBe(
-      'Black \u00b7 #333333',
+      'Black \u00b7 #1A1A1A',
     )
     fireEvent.click(swatches()[3])
     expect(onChange).toHaveBeenCalledWith(brighten('#007dd6'), {
@@ -161,8 +196,8 @@ describe('ColorField', () => {
   })
 
   test('bright colours are checked first: Black made bright, not Gray', () => {
-    fireEvent.click(field('#333333'))
-    expect(marked()).toEqual(['Black \u00b7 #333333'])
+    fireEvent.click(field('#1a1a1a'))
+    expect(marked()).toEqual(['Black \u00b7 #1A1A1A'])
   })
 
   test('nothing matching says so', () => {

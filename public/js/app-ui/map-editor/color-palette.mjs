@@ -51,8 +51,11 @@ export function sameHex(a, b) {
   return Boolean(left) && left === normalHex(b)
 }
 
-/** How many points of HSL lightness Bright adds. */
-export const BRIGHT_LIGHTNESS = 20
+/**
+ * How many points of HSL lightness Bright adds: 10, down from 20 once
+ * height shading lightened the map too (Alex, 2027-01-01).
+ */
+export const BRIGHT_LIGHTNESS = 10
 
 /** `hex` with `BRIGHT_LIGHTNESS` more points of HSL lightness (at most 100). */
 export function brighten(hex, points = BRIGHT_LIGHTNESS) {
@@ -95,6 +98,23 @@ export function brighten(hex, points = BRIGHT_LIGHTNESS) {
       .toString(16)
       .padStart(2, '0')
   return `#${byte(r1)}${byte(g1)}${byte(b1)}`
+}
+
+/**
+ * A tile's or prop's info with a Bright palette colour drawn at today's
+ * `BRIGHT_LIGHTNESS`: `colors[0]` is stored already brightened, so a colour
+ * saved when Bright added more is re-derived from `paletteColors[0]`. A
+ * plain palette colour, a custom colour or a bad hex is left as it is.
+ *
+ * @param {object} info
+ * @returns {object}
+ */
+export function withPaletteColor(info) {
+  const palette = info?.paletteColors?.[0]
+  if (!palette?.bright || !normalHex(palette.hex)) return info
+  const shown = shownHex(palette, true)
+  if (sameHex(shown, info.colors?.[0])) return info
+  return { ...info, colors: [shown, ...(info.colors ?? []).slice(1)] }
 }
 
 /** A palette colour as drawn: its own, or brightened. */

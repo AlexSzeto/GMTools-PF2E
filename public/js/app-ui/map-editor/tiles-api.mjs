@@ -1,6 +1,7 @@
 /**
  * The campaign's tile library on the server (server/features/tiles).
  */
+import { withPaletteColor } from './color-palette.mjs'
 
 /** The address of a tile's model. */
 export function tileModelUrl(id) {
@@ -13,9 +14,20 @@ async function answer(res) {
   return body
 }
 
+/**
+ * A library list or a stored info as the server sent it, with Bright
+ * palette colours drawn at today's strength (`withPaletteColor`).
+ */
+async function infoAnswer(res) {
+  const body = await answer(res)
+  return Array.isArray(body)
+    ? body.map(withPaletteColor)
+    : withPaletteColor(body)
+}
+
 /** Every tile of the current campaign, by name. */
 export async function listTiles(fetchImpl = fetch) {
-  return answer(await fetchImpl('/api/campaign/tiles'))
+  return infoAnswer(await fetchImpl('/api/campaign/tiles'))
 }
 
 /**
@@ -35,7 +47,7 @@ export async function saveTile(id, glb, info, fetchImpl = fetch) {
       body: glb,
     }),
   )
-  return answer(
+  return infoAnswer(
     await fetchImpl(path, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -46,7 +58,7 @@ export async function saveTile(id, glb, info, fetchImpl = fetch) {
 
 /** Store a tile's info only; its model stays as it is. */
 export async function saveTileInfo(id, info, fetchImpl = fetch) {
-  return answer(
+  return infoAnswer(
     await fetchImpl(`/api/campaign/tiles/${encodeURIComponent(id)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -74,7 +86,7 @@ export function modelLibraryApi(folderName) {
   const base = `/api/campaign/${folderName}`
   const at = (id) => `${base}/${encodeURIComponent(id)}`
   const putInfo = async (id, info, fetchImpl) =>
-    answer(
+    infoAnswer(
       await fetchImpl(at(id), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -83,7 +95,7 @@ export function modelLibraryApi(folderName) {
     )
   return {
     modelUrl: (id) => `/campaign-${folderName}/${encodeURIComponent(id)}.glb`,
-    list: async (fetchImpl = fetch) => answer(await fetchImpl(base)),
+    list: async (fetchImpl = fetch) => infoAnswer(await fetchImpl(base)),
     async save(id, glb, info, fetchImpl = fetch) {
       await answer(
         await fetchImpl(`${at(id)}/model`, {

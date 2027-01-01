@@ -47,6 +47,14 @@ The suggestion it refers to: a small change to the shared tile material that lig
   - Docs: `docs/map-editor.md` Lighting section's height-shading paragraph.
   - Browser check with a test stairs tile running from the table past wall height: lighter low, unchanged at wall height, darker above, against H off; a wall top unchanged.
 
+- [x] Bright palette colours: 10 points lighter instead of 20
+  - Alex, 2027-01-01: "let's try this: because the bright tiles are now double dipping on lightness adjustments, let bright colors apply a 10% brightness increase instead of 20%."
+  - The 20% is the colour palette's **Bright** option: `BRIGHT_LIGHTNESS = 20` points of HSL lightness in `public/js/app-ui/map-editor/color-palette.mjs` (`brighten`, `shownHex`). Set it to 10. Height shading is unchanged.
+  - A Bright colour is stored already brightened in a tile's or prop's info (`colors[0]`, with `paletteColors[0] = { hex, bright: true }` beside it), so the constant alone would only change new picks. New `withPaletteColor(info)` in `color-palette.mjs`: when `paletteColors[0]` is bright and its hex valid, `colors[0]` becomes `shownHex(paletteColors[0], true)`; anything else is returned as it is. `tiles-api.mjs` applies it to every entry `listTiles` and `modelLibraryApi(...).list` return, and to the info `saveTileInfo` / `saveInfo` / `save` answer with, so the map, Export Image, thumbnails, the modals and the colour field all draw the 10% colour. The files are not rewritten: a tile's stored colour changes when it is next saved (Alex's files are not edited by hand or by a migration).
+  - Tests: `color-palette.test.mjs` (`brighten` adds 10 points; `withPaletteColor` re-derives a bright colour, leaves a plain palette colour, a custom colour and a missing palette alone); `tiles-api` list re-derives bright colours.
+  - Docs: `docs/map-editor.md` where Bright is described.
+  - Browser check with a test tile saved with a Bright colour at the old 20%: it draws at 10% on the map.
+
 ## Implementation Details
 
 - **Why the stairs look flat:** the top-down camera looks straight down and the light is a fixed sun from the north-west, 45° up, plus a hemisphere fill. Lambert light on a face depends only on its normal, so every upward face gets the same light whatever its height, and there are no cast shadows.
