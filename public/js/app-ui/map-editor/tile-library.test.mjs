@@ -206,6 +206,42 @@ describe('Orbit View', () => {
   })
 })
 
+describe('Manage Tile', () => {
+  test('with onManage the right-click menu offers Manage Tile, which hands over the tile', async () => {
+    const managed = []
+    const view = render(
+      html`<${TileLibraryPanel}
+          tiles=${tiles}
+          onManage=${(tile) => managed.push(tile.id)}
+          loadGeometry=${async () => new BoxGeometry(1, 1, 1)}
+        />
+        <${ContextMenuHost} />`,
+    )
+    fireEvent.contextMenu(document.querySelector('[data-tile="w1"]'), {
+      clientX: 20,
+      clientY: 20,
+    })
+    fireEvent.click(await waitFor(() => view.getByText('Manage Tile')))
+    expect(managed).toEqual(['w1'])
+  })
+
+  test('without onManage there is no Manage Tile', async () => {
+    const view = render(
+      html`<${TileLibraryPanel}
+          tiles=${tiles}
+          loadGeometry=${async () => new BoxGeometry(1, 1, 1)}
+        />
+        <${ContextMenuHost} />`,
+    )
+    fireEvent.contextMenu(document.querySelector('[data-tile="w1"]'), {
+      clientX: 20,
+      clientY: 20,
+    })
+    await waitFor(() => view.getByText('Orbit View'))
+    expect(view.queryByText('Manage Tile')).toBeNull()
+  })
+})
+
 describe('a picked tile is brought into view', () => {
   test('picking a tile the filter hides clears the filter and scrolls to it; one it shows keeps the filter', async () => {
     const scrolled = []
@@ -406,6 +442,25 @@ describe('the Props list', () => {
     await waitFor(() => view.getByText('Orbit View'))
     expect(view.getByText('Delete')).toBeTruthy()
     expect(view.queryByText('Define Edges')).toBeNull()
+  })
+
+  test('a prop offers Manage Prop with onManage', async () => {
+    const managed = []
+    const view = render(
+      html`<${TileLibraryPanel}
+          kind="props"
+          tiles=${props}
+          onManage=${(p) => managed.push(p.id)}
+          loadGeometry=${async () => new BoxGeometry(1, 1, 1)}
+        />
+        <${ContextMenuHost} />`,
+    )
+    fireEvent.contextMenu(document.querySelector('[data-prop="chair"]'), {
+      clientX: 20,
+      clientY: 20,
+    })
+    fireEvent.click(await waitFor(() => view.getByText('Manage Prop')))
+    expect(managed).toEqual(['chair'])
   })
 
   test('an empty props library says how to start it', () => {

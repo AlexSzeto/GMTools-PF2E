@@ -218,6 +218,12 @@ describe('Manage Tiles', () => {
     expect(rows().map((row) => row.dataset.row)).toEqual(['e-trp-floor'])
   })
 
+  test('with only, it lists just those tiles', async () => {
+    const { rows } = manage({ only: ['e-trp-floor'] })
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(rows().map((row) => row.dataset.row)).toEqual(['e-trp-floor'])
+  })
+
   test('the table scrolls inside its own box; the filter stays outside it', async () => {
     const { rows } = manage()
     await waitFor(() => expect(rows()).toHaveLength(3))

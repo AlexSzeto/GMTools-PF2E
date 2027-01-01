@@ -163,6 +163,42 @@ describe('MapEditorPage', () => {
     ).toBe('Heavy Wall A')
   })
 
+  test("a tile's Manage Tile lists only it; the menu's Manage Tiles lists them all again", async () => {
+    const tile = (id, name) => ({
+      id,
+      name,
+      category: 'Walls',
+      width: 2,
+      depth: 1,
+      colors: ['#8c8c8c'],
+      owned: 1,
+    })
+    const view = render(
+      html`<${MapEditorPage}
+        createView=${fakeMapView().createView}
+        mapsApi=${fakeMapsApi()}
+        load=${async () => [tile('wall-a', 'Wall A'), tile('wall-b', 'Wall B')]}
+        loadProps=${async () => []}
+        loadCampaign=${campaign}
+      />`,
+    )
+    await waitFor(() => view.getByText('Wall B'))
+    fireEvent.contextMenu(document.querySelector('[data-tile="wall-b"]'), {
+      clientX: 20,
+      clientY: 20,
+    })
+    fireEvent.click(await waitFor(() => view.getByText('Manage Tile')))
+    const rows = () =>
+      [...document.querySelectorAll('tr[data-row]')].map((r) => r.dataset.row)
+    await waitFor(() => expect(rows()).toEqual(['wall-b']))
+    expect(view.getByText('Manage Tiles')).toBeTruthy()
+    fireEvent.click(view.getByText('Cancel'))
+    await waitFor(() => expect(rows()).toEqual([]))
+    fireEvent.click(document.querySelector('[data-library-menu]'))
+    fireEvent.click(await waitFor(() => view.getByText('Manage Tiles')))
+    await waitFor(() => expect(rows()).toEqual(['wall-a', 'wall-b']))
+  })
+
   test('STL files dropped on the Tiles panel open Import Tiles; other files open nothing', async () => {
     const view = render(
       html`<${MapEditorPage}
@@ -239,7 +275,7 @@ describe('the status bar tile info', () => {
 })
 
 describe('panel actions', () => {
-  test('a click or typing in the layer panel deselects the map, as an empty-ground click does', async () => {
+  test('picking from the list deselects the map; typing in the filter does not', async () => {
     localStorage.removeItem('gmtools.mapEditor.layer')
     const wall = {
       id: 'wall',
@@ -284,14 +320,17 @@ describe('panel actions', () => {
     }
     const column = () => document.querySelector('[data-library-column]')
     await select()
-    // A press anywhere in the panel: its title here.
+    // A press on the panel title and typing in its filter leave it.
     fireEvent.pointerDown(column().querySelector('h2'))
-    await waitFor(() => expect(info()).toBe('no tile selected'))
-    await select()
-    // Typing in its filter.
     const filter = column().querySelector('input')
     fireEvent.input(filter, { target: { value: 'wa' } })
-    await waitFor(() => expect(info()).toBe('no tile selected'))
+    await waitFor(() => expect(filter.value).toBe('wa'))
+    expect(info()).toBe('1 tile selected for editing')
+    // Picking a tile in the filtered list clears it (the status then shows
+    // the drawing tile, which it shows only with nothing selected).
+    fireEvent.click(view.getAllByText('Heavy Wall A').at(-1))
+    await waitFor(() => expect(info()).toBe('drawing Heavy Wall A @ 0°'))
+    expect(mapView.calls.setMap.at(-1).selection.size).toBe(0)
     // The map's own click still selects.
     await select()
   })

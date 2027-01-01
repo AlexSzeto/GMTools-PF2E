@@ -36,6 +36,13 @@ Alex's words:
   - Tests: `map-editing.test.mjs` (select a tile, then a new `deselect` value clears it and `onSelectionCount` hears 0; the first render does nothing); `map-editor-page.test.mjs` (a pointer-down in the Tiles panel and typing in its filter each clear a selected tile's selection, checked through the status bar's selected count or `data-selected` state).
   - Docs: `docs/map-editor.md` editing section.
 
+- [x] Only a pick from the list deselects: the Filter took no typing
+  - Alex, 2027-01-01: "After the map selection clear change, the Filter input no longer works - it wouldn't accept any input at all. Let's narrow the actions counted for deselecting to selecting an item from the filtered list only."
+  - `public/js/app-ui/map-editor/map-editor-page.mjs`: the `DockedColumn` loses `onPointerDownCapture` and `onInputCapture`. The Tiles and Props panels' `onPick` (a click on an item in the filtered list) adds one to `deselect` beside setting the picked tile or prop. Nothing else in the panel deselects: the filter, the header, the menu, drops and the Labels panel (which has no filtered list) leave the selection alone.
+  - Tests: `map-editor-page.test.mjs` 'panel actions': picking a tile in the list clears the map's selection; typing in the filter and a press on the panel title do not, and the filter keeps the typed text.
+  - Docs: `docs/map-editor.md` deselect paragraph.
+  - Browser check on 3293: type in the Tiles filter with a tile selected on the map (the text goes in, the list filters, the selection stays); pick a tile in the list (the selection clears); the same in Props.
+
 ## Implementation Details
 
 - **Capture, not bubble:** the panel's own handlers may stop a click (a menu, the grid's drag), so the column listens in the capture phase; it never stops or changes the event.

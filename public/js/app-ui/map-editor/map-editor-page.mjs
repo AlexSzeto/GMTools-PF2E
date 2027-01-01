@@ -306,12 +306,15 @@ export function MapEditorPage({
   const [error, setError] = useState('')
   // Which window of the tile table is open: 'import', 'manage' or null.
   const [tableMode, setTableMode] = useState(null)
+  // The one tile Manage Tile lists (its id), or null for the whole library.
+  const [tableOnly, setTableOnly] = useState(null)
   const [picked, setPicked] = useState(null)
   // The props library, as the tiles: the list, the drawing prop, its
   // rotation in degrees, and which window of the props table is open.
   const [props, setProps] = useState(null)
   const [propsError, setPropsError] = useState('')
   const [propTableMode, setPropTableMode] = useState(null)
+  const [propTableOnly, setPropTableOnly] = useState(null)
   // STL files dropped on the Tiles or Props panel, for its Import modal.
   const [droppedTiles, setDroppedTiles] = useState(null)
   const [droppedProps, setDroppedProps] = useState(null)
@@ -332,9 +335,10 @@ export function MapEditorPage({
   // Height shading top down (temporary H toggle, for comparing): on at
   // every visit, not saved.
   const [heightShade, setHeightShade] = useState(true)
-  // Counts actions in the layer panel; each clears the map's selection.
+  // Counts picks from the Tiles and Props lists; each clears the map's
+  // selection.
   const [deselect, setDeselect] = useState(0)
-  const panelAction = () => setDeselect((n) => n + 1)
+  const deselectMap = () => setDeselect((n) => n + 1)
   // Which content shows (edges, props, labels), in both views and in
   // exported pictures; kept between visits.
   const [visibility, setVisibility] = useState(() => savedVisibility())
@@ -399,7 +403,10 @@ export function MapEditorPage({
       id: 'manage',
       label: 'Manage Tiles',
       icon: 'edit',
-      run: () => setTableMode('manage'),
+      run: () => {
+        setTableOnly(null)
+        setTableMode('manage')
+      },
     },
   ]
 
@@ -414,7 +421,10 @@ export function MapEditorPage({
       id: 'manage',
       label: 'Manage Props',
       icon: 'edit',
-      run: () => setPropTableMode('manage'),
+      run: () => {
+        setPropTableOnly(null)
+        setPropTableMode('manage')
+      },
     },
   ]
 
@@ -520,8 +530,6 @@ export function MapEditorPage({
             onResize=${resize}
             data-library-column
             data-layer=${layer}
-            onPointerDownCapture=${panelAction}
-            onInputCapture=${panelAction}
             actions=${
               (layer === 'tiles' &&
                 html`<${PanelMenuButton}
@@ -545,9 +553,16 @@ export function MapEditorPage({
                     tiles=${tiles}
                     error=${error}
                     picked=${picked}
-                    onPick=${(tile) => setPicked(tile.id)}
+                    onPick=${(tile) => {
+                      setPicked(tile.id)
+                      deselectMap()
+                    }}
                     onLibraryChanged=${refresh}
                     onDropFiles=${dropInto(setDroppedTiles, setTableMode)}
+                    onManage=${(tile) => {
+                      setTableOnly(tile.id)
+                      setTableMode('manage')
+                    }}
                   />`
                 : layer === 'labels'
                   ? html`<${LabelsPanel}
@@ -567,9 +582,16 @@ export function MapEditorPage({
                       tiles=${props}
                       error=${propsError}
                       picked=${pickedProp}
-                      onPick=${(prop) => setPickedProp(prop.id)}
+                      onPick=${(prop) => {
+                        setPickedProp(prop.id)
+                        deselectMap()
+                      }}
                       onLibraryChanged=${refreshProps}
                       onDropFiles=${dropInto(setDroppedProps, setPropTableMode)}
+                      onManage=${(prop) => {
+                        setPropTableOnly(prop.id)
+                        setPropTableMode('manage')
+                      }}
                     />`
             }
           <//>
@@ -586,8 +608,10 @@ export function MapEditorPage({
         manage=${tableMode === 'manage'}
         existing=${tiles ?? []}
         files=${tableMode === 'import' ? droppedTiles : null}
+        only=${tableOnly ? [tableOnly] : null}
         onClose=${() => {
           setTableMode(null)
+          setTableOnly(null)
           setDroppedTiles(null)
         }}
         onSaved=${refresh}
@@ -602,8 +626,10 @@ export function MapEditorPage({
         manage=${propTableMode === 'manage'}
         existing=${props ?? []}
         files=${propTableMode === 'import' ? droppedProps : null}
+        only=${propTableOnly ? [propTableOnly] : null}
         onClose=${() => {
           setPropTableMode(null)
+          setPropTableOnly(null)
           setDroppedProps(null)
         }}
         onSaved=${refreshProps}

@@ -258,6 +258,7 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   edgesModalProps?: object,
  *   propertiesModalProps?: object,
  *   onDropFiles?: (files: File[]) => void,
+ *   onManage?: (tile: object) => void,
  *   kind?: 'tiles'|'props',
  * }} props - `kind` picks the library (`LIBRARY_KINDS`): for props, `tiles`
  *   is the props and `picked` the drawing prop. `tiles` null while they load; `picked` is the id of the tile
@@ -270,7 +271,9 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   `edgesModalProps` and `propertiesModalProps` go to the Define Edges and
  *   Edit Properties modals (stand-ins in tests). Files dragged from the
  *   computer onto the panel outline it, and a drop hands them to
- *   `onDropFiles` (the page opens the Import modal with them).
+ *   `onDropFiles` (the page opens the Import modal with them). With
+ *   `onManage` the right-click menu also has **Manage Tile** (a prop:
+ *   **Manage Prop**), which hands it the item.
  */
 export function TileLibraryPanel({
   tiles,
@@ -283,6 +286,7 @@ export function TileLibraryPanel({
   edgesModalProps = {},
   propertiesModalProps = {},
   onDropFiles = null,
+  onManage = null,
   kind = 'tiles',
 }) {
   const tip = useContext(TooltipContext)
@@ -375,6 +379,16 @@ export function TileLibraryPanel({
                 label: 'Edit Properties',
                 icon: 'edit',
                 run: () => setEditing(tile),
+              },
+            ]
+          : []),
+        ...(onManage
+          ? [
+              {
+                id: 'manage',
+                label: `Manage ${look.title}`,
+                icon: 'edit',
+                run: () => onManage(tile),
               },
             ]
           : []),

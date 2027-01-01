@@ -328,6 +328,7 @@ const CONTROLS = 'input, button, label, [role="combobox"], [role="listbox"]'
  *   loadGeometry?: (id: string) => Promise<object>,
  *   kind?: 'tiles'|'props',
  *   files?: File[]|null,
+ *   only?: string[]|null,
  * }} props
  *   `files`, dropped on the library panel, are read into the list when
  *   the window opens with them, as Choose Files would. Each row ends in a
@@ -337,7 +338,8 @@ const CONTROLS = 'input, button, label, [role="combobox"], [role="listbox"]'
  *   `existing` is the campaign's tiles, so a re-import keeps their details.
  *   `readModel` and `save` default to the browser pipeline and the server.
  *   With `manage` the table starts with `existing` (Manage Tiles); `saveInfo`,
- *   `remove` and `loadGeometry` default to the server.
+ *   `remove` and `loadGeometry` default to the server. With `only` too it
+ *   starts with just those ids' entries (Manage Tile on one list item).
  */
 export function ImportTilesModal({
   isOpen,
@@ -354,6 +356,7 @@ export function ImportTilesModal({
   kind = 'tiles',
   loadPalette = loadFilamentPalette,
   files = null,
+  only = null,
 }) {
   const look = TABLE_KINDS[kind]
   save ??= look.save
@@ -391,9 +394,14 @@ export function ImportTilesModal({
   }, [isOpen])
 
   // Managing starts from the campaign's tiles each time the window opens.
+  // With `only`, just those entries, in that order.
   useEffect(() => {
-    if (isOpen && manage) setRows(existing.map(rowForTile))
-  }, [isOpen, manage])
+    if (!isOpen || !manage) return
+    const listed = only
+      ? only.map((id) => existing.find((t) => t.id === id)).filter(Boolean)
+      : existing
+    setRows(listed.map(rowForTile))
+  }, [isOpen, manage, only?.join('\n')])
 
   // Files dropped on the library panel are read as soon as the window opens.
   useEffect(() => {
