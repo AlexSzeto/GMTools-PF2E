@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import { libraryById, placedRect } from './map-model.mjs'
 import {
-  exactLengths,
+  bestLengths,
   floorRuns,
   LINE_AWAY_FROM_FLOOR,
   turnedEdges,
   turnedSide,
+  wallBands,
   wallPiece,
   wallTiles,
 } from './tile-walling.mjs'
@@ -195,10 +196,13 @@ describe('the pieces', () => {
     expect(wallPiece(byId.get('floor'))).toBeNull()
   })
 
-  test('lengths add up exactly, longest first', () => {
-    expect(exactLengths(6, [2, 4])).toEqual([4, 2])
-    expect(exactLengths(4, [3, 2])).toEqual([2, 2])
-    expect(exactLengths(5, [2, 4])).toBeNull()
+  test('lengths add up to as much as fits, longest first', () => {
+    expect(bestLengths(6, [2, 4])).toEqual([4, 2])
+    expect(bestLengths(4, [3, 2])).toEqual([2, 2])
+    // No exact fit: as close as it gets without passing it.
+    expect(bestLengths(5, [2, 4])).toEqual([4])
+    expect(bestLengths(1, [2, 4])).toEqual([])
+    expect(bestLengths(3, [])).toEqual([])
   })
 })
 
@@ -270,11 +274,15 @@ describe('wallTiles', () => {
     expect([...counts.values()].every((n) => n === 1)).toBe(true)
   })
 
-  test("an L whose lines miss the walls' lines is not used for a corner", () => {
+  test("an L whose lines miss the walls' lines is skipped, its corner left empty", () => {
     const floor = box(0, 0, 4, 4)
-    expect(wall(floor, ['thick4', 'thick-corner-off']).result.error).toBe(
-      'no 2 × 2 L shaped wall is selected for the corner at x -2 to -1, y -2 to -1 · nothing changed',
-    )
+    const { result } = wall(floor, ['thick4', 'thick-corner-off'])
+    expect(result).toMatchObject({ walls: 4, corners: 0, unfilled: 4 * 4 })
+    expect(
+      result.added
+        .map((i) => result.map.tiles[i].tile)
+        .every((t) => t === 'thick4'),
+    ).toBe(true)
   })
 
   test('an L-shaped room: the vertical wall gives way at the concave corner', () => {
@@ -294,6 +302,52 @@ describe('wallTiles', () => {
     expect(added.filter((t) => t.y === 3 && t.tile === 'corner')).toEqual([])
   })
 
+  test('a run no lengths fill exactly is filled as far as they go', () => {
+    const floor = box(0, 0, 5, 4)
+    const { result } = wall(floor, ['wall2', 'wall4', 'corner'])
+    expect(result.error).toBeUndefined()
+    // Top and bottom: a 4 each, one square left; the sides take a 4 each.
+    expect(result).toMatchObject({ walls: 4, corners: 4, unfilled: 2 })
+    const counts = covered(result.map, result.added)
+    expect(counts.has('4,-1')).toBe(false)
+    expect(counts.has('4,4')).toBe(false)
+    expect([...counts.values()].every((n) => n === 1)).toBe(true)
+  })
+
+  test('only L walls fill just the corners; only I walls just the runs', () => {
+    const floor = box(0, 0, 4, 4)
+    const corners = wall(floor, ['corner']).result
+    expect(corners).toMatchObject({ walls: 0, corners: 4, unfilled: 16 })
+    expect(
+      corners.added.map((i) => corners.map.tiles[i]).map(({ x, y }) => [x, y]),
+    ).toEqual([
+      [-1, -1],
+      [4, -1],
+      [-1, 4],
+      [4, 4],
+    ])
+    const runs = wall(floor, ['wall4']).result
+    expect(runs).toMatchObject({ walls: 4, corners: 0, unfilled: 4 })
+  })
+
+  test('bands give way where they would cover floor', () => {
+    // Two rooms one square apart, with 2-thick walls: the wall between
+    // them would cover the other room.
+    const floor = new Set([...box(0, 0, 2, 2), ...box(3, 0, 2, 2)])
+    const bands = wallBands(floor, floorRuns(floor), 2)
+    for (const b of bands) {
+      for (let y = b.y; y < b.y + b.d; y++) {
+        for (let x = b.x; x < b.x + b.w; x++) {
+          expect(floor.has(`${x},${y}`)).toBe(false)
+        }
+      }
+    }
+    const { result } = wall(floor, ['thick4', 'thick-corner'])
+    expect(result.error).toBeUndefined()
+    const counts = covered(result.map, result.added)
+    expect([...counts.keys()].some((k) => floor.has(k))).toBe(false)
+  })
+
   test('what cannot be done is reported, and nothing changes', () => {
     const floor = box(0, 0, 5, 4)
     const need =
@@ -308,16 +362,9 @@ describe('wallTiles', () => {
         [0],
       ).error,
     ).toBe(need)
-    // 5 squares from 2s and 4s.
-    expect(wall(floor, ['wall2', 'wall4', 'corner']).result.error).toBe(
-      'no 1-thick I shaped walls add up to the 5 squares at x 0 to 4, y -1 · nothing changed',
-    )
-    // No L for the corners.
-    expect(wall(box(0, 0, 4, 4), ['wall4']).result.error).toBe(
-      'no 1 × 1 L shaped wall is selected for the corner at x -1, y -1 · nothing changed',
-    )
-    expect(wall(floor, ['corner']).result.error).toBe(
-      'no I shaped wall is selected to lay along the floor · nothing changed',
+    // A single square of floor: no 4-long wall fits along it.
+    expect(wall(box(0, 0, 1, 1), ['wall4']).result.error).toBe(
+      'none of the selected walls fits around the floor · nothing changed',
     )
   })
 })

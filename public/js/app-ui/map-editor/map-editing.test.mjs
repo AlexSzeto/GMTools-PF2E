@@ -103,9 +103,18 @@ describe('EditableMap', () => {
     key('E', { ctrlKey: true, shiftKey: true })
     expect(last().tiles).toHaveLength(9)
     expect(last().tiles.filter((t) => t.x >= 6)).toEqual([])
-    expect(notes.at(-1)).toBe('walled with 8 walls')
+    expect(notes.at(-1)).toBe('walled with 4 walls and 4 corners')
     key('z', { ctrlKey: true })
     expect(last().tiles).toEqual(start)
+    // Floor and the L only: the corners, with the runs left unfilled.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(1, 1) })
+    fireEvent.pointerMove(canvas, at(6, 6))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(6, 6) })
+    key('E', { ctrlKey: true, shiftKey: true })
+    expect(notes.at(-1)).toBe(
+      'walled with 0 walls and 4 corners · 4 squares left unfilled',
+    )
+    expect(last().tiles.filter((t) => t.tile === 'post')).toHaveLength(4)
   })
 
   test('Ctrl+Shift+O optimizes the selection as one edit, selects the new tiles and says what it did', () => {

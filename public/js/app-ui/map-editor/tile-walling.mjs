@@ -5,12 +5,14 @@
  *
  * The outline is traced into straight runs (`floorRuns`). Each run's band,
  * its length by the wall thickness, lies outside the floor (`wallBands`),
- * and is filled with I walls whose lengths add up exactly, longest first,
- * each turned so its face is toward the floor. A convex corner of the floor
- * takes an L wall in the square between two bands; at a concave corner the
- * vertical band is shortened where the horizontal one already is. Two
- * rooms a wall's thickness apart share one band. Anything that does not fit
- * is reported and nothing changes.
+ * and is filled with I walls whose lengths add up to as much of it as fits,
+ * longest first, each turned so its face is toward the floor. A convex
+ * corner of the floor takes an L wall in the square between two bands; at a
+ * concave corner the vertical band is shortened where the horizontal one
+ * already is. Two rooms a wall's thickness apart share one band. It is a
+ * best effort (Alex, 2027-01-01): what does not fit is left empty and
+ * counted, with only L walls just the corners are filled, and with only I
+ * walls just the runs.
  *
  * A wall's pieces come from Define Edges (`tile-edges.mjs`): "I shaped" and
  * "L shaped" (`edgeShape`) are the I and L walls. A wall's face is where its
@@ -191,19 +193,35 @@ function intersect(a, b) {
   return w > 0 && d > 0 ? { x, y, w, d } : null
 }
 
-const place = (r) =>
-  `x ${r.x}${r.w > 1 ? ` to ${r.x + r.w - 1}` : ''}, y ${r.y}${
-    r.d > 1 ? ` to ${r.y + r.d - 1}` : ''
-  }`
+/**
+ * `band` with `cut` (a rectangle across it) taken out along its length: the
+ * pieces either side, none empty.
+ */
+function cutBand(band, cut) {
+  const o = intersect(band, cut)
+  if (!o) return [band]
+  if (horizontalSide(band.side)) {
+    return [
+      { ...band, w: o.x - band.x },
+      { ...band, x: o.x + o.w, w: band.x + band.w - (o.x + o.w) },
+    ].filter((p) => p.w > 0)
+  }
+  return [
+    { ...band, d: o.y - band.y },
+    { ...band, y: o.y + o.d, d: band.y + band.d - (o.y + o.d) },
+  ].filter((p) => p.d > 0)
+}
 
 /**
  * The bands to wall at `thickness`: each run's band outside the floor,
  * plus `extra` (joins where two rooms' corners meet), with parallel bands
  * on the same squares across that overlap or meet end to end merged, and
  * vertical bands shortened at concave corners. `side` is the band's side
- * of the floor.
+ * of the floor. Best effort: where two bands still cross, the later one
+ * gives way (cut around the overlap), and a band is cut around any floor
+ * it would cover.
  *
- * @returns {{ bands: { x, y, w, d, side }[] }|{ error: string }}
+ * @returns {{ x, y, w, d, side }[]}
  */
 export function wallBands(floor, runs, thickness, extra = []) {
   const t = thickness
@@ -261,28 +279,29 @@ export function wallBands(floor, runs, thickness, extra = []) {
         v.d -= o.d
       } else if (spans && o.y + o.d === v.y + v.d) {
         v.d -= o.d
-      } else {
-        return { error: `two walls cross at ${place(o)}` }
       }
     }
   }
   bands = bands.filter((b) => b.w > 0 && b.d > 0)
-  for (let i = 0; i < bands.length; i++) {
-    for (let j = i + 1; j < bands.length; j++) {
-      const o = intersect(bands[i], bands[j])
-      if (o) return { error: `two walls cross at ${place(o)}` }
-    }
+  // Any other crossing: the later band gives way.
+  const kept = []
+  for (const band of bands) {
+    let pieces = [band]
+    for (const other of kept) pieces = pieces.flatMap((p) => cutBand(p, other))
+    kept.push(...pieces)
   }
-  for (const b of bands) {
-    for (let y = b.y; y < b.y + b.d; y++) {
-      for (let x = b.x; x < b.x + b.w; x++) {
+  // No wall over floor: cut each band around the floor it would cover.
+  return kept.flatMap((band) => {
+    let pieces = [band]
+    for (let y = band.y; y < band.y + band.d; y++) {
+      for (let x = band.x; x < band.x + band.w; x++) {
         if (floor.has(key(x, y))) {
-          return { error: `a wall would cover floor at x ${x}, y ${y}` }
+          pieces = pieces.flatMap((p) => cutBand(p, { x, y, w: 1, d: 1 }))
         }
       }
     }
-  }
-  return { bands }
+    return pieces
+  })
 }
 
 /**
@@ -307,19 +326,19 @@ export function convexCorners(floor, runs, thickness) {
 }
 
 /**
- * Lengths from `lengths` adding up to exactly `total`, longest first, or
- * null.
+ * Lengths from `lengths` adding up to as much of `total` as they can
+ * without passing it, longest first (an exact fit when there is one).
  */
-export function exactLengths(total, lengths) {
+export function bestLengths(total, lengths) {
   const reach = new Array(total + 1).fill(false)
   reach[0] = true
   for (let n = 1; n <= total; n++) {
     reach[n] = lengths.some((l) => l <= n && reach[n - l])
   }
-  if (!reach[total]) return null
+  let left = total
+  while (!reach[left]) left -= 1
   const sorted = [...lengths].sort((a, b) => b - a)
   const out = []
-  let left = total
   while (left > 0) {
     const l = sorted.find((each) => each <= left && reach[left - each])
     out.push(l)
@@ -371,7 +390,10 @@ function lineAcross(piece, rotation, thickness) {
   return lineSide === 'top' || lineSide === 'left' ? 0 : thickness - 1
 }
 
-/** Wall the floor at one thickness, or say what does not fit. */
+/**
+ * Wall the floor at one thickness as far as the walls go: the placed walls,
+ * how many are I walls and L corners, and the squares left unfilled.
+ */
 function wallAt(floor, runs, thickness, iWalls, lWalls) {
   // Where two rooms' corners fall on one square (the end of a gap between
   // them), the square joins the walls on either side of it in a line: it
@@ -399,38 +421,30 @@ function wallAt(floor, runs, thickness, iWalls, lWalls) {
         : 'bottom'
     extra.push({ x: corner.x, y: corner.y, w: corner.w, d: corner.d, side })
   }
-  const found = wallBands(floor, runs, thickness, extra)
-  if (found.error) return found
-  const { bands } = found
+  const bands = wallBands(floor, runs, thickness, extra)
   const inBand = (x, y) =>
     bands.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d)
   const placed = []
+  let walls = 0
+  let unfilled = 0
   const pieces = iWalls.filter(({ piece }) => piece.across === thickness)
   // One wall per length: the first by name.
   const byLength = new Map()
   for (const wall of pieces) {
     if (!byLength.has(wall.piece.along)) byLength.set(wall.piece.along, wall)
   }
+  // Fill each band as far as the lengths go; the rest, at its far end,
+  // stays empty.
   for (const band of bands) {
     const horizontal = horizontalSide(band.side)
     const length = horizontal ? band.w : band.d
-    const lengths = exactLengths(length, [...byLength.keys()])
-    if (!lengths) {
-      return {
-        error: `no ${thickness}-thick I shaped walls add up to the ${length} squares at ${place(band)}`,
-      }
-    }
     const axis = horizontal ? 'x' : 'y'
     const face = opposite(band.side)
     let at = 0
-    for (const l of lengths) {
+    for (const l of bestLengths(length, [...byLength.keys()])) {
       const wall = byLength.get(l)
       const rotation = iRotation(wall.piece, axis, face)
-      if (rotation === undefined) {
-        return {
-          error: `${wall.tile.name} cannot face the floor at ${place(band)}`,
-        }
-      }
+      if (rotation === undefined) break
       // The band's line, for the corners that join it.
       if (at === 0) band.line = lineAcross(wall.piece, rotation, thickness)
       placed.push({
@@ -439,8 +453,10 @@ function wallAt(floor, runs, thickness, iWalls, lWalls) {
         y: horizontal ? band.y : band.y + at,
         rotation,
       })
+      walls += 1
       at += l
     }
+    unfilled += (length - at) * thickness
   }
   // Where a corner's sides meet the bands beside it, its lines must meet
   // theirs: the square along each side that the band's line falls on.
@@ -460,34 +476,33 @@ function wallAt(floor, runs, thickness, iWalls, lWalls) {
     }
     return lines
   }
+  // Each corner takes an L where one fits; otherwise its open squares stay
+  // empty.
   const taken = []
   for (const corner of corners) {
-    let covered = 0
+    let open = 0
+    let blocked = false
     for (let y = corner.y; y < corner.y + corner.d; y++) {
       for (let x = corner.x; x < corner.x + corner.w; x++) {
-        if (floor.has(key(x, y))) {
-          return { error: `a corner would cover floor at x ${x}, y ${y}` }
+        if (floor.has(key(x, y)) || inBand(x, y)) blocked = true
+        else if (!taken.some((c) => intersect(c, { x, y, w: 1, d: 1 }))) {
+          open += 1
         }
-        if (inBand(x, y)) covered += 1
       }
     }
-    // Inside a band already: a wall runs past the corner (a T), no L.
-    if (covered === thickness * thickness) continue
-    if (covered)
-      return { error: `a corner and a wall cross at ${place(corner)}` }
-    if (taken.some((other) => intersect(other, corner))) {
-      return { error: `two corners cross at ${place(corner)}` }
-    }
+    if (!open) continue
     const lines = linesAt(corner)
-    const wall = lWalls.find(
-      ({ piece }) =>
-        piece.size === thickness &&
-        lRotation(piece, corner.sides, lines) !== undefined,
-    )
+    const wall =
+      !blocked &&
+      !taken.some((other) => intersect(other, corner)) &&
+      lWalls.find(
+        ({ piece }) =>
+          piece.size === thickness &&
+          lRotation(piece, corner.sides, lines) !== undefined,
+      )
     if (!wall) {
-      return {
-        error: `no ${thickness} × ${thickness} L shaped wall is selected for the corner at ${place(corner)}`,
-      }
+      unfilled += open
+      continue
     }
     taken.push(corner)
     placed.push({
@@ -497,18 +512,20 @@ function wallAt(floor, runs, thickness, iWalls, lWalls) {
       rotation: lRotation(wall.piece, corner.sides, lines),
     })
   }
-  return { placed }
+  return { placed, walls, corners: taken.length, unfilled }
 }
 
 /**
- * Wall the selected floor with the selected walls. The selected I and L
- * walls are removed and the new walls appended (on top); nothing changes
- * on an error.
+ * Wall the selected floor with the selected walls, as far as they go
+ * (best effort: a run no lengths fill exactly is filled part way, and a
+ * corner with no L that fits is left empty). The selected I and L walls
+ * are removed and the new walls appended (on top); nothing changes on an
+ * error.
  *
  * @param {{ tiles: object[] }} map
  * @param {object[]|Map<string, object>} tiles - The tile library
  * @param {number[]} indexes - The selected tiles
- * @returns {{ map: object, added: number[], removed: number }|{ error: string }}
+ * @returns {{ map: object, added: number[], removed: number, walls: number, corners: number, unfilled: number }|{ error: string }}
  */
 export function wallTiles(map, tiles, indexes) {
   const lib = libraryById(tiles)
@@ -545,28 +562,35 @@ export function wallTiles(map, tiles, indexes) {
   const walls = [...types.values()].sort(byName)
   const iWalls = walls.filter((w) => w.piece.kind === 'I')
   const lWalls = walls.filter((w) => w.piece.kind === 'L')
-  const thicknesses = [...new Set(iWalls.map((w) => w.piece.across))].sort(
-    (a, b) => b - a,
-  )
-  if (!thicknesses.length) {
-    return {
-      error:
-        'no I shaped wall is selected to lay along the floor · nothing changed',
-    }
-  }
+  const thicknesses = [
+    ...new Set([
+      ...iWalls.map((w) => w.piece.across),
+      ...lWalls.map((w) => w.piece.size),
+    ]),
+  ].sort((a, b) => b - a)
   const runs = floorRuns(floor)
-  let first = null
+  // The thickest that fills everything, or else the one leaving the fewest
+  // squares unfilled (the thicker on a tie).
+  let best = null
   for (const thickness of thicknesses) {
     const done = wallAt(floor, runs, thickness, iWalls, lWalls)
-    if (done.placed) {
-      const kept = map.tiles.filter((_, i) => !wallIndexes.has(i))
-      return {
-        map: { ...map, tiles: [...kept, ...done.placed] },
-        added: done.placed.map((_, i) => kept.length + i),
-        removed: wallIndexes.size,
-      }
-    }
-    first ??= done.error
+    if (!done.placed.length) continue
+    if (!best || done.unfilled < best.unfilled) best = done
+    if (!best.unfilled) break
   }
-  return { error: `${first} · nothing changed` }
+  if (!best) {
+    return {
+      error:
+        'none of the selected walls fits around the floor · nothing changed',
+    }
+  }
+  const kept = map.tiles.filter((_, i) => !wallIndexes.has(i))
+  return {
+    map: { ...map, tiles: [...kept, ...best.placed] },
+    added: best.placed.map((_, i) => kept.length + i),
+    removed: wallIndexes.size,
+    walls: best.walls,
+    corners: best.corners,
+    unfilled: best.unfilled,
+  }
 }

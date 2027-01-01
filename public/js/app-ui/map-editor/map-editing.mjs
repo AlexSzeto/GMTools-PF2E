@@ -328,8 +328,12 @@ export function EditableMap({
       return
     }
     commit(result.map, new Set(result.added))
-    const made = result.added.length
-    onNote(`walled with ${made} ${made === 1 ? 'wall' : 'walls'}`)
+    const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
+    const { walls, corners, unfilled } = result
+    onNote(
+      `walled with ${count(walls, 'wall')} and ${count(corners, 'corner')}` +
+        (unfilled ? ` · ${count(unfilled, 'square')} left unfilled` : ''),
+    )
   }
 
   function cellOf(e) {
