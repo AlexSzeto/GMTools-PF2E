@@ -30,6 +30,7 @@ Small improvements to GM Tools after the Battle Map Editor merged, starting with
 - [ ] `shortcut-clash-per-page.md` — Shortcut Clash Per Page
 - [ ] `tile-optimization.md` — Tile Optimization
 - [ ] `automatic-walling.md` — Automatic Walling
+- [ ] `selection-rotation.md` — Selection Rotation
 
 ## Tickets
 

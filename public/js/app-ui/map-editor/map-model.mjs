@@ -221,6 +221,56 @@ export function rotateTiles(map, tiles, indexes) {
   )
 }
 
+/**
+ * Turn the tiles at `indexes` 90° clockwise as one piece, round the centre
+ * of their bounding box (Alex, 2027-01-01). `anchor` is what an earlier
+ * turn of the same selection returned, `{ start, turns }`: the tiles before
+ * the group's first turn and the quarter turns since. Every turn is worked
+ * from `start`, so where the centre is half a square off the grid (the
+ * box's width plus depth is odd) and the group rounds down to the square
+ * before, that rounding never builds up: four turns give `start` back
+ * exactly. Without an anchor the tiles as they are now are the start.
+ *
+ * @returns {{ map: object, anchor: { start: object[], turns: number } }}
+ */
+export function rotateTileGroup(map, tiles, indexes, anchor = null) {
+  const lib = libraryById(tiles)
+  const start = anchor?.start ?? indexes.map((i) => map.tiles[i])
+  const turns = ((anchor?.turns ?? 0) + 1) % 4
+  const rects = start.map((placed) => placedRect(placed, lib))
+  // The box's centre, doubled so it is a whole number.
+  const cx =
+    Math.min(...rects.map((r) => r.x)) +
+    Math.max(...rects.map((r) => r.x + r.w))
+  const cy =
+    Math.min(...rects.map((r) => r.y)) +
+    Math.max(...rects.map((r) => r.y + r.d))
+  const turned = start.map((placed, n) => {
+    // Doubled top-left corner and the footprint.
+    let { x, y, w, d } = rects[n]
+    x *= 2
+    y *= 2
+    for (let t = 0; t < turns; t++) {
+      // A square (x, y) goes to (cx + cy − y, cy − cx + x), halved.
+      ;[x, y, w, d] = [cx + cy - y - 2 * d, cy - cx + x, d, w]
+    }
+    return {
+      ...placed,
+      rotation: (placed.rotation + 90 * turns) % 360,
+      x: Math.floor(x / 2),
+      y: Math.floor(y / 2),
+    }
+  })
+  const at = new Map(indexes.map((i, n) => [i, turned[n]]))
+  return {
+    map: withTiles(
+      map,
+      map.tiles.map((placed, i) => at.get(i) ?? placed),
+    ),
+    anchor: { start, turns },
+  }
+}
+
 /** Take the tiles at `indexes` off the map. */
 export function deleteTiles(map, indexes) {
   const gone = new Set(indexes)

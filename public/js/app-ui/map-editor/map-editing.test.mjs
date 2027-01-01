@@ -248,6 +248,58 @@ describe('EditableMap', () => {
     expect(last().labels).toEqual(labels)
   })
 
+  test('R turns several selected tiles as one piece, and four turns bring them back', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 1, y: 1, rotation: 0 },
+      { tile: 'wall', x: 8, y: 8, rotation: 0 },
+    ]
+    const { canvas, at, key, last } = setup(start)
+    // Box-select the first two.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 3) })
+    fireEvent.pointerMove(canvas, at(3, 0))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(3, 0) })
+    key('r')
+    expect(last().tiles).toEqual([
+      { tile: 'wall', x: 1, y: -1, rotation: 90 },
+      { tile: 'wall', x: 0, y: 0, rotation: 90 },
+      start[2],
+    ])
+    key('r')
+    key('r')
+    key('r')
+    expect(last().tiles).toEqual(start)
+    // One undo step per turn.
+    key('z', { ctrlKey: true })
+    expect(last().tiles[0]).toMatchObject({ rotation: 270 })
+  })
+
+  test('a drag between turns starts the group turn again from where it is', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 0, y: 1, rotation: 0 },
+    ]
+    const { canvas, at, key, last } = setup(start)
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 3) })
+    fireEvent.pointerMove(canvas, at(2, 0))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(2, 0) })
+    key('r')
+    // Drag the turned pair 3 squares right.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(1, 0) })
+    fireEvent.pointerMove(canvas, at(4, 0))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(4, 0) })
+    expect(last().tiles.map(({ x, y }) => [x, y])).toEqual([
+      [4, 0],
+      [3, 0],
+    ])
+    key('r')
+    // Turned round the moved pair's own centre, not the old one.
+    expect(last().tiles).toEqual([
+      { tile: 'wall', x: 3, y: 1, rotation: 180 },
+      { tile: 'wall', x: 3, y: 0, rotation: 180 },
+    ])
+  })
+
   test('select, move, rotate and delete with the keyboard, then undo and redo', () => {
     const start = [
       { tile: 'wall', x: 0, y: 0, rotation: 0 },

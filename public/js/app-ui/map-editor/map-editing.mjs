@@ -58,6 +58,7 @@ import {
   propsInBox,
   propsOf,
   rotateProps,
+  rotateTileGroup,
   rotateTiles,
   snapToGridPoint,
   tileAt,
@@ -183,6 +184,14 @@ export function offMapKey(target) {
   if (target?.isContentEditable) return false
   return !document.querySelector('[aria-modal="true"]')
 }
+/** Whether two placed tiles are the same tile in the same place. */
+const sameTile = (a, b) =>
+  Boolean(a && b) &&
+  a.tile === b.tile &&
+  a.x === b.x &&
+  a.y === b.y &&
+  a.rotation === b.rotation
+
 /**
  * @param {{
  *   map: { name: string, tiles: object[] },
@@ -256,6 +265,10 @@ export function EditableMap({
   // While dragging, the map as it would be (a move in progress).
   const [preview, setPreview] = useState(null)
   const drag = useRef(null)
+  // The last group turn: the selection's indexes, the tiles it left and
+  // its anchor, so the next R of the same untouched selection carries on
+  // from the same start (`rotateTileGroup`).
+  const groupTurn = useRef(null)
   const hover = useRef(null)
   // The exact ground point under the pointer (props centre on crossings).
   const hoverPoint = useRef(null)
@@ -298,6 +311,33 @@ export function EditableMap({
     history.push(next)
     onChange(next)
     onNote('')
+  }
+
+  /**
+   * R with several tiles selected: turn them as one piece. The anchor of
+   * the last turn is kept while the same selection turns again and its
+   * tiles are as that turn left them; anything else starts afresh.
+   */
+  function turnGroup() {
+    const indexes = [...selection].sort((a, b) => a - b)
+    const last = groupTurn.current
+    const same =
+      last &&
+      last.indexes.length === indexes.length &&
+      last.indexes.every((i, n) => i === indexes[n]) &&
+      indexes.every((i, n) => sameTile(map.tiles[i], last.tiles[n]))
+    const { map: next, anchor } = rotateTileGroup(
+      map,
+      lib,
+      indexes,
+      same ? last.anchor : null,
+    )
+    groupTurn.current = {
+      indexes,
+      tiles: indexes.map((i) => next.tiles[i]),
+      anchor,
+    }
+    commit(next, selection)
   }
 
   /**
@@ -803,7 +843,9 @@ export function EditableMap({
       return
     } else if (key === 'r') {
       e.preventDefault()
-      if (selection.size) {
+      if (selection.size > 1) {
+        turnGroup()
+      } else if (selection.size) {
         commit(rotateTiles(map, lib, [...selection]), selection)
       } else {
         onDrawRotation((drawRotation + 90) % 360)

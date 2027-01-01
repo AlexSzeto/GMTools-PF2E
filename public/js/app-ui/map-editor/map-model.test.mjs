@@ -152,6 +152,67 @@ describe('map editing', () => {
     expect(big.tiles[0]).toMatchObject({ x: 1, y: -1, rotation: 90 })
   })
 
+  test('rotateTileGroup turns the selection as one piece round its centre', async () => {
+    const { rotateTileGroup } = await import('./map-model.mjs')
+    // Two walls stacked into a 2 × 2 block; a third far off, not selected.
+    const map = {
+      tiles: [
+        { tile: 'wall', x: 0, y: 0, rotation: 0 },
+        { tile: 'wall', x: 0, y: 1, rotation: 0 },
+        { tile: 'big', x: 9, y: 9, rotation: 0 },
+      ],
+    }
+    const { map: next, anchor } = rotateTileGroup(map, lib, [0, 1])
+    // The top wall becomes the right-hand column, the bottom one the left.
+    expect(next.tiles).toEqual([
+      { tile: 'wall', x: 1, y: 0, rotation: 90 },
+      { tile: 'wall', x: 0, y: 0, rotation: 90 },
+      map.tiles[2],
+    ])
+    expect(anchor).toEqual({ start: map.tiles.slice(0, 2), turns: 1 })
+  })
+
+  test('rotateTileGroup stays on the grid off centre, and its anchor stops it creeping', async () => {
+    const { rotateTileGroup } = await import('./map-model.mjs')
+    // A 3 × 2 box: its centre is half a square off the grid across.
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 1, y: 1, rotation: 0 },
+    ]
+    let map = { tiles: start }
+    let anchor = null
+    const seen = []
+    for (let i = 0; i < 4; i++) {
+      ;({ map, anchor } = rotateTileGroup(map, lib, [0, 1], anchor))
+      seen.push(map.tiles.map(({ x, y, rotation }) => [x, y, rotation]))
+    }
+    expect(seen).toEqual([
+      // Rounded up and left where the centre is off the grid.
+      [
+        [1, -1, 90],
+        [0, 0, 90],
+      ],
+      // A half turn is exact: the same box.
+      [
+        [1, 1, 180],
+        [0, 0, 180],
+      ],
+      [
+        [0, 0, 270],
+        [1, -1, 270],
+      ],
+      [
+        [0, 0, 0],
+        [1, 1, 0],
+      ],
+    ])
+    expect(map.tiles).toEqual(start)
+    // Without the anchor each turn rounds again, and four turns creep.
+    let naive = { tiles: start }
+    for (let i = 0; i < 4; i++) naive = rotateTileGroup(naive, lib, [0, 1]).map
+    expect(naive.tiles).not.toEqual(start)
+  })
+
   test('deleteTiles takes the given tiles off', async () => {
     const { deleteTiles } = await import('./map-model.mjs')
     const map = {
