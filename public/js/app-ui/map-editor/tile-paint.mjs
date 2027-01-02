@@ -52,6 +52,47 @@ export function paintedSquares(tile) {
   return [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0])
 }
 
+/** Whether `square` is among `squares`. */
+export function isPainted(squares, [x, y]) {
+  return squares.some(([sx, sy]) => sx === x && sy === y)
+}
+
+/**
+ * `squares` with `square` painted (`paint`) or cleared, in row then column
+ * order; the same array when nothing changes.
+ *
+ * @param {number[][]} squares
+ * @param {number[]} square
+ * @param {boolean} paint
+ * @returns {number[][]}
+ */
+export function paintSquare(squares, square, paint) {
+  if (isPainted(squares, square) === paint) return squares
+  const next = paint
+    ? [...squares, [square[0], square[1]]]
+    : squares.filter(([x, y]) => x !== square[0] || y !== square[1])
+  return next.sort((a, b) => a[1] - b[1] || a[0] - b[0])
+}
+
+/**
+ * The tile's info with `squares` painted in `color` (the extra colour, ''
+ * for none): `painted` left out when there are none, and the extra colour
+ * kept only when one is set.
+ *
+ * @param {object} tile
+ * @param {number[][]} squares
+ * @param {string} color
+ * @returns {object}
+ */
+export function withMulticolor(tile, squares, color) {
+  const next = { ...tile }
+  if (squares.length) next.painted = squares.map(([x, y]) => [x, y])
+  else delete next.painted
+  const base = tile.colors?.[0] ?? '#8c8c8c'
+  next.colors = color ? [base, color] : [base]
+  return next
+}
+
 /**
  * The colour painted squares are drawn in: the extra colour, or the default
  * water blue when there is none, brightened on a Floors tile as its tile

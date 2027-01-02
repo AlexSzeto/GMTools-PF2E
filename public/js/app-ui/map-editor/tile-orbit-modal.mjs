@@ -266,12 +266,14 @@ export function withWater(tile, form) {
  *   loadPalette?: typeof loadFilamentPalette,
  * }} props - `tile` is the library tile or prop shown (null when closed),
  *   standing by its `baseRotation` when it has one; `onEdges`, when given,
- *   adds a **Define Edges** action that switches to the tile's Define Edges
- *   modal (after asking, when the water has unsaved changes), and
+ *   adds a **Define Edges / Multicolor** action that switches to the
+ *   tile's Define Edges / Multicolor modal (after asking, when the water
+ *   has unsaved changes), and
  *   `onProperties` an **Edit Properties** action that switches to a prop's
  *   Edit Properties modal. `defineWater` (tiles) draws the tile in its map
  *   colour (`drawnColor`) and adds the water controls with **Save** and
- *   **Cancel**; `onSaved` hears the stored tile. `loadGeometry`,
+ *   **Cancel** (disabled while the tile has painted squares: water and
+ *   painted squares never coexist); `onSaved` hears the stored tile. `loadGeometry`,
  *   `createView`, `saveInfo` and `loadPalette` are stand-ins in tests.
  */
 export function TileOrbitModal({
@@ -411,6 +413,8 @@ export function TileOrbitModal({
   }
 
   const change = (part) => setForm((was) => ({ ...was, ...part }))
+  // Water and painted squares never coexist (Alex, 2027-01-02).
+  const painted = !tile?.water?.enabled && (tile?.painted?.length ?? 0) > 0
 
   return html`<${Modal}
     isOpen=${Boolean(tile)}
@@ -451,7 +455,7 @@ export function TileOrbitModal({
             label="Water"
             widthScale="auto"
             checked=${form.enabled}
-            disabled=${saving}
+            disabled=${saving || painted}
             onChange=${(e) => change({ enabled: Boolean(e.target.checked) })}
             data-water-enabled
           />
@@ -463,7 +467,7 @@ export function TileOrbitModal({
             maxAllowed=${top}
             snap=${WATER_STEP}
             value=${form.height}
-            disabled=${saving || !form.enabled || !top}
+            disabled=${saving || painted || !form.enabled || !top}
             onChange=${(height) => change({ height })}
             data-water-height
           />
@@ -473,11 +477,20 @@ export function TileOrbitModal({
               value=${form.color || DEFAULT_WATER_COLOR}
               colors=${palette.colors}
               error=${palette.error}
-              disabled=${saving}
+              disabled=${saving || painted}
+              label="water colour"
               onChange=${(color) => change({ color: color.toLowerCase() })}
             />
           <//>
         <//>`
+      }
+      ${
+        defineWater &&
+        painted &&
+        html`<${Caption} data-water-hint
+          >squares are painted · remove them in Define Edges / Multicolor to add
+          water<//
+        >`
       }
       <${ErrorPanel} error=${error} />
       ${
@@ -495,7 +508,7 @@ export function TileOrbitModal({
               onClick=${toEdges}
               disabled=${saving}
               data-switch-edges
-              >Define Edges<//
+              >Define Edges / Multicolor<//
             >`
           }
           ${

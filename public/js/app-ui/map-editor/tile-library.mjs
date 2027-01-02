@@ -269,7 +269,7 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   to draw with; a newly picked tile is scrolled into view, clearing a
  *   filter that hides it (an Alt+Click on the map). A right-click on a tile
  *   offers **Orbit View / Define Water** (a prop: **Orbit View**), **Define
- *   Edges** (a prop: **Edit Properties**) and **Delete** (after asking);
+ *   Edges / Multicolor** (a prop: **Edit Properties**) and **Delete** (after asking);
  *   `onLibraryChanged` hears a Define Water, Define Edges or Edit Properties
  *   save (with the stored info) or a delete. `loadGeometry` loads a model,
  *   `removeTile` deletes a tile, and `edgesModalProps`,
@@ -374,7 +374,7 @@ export function TileLibraryPanel({
           ? [
               {
                 id: 'edges',
-                label: 'Define Edges',
+                label: 'Define Edges / Multicolor',
                 icon: 'border-outer',
                 run: () => setEdging(tile),
               },

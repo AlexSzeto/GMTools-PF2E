@@ -36,6 +36,7 @@ function open(tile = pillar, props = {}) {
         saved.push({ id, sent: info })
         return { id, ...info }
       }}
+      loadPalette=${async () => ({ colors: [] })}
       ...${props}
     />`,
   )
@@ -47,7 +48,7 @@ function open(tile = pillar, props = {}) {
 describe('Define Edges', () => {
   test('a 1 × 2 tile shows a 3 × 4 grid with six edge boxes, and draws the tile top down', async () => {
     const { view, drawn } = open()
-    expect(view.getByText('Define Edges: Pillar')).toBeTruthy()
+    expect(view.getByText('Define Edges / Multicolor: Pillar')).toBeTruthy()
     const slots = [...document.querySelectorAll('[data-edge-slot]')]
     expect(slots.map((s) => s.dataset.edgeSlot).sort()).toEqual(
       ['bottom-0', 'left-0', 'left-1', 'right-0', 'right-1', 'top-0'].sort(),
@@ -76,6 +77,7 @@ describe('Define Edges', () => {
         onClose=${() => {}}
         loadGeometry=${async () => new BoxGeometry(1, 1, 2)}
         drawTile=${(...args) => tiles.push(args[6])}
+        loadPalette=${async () => ({ colors: [] })}
       />`,
     )
     await waitFor(() => expect(tiles).toEqual([wet]))
@@ -184,6 +186,7 @@ describe('Define Edges', () => {
         saveInfo=${async () => {
           throw new Error('disk full')
         }}
+        loadPalette=${async () => ({ colors: [] })}
       />`,
     )
     fireEvent.click(document.querySelector('[data-save-edges]'))
@@ -205,6 +208,7 @@ describe('Define Edges', () => {
           edgesModalProps=${{
             drawTile: () => {},
             saveInfo: async (id, info) => ({ id, ...info }),
+            loadPalette: async () => ({ colors: [] }),
           }}
         />
         <${ContextMenuHost} />`,
@@ -213,7 +217,9 @@ describe('Define Edges', () => {
       clientX: 20,
       clientY: 20,
     })
-    fireEvent.click(await waitFor(() => view.getByText('Define Edges')))
+    fireEvent.click(
+      await waitFor(() => view.getByText('Define Edges / Multicolor')),
+    )
     await waitFor(() =>
       expect(document.querySelector('[data-tile-edges]')).toBeTruthy(),
     )
@@ -268,6 +274,7 @@ describe('switching between Orbit View and Define Edges', () => {
           edgesModalProps=${{
             drawTile: () => {},
             saveInfo: async (id, info) => ({ id, ...info }),
+            loadPalette: async () => ({ colors: [] }),
           }}
           orbitModalProps=${{ loadPalette: async () => ({ colors: [] }) }}
         />
@@ -304,7 +311,9 @@ describe('switching between Orbit View and Define Edges', () => {
 
   test('switching away from unsaved edges asks first', async () => {
     const view = library()
-    fireEvent.click(await waitFor(() => view.getByText('Define Edges')))
+    fireEvent.click(
+      await waitFor(() => view.getByText('Define Edges / Multicolor')),
+    )
     await waitFor(() =>
       expect(document.querySelector('[data-tile-edges]')).toBeTruthy(),
     )
@@ -372,5 +381,150 @@ describe('re-importing a tile', () => {
     expect('edges' in rowFor(file, model(2, 2), null, existing).info).toBe(
       false,
     )
+  })
+})
+
+describe('Multicolor', () => {
+  /** A 2 × 2 tile, its paint area 100 × 100 pixels on screen. */
+  const slab = {
+    id: 'slab',
+    name: 'Slab',
+    category: 'Other',
+    width: 2,
+    depth: 2,
+    colors: ['#8c8c8c'],
+  }
+  function area() {
+    const element = document.querySelector('[data-paint-area]')
+    element.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 100,
+    })
+    return element
+  }
+  const drag = (points) => {
+    const element = area()
+    const [first, ...rest] = points
+    fireEvent.pointerDown(element, { clientX: first[0], clientY: first[1] })
+    for (const [x, y] of rest) {
+      fireEvent.pointerMove(element, { clientX: x, clientY: y })
+    }
+    fireEvent.pointerUp(element)
+  }
+  async function openSlab(tile = slab) {
+    const shown = []
+    let made = 0
+    const result = open(tile, {
+      drawTile: () => {
+        made += 1
+        return { draw: (t) => shown.push(t), dispose: () => {} }
+      },
+    })
+    // Paint once the picture is there, as the GM does.
+    await waitFor(() => expect(made).toBe(1))
+    return { ...result, shown }
+  }
+
+  test('a drag paints the squares it crosses, shown on the picture at once; Save stores them', async () => {
+    const { shown, saved } = await openSlab()
+    drag([
+      [25, 25],
+      [75, 25],
+      [75, 75],
+    ])
+    await waitFor(() =>
+      expect(shown.at(-1).painted).toEqual([
+        [0, 0],
+        [1, 0],
+        [1, 1],
+      ]),
+    )
+    fireEvent.change(
+      document.querySelector('input[aria-label="painted colour"]'),
+      { target: { value: '#A03020' } },
+    )
+    await waitFor(() =>
+      expect(shown.at(-1).colors).toEqual(['#8c8c8c', '#a03020']),
+    )
+    fireEvent.click(document.querySelector('[data-save-edges]'))
+    await waitFor(() => expect(saved.length).toBeGreaterThan(0))
+    expect(saved[0].sent.painted).toEqual([
+      [0, 0],
+      [1, 0],
+      [1, 1],
+    ])
+    expect(saved[0].sent.colors).toEqual(['#8c8c8c', '#a03020'])
+  })
+
+  test('a drag from a painted square clears; Remove Multicolor clears them all', async () => {
+    const tile = {
+      ...slab,
+      colors: ['#8c8c8c', '#a03020'],
+      painted: [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ],
+    }
+    const { shown, saved } = await openSlab(tile)
+    drag([
+      [25, 25],
+      [75, 25],
+      [75, 75],
+    ])
+    // Clearing: [1, 1] was not painted and stays so.
+    await waitFor(() => expect(shown.at(-1).painted).toEqual([[0, 1]]))
+    fireEvent.click(document.querySelector('[data-remove-multicolor]'))
+    await waitFor(() => expect(shown.at(-1).painted).toBeUndefined())
+    expect(document.querySelector('[data-remove-multicolor]').disabled).toBe(
+      true,
+    )
+    fireEvent.click(document.querySelector('[data-save-edges]'))
+    await waitFor(() => expect(saved.length).toBeGreaterThan(0))
+    expect('painted' in saved[0].sent).toBe(false)
+    // The extra colour stays; with nothing painted it is simply not drawn.
+    expect(saved[0].sent.colors).toEqual(['#8c8c8c', '#a03020'])
+  })
+
+  test('with water on, painting, Painted Color and Remove Multicolor are disabled', async () => {
+    const { shown, view } = await openSlab({
+      ...slab,
+      water: { enabled: true, height: 0.5 },
+    })
+    drag([[25, 25]])
+    expect(shown).toEqual([])
+    expect(
+      document.querySelector('input[aria-label="painted colour"]').disabled,
+    ).toBe(true)
+    expect(document.querySelector('[data-remove-multicolor]').disabled).toBe(
+      true,
+    )
+    expect(
+      view.getByText(
+        'water is on · turn it off in Orbit View / Define Water to paint squares',
+      ),
+    ).toBeTruthy()
+  })
+
+  test('Orbit View with unsaved painted squares asks first', async () => {
+    const orbits = []
+    render(
+      html`<${TileEdgesModal}
+        tile=${slab}
+        onClose=${() => {}}
+        onOrbit=${() => orbits.push(1)}
+        loadGeometry=${async () => new BoxGeometry(1, 1, 1)}
+        drawTile=${() => {}}
+        loadPalette=${async () => ({ colors: [] })}
+      />`,
+    )
+    drag([[25, 25]])
+    fireEvent.click(document.querySelector('[data-switch-orbit]'))
+    await waitFor(() =>
+      expect(document.body.textContent).toContain('Unsaved Edges'),
+    )
+    expect(orbits).toEqual([])
   })
 })

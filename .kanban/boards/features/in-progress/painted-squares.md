@@ -41,12 +41,12 @@ Alex's words (2027-01-02):
 
 ### Phase 2 — Define Edges / Multicolor
 
-- [ ] Complete initial implementation
+- [x] Complete initial implementation
   - Rename: the tile library menu item and the Orbit View button read **Define Edges / Multicolor** (`tile-library.mjs`, `tile-orbit-modal.mjs`); the modal title reads "Define Edges / Multicolor: <tile name>" (`tile-edges-modal.mjs`).
   - Painting: pressing on an inner square of the grid and dragging over others paints them; a drag that starts on a painted square clears instead (one drag does one thing). No checkboxes inside the tile. The picture shows the extra colour live as squares change: keep the modal's renderer and geometry for its lifetime (today `drawTileTopDown` creates and disposes both on each draw).
   - Controls below the grid: **Painted Color** (`ColorField`, the filament palette, writing `colors[1]`, the same slot as Water Color) and a **Remove Multicolor** button that clears every painted square. **Save** stores `edges`, `painted` and the extra colour; Orbit View's unsaved-changes question counts painted squares and colour too.
   - Water on: painting, Painted Color and Remove Multicolor are disabled, with the hint "water is on · turn it off in Orbit View / Define Water to paint squares".
-  - `tile-orbit-modal.mjs`: while the tile has painted squares the **Water** checkbox (and height) is disabled, with the hint "squares are painted · remove them in Define Edges / Multicolor to add water".
+  - `tile-orbit-modal.mjs`: while the tile has painted squares the **Water** checkbox, the height slider and **Water Color** are disabled, with the hint "squares are painted · remove them in Define Edges / Multicolor to add water".
   - Tests: `tile-edges-modal.test.mjs` (drag paints, drag from a painted square clears, Remove Multicolor clears all, Save sends `painted` and `colors[1]`, everything disabled with water on), `tile-orbit-modal.test.mjs` (water disabled with painted squares), `tile-library.test.mjs` (menu label).
   - `docs/map-editor.md`: the Water section becomes "Two-colour tiles" with water and painted squares, and the Define Edges section covers painting.
 

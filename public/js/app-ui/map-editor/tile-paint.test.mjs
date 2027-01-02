@@ -4,11 +4,14 @@ import { brighten } from './color-palette.mjs'
 import { createTileMaterial, HEIGHT_SHADE, tileMeshes } from './map-view.mjs'
 import {
   addPaint,
+  isPainted,
   PAINT_FRAGMENT,
   PAINT_VERTEX,
   paintedColor,
   paintedSquares,
   paintMask,
+  paintSquare,
+  withMulticolor,
 } from './tile-paint.mjs'
 import { DEFAULT_WATER_COLOR } from './tile-water.mjs'
 import { thumbKey } from './tile-thumbs.mjs'
@@ -145,5 +148,34 @@ describe('painted squares', () => {
       { ...mosaic, colors: ['#7b7b80', '#20a030'] },
     ].map((tile) => thumbKey(tile))
     expect(new Set(keys).size).toBe(4)
+  })
+
+  test('paintSquare paints or clears one square, in row then column order', () => {
+    const squares = [[1, 0]]
+    expect(paintSquare(squares, [0, 1], true)).toEqual([
+      [1, 0],
+      [0, 1],
+    ])
+    expect(paintSquare(squares, [0, 0], true)).toEqual([
+      [0, 0],
+      [1, 0],
+    ])
+    expect(paintSquare(squares, [1, 0], true)).toBe(squares)
+    expect(paintSquare(squares, [1, 0], false)).toEqual([])
+    expect(isPainted(squares, [1, 0])).toBe(true)
+    expect(isPainted(squares, [0, 1])).toBe(false)
+  })
+
+  test('withMulticolor stores the squares and the extra colour only when set', () => {
+    const tile = { id: 't', colors: ['#111111', '#222222'], painted: [[0, 0]] }
+    expect(withMulticolor(tile, [], '')).toEqual({
+      id: 't',
+      colors: ['#111111'],
+    })
+    expect(withMulticolor(tile, [[1, 1]], '#333333')).toEqual({
+      id: 't',
+      colors: ['#111111', '#333333'],
+      painted: [[1, 1]],
+    })
   })
 })

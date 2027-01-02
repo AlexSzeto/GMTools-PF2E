@@ -123,6 +123,20 @@ describe('Define Water', () => {
     await waitFor(() => expect(switched).toEqual([1]))
   })
 
+  test('with painted squares the water controls are disabled, and say why', async () => {
+    const { views, view } = open({ ...pool, painted: [[0, 0]] })
+    await waitFor(() => expect(views).toHaveLength(1))
+    expect(document.querySelector('[data-water-enabled]').disabled).toBe(true)
+    expect(
+      document.querySelector('input[aria-label="water colour"]').disabled,
+    ).toBe(true)
+    expect(
+      view.getByText(
+        'squares are painted · remove them in Define Edges / Multicolor to add water',
+      ),
+    ).toBeTruthy()
+  })
+
   test('waterForm and withWater: stored water, and water or colour only when set', () => {
     expect(waterForm(pool, 1)).toEqual({
       enabled: false,
