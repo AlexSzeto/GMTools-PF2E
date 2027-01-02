@@ -57,7 +57,27 @@ export function sameHex(a, b) {
  */
 export const BRIGHT_LIGHTNESS = 20
 
-/** `hex` with `BRIGHT_LIGHTNESS` more points of HSL lightness (at most 100). */
+/**
+ * The HSL lightness after a step of `amount` (−1 to 1) from `l` (0 to 1),
+ * tapered so a light colour is lifted less and a dark one darkened less
+ * (Alex, 2027-01-02): a lift is at full strength up to mid lightness and
+ * then in proportion to the room left, none at white; a darkening mirrors
+ * it towards black. Keeping HSL saturation while lifting a light colour the
+ * full amount left it almost white (rgb 218, 198, 164 went to 247, 243, 237).
+ *
+ * @param {number} l
+ * @param {number} amount
+ * @returns {number}
+ */
+export function lightnessStep(l, amount) {
+  const room = amount > 0 ? 2 * (1 - l) : 2 * l
+  return Math.min(1, Math.max(0, l + amount * Math.min(1, Math.max(0, room))))
+}
+
+/**
+ * `hex` with `BRIGHT_LIGHTNESS` more points of HSL lightness, tapered near
+ * white (`lightnessStep`), hue and saturation kept.
+ */
 export function brighten(hex, points = BRIGHT_LIGHTNESS) {
   const color = normalHex(hex)
   if (!color) return ''
@@ -77,7 +97,7 @@ export function brighten(hex, points = BRIGHT_LIGHTNESS) {
     h *= 60
     if (h < 0) h += 360
   }
-  const light = Math.min(1, l + points / 100)
+  const light = lightnessStep(l, points / 100)
   const c = (1 - Math.abs(2 * light - 1)) * s
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
   const m = light - c / 2

@@ -48,7 +48,7 @@ import {
   placeEntranceCircle,
 } from './tile-edges.mjs'
 import { addTileLights, turnSun } from './tile-lighting.mjs'
-import { drawnColor, isFloorsTile } from './color-palette.mjs'
+import { drawnColor, isFloorsTile, lightnessStep } from './color-palette.mjs'
 import { baseMatrix } from './prop-orientation.mjs'
 import { createWaterMaterial, tileWater, waterGeometry } from './tile-water.mjs'
 import { addPaint, paintedColor, paintedSquares } from './tile-paint.mjs'
@@ -146,8 +146,8 @@ export function heightShadeAmount(height, strength = HEIGHT_SHADE) {
 
 /**
  * A display (sRGB) colour, channels 0 to 1, with `amount` added to its HSL
- * lightness (clamped to 0..1), hue and saturation kept, as the palette's
- * Bright does: the height shader's formula, for tests. An HSL colour's
+ * lightness (tapered near white and black, `lightnessStep`), hue and
+ * saturation kept, as Floors tiles are brightened (`brighten`): the height shader's formula, for tests. An HSL colour's
  * channels are `L + C × (x − ½)` for hue fractions x, with chroma
  * C = S × (1 − |2L − 1|), so scaling `c − L` by the ratio of that factor
  * at the new and old lightness keeps H and S.
@@ -158,7 +158,7 @@ export function heightShadeAmount(height, strength = HEIGHT_SHADE) {
  */
 export function shadeLightness(rgb, amount) {
   const l = (Math.max(...rgb) + Math.min(...rgb)) / 2
-  const to = Math.min(1, Math.max(0, l + amount))
+  const to = lightnessStep(l, amount)
   const ratio =
     (1 - Math.abs(2 * to - 1)) / Math.max(1 - Math.abs(2 * l - 1), 1e-5)
   return rgb.map((c) => to + (c - l) * ratio)
@@ -217,7 +217,8 @@ export function createTileMaterial(shade = null) {
           `vec3 shadeShown = sRGBTransferOETF( vec4( clamp( outgoingLight, 0.0, 1.0 ), 1.0 ) ).rgb;
 float shadeBy = clamp( heightShade * ( 1.0 - max( vShadeY, 0.0 ) / ${SHADE_TOP.toFixed(1)} ), -1.0, 1.0 );
 float shadeL = ( max( max( shadeShown.r, shadeShown.g ), shadeShown.b ) + min( min( shadeShown.r, shadeShown.g ), shadeShown.b ) ) * 0.5;
-float shadeToL = clamp( shadeL + shadeBy, 0.0, 1.0 );
+float shadeRoom = shadeBy > 0.0 ? 2.0 * ( 1.0 - shadeL ) : 2.0 * shadeL;
+float shadeToL = clamp( shadeL + shadeBy * clamp( shadeRoom, 0.0, 1.0 ), 0.0, 1.0 );
 shadeShown = shadeToL + ( shadeShown - shadeL ) * ( 1.0 - abs( 2.0 * shadeToL - 1.0 ) ) / max( 1.0 - abs( 2.0 * shadeL - 1.0 ), 1e-5 );
 outgoingLight = sRGBTransferEOTF( vec4( clamp( shadeShown, 0.0, 1.0 ), 1.0 ) ).rgb;
 #include <opaque_fragment>`,
