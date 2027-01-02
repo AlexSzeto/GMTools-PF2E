@@ -1,6 +1,9 @@
 import { describe, test, expect } from 'vitest'
 import {
   addLabel,
+  carriedBy,
+  deleteTilesCarrying,
+  moveTilesCarrying,
   boxBetween,
   deleteLabel,
   footprint,
@@ -149,6 +152,67 @@ describe('map editing', () => {
     expect(big.tiles[0]).toMatchObject({ x: 1, y: -1, rotation: 90 })
   })
 
+  test('rotateTileGroup turns the selection as one piece round its centre', async () => {
+    const { rotateTileGroup } = await import('./map-model.mjs')
+    // Two walls stacked into a 2 × 2 block; a third far off, not selected.
+    const map = {
+      tiles: [
+        { tile: 'wall', x: 0, y: 0, rotation: 0 },
+        { tile: 'wall', x: 0, y: 1, rotation: 0 },
+        { tile: 'big', x: 9, y: 9, rotation: 0 },
+      ],
+    }
+    const { map: next, anchor } = rotateTileGroup(map, lib, [0, 1])
+    // The top wall becomes the right-hand column, the bottom one the left.
+    expect(next.tiles).toEqual([
+      { tile: 'wall', x: 1, y: 0, rotation: 90 },
+      { tile: 'wall', x: 0, y: 0, rotation: 90 },
+      map.tiles[2],
+    ])
+    expect(anchor).toEqual({ start: map.tiles.slice(0, 2), turns: 1 })
+  })
+
+  test('rotateTileGroup stays on the grid off centre, and its anchor stops it creeping', async () => {
+    const { rotateTileGroup } = await import('./map-model.mjs')
+    // A 3 × 2 box: its centre is half a square off the grid across.
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 1, y: 1, rotation: 0 },
+    ]
+    let map = { tiles: start }
+    let anchor = null
+    const seen = []
+    for (let i = 0; i < 4; i++) {
+      ;({ map, anchor } = rotateTileGroup(map, lib, [0, 1], anchor))
+      seen.push(map.tiles.map(({ x, y, rotation }) => [x, y, rotation]))
+    }
+    expect(seen).toEqual([
+      // Rounded up and left where the centre is off the grid.
+      [
+        [1, -1, 90],
+        [0, 0, 90],
+      ],
+      // A half turn is exact: the same box.
+      [
+        [1, 1, 180],
+        [0, 0, 180],
+      ],
+      [
+        [0, 0, 270],
+        [1, -1, 270],
+      ],
+      [
+        [0, 0, 0],
+        [1, 1, 0],
+      ],
+    ])
+    expect(map.tiles).toEqual(start)
+    // Without the anchor each turn rounds again, and four turns creep.
+    let naive = { tiles: start }
+    for (let i = 0; i < 4; i++) naive = rotateTileGroup(naive, lib, [0, 1]).map
+    expect(naive.tiles).not.toEqual(start)
+  })
+
   test('deleteTiles takes the given tiles off', async () => {
     const { deleteTiles } = await import('./map-model.mjs')
     const map = {
@@ -272,5 +336,68 @@ describe('props', () => {
     expect(rotateProps(map, [1], -45).props[1].rotation).toBe(315)
     expect(deleteProps(map, [0]).props).toEqual([map.props[1]])
     expect(propsOf({ tiles: [] })).toEqual([])
+  })
+})
+
+describe('tiles carrying props and labels', () => {
+  const lib = [{ id: 'long', width: 3, depth: 1 }]
+  const map = {
+    tiles: [
+      { tile: 'long', x: 0, y: 0, rotation: 0 },
+      { tile: 'long', x: 0, y: 4, rotation: 90 },
+    ],
+    props: [
+      { prop: 'a', x: 1.5, y: 0.5, rotation: 0 },
+      { prop: 'b', x: 3, y: 0.5, rotation: 0 },
+      { prop: 'c', x: 0.5, y: 6.5, rotation: 45, note: 'kept' },
+    ],
+    labels: [
+      { x: 0, y: 0, text: 'corner', font: 'content' },
+      { x: 3, y: 1, text: 'far corner', font: 'content' },
+      { x: 0.5, y: 5, text: 'on the turned tile', font: 'header' },
+    ],
+  }
+
+  test('carriedBy takes points on the footprints, left and top edges in, right and bottom out', () => {
+    expect(carriedBy(map, lib, [0])).toEqual({ props: [0], labels: [0] })
+    // The turned tile is 1 × 3: it covers x 0–1, y 4–7.
+    expect(carriedBy(map, lib, [1])).toEqual({ props: [2], labels: [2] })
+    expect(carriedBy(map, lib, [])).toEqual({ props: [], labels: [] })
+  })
+
+  test('moveTilesCarrying moves them by the same offset and leaves the rest', () => {
+    const { map: next, indexes } = moveTilesCarrying(map, lib, [1], 2, -1)
+    expect(next.tiles.at(-1)).toMatchObject({ x: 2, y: 3, rotation: 90 })
+    expect(indexes).toEqual([1])
+    expect(next.props).toEqual([
+      map.props[0],
+      map.props[1],
+      { prop: 'c', x: 2.5, y: 5.5, rotation: 45, note: 'kept' },
+    ])
+    expect(next.labels).toEqual([
+      map.labels[0],
+      map.labels[1],
+      { x: 2.5, y: 4, text: 'on the turned tile', font: 'header' },
+    ])
+    // Nothing on it: the same as moveTiles, with no props or labels added.
+    const bare = moveTilesCarrying({ tiles: map.tiles }, lib, [0], 1, 0)
+    expect(bare.map).toEqual({
+      tiles: [map.tiles[1], { ...map.tiles[0], x: 1 }],
+    })
+  })
+
+  test('deleteTilesCarrying takes off what the deleted tiles carry, and nothing else', () => {
+    const next = deleteTilesCarrying(map, lib, [1])
+    expect(next.tiles).toEqual([map.tiles[0]])
+    expect(next.props).toEqual([map.props[0], map.props[1]])
+    expect(next.labels).toEqual([map.labels[0], map.labels[1]])
+    // The first tile: its prop and its corner label, not the far corner's.
+    const first = deleteTilesCarrying(map, lib, [0])
+    expect(first.props).toEqual([map.props[1], map.props[2]])
+    expect(first.labels).toEqual([map.labels[1], map.labels[2]])
+    // Nothing on it: the same as deleteTiles.
+    expect(deleteTilesCarrying({ tiles: map.tiles }, lib, [0])).toEqual({
+      tiles: [map.tiles[1]],
+    })
   })
 })

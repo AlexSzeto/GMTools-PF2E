@@ -2,6 +2,8 @@
 
 Completed 2026-12-31 · branch `battle-map-editor`
 
+> Context (2027-01-02): the palette's Bright toggle described here was removed by `map-editor-fast-follow`; Floors tiles are now always drawn bright. See [README.md](README.md).
+
 ## Goal
 
 The GM plans battle maps for the table's 3D-printed OpenLOCK terrain in the browser, on a new full page, `/map-editor` (top menu **Assets → Map Editor**). Tiles and props are imported from their STL files into the campaign, laid out on a top-down grid with labels, checked in a 45° view that turns in quarter turns, and the finished map goes to the campaign's images as a picture for the player display. It is a planning tool, not a virtual tabletop: no tokens, fog or live map. The branch also carries workspace polish found while building it: document navigation, search clear buttons, panel header buttons, library delete menus, and a gap before every scrolling list's scroll bar.

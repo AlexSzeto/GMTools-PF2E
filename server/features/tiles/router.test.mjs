@@ -185,6 +185,76 @@ describe('tile library routes', () => {
     expect(off.body.edges).toBeUndefined()
   })
 
+  test('painted squares keep only those inside the footprint, sorted; never with water', async () => {
+    await putModel('mosaic')
+    // INFO is 2 × 1: squares [0, 0] and [1, 0].
+    const put = await request(app)
+      .put('/api/campaign/tiles/mosaic')
+      .send({
+        ...INFO,
+        colors: ['#8c8c8c', '#a03020'],
+        painted: [
+          [1, 0],
+          [0, 0],
+          [1, 0],
+          [2, 0],
+          [0, 1],
+        ],
+      })
+    expect(put.status).toBe(200)
+    expect(put.body.painted).toEqual([
+      [0, 0],
+      [1, 0],
+    ])
+    const none = await request(app)
+      .put('/api/campaign/tiles/mosaic')
+      .send({ ...INFO, painted: [[5, 5]] })
+    expect(none.status).toBe(200)
+    expect(none.body.painted).toBeUndefined()
+    const both = await request(app)
+      .put('/api/campaign/tiles/mosaic')
+      .send({
+        ...INFO,
+        painted: [[0, 0]],
+        water: { enabled: true, height: 0.5 },
+      })
+    expect(both.status).toBe(400)
+    // Water stored off keeps the painted squares.
+    const off = await request(app)
+      .put('/api/campaign/tiles/mosaic')
+      .send({
+        ...INFO,
+        painted: [[0, 0]],
+        water: { enabled: false, height: 0.5 },
+      })
+    expect(off.status).toBe(200)
+    expect(off.body.painted).toEqual([[0, 0]])
+  })
+
+  test('water and an extra colour are kept; a bad water is refused', async () => {
+    await putModel('pool')
+    const put = await request(app)
+      .put('/api/campaign/tiles/pool')
+      .send({
+        ...INFO,
+        colors: ['#8C8C8C', '#3C78B4'],
+        water: { enabled: true, height: 0.25 },
+      })
+    expect(put.status).toBe(200)
+    expect(put.body.colors).toEqual(['#8c8c8c', '#3c78b4'])
+    expect(put.body.water).toEqual({ enabled: true, height: 0.25 })
+    for (const water of [
+      { enabled: true, height: -1 },
+      { enabled: true },
+      { enabled: true, height: 1, color: '#000000' },
+    ]) {
+      const bad = await request(app)
+        .put('/api/campaign/tiles/pool')
+        .send({ ...INFO, water })
+      expect(bad.status, JSON.stringify(water)).toBe(400)
+    }
+  })
+
   test('ids that could leave the tiles folder are refused', async () => {
     for (const id of ['..', 'a..b', 'UPPER', 'a_b', '-a']) {
       const res = await putModel(encodeURIComponent(id))

@@ -10,6 +10,8 @@ import {
   menuShortcuts,
   runMenuShortcut,
 } from './shortcuts.mjs'
+import { MAP_EDITOR_ENTRIES } from '../map-editor/map-editor-menu.mjs'
+import { MAP_EDITOR_MENU_ENTRIES } from '../../shared/shortcut-pages.mjs'
 import { WorkspaceShell, createWorkspace } from './workspace-shell.mjs'
 
 afterEach(() => {
@@ -90,6 +92,25 @@ describe('menu shortcuts', () => {
 })
 
 describe('runMenuShortcut', () => {
+  test("with two pages' entries on one combination, each page runs its own", () => {
+    const ran = []
+    const page = (id) => ({
+      menuEntries: { value: [{ id, onClick: () => ran.push(id) }] },
+    })
+    const menu = { rules: 'Alt+R', 'layer:tiles': 'Alt+R' }
+    const press = () =>
+      new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', altKey: true })
+    expect(runMenuShortcut(press(), page('layer:tiles'), menu)).toBe(true)
+    expect(runMenuShortcut(press(), page('rules'), menu)).toBe(true)
+    expect(ran).toEqual(['layer:tiles', 'rules'])
+  })
+
+  test("the map editor's entry ids match the shared list the server checks", () => {
+    expect(MAP_EDITOR_ENTRIES.map((e) => e.id)).toEqual([
+      ...MAP_EDITOR_MENU_ENTRIES,
+    ])
+  })
+
   const state = (ran) => ({
     menuEntries: { value: [{ id: 'rules', onClick: () => ran.push('rules') }] },
   })

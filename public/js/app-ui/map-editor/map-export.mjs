@@ -26,6 +26,7 @@ import {
   createEdgeMaterial,
   createMissingGeometry,
   createTileMaterial,
+  HEIGHT_SHADE,
   edgeMeshes,
   LABEL_HEIGHT,
   propMeshes,
@@ -172,6 +173,8 @@ export function exportChunks(width, height, size = EXPORT_CHUNK) {
  *   edges?: boolean,
  *   props?: object[],
  * }} [options] - `props` is the props library, drawn over the tiles.
+ *   Surfaces are shaded by their height, as the top-down view shades them
+ *   (`createTileMaterial`), Floors tiles left out.
  *   `region` is the squares to draw; by default the whole
  *   map with padding (`exportRegion`). `edges` draws the tiles' wall edges
  *   over them (as the map shows them), in the parchment theme's primary
@@ -218,7 +221,9 @@ export async function renderMapImage(
     alpha: true,
     preserveDrawingBuffer: true,
   })
-  const material = createTileMaterial()
+  const material = createTileMaterial({ value: HEIGHT_SHADE })
+  // Floors are never height shaded (`isUnshadedTile`).
+  const plainMaterial = createTileMaterial()
   const edgeMaterial = createEdgeMaterial(parchmentColors.primary.background)
   const missingGeometry = createMissingGeometry()
   const meshes = []
@@ -243,6 +248,7 @@ export async function renderMapImage(
         tiles,
         geometryFor: (id) => geometries.get(id),
         material,
+        plainMaterial,
         missingGeometry,
       }),
     )
@@ -330,12 +336,14 @@ export async function renderMapImage(
   } finally {
     for (const mesh of meshes) {
       if (mesh.userData.ownGeometry) mesh.geometry.dispose()
+      if (mesh.userData.ownMaterial) mesh.material.dispose()
       mesh.dispose()
     }
     for (const geometry of geometries.values()) geometry.dispose()
     for (const geometry of propGeometries.values()) geometry.dispose()
     missingGeometry.dispose()
     material.dispose()
+    plainMaterial.dispose()
     edgeMaterial.dispose()
     renderer.dispose()
     renderer.forceContextLoss()

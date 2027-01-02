@@ -178,3 +178,17 @@ export function orbitDrag({ azimuth, elevation }, dx, dy) {
     elevation: elevation + dy * ORBIT_DEGREES_PER_PIXEL,
   }
 }
+
+/**
+ * The clockwise angle from screen up, in degrees in [0, 360), of the line
+ * from canvas point `from` to `to` (`{ left, top }`, CSS pixels).
+ *
+ * @returns {number}
+ */
+export function screenAngle(from, to) {
+  const radians = Math.atan2(to.left - from.left, from.top - to.top)
+  // Rounded to a millionth, so a quarter turn is exactly 90, not 89.999…
+  const degrees = Math.round(((radians * 180) / Math.PI) * 1e6) / 1e6
+  // `+ 0` turns a -0 into 0.
+  return (((degrees % 360) + 360) % 360) + 0
+}

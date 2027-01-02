@@ -221,6 +221,56 @@ export function rotateTiles(map, tiles, indexes) {
   )
 }
 
+/**
+ * Turn the tiles at `indexes` 90° clockwise as one piece, round the centre
+ * of their bounding box (Alex, 2027-01-01). `anchor` is what an earlier
+ * turn of the same selection returned, `{ start, turns }`: the tiles before
+ * the group's first turn and the quarter turns since. Every turn is worked
+ * from `start`, so where the centre is half a square off the grid (the
+ * box's width plus depth is odd) and the group rounds down to the square
+ * before, that rounding never builds up: four turns give `start` back
+ * exactly. Without an anchor the tiles as they are now are the start.
+ *
+ * @returns {{ map: object, anchor: { start: object[], turns: number } }}
+ */
+export function rotateTileGroup(map, tiles, indexes, anchor = null) {
+  const lib = libraryById(tiles)
+  const start = anchor?.start ?? indexes.map((i) => map.tiles[i])
+  const turns = ((anchor?.turns ?? 0) + 1) % 4
+  const rects = start.map((placed) => placedRect(placed, lib))
+  // The box's centre, doubled so it is a whole number.
+  const cx =
+    Math.min(...rects.map((r) => r.x)) +
+    Math.max(...rects.map((r) => r.x + r.w))
+  const cy =
+    Math.min(...rects.map((r) => r.y)) +
+    Math.max(...rects.map((r) => r.y + r.d))
+  const turned = start.map((placed, n) => {
+    // Doubled top-left corner and the footprint.
+    let { x, y, w, d } = rects[n]
+    x *= 2
+    y *= 2
+    for (let t = 0; t < turns; t++) {
+      // A square (x, y) goes to (cx + cy − y, cy − cx + x), halved.
+      ;[x, y, w, d] = [cx + cy - y - 2 * d, cy - cx + x, d, w]
+    }
+    return {
+      ...placed,
+      rotation: (placed.rotation + 90 * turns) % 360,
+      x: Math.floor(x / 2),
+      y: Math.floor(y / 2),
+    }
+  })
+  const at = new Map(indexes.map((i, n) => [i, turned[n]]))
+  return {
+    map: withTiles(
+      map,
+      map.tiles.map((placed, i) => at.get(i) ?? placed),
+    ),
+    anchor: { start, turns },
+  }
+}
+
 /** Take the tiles at `indexes` off the map. */
 export function deleteTiles(map, indexes) {
   const gone = new Set(indexes)
@@ -431,4 +481,66 @@ export function deleteProps(map, indexes) {
     map,
     propsOf(map).filter((_, i) => !gone.has(i)),
   )
+}
+
+/**
+ * The props and labels the tiles at `indexes` carry when they are dragged:
+ * those whose point (a prop's centre, a label's anchor) is on one of the
+ * tiles' footprints, the left and top edges included and the right and
+ * bottom ones not, as for squares. Whether they are shown does not matter.
+ *
+ * @returns {{ props: number[], labels: number[] }} Their indexes
+ */
+export function carriedBy(map, tiles, indexes) {
+  const rects = indexes.map((i) => placedRect(map.tiles[i], tiles))
+  const on = ({ x, y }) =>
+    rects.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.d)
+  const inside = (list) => list.flatMap((item, i) => (on(item) ? [i] : []))
+  return { props: inside(propsOf(map)), labels: inside(labelsOf(map)) }
+}
+
+/**
+ * `moveTiles`, carrying the props and labels on the moved tiles
+ * (`carriedBy`) by the same `dx`, `dy`; everything else stays as it was.
+ *
+ * @returns {{ map: object, indexes: number[] }} The new map and the moved tiles' new indexes
+ */
+export function moveTilesCarrying(map, tiles, indexes, dx, dy) {
+  const carried = carriedBy(map, tiles, indexes)
+  const moved = moveTiles(map, indexes, dx, dy)
+  if (!carried.props.length && !carried.labels.length) return moved
+  const shift = (list, picked) => {
+    const picks = new Set(picked)
+    return list.map((item, i) =>
+      picks.has(i) ? { ...item, x: item.x + dx, y: item.y + dy } : item,
+    )
+  }
+  let next = moved.map
+  if (carried.props.length) {
+    next = withProps(next, shift(propsOf(next), carried.props))
+  }
+  if (carried.labels.length) {
+    next = { ...next, labels: shift(labelsOf(next), carried.labels) }
+  }
+  return { map: next, indexes: moved.indexes }
+}
+
+/**
+ * `deleteTiles`, also taking off the props and labels the deleted tiles
+ * would carry in a drag (`carriedBy`); everything else stays as it was.
+ */
+export function deleteTilesCarrying(map, tiles, indexes) {
+  const carried = carriedBy(map, tiles, indexes)
+  let next = deleteTiles(map, indexes)
+  const drop = (list, picked) => {
+    const gone = new Set(picked)
+    return list.filter((_, i) => !gone.has(i))
+  }
+  if (carried.props.length) {
+    next = withProps(next, drop(propsOf(next), carried.props))
+  }
+  if (carried.labels.length) {
+    next = { ...next, labels: drop(labelsOf(next), carried.labels) }
+  }
+  return next
 }

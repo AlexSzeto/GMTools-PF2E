@@ -4,6 +4,7 @@
 // `label` replaces the registered entry's own label in the menu. Every entry
 // carries one, so another page (the map editor) can list the workspace's
 // entries, for their keyboard shortcuts, from this layout alone.
+import { SHARED_MENU_ENTRIES } from '../../shared/shortcut-pages.mjs'
 
 /** The top menu, left to right. */
 export const TOP_MENU = Object.freeze([
@@ -55,13 +56,10 @@ export const TOP_MENU = Object.freeze([
 
 /**
  * The menu entries both pages (the workspace and the map editor) have, with
- * the same ids, so one combination opens them on either.
+ * the same ids, so one combination opens them on either. Kept in
+ * `shared/shortcut-pages.mjs`, where the server reads it too.
  */
-export const SHARED_ENTRIES = Object.freeze([
-  'panel:shortcuts',
-  'panel:settings',
-  'panel:statistics',
-])
+export const SHARED_ENTRIES = SHARED_MENU_ENTRIES
 
 /**
  * A layout's entries as the layout itself names them, in menu order, each

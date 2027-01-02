@@ -44,8 +44,9 @@ import { TilePreview } from './tile-preview.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import { deleteTile, saveTile, saveTileInfo } from './tiles-api.mjs'
 import { SearchInput } from '../search-input.mjs'
-import { ColorField } from './color-palette.mjs'
+import { ColorField, drawnColor } from './color-palette.mjs'
 import { loadFilamentPalette } from './palette-api.mjs'
+import { DEFAULT_WATER_COLOR } from './tile-water.mjs'
 
 /** Colour a new tile starts with. */
 export const DEFAULT_TILE_COLOR = '#8c8c8c'
@@ -101,6 +102,13 @@ export function rowFor(file, model, glb, existing) {
       existing.width === model.width &&
       existing.depth === model.depth
         ? { edges: existing.edges }
+        : {}),
+      ...(existing?.water ? { water: existing.water } : {}),
+      // Painted squares, like edges, only fit the footprint they were set on.
+      ...(existing?.painted &&
+      existing.width === model.width &&
+      existing.depth === model.depth
+        ? { painted: existing.painted }
         : {}),
     },
   }
@@ -328,6 +336,7 @@ const CONTROLS = 'input, button, label, [role="combobox"], [role="listbox"]'
  *   loadGeometry?: (id: string) => Promise<object>,
  *   kind?: 'tiles'|'props',
  *   files?: File[]|null,
+ *   only?: string[]|null,
  * }} props
  *   `files`, dropped on the library panel, are read into the list when
  *   the window opens with them, as Choose Files would. Each row ends in a
@@ -337,7 +346,8 @@ const CONTROLS = 'input, button, label, [role="combobox"], [role="listbox"]'
  *   `existing` is the campaign's tiles, so a re-import keeps their details.
  *   `readModel` and `save` default to the browser pipeline and the server.
  *   With `manage` the table starts with `existing` (Manage Tiles); `saveInfo`,
- *   `remove` and `loadGeometry` default to the server.
+ *   `remove` and `loadGeometry` default to the server. With `only` too it
+ *   starts with just those ids' entries (Manage Tile on one list item).
  */
 export function ImportTilesModal({
   isOpen,
@@ -354,6 +364,7 @@ export function ImportTilesModal({
   kind = 'tiles',
   loadPalette = loadFilamentPalette,
   files = null,
+  only = null,
 }) {
   const look = TABLE_KINDS[kind]
   save ??= look.save
@@ -391,9 +402,14 @@ export function ImportTilesModal({
   }, [isOpen])
 
   // Managing starts from the campaign's tiles each time the window opens.
+  // With `only`, just those entries, in that order.
   useEffect(() => {
-    if (isOpen && manage) setRows(existing.map(rowForTile))
-  }, [isOpen, manage])
+    if (!isOpen || !manage) return
+    const listed = only
+      ? only.map((id) => existing.find((t) => t.id === id)).filter(Boolean)
+      : existing
+    setRows(listed.map(rowForTile))
+  }, [isOpen, manage, only?.join('\n')])
 
   // Files dropped on the library panel are read as soon as the window opens.
   useEffect(() => {
@@ -702,7 +718,12 @@ export function ImportTilesModal({
                         <th>Category</th>
                         <th>Set</th>
                         <th>Footprint</th>
-                        <th>Colour</th>
+                        ${
+                          kind === 'tiles'
+                            ? html`<th>Tile Color</th>
+                                <th>Extra Color</th>`
+                            : html`<th>Color</th>`
+                        }
                         ${kind === 'props' && html`<th>Scale</th>`}
                         <th>Owned</th>
                         <th>Triangles</th>
@@ -734,9 +755,16 @@ export function ImportTilesModal({
               <${VerticalLayout} gap="small">
                 <${TilePreview}
                   geometry=${previewed?.geometry ?? null}
-                  color=${previewed?.info.colors[0] ?? DEFAULT_TILE_COLOR}
+                  color=${
+                    previewed
+                      ? kind === 'tiles'
+                        ? drawnColor(previewed.info, DEFAULT_TILE_COLOR)
+                        : (previewed.info.colors[0] ?? DEFAULT_TILE_COLOR)
+                      : DEFAULT_TILE_COLOR
+                  }
                   background=${theme.colors.background.secondary}
                   label=${previewed ? `preview of ${previewed.info.name}` : ''}
+                  tile=${kind === 'tiles' ? (previewed?.info ?? null) : null}
                 />
                 <${Caption} style=${{ margin: 0 }}
                   >${previewed?.info.sourceName ?? ''}<//
@@ -887,7 +915,6 @@ function ImportRow({
       <td>
         <${ColorField}
           value=${info.colors[0]}
-          palette=${info.paletteColors?.[0] ?? null}
           colors=${palette.colors}
           error=${palette.error}
           disabled=${unticked}
@@ -898,6 +925,22 @@ function ImportRow({
             }))}
         />
       </td>
+      ${
+        !props &&
+        html`<td data-extra-color>
+          <${ColorField}
+            value=${info.colors[1] ?? DEFAULT_WATER_COLOR}
+            colors=${palette.colors}
+            error=${palette.error}
+            disabled=${unticked}
+            label="extra colour"
+            onChange=${(color) =>
+              change((each) => ({
+                colors: [each.colors[0] ?? DEFAULT_TILE_COLOR, color],
+              }))}
+          />
+        </td>`
+      }
       ${
         props &&
         html`<td>

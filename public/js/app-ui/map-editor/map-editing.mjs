@@ -14,6 +14,9 @@
  * it, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes. The 45° View button
  * (or V) tilts the view; tilted, the map is view only and left-drag pans.
  * Shift+R turns the map 90° clockwise on screen, top down or tilted.
+ * Ctrl+Shift+O fills the squares the selected tiles cover again with their
+ * tile types, largest first (`tile-optimize.mjs`). Ctrl+Shift+E walls the
+ * selected floor with the selected walls (`tile-walling.mjs`).
  *
  * Only the open layer's content takes the pointer. In the Props layer the
  * same moves work on props, which centre on grid line crossings: right-click
@@ -31,20 +34,23 @@ import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { currentTheme } from '../../custom-ui/theme.mjs'
 import { createHistory } from './history.mjs'
+import { optimizeTiles } from './tile-optimize.mjs'
+import { wallTiles } from './tile-walling.mjs'
 import { PROP_DRAG_TYPE, TILE_DRAG_TYPE } from './tile-library.mjs'
 import { MapCanvas } from './map-canvas.mjs'
+import { MapCompass } from './map-compass.mjs'
 import { MapLabels } from './map-labels.mjs'
 import { layerHidden, visibleMap, VisibilityPanel } from './visibility.mjs'
 import {
   addLabel,
   boxBetween,
   deleteProps,
-  deleteTiles,
+  deleteTilesCarrying,
   fillBox,
   footprint,
   libraryById,
   moveProps,
-  moveTiles,
+  moveTilesCarrying,
   placeProp,
   placeTile,
   PROP_ROTATION_STEP,
@@ -52,6 +58,7 @@ import {
   propsInBox,
   propsOf,
   rotateProps,
+  rotateTileGroup,
   rotateTiles,
   snapToGridPoint,
   tileAt,
@@ -157,7 +164,7 @@ export function hintLine({
     return 'pick a prop in the list to place, or Alt+Click a prop to place copies of it'
   }
   if (selected > 0) {
-    return 'drag to move, R turns, D deletes, clicking outside selection deselects'
+    return 'drag to move, R turns, D deletes, Ctrl+Shift+O optimizes, Ctrl+Shift+E walls, clicking outside selection deselects'
   }
   if (drawing) {
     return 'right-click places, right-drag fills, R turns it, Alt+Click to pick another tile'
@@ -177,6 +184,14 @@ export function offMapKey(target) {
   if (target?.isContentEditable) return false
   return !document.querySelector('[aria-modal="true"]')
 }
+/** Whether two placed tiles are the same tile in the same place. */
+const sameTile = (a, b) =>
+  Boolean(a && b) &&
+  a.tile === b.tile &&
+  a.x === b.x &&
+  a.y === b.y &&
+  a.rotation === b.rotation
+
 /**
  * @param {{
  *   map: { name: string, tiles: object[] },
@@ -187,6 +202,7 @@ export function offMapKey(target) {
  *   onDrawRotation?: (rotation: number) => void,
  *   tilted?: boolean,
  *   onTilted?: (tilted: boolean) => void,
+ *   deselect?: number,
  *   visibility?: { edges: boolean, props: boolean, labels: boolean },
  *   onVisibility?: (next: object) => void,
  *   onPickTile?: (id: string) => void,
@@ -199,12 +215,18 @@ export function offMapKey(target) {
  *   drawPropRotation?: number,
  *   onDrawPropRotation?: (rotation: number) => void,
  *   onPickProp?: (id: string) => void,
+ *   onNote?: (text: string) => void,
  * }} props - `props` is the props library, `drawProp` the prop a
  *   right-click places in the Props layer at `drawPropRotation` degrees,
- *   and `onPickProp` hears Alt+Click on a placed prop.
+ *   and `onPickProp` hears Alt+Click on a placed prop. `onNote` hears what
+ *   Ctrl+Shift+O (tile optimization) or Ctrl+Shift+E (automatic walling)
+ *   did or why it did nothing, and ''
+ *   after any other edit, undo or redo.
  *   `onChange` hears every edit, undo and redo. Mount it again
  *   (a new `key`) for another map, which starts a fresh history. `tilted`
- *   shows the 45° view, which is view only. `visibility` says whether the
+ *   shows the 45° view, which is view only. A new `deselect` value clears
+ *   the selection, as a click on empty ground does (the page counts actions
+ *   in the layer panel). `visibility` says whether the
  *   tiles' wall edges, the props and the labels show (`onVisibility` hears
  *   the Visibility panel change it). `onPickTile` hears Alt+Click
  *   on a placed tile; `onSelectionCount` hears how many tiles are selected
@@ -219,6 +241,7 @@ export function EditableMap({
   onDrawRotation = () => {},
   tilted = false,
   onTilted = () => {},
+  deselect = 0,
   visibility = ALL_VISIBLE,
   onVisibility = () => {},
   onPickTile = () => {},
@@ -231,6 +254,7 @@ export function EditableMap({
   drawPropRotation = 0,
   onDrawPropRotation = () => {},
   onPickProp = () => {},
+  onNote = () => {},
 }) {
   const theme = currentTheme.value
   const lib = useMemo(() => libraryById(tiles), [tiles])
@@ -241,6 +265,10 @@ export function EditableMap({
   // While dragging, the map as it would be (a move in progress).
   const [preview, setPreview] = useState(null)
   const drag = useRef(null)
+  // The last group turn: the selection's indexes, the tiles it left and
+  // its anchor, so the next R of the same untouched selection carries on
+  // from the same start (`rotateTileGroup`).
+  const groupTurn = useRef(null)
   const hover = useRef(null)
   // The exact ground point under the pointer (props centre on crossings).
   const hoverPoint = useRef(null)
@@ -282,6 +310,70 @@ export function EditableMap({
     setSelection(nextSelection)
     history.push(next)
     onChange(next)
+    onNote('')
+  }
+
+  /**
+   * R with several tiles selected: turn them as one piece. The anchor of
+   * the last turn is kept while the same selection turns again and its
+   * tiles are as that turn left them; anything else starts afresh.
+   */
+  function turnGroup() {
+    const indexes = [...selection].sort((a, b) => a - b)
+    const last = groupTurn.current
+    const same =
+      last &&
+      last.indexes.length === indexes.length &&
+      last.indexes.every((i, n) => i === indexes[n]) &&
+      indexes.every((i, n) => sameTile(map.tiles[i], last.tiles[n]))
+    const { map: next, anchor } = rotateTileGroup(
+      map,
+      lib,
+      indexes,
+      same ? last.anchor : null,
+    )
+    groupTurn.current = {
+      indexes,
+      tiles: indexes.map((i) => next.tiles[i]),
+      anchor,
+    }
+    commit(next, selection)
+  }
+
+  /**
+   * Ctrl+Shift+O: fill the squares the selected tiles cover again with
+   * their tile types, largest first (`optimizeTiles`), as one edit.
+   */
+  function optimize() {
+    const result = optimizeTiles(map, lib, [...selection])
+    if (result.error) {
+      onNote(result.error)
+      return
+    }
+    commit(result.map, new Set(result.added))
+    const made = result.added.length
+    onNote(
+      `optimized ${result.removed} ${result.removed === 1 ? 'tile' : 'tiles'} into ${made}`,
+    )
+  }
+
+  /**
+   * Ctrl+Shift+E: wall the selected floor with the selected walls
+   * (`wallTiles`), as one edit.
+   */
+  function wallUp() {
+    const result = wallTiles(map, lib, [...selection])
+    if (result.error) {
+      onNote(result.error)
+      return
+    }
+    commit(result.map, new Set(result.added))
+    const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
+    const { walls, corners, unfilled } = result
+    onNote(
+      `walled with ${count(walls, 'wall')} and ${count(corners, 'corner')}` +
+        (unfilled ? ` · ${count(unfilled, 'square')} left unfilled` : ''),
+    )
   }
 
   function cellOf(e) {
@@ -374,6 +466,15 @@ export function EditableMap({
     if (layer !== 'labels') setLabelEdit(null)
   }, [layer])
 
+  // An action in the layer panel clears the selection, as a click on empty
+  // ground does (not on mount).
+  const deselected = useRef(deselect)
+  useEffect(() => {
+    if (deselected.current === deselect) return
+    deselected.current = deselect
+    setSelection(NO_SELECTION)
+  }, [deselect])
+
   /** Start typing a label: a new one at a grid point, or the one at `index`. */
   function editLabel(index, point) {
     if (index === null) {
@@ -427,7 +528,11 @@ export function EditableMap({
     // only: other layers leave the tiles alone).
     if (e.button === 0 && e.altKey && tiling) {
       const index = tileAt(map, lib, cell)
-      if (index >= 0) onPickTile(map.tiles[index].tile)
+      // A pick clears the selection, as a pick from the list does.
+      if (index >= 0) {
+        onPickTile(map.tiles[index].tile)
+        setSelection(NO_SELECTION)
+      }
       return
     }
     e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -479,7 +584,10 @@ export function EditableMap({
     if (!point) return
     if (e.button === 0 && e.altKey) {
       const index = propAt(map, propLib, point)
-      if (index >= 0) onPickProp(propsOf(map)[index].prop)
+      if (index >= 0) {
+        onPickProp(propsOf(map)[index].prop)
+        setSelection(NO_SELECTION)
+      }
       return
     }
     e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -570,7 +678,8 @@ export function EditableMap({
       if (dx === current.dx && dy === current.dy) return
       current.dx = dx
       current.dy = dy
-      const moved = moveTiles(map, [...current.picked], dx, dy)
+      // Props and labels on the tiles go with them.
+      const moved = moveTilesCarrying(map, tiles, [...current.picked], dx, dy)
       current.result = moved
       setPreview(moved.map)
       setSelection(new Set(moved.indexes))
@@ -694,6 +803,7 @@ export function EditableMap({
     if (!next) return
     setSelection(NO_SELECTION)
     onChange(next)
+    onNote('')
   }
 
   function onKeyDown(e) {
@@ -718,6 +828,13 @@ export function EditableMap({
     } else if (ctrl && (key === 'y' || (key === 'z' && e.shiftKey))) {
       e.preventDefault()
       undoRedo('redo')
+    } else if (ctrl && e.shiftKey && key === 'o' && !e.altKey) {
+      // The browser's own Ctrl+Shift+O (its bookmarks) never runs here.
+      e.preventDefault()
+      if (tiling) optimize()
+    } else if (ctrl && e.shiftKey && key === 'e' && !e.altKey) {
+      e.preventDefault()
+      if (tiling) wallUp()
     } else if (ctrl || e.altKey) {
       return
     } else if (propping) {
@@ -726,7 +843,9 @@ export function EditableMap({
       return
     } else if (key === 'r') {
       e.preventDefault()
-      if (selection.size) {
+      if (selection.size > 1) {
+        turnGroup()
+      } else if (selection.size) {
         commit(rotateTiles(map, lib, [...selection]), selection)
       } else {
         onDrawRotation((drawRotation + 90) % 360)
@@ -736,7 +855,7 @@ export function EditableMap({
       selection.size
     ) {
       e.preventDefault()
-      commit(deleteTiles(map, [...selection]))
+      commit(deleteTilesCarrying(map, lib, [...selection]))
     } else if (key === 'escape') {
       setSelection(NO_SELECTION)
     }
@@ -762,15 +881,20 @@ export function EditableMap({
     }
   }
 
-  // R works wherever focus is (after a pick in the library list, say), not
-  // only on the focused map; the canvas's own handler already took it there.
-  // A text field keeps its R, and an open modal keeps every key.
+  // R, Ctrl+Shift+O and Ctrl+Shift+E work wherever focus is (after a pick in the library
+  // list, say), not only on the focused map; the canvas's own handler
+  // already took them there. A text field keeps its keys, and an open modal
+  // keeps every key.
   const keyDown = useRef(onKeyDown)
   keyDown.current = onKeyDown
   useEffect(() => {
     const down = (e) => {
-      if (e.defaultPrevented || e.key.toLowerCase() !== 'r') return
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.defaultPrevented || e.altKey) return
+      const key = e.key.toLowerCase()
+      const ctrl = e.ctrlKey || e.metaKey
+      const turn = key === 'r' && !ctrl
+      const building = (key === 'o' || key === 'e') && ctrl && e.shiftKey
+      if (!turn && !building) return
       if (!offMapKey(e.target)) return
       keyDown.current(e)
     }
@@ -870,6 +994,7 @@ export function EditableMap({
         onEditDone=${finishLabel}
         onChange=${(next) => commit(next, selection)}
       />
+      <${MapCompass} view=${madeView} />
       <div class=${overlayClass(theme)}>
         <div data-drawing-line>
           ${hintLine({

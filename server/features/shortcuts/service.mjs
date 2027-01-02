@@ -9,6 +9,11 @@ import {
   comboProblem,
   normalizeCombo,
 } from '../../../public/js/shared/key-combo.mjs'
+import {
+  hardKeyClash,
+  PAGE_NAMES,
+  shareAPage,
+} from '../../../public/js/shared/shortcut-pages.mjs'
 
 /** A menu entry id as the workspace registers them ("rules", "panel:settings"). */
 const ENTRY_ID = /^[\w:-]+$/
@@ -65,9 +70,12 @@ export function createShortcutService({
   }
 
   /**
-   * Binds a combination to a menu entry, replacing the entry's old one. A
-   * combination another entry has is refused (409, with `entry` naming the
-   * one that has it): nothing is taken over silently.
+   * Binds a combination to a menu entry, replacing the entry's old one.
+   * Nothing is taken over silently: a combination one of the entry's pages
+   * already uses for a hard-coded key (`hardKeyClash`) is refused (409), and
+   * so is one another entry on a page this one is on has (409, with `entry`
+   * naming it; shared entries are on both pages). Entries on different pages
+   * may have the same combination.
    *
    * @param {string} entry
    * @param {string} keys
@@ -77,8 +85,15 @@ export function createShortcutService({
     const problem = comboProblem(keys)
     if (problem) throw refusal(400, problem)
     const combo = normalizeCombo(keys)
+    const hard = hardKeyClash(entry, combo)
+    if (hard) {
+      throw refusal(
+        409,
+        `${combo} is kept by ${PAGE_NAMES[hard.page]}: ${hard.does}.`,
+      )
+    }
     const holder = Object.keys(menu).find(
-      (id) => id !== entry && menu[id] === combo,
+      (id) => id !== entry && menu[id] === combo && shareAPage(id, entry),
     )
     if (holder) {
       throw refusal(409, `${combo} already opens ${holder}.`, {

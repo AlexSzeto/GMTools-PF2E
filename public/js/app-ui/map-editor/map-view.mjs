@@ -48,9 +48,18 @@ import {
   placeEntranceCircle,
 } from './tile-edges.mjs'
 import { addTileLights, turnSun } from './tile-lighting.mjs'
+import { drawnColor, isFloorsTile } from './color-palette.mjs'
 import { baseMatrix } from './prop-orientation.mjs'
+import { createWaterMaterial, tileWater, waterGeometry } from './tile-water.mjs'
+import { addPaint, paintedColor, paintedSquares } from './tile-paint.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
-import { flatAxes, flatToScreen, groundAt, tiltedCamera } from './view-math.mjs'
+import {
+  flatAxes,
+  flatToScreen,
+  groundAt,
+  screenAngle,
+  tiltedCamera,
+} from './view-math.mjs'
 
 /** Pixels per grid square: the least, the most and at first. */
 export const MIN_SCALE = 4
@@ -112,9 +121,111 @@ export function createMissingGeometry() {
   return geometry
 }
 
-/** Tiles are flat-shaded in their instance colour. */
-export function createTileMaterial() {
-  return new MeshStandardMaterial({ color: 0xffffff, flatShading: true })
+/**
+ * Height shading's strength (Alex, 2027-01-01): top down, a surface at the
+ * table is mixed this far towards white, one at wall height not at all, and
+ * one above wall height towards black on the same slope. Walls are drawn in
+ * darker colours so they stand out, and stairs between a floor and a wall
+ * level blend from the floors' light tint to the walls' own colour.
+ */
+export const HEIGHT_SHADE = 0.2
+
+/** Where height shading makes no change: wall height, in squares. */
+export const SHADE_TOP = 2 * SQUARES_PER_INCH
+
+/**
+ * How far height shading mixes a surface `height` squares above the table
+ * at `strength`: towards white when positive, towards black when negative;
+ * the shader's formula, for tests. Below the table counts as the table,
+ * and it never passes black or white.
+ */
+export function heightShadeAmount(height, strength = HEIGHT_SHADE) {
+  const amount = strength * (1 - Math.max(0, height) / SHADE_TOP)
+  return Math.min(1, Math.max(-1, amount)) + 0
+}
+
+/**
+ * A display (sRGB) colour, channels 0 to 1, with `amount` added to its HSL
+ * lightness (clamped to 0..1), hue and saturation kept, as the palette's
+ * Bright does: the height shader's formula, for tests. An HSL colour's
+ * channels are `L + C × (x − ½)` for hue fractions x, with chroma
+ * C = S × (1 − |2L − 1|), so scaling `c − L` by the ratio of that factor
+ * at the new and old lightness keeps H and S.
+ *
+ * @param {number[]} rgb
+ * @param {number} amount
+ * @returns {number[]}
+ */
+export function shadeLightness(rgb, amount) {
+  const l = (Math.max(...rgb) + Math.min(...rgb)) / 2
+  const to = Math.min(1, Math.max(0, l + amount))
+  const ratio =
+    (1 - Math.abs(2 * to - 1)) / Math.max(1 - Math.abs(2 * l - 1), 1e-5)
+  return rgb.map((c) => to + (c - l) * ratio)
+}
+
+/**
+ * Whether height shading leaves `tile` out: tiles in the Floors category
+ * (`isFloorsTile`; Alex, 2027-01-01).
+ *
+ * @param {{ category?: string }|null|undefined} tile
+ * @returns {boolean}
+ */
+export function isUnshadedTile(tile) {
+  return isFloorsTile(tile)
+}
+
+/**
+ * Tiles are flat-shaded in their instance colour. With `shade`, a uniform
+ * `{ value }` holding the height shading's strength (0 turns it off), each
+ * point is shaded by its height above the table (`heightShadeAmount`):
+ * just before it is output, the amount is added to the lit colour's HSL
+ * lightness, hue and saturation kept (`shadeLightness`; lighter low down,
+ * darker above wall height), as Floors tiles are drawn brighter (`brighten`). It works in
+ * display (sRGB) values, where the shader's colour is linear, so 20 points
+ * is what shows. (A mix towards white, the first version, washed the
+ * colours out.)
+ *
+ * @param {{ value: number } | null} [shade]
+ */
+export function createTileMaterial(shade = null) {
+  const material = new MeshStandardMaterial({
+    color: 0xffffff,
+    flatShading: true,
+  })
+  if (shade) {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.heightShade = shade
+      shader.vertexShader = shader.vertexShader
+        .replace('void main() {', 'varying float vShadeY;\nvoid main() {')
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+  vec4 shadeAt = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+    shadeAt = instanceMatrix * shadeAt;
+  #endif
+  vShadeY = ( modelMatrix * shadeAt ).y;`,
+        )
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          'void main() {',
+          'uniform float heightShade;\nvarying float vShadeY;\nvoid main() {',
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `vec3 shadeShown = sRGBTransferOETF( vec4( clamp( outgoingLight, 0.0, 1.0 ), 1.0 ) ).rgb;
+float shadeBy = clamp( heightShade * ( 1.0 - max( vShadeY, 0.0 ) / ${SHADE_TOP.toFixed(1)} ), -1.0, 1.0 );
+float shadeL = ( max( max( shadeShown.r, shadeShown.g ), shadeShown.b ) + min( min( shadeShown.r, shadeShown.g ), shadeShown.b ) ) * 0.5;
+float shadeToL = clamp( shadeL + shadeBy, 0.0, 1.0 );
+shadeShown = shadeToL + ( shadeShown - shadeL ) * ( 1.0 - abs( 2.0 * shadeToL - 1.0 ) ) / max( 1.0 - abs( 2.0 * shadeL - 1.0 ), 1e-5 );
+outgoingLight = sRGBTransferEOTF( vec4( clamp( shadeShown, 0.0, 1.0 ), 1.0 ) ).rgb;
+#include <opaque_fragment>`,
+        )
+    }
+    material.customProgramCacheKey = () => 'height-shade'
+  }
+  return material
 }
 
 /**
@@ -124,26 +235,44 @@ export function createTileMaterial() {
  * model `geometryFor` does not have yet is left out; a tile not in the
  * library is drawn with `missingGeometry`.
  *
+ * A kind whose tile `isUnshadedTile` is drawn with `plainMaterial` when one
+ * is given (a height-shaded `material` leaves Floors out).
+ *
+ * A kind with painted squares (`tile-paint.mjs`) is drawn in its own copy
+ * of its material (`addPaint`, `userData.ownMaterial`), its selected copies
+ * in a mesh of their own so the painted colour can be tinted too; `paint:
+ * false` (ghost tiles) draws it plain.
+ *
+ * A kind with water (`tileWater`) adds a second mesh after its own: the
+ * water planes, placed the same way, half see-through in the water colour
+ * (or in `waterMaterial`, when given). Its geometry, and its material unless
+ * `waterMaterial` was given, are its own (`userData.ownGeometry`,
+ * `userData.ownMaterial`), for the caller to dispose.
+ *
  * @param {{
  *   map: { tiles: object[] },
  *   tiles: object[],
  *   geometryFor: (id: string) => import('three').BufferGeometry|undefined,
  *   material: import('three').Material,
+ *   plainMaterial?: import('three').Material,
  *   missingGeometry: import('three').BufferGeometry,
  *   selection?: Set<number>,
  *   selectedColor?: import('three').Color,
  * }} options
  * @returns {InstancedMesh[]}
  */
-export function tileMeshes({
-  map,
-  tiles,
-  geometryFor,
-  material,
-  missingGeometry,
-  selection = new Set(),
-  selectedColor = null,
-}) {
+export function tileMeshes(options) {
+  const {
+    map,
+    tiles,
+    geometryFor,
+    material,
+    plainMaterial = material,
+    missingGeometry,
+    selection = new Set(),
+    selectedColor = null,
+    paint = true,
+  } = options
   const matrix = new Matrix4()
   const turn = new Quaternion()
   const place = new Vector3()
@@ -161,12 +290,42 @@ export function tileMeshes({
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(index)
   })
-  const meshes = []
+  // A painted kind draws its selected copies apart, with the painted
+  // colour tinted too: the colour is one per material.
+  const parts = []
   for (const [id, indexes] of groups) {
+    const tile = id === null ? null : lib.get(id)
+    const painted = paint && paintedSquares(tile).length > 0
+    const chosen =
+      painted && selectedColor
+        ? indexes.filter((index) => selection.has(index))
+        : []
+    const rest = indexes.filter((index) => !chosen.includes(index))
+    if (rest.length)
+      parts.push({ id, tile, indexes: rest, painted, selected: false })
+    if (chosen.length)
+      parts.push({ id, tile, indexes: chosen, painted, selected: true })
+  }
+  const meshes = []
+  for (const { id, tile, indexes, painted, selected } of parts) {
     const geometry = id === null ? missingGeometry : geometryFor(id)
     if (!geometry) continue
-    const tile = id === null ? null : lib.get(id)
-    const mesh = new InstancedMesh(geometry, material, indexes.length)
+    const base = isUnshadedTile(tile) ? plainMaterial : material
+    const mesh = new InstancedMesh(
+      geometry,
+      painted
+        ? addPaint(
+            base.clone(),
+            tile,
+            selected
+              ? new Color(paintedColor(tile)).lerp(selectedColor, SELECTED_MIX)
+              : paintedColor(tile),
+            base,
+          )
+        : base,
+      indexes.length,
+    )
+    mesh.userData.ownMaterial = painted
     indexes.forEach((index, i) => {
       const placed = map.tiles[index]
       const { w, d } = footprint(tile ?? {}, placed.rotation)
@@ -174,7 +333,7 @@ export function tileMeshes({
       turn.setFromAxisAngle(UP, (-placed.rotation * Math.PI) / 180)
       matrix.compose(place, turn, id === null ? one : inches)
       mesh.setMatrixAt(i, matrix)
-      tint.set(tile?.colors?.[0] ?? '#8c8c8c')
+      tint.set(drawnColor(tile))
       if (selectedColor && selection.has(index)) {
         tint.lerp(selectedColor, SELECTED_MIX)
       }
@@ -183,8 +342,52 @@ export function tileMeshes({
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     meshes.push(mesh)
+    const water = tileWater(tile)
+    if (water) {
+      meshes.push(waterMesh(mesh, tile, water, indexes, geometry, options))
+    }
   }
   return meshes
+}
+
+/**
+ * The water planes of one tile kind: placed like `tiles` (its instances, in
+ * the same order), kept inside the kind's model `geometry`, in the water
+ * colour, tinted like the tiles when selected. Its geometry is its own
+ * (`userData.ownGeometry`), and so is its half see-through material
+ * (`createWaterMaterial`, `userData.ownMaterial`) unless `waterMaterial` is
+ * given.
+ */
+function waterMesh(
+  tiles,
+  tile,
+  water,
+  indexes,
+  geometry,
+  { waterMaterial = null, selection = new Set(), selectedColor },
+) {
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  const mesh = new InstancedMesh(
+    waterGeometry(tile, water.height, geometry.boundingBox),
+    waterMaterial ?? createWaterMaterial(),
+    indexes.length,
+  )
+  mesh.userData.ownGeometry = true
+  mesh.userData.ownMaterial = !waterMaterial
+  const matrix = new Matrix4()
+  const tint = new Color()
+  indexes.forEach((index, i) => {
+    tiles.getMatrixAt(i, matrix)
+    mesh.setMatrixAt(i, matrix)
+    tint.set(water.color)
+    if (selectedColor && selection.has(index)) {
+      tint.lerp(selectedColor, SELECTED_MIX)
+    }
+    mesh.setColorAt(i, tint)
+  })
+  mesh.instanceMatrix.needsUpdate = true
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+  return mesh
 }
 
 /**
@@ -375,6 +578,13 @@ export function edgeMeshes(options) {
   return [edgeMesh(options), entranceMesh(options)].filter(Boolean)
 }
 
+/** Free `mesh`, and its geometry and material when they are its own (tile water). */
+function disposeMesh(mesh) {
+  if (mesh.userData.ownGeometry) mesh.geometry.dispose()
+  if (mesh.userData.ownMaterial) mesh.material.dispose()
+  mesh.dispose()
+}
+
 /** Remove `list`'s meshes from `scene` and free them, emptying it. */
 function dropMeshes(scene, list) {
   for (const mesh of list.splice(0)) {
@@ -456,7 +666,14 @@ export function createMapView(
   const loading = new Set()
   const meshes = []
   const missingGeometry = createMissingGeometry()
-  const tileMaterial = createTileMaterial()
+  // Height shading, shared by the tile and prop materials: on top down only.
+  const shade = { value: 0 }
+  const showHeightShade = () => {
+    shade.value = tilted ? 0 : HEIGHT_SHADE
+  }
+  showHeightShade()
+  const tileMaterial = createTileMaterial(shade)
+  const plainTileMaterial = createTileMaterial()
   let current = {
     map: { tiles: [] },
     tiles: [],
@@ -472,7 +689,7 @@ export function createMapView(
   const propScene = new Scene()
   suns.push(addTileLights(propScene)[1])
   const propMeshList = []
-  const propMaterial = createTileMaterial()
+  const propMaterial = createTileMaterial(shade)
 
   const ghostMaterial = new MeshBasicMaterial({
     color: colors.ok,
@@ -660,7 +877,7 @@ export function createMapView(
   function rebuild() {
     for (const mesh of meshes.splice(0)) {
       scene.remove(mesh)
-      mesh.dispose()
+      disposeMesh(mesh)
     }
     for (const mesh of tileMeshes({
       map: current.map,
@@ -670,6 +887,7 @@ export function createMapView(
         return geometries.get(id)
       },
       material: tileMaterial,
+      plainMaterial: plainTileMaterial,
       missingGeometry,
       selection: current.selection,
       selectedColor,
@@ -702,7 +920,7 @@ export function createMapView(
   function rebuildGhostTiles() {
     for (const mesh of ghostMeshes.splice(0)) {
       ghostScene.remove(mesh)
-      mesh.dispose()
+      disposeMesh(mesh)
     }
     dropMeshes(ghostScene, ghostEdges)
     if (ghostPlaced.length && !tilted) {
@@ -731,6 +949,8 @@ export function createMapView(
             return geometries.get(id)
           },
           material,
+          waterMaterial: material,
+          paint: false,
           missingGeometry,
         })) {
           mesh.renderOrder = order
@@ -859,6 +1079,17 @@ export function createMapView(
       const point = groundAt(cameraState(), px, py)
       return point && { x: point.x, y: point.z }
     },
+    /**
+     * Which way map north (−z) points on the canvas at the view centre, as
+     * a clockwise angle from screen up in degrees: 90 × the turn top down,
+     * the projected direction tilted.
+     */
+    northAngle() {
+      const at = groundToScreen(centerX, centerZ)
+      const north = groundToScreen(centerX, centerZ - 1)
+      if (!at || !north) return 90 * turn
+      return screenAngle(at, north)
+    },
     /** Call `listener` whenever the camera moves; returns a remover. */
     onCameraChange(listener) {
       cameraListeners.add(listener)
@@ -897,6 +1128,7 @@ export function createMapView(
     /** Look straight down (false) or down 45° and diagonally, in perspective (true). */
     setTilted(next) {
       tilted = Boolean(next)
+      showHeightShade()
       if (tilted) ghost.visible = false
       showEdgeLines()
       rebuildProps()
@@ -933,9 +1165,9 @@ export function createMapView(
     dispose() {
       cancelAnimationFrame(frame)
       cameraListeners.clear()
-      for (const mesh of meshes) mesh.dispose()
+      for (const mesh of meshes) disposeMesh(mesh)
       for (const mesh of propMeshList) mesh.dispose()
-      for (const mesh of ghostMeshes) mesh.dispose()
+      for (const mesh of ghostMeshes) disposeMesh(mesh)
       for (const geometry of propGeometries.values()) geometry.dispose()
       propMaterial.dispose()
       ghostTileMaterial.dispose()
@@ -943,6 +1175,7 @@ export function createMapView(
       for (const geometry of geometries.values()) geometry.dispose()
       missingGeometry.dispose()
       tileMaterial.dispose()
+      plainTileMaterial.dispose()
       ghostMaterial.dispose()
       dropMeshes(scene, edges)
       dropMeshes(ghostScene, ghostEdges)

@@ -9,6 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { log } from '../../custom-ui/logger.mjs'
 import { orientGeometry } from './prop-orientation.mjs'
 import { renderTile } from './tile-preview.mjs'
+import { tileWater } from './tile-water.mjs'
+import { paintedColor, paintedSquares } from './tile-paint.mjs'
 import { propModelUrl } from './props-api.mjs'
 import { tileModelUrl } from './tiles-api.mjs'
 
@@ -21,13 +23,20 @@ let renderer
 let noWebGl = false
 
 /**
- * What a thumbnail is drawn from: a recolour or a re-import draws again.
+ * What a thumbnail is drawn from: a recolour, a re-import, a water change
+ * or a change of painted squares draws again.
  * `prefix` keeps a prop's thumbnail apart from a tile's with the same id;
  * a prop's base rotation draws it again too.
  */
 export function thumbKey(tile, prefix = '') {
   const turn = tile.baseRotation ? `|${tile.baseRotation.join(',')}` : ''
-  return `${prefix}${tile.id}|${tile.colors?.[0] ?? ''}|${tile.triangles ?? ''}${turn}`
+  const water = tileWater(tile)
+  const wet = water ? `|water ${water.height} ${water.color}` : ''
+  const squares = paintedSquares(tile)
+  const paint = squares.length
+    ? `|paint ${paintedColor(tile)} ${squares.map((s) => s.join(',')).join(' ')}`
+    : ''
+  return `${prefix}${tile.id}|${tile.colors?.[0] ?? ''}|${tile.triangles ?? ''}${turn}${wet}${paint}`
 }
 
 /** The first mesh's geometry in a loaded glTF scene. */
@@ -88,15 +97,16 @@ async function draw(tile, loadGeometry) {
   if (!target) return null
   const geometry = await loadGeometry(tile.id)
   if (tile.baseRotation) orientGeometry(geometry, tile.baseRotation)
-  const material = renderTile(
+  const materials = renderTile(
     target,
     geometry,
     tile.colors?.[0] ?? '#8c8c8c',
     null,
     1,
+    tile,
   )
   const url = target.domElement.toDataURL('image/png')
-  material.dispose()
+  materials.dispose()
   geometry.dispose()
   return url
 }

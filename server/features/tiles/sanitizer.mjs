@@ -68,7 +68,37 @@ export function sanitizeTileInfo(body) {
   const edges = sanitizeEdges(copy.edges, copy)
   if (edges) copy.edges = edges
   else delete copy.edges
+  const painted = sanitizePainted(copy.painted, copy)
+  if (painted) copy.painted = painted
+  else delete copy.painted
+  if (painted && copy.water?.enabled) {
+    throw new TileError(
+      'Invalid tile info: a tile cannot have water and painted squares',
+    )
+  }
   return copy
+}
+
+/**
+ * A tile's painted squares inside its footprint, without repeats, sorted by
+ * row then column; null when none are left.
+ *
+ * @param {*} painted
+ * @param {{ width: number, depth: number }} tile
+ * @returns {number[][]|null}
+ */
+export function sanitizePainted(painted, { width, depth }) {
+  if (!Array.isArray(painted)) return null
+  const squares = new Map()
+  for (const square of painted) {
+    if (!Array.isArray(square)) continue
+    const [x, y] = square
+    if (!Number.isInteger(x) || !Number.isInteger(y)) continue
+    if (x < 0 || y < 0 || x >= width || y >= depth) continue
+    squares.set(`${x},${y}`, [x, y])
+  }
+  const out = [...squares.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0])
+  return out.length ? out : null
 }
 
 /**

@@ -2,8 +2,9 @@
  * The colour field of Import / Manage Tiles and Props: a click opens the
  * filament palette, a searchable grid of the palette's colours anchored
  * under the field, and its context menu's **Custom Color...** opens the
- * browser's own colour picker for a colour outside the palette. Its Bright
- * box lifts every colour by `BRIGHT_LIGHTNESS` points of HSL lightness.
+ * browser's own colour picker for a colour outside the palette. A pick is
+ * the palette colour itself: Floors tiles are drawn `BRIGHT_LIGHTNESS`
+ * points lighter wherever they are shown (`drawnColor`), whatever was picked.
  *
  * The palette is an `AnchoredPopup` (anchored-popup.mjs): it sits over the
  * import window, and Escape or a click outside closes only the palette.
@@ -11,7 +12,6 @@
 import { html } from 'htm/preact'
 import { useContext, useState } from 'preact/hooks'
 import { css } from '../../custom-ui/goober-setup.mjs'
-import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
 import { Input } from '../../custom-ui/io/input.mjs'
 import {
   TooltipContext,
@@ -51,7 +51,10 @@ export function sameHex(a, b) {
   return Boolean(left) && left === normalHex(b)
 }
 
-/** How many points of HSL lightness Bright adds. */
+/**
+ * How many points of HSL lightness a Floors tile is drawn lighter: 20 (it
+ * was 10 for a while in the height-shading trial, 2027-01-01).
+ */
 export const BRIGHT_LIGHTNESS = 20
 
 /** `hex` with `BRIGHT_LIGHTNESS` more points of HSL lightness (at most 100). */
@@ -97,21 +100,64 @@ export function brighten(hex, points = BRIGHT_LIGHTNESS) {
   return `#${byte(r1)}${byte(g1)}${byte(b1)}`
 }
 
-/** A palette colour as drawn: its own, or brightened. */
-export function shownHex(color, bright) {
-  return bright ? brighten(color.hex) : normalHex(color.hex)
+/**
+ * Whether `tile` is in the Floors category (Alex, 2027-01-01): drawn
+ * bright and never height shaded. Categories are typed by hand, so case
+ * and spaces around the word do not matter.
+ *
+ * @param {{ category?: string }|null|undefined} tile
+ * @returns {boolean}
+ */
+export function isFloorsTile(tile) {
+  return tile?.category?.trim().toLowerCase() === 'floors'
 }
 
 /**
- * The palette colour `value` is, checking the bright colours first and then
- * the colours themselves: `{ color, bright }`, or null for a custom colour.
+ * A tile's or prop's info with its stored colour read as its base colour:
+ * `colors[0]` is the palette colour when `paletteColors[0]` holds a valid
+ * one (a colour stored brightened, when the palette had a Bright option,
+ * comes back plain), and a saved Bright flag is dropped (Alex, 2027-01-01).
+ * A custom colour (no `paletteColors`) is left as it is.
+ *
+ * @param {object} info
+ * @returns {object}
  */
-export function paletteMatch(colors, value) {
-  for (const bright of [true, false]) {
-    const color = colors.find((each) => sameHex(shownHex(each, bright), value))
-    if (color) return { color, bright }
+export function withBaseColor(info) {
+  const palette = info?.paletteColors?.[0]
+  if (!palette) return info
+  const hex = normalHex(palette.hex)
+  if (!hex) return info
+  if (sameHex(hex, info.colors?.[0]) && !palette.bright) return info
+  return {
+    ...info,
+    colors: [hex, ...(info.colors ?? []).slice(1)],
+    paletteColors: [
+      { ...palette, hex, bright: false },
+      ...info.paletteColors.slice(1),
+    ],
   }
-  return null
+}
+
+/**
+ * The colour a tile is drawn in: a Floors tile `BRIGHT_LIGHTNESS` points
+ * lighter than its colour, any other tile its colour (Alex, 2027-01-01).
+ * Props are drawn in their own colour and do not use this.
+ *
+ * @param {{ category?: string, colors?: string[] }} tile
+ * @param {string} [fallback] - The colour of a tile with none
+ * @returns {string}
+ */
+export function drawnColor(tile, fallback = '#8c8c8c') {
+  const color = tile?.colors?.[0] || fallback
+  return isFloorsTile(tile) ? brighten(color) || color : color
+}
+
+/** `tile` with its first colour as drawn (`drawnColor`), for pictures only. */
+export function withDrawnColor(tile) {
+  if (!tile) return tile
+  const color = drawnColor(tile)
+  if (color === tile.colors?.[0]) return tile
+  return { ...tile, colors: [color, ...(tile.colors ?? []).slice(1)] }
 }
 
 /** The tooltip of a swatch: "<label> · <hex>", with the hex it is drawn in. */
@@ -169,20 +215,18 @@ function gridClass(theme) {
  *   anchor: Element|null,
  *   colors: { label: string, hex: string }[],
  *   value?: string,
- *   bright?: boolean,
  *   error?: string,
  *   onPick: (hex: string, palette: { hex: string, bright: boolean }) => void,
  *   onClose: () => void,
  * }} props - `anchor` is the field, or null while closed;
- *   `value` is the current colour, marked when a swatch is drawn in it;
- *   `bright` is the colour's stored Bright setting, used when it matches no
- *   swatch. `onPick` hears the colour drawn and the palette colour picked.
+ *   `value` is the current colour, marked when a swatch is that colour.
+ *   `onPick` hears the colour and the palette colour picked (`bright` is
+ *   always false: the palette has no Bright option since 2027-01-01).
  */
 export function ColorPalette({
   anchor,
   colors,
   value,
-  bright = false,
   error,
   onPick,
   onClose,
@@ -190,7 +234,6 @@ export function ColorPalette({
   const theme = currentTheme.value
   const tips = useContext(TooltipContext)
   const [text, setText] = useState('')
-  const [lit, setLit] = useState(false)
   const closeAndHide = () => {
     tips?.hide?.()
     onClose()
@@ -203,12 +246,7 @@ export function ColorPalette({
     onClose=${closeAndHide}
     width=${width}
     height=${260}
-    onOpen=${() => {
-      setText('')
-      // Bright as the current colour is: a bright palette colour first,
-      // then a plain one, else the colour's stored setting.
-      setLit(paletteMatch(colors, value)?.bright ?? bright)
-    }}
+    onOpen=${() => setText('')}
     data-color-palette
   >
     <${SearchInput}
@@ -221,14 +259,6 @@ export function ColorPalette({
       onInput=${(e) => setText(e.target.value)}
       onClear=${() => setText('')}
     />
-    <${Checkbox}
-      size="tiny"
-      label="Bright"
-      widthScale="auto"
-      checked=${lit}
-      data-bright
-      onChange=${(e) => setLit(e.target.checked)}
-    />
     ${
       error
         ? html`<${ErrorPanel} error=${error} />`
@@ -240,7 +270,7 @@ export function ColorPalette({
               data-palette-results
             >
               ${shown.map((color) => {
-                const hex = shownHex(color, lit)
+                const hex = normalHex(color.hex)
                 return html`<button
                   type="button"
                   key=${`${color.label}${color.hex}`}
@@ -252,7 +282,7 @@ export function ColorPalette({
                   ...${tooltipHandlers(tips, colorTip(color, hex))}
                   onClick=${() => {
                     tips?.hide?.()
-                    onPick(hex, { hex: normalHex(color.hex), bright: lit })
+                    onPick(hex, { hex, bright: false })
                     onClose()
                   }}
                 ></button>`
@@ -269,20 +299,21 @@ export function ColorPalette({
  *
  * @param {{
  *   value: string,
- *   palette?: { hex: string, bright: boolean }|null,
  *   colors?: { label: string, hex: string }[],
  *   error?: string,
  *   disabled?: boolean,
+ *   label?: string,
  *   onChange: (hex: string, palette: { hex: string, bright: boolean }|null) => void,
- * }} props - `palette` is the palette colour the value was picked as;
- *   `onChange` hears it too, or null for a custom colour
+ * }} props - `onChange` hears the colour and the palette colour it was
+ *   picked as, or null for a custom colour; `label` names the field for
+ *   screen readers
  */
 export function ColorField({
   value,
-  palette = null,
   colors = [],
   error = '',
   disabled = false,
+  label = 'colour',
   onChange,
 }) {
   const [anchor, setAnchor] = useState(null)
@@ -292,7 +323,7 @@ export function ColorField({
       widthScale="compact"
       type="color"
       value=${value}
-      aria-label="colour"
+      aria-label=${label}
       disabled=${disabled}
       data-color-field
       onClick=${(e) => {
@@ -332,7 +363,6 @@ export function ColorField({
       anchor=${anchor}
       colors=${colors}
       value=${value}
-      bright=${Boolean(palette?.bright)}
       error=${error}
       onPick=${onChange}
       onClose=${() => setAnchor(null)}

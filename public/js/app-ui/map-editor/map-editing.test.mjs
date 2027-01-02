@@ -22,7 +22,7 @@ const tiles = [
 ]
 
 /** The editor with its map kept in state, as the page keeps it. */
-function setup(start = [], props = {}, labels = undefined) {
+function setup(start = [], props = {}, labels = undefined, placed = undefined) {
   const { view, createView } = fakeMapView()
   const seen = []
   function Host() {
@@ -30,6 +30,7 @@ function setup(start = [], props = {}, labels = undefined) {
       name: 'Test',
       tiles: start,
       ...(labels ? { labels } : {}),
+      ...(placed ? { props: placed } : {}),
     })
     return html`<${EditableMap}
       map=${map}
@@ -55,6 +56,108 @@ function setup(start = [], props = {}, labels = undefined) {
 }
 
 describe('EditableMap', () => {
+  test('Ctrl+Shift+E walls the selected floor as one edit, or says why not', () => {
+    const lib = [
+      ...tiles,
+      { id: 'floor', name: 'Floor', category: 'Floors', width: 1, depth: 1 },
+      {
+        id: 'post',
+        name: 'Post',
+        category: 'Columns',
+        width: 1,
+        depth: 1,
+        edges: { top: [0], right: [0], bottom: [], left: [] },
+      },
+      {
+        id: 'run',
+        name: 'Run',
+        category: 'Walls',
+        width: 1,
+        depth: 1,
+        edges: { top: [], right: [0], bottom: [], left: [0] },
+      },
+    ]
+    const start = [
+      { tile: 'floor', x: 2, y: 2, rotation: 0 },
+      { tile: 'post', x: 6, y: 6, rotation: 0 },
+      { tile: 'run', x: 7, y: 6, rotation: 0 },
+    ]
+    const notes = []
+    const { canvas, at, key, seen, last } = setup(start, {
+      tiles: lib,
+      onNote: (text) => notes.push(text),
+    })
+    // Only the floor selected: no wall, so nothing changes.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(1, 1) })
+    fireEvent.pointerMove(canvas, at(2, 2))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(2, 2) })
+    key('e', { ctrlKey: true, shiftKey: true })
+    expect(seen).toEqual([])
+    expect(notes.at(-1)).toMatch(
+      /^automatic walling needs at least 1 floor tile/,
+    )
+    // Floor and walls: eight walls round the one square.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(1, 1) })
+    fireEvent.pointerMove(canvas, at(8, 7))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(8, 7) })
+    key('E', { ctrlKey: true, shiftKey: true })
+    expect(last().tiles).toHaveLength(9)
+    expect(last().tiles.filter((t) => t.x >= 6)).toEqual([])
+    expect(notes.at(-1)).toBe('walled with 4 walls and 4 corners')
+    key('z', { ctrlKey: true })
+    expect(last().tiles).toEqual(start)
+    // Floor and the L only: the corners, with the runs left unfilled.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(1, 1) })
+    fireEvent.pointerMove(canvas, at(6, 6))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(6, 6) })
+    key('E', { ctrlKey: true, shiftKey: true })
+    expect(notes.at(-1)).toBe(
+      'walled with 0 walls and 4 corners · 4 squares left unfilled',
+    )
+    expect(last().tiles.filter((t) => t.tile === 'post')).toHaveLength(4)
+  })
+
+  test('Ctrl+Shift+O optimizes the selection as one edit, selects the new tiles and says what it did', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 2, y: 0, rotation: 0 },
+      { tile: 'wall', x: 1, y: 0, rotation: 0 },
+    ]
+    const notes = []
+    const counts = []
+    const { canvas, at, key, seen, last } = setup(start, {
+      onNote: (text) => notes.push(text),
+      onSelectionCount: (n) => counts.push(n),
+    })
+    // Nothing selected: nothing changes, and the note says what to select.
+    key('o', { ctrlKey: true, shiftKey: true })
+    expect(seen).toEqual([])
+    expect(notes.at(-1)).toBe(
+      'select the tiles to optimize, with every tile type to use among them',
+    )
+    // Select all three by box, then optimize.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 3) })
+    fireEvent.pointerMove(canvas, at(3, 0))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(3, 0) })
+    expect(counts.at(-1)).toBe(3)
+    const prevented = !fireEvent.keyDown(canvas, {
+      key: 'O',
+      ctrlKey: true,
+      shiftKey: true,
+    })
+    expect(prevented).toBe(true)
+    expect(last().tiles).toEqual([
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 2, y: 0, rotation: 0 },
+    ])
+    expect(notes.at(-1)).toBe('optimized 3 tiles into 2')
+    expect(counts.at(-1)).toBe(2)
+    // One undo puts the three back, and clears the note.
+    key('z', { ctrlKey: true })
+    expect(last().tiles).toEqual(start)
+    expect(notes.at(-1)).toBe('')
+  })
+
   test('a right-click places the drawing tile, a right-drag fills a box', () => {
     const { canvas, at, click, last } = setup([], { drawTile: 'wall' })
     click(1, 1, 2)
@@ -72,6 +175,129 @@ describe('EditableMap', () => {
     expect(document.querySelector('[data-drawing-line]').textContent).toMatch(
       /pick a tile/,
     )
+  })
+
+  test('a tile drag carries the props and labels on it, shown or not; undo puts them back', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 5, y: 5, rotation: 0 },
+    ]
+    const labels = [
+      { x: 0, y: 0, text: 'On', font: 'content' },
+      { x: 2, y: 0, text: 'Past the edge', font: 'content' },
+      { x: 5.5, y: 5.5, text: 'Other tile', font: 'content' },
+    ]
+    const placed = [
+      { prop: 'barrel', x: 1.5, y: 0.5, rotation: 0 },
+      { prop: 'barrel', x: 6, y: 5.5, rotation: 0 },
+    ]
+    // Props and labels hidden: carried all the same.
+    const { canvas, at, click, key, last } = setup(
+      start,
+      { visibility: { edges: true, props: false, labels: false } },
+      labels,
+      placed,
+    )
+    click(0, 0)
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 0) })
+    fireEvent.pointerMove(canvas, at(2, 1))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(2, 1) })
+    expect(last().tiles[1]).toMatchObject({ x: 2, y: 1 })
+    expect(last().props).toEqual([
+      { prop: 'barrel', x: 3.5, y: 1.5, rotation: 0 },
+      { prop: 'barrel', x: 6, y: 5.5, rotation: 0 },
+    ])
+    expect(last().labels.map(({ x, y }) => [x, y])).toEqual([
+      [2, 1],
+      [2, 0],
+      [5.5, 5.5],
+    ])
+    key('z', { ctrlKey: true })
+    expect(last().props).toEqual(placed)
+    expect(last().labels).toEqual(labels)
+  })
+
+  test('deleting tiles deletes the props and labels they carry, shown or not; undo restores them', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 5, y: 5, rotation: 0 },
+    ]
+    const labels = [
+      { x: 0, y: 0, text: 'On', font: 'content' },
+      { x: 2, y: 0, text: 'Past the edge', font: 'content' },
+      { x: 5.5, y: 5.5, text: 'Other tile', font: 'content' },
+    ]
+    const placed = [
+      { prop: 'barrel', x: 1.5, y: 0.5, rotation: 0 },
+      { prop: 'barrel', x: 6, y: 5.5, rotation: 0 },
+    ]
+    const { click, key, last } = setup(
+      start,
+      { visibility: { edges: true, props: false, labels: false } },
+      labels,
+      placed,
+    )
+    click(0, 0)
+    key('d')
+    expect(last().tiles).toEqual([start[1]])
+    expect(last().props).toEqual([placed[1]])
+    expect(last().labels).toEqual([labels[1], labels[2]])
+    key('z', { ctrlKey: true })
+    expect(last().tiles).toEqual(start)
+    expect(last().props).toEqual(placed)
+    expect(last().labels).toEqual(labels)
+  })
+
+  test('R turns several selected tiles as one piece, and four turns bring them back', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 1, y: 1, rotation: 0 },
+      { tile: 'wall', x: 8, y: 8, rotation: 0 },
+    ]
+    const { canvas, at, key, last } = setup(start)
+    // Box-select the first two.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 3) })
+    fireEvent.pointerMove(canvas, at(3, 0))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(3, 0) })
+    key('r')
+    expect(last().tiles).toEqual([
+      { tile: 'wall', x: 1, y: -1, rotation: 90 },
+      { tile: 'wall', x: 0, y: 0, rotation: 90 },
+      start[2],
+    ])
+    key('r')
+    key('r')
+    key('r')
+    expect(last().tiles).toEqual(start)
+    // One undo step per turn.
+    key('z', { ctrlKey: true })
+    expect(last().tiles[0]).toMatchObject({ rotation: 270 })
+  })
+
+  test('a drag between turns starts the group turn again from where it is', () => {
+    const start = [
+      { tile: 'wall', x: 0, y: 0, rotation: 0 },
+      { tile: 'wall', x: 0, y: 1, rotation: 0 },
+    ]
+    const { canvas, at, key, last } = setup(start)
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 3) })
+    fireEvent.pointerMove(canvas, at(2, 0))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(2, 0) })
+    key('r')
+    // Drag the turned pair 3 squares right.
+    fireEvent.pointerDown(canvas, { button: 0, ...at(1, 0) })
+    fireEvent.pointerMove(canvas, at(4, 0))
+    fireEvent.pointerUp(canvas, { button: 0, ...at(4, 0) })
+    expect(last().tiles.map(({ x, y }) => [x, y])).toEqual([
+      [4, 0],
+      [3, 0],
+    ])
+    key('r')
+    // Turned round the moved pair's own centre, not the old one.
+    expect(last().tiles).toEqual([
+      { tile: 'wall', x: 3, y: 1, rotation: 180 },
+      { tile: 'wall', x: 3, y: 0, rotation: 180 },
+    ])
   })
 
   test('select, move, rotate and delete with the keyboard, then undo and redo', () => {
@@ -148,6 +374,27 @@ describe('EditableMap', () => {
     key('r')
     expect(turns).toEqual([90])
     expect(seen).toEqual([])
+  })
+
+  test('the north compass sits in the map area and turns with Shift+R', () => {
+    const { key } = setup()
+    const compass = () => document.querySelector('[data-north-compass]')
+    const arrow = () =>
+      compass().querySelector('[data-compass-arrow]').getAttribute('transform')
+    const letter = () => compass().querySelector('text')
+    expect(compass().closest('[data-map-area]')).toBeTruthy()
+    expect(letter().textContent.trim()).toBe('N')
+    expect(arrow()).toBe('rotate(0)')
+    // The "N" stands past the arrow's tip, above the middle.
+    expect(Number(letter().getAttribute('y'))).toBeLessThan(0)
+    key('R', { shiftKey: true })
+    expect(arrow()).toBe('rotate(90)')
+    expect(Number(letter().getAttribute('x'))).toBeGreaterThan(0)
+    expect(letter().getAttribute('transform')).toBeNull()
+    key('R', { shiftKey: true })
+    key('R', { shiftKey: true })
+    key('R', { shiftKey: true })
+    expect(arrow()).toBe('rotate(0)')
   })
 
   test('top down, Shift+R turns the map, not the selection or the drawing tile', () => {
@@ -489,6 +736,29 @@ describe('EditableMap', () => {
     expect(picked).toEqual(['wall'])
   })
 
+  test('an Alt+Click pick clears the selection; one on empty ground keeps it', () => {
+    const picked = []
+    const start = [
+      { tile: 'wall', x: 2, y: 2, rotation: 0 },
+      { tile: 'wall', x: 2, y: 6, rotation: 0 },
+    ]
+    const { canvas, at, click, view, seen } = setup(start, {
+      onPickTile: (id) => picked.push(id),
+    })
+    const selected = () => [...view.calls.setMap.at(-1).selection]
+    click(2, 2)
+    expect(selected()).toEqual([0])
+    fireEvent.pointerDown(canvas, { button: 0, altKey: true, ...at(8, 8) })
+    fireEvent.pointerUp(canvas, { button: 0, altKey: true, ...at(8, 8) })
+    expect(picked).toEqual([])
+    expect(selected()).toEqual([0])
+    fireEvent.pointerDown(canvas, { button: 0, altKey: true, ...at(3, 6) })
+    fireEvent.pointerUp(canvas, { button: 0, altKey: true, ...at(3, 6) })
+    expect(picked).toEqual(['wall'])
+    expect(selected()).toEqual([])
+    expect(seen).toEqual([])
+  })
+
   test('while Alt is held the pointer previews the tile an Alt+Click would pick', () => {
     const tiles2 = [
       ...tiles,
@@ -543,11 +813,38 @@ describe('the hint line and placing with a selection', () => {
     expect(
       hintLine({ tilted: false, drawing: { name: 'Wall' }, selected: 2 }),
     ).toBe(
-      'drag to move, R turns, D deletes, clicking outside selection deselects',
+      'drag to move, R turns, D deletes, Ctrl+Shift+O optimizes, Ctrl+Shift+E walls, clicking outside selection deselects',
     )
     expect(hintLine({ tilted: true, drawing: null, selected: 0 })).toMatch(
       /^45° view/,
     )
+  })
+
+  test('a new deselect value clears the selection, as an empty-ground click does', () => {
+    const counts = []
+    const start = [{ tile: 'wall', x: 0, y: 0, rotation: 0 }]
+    const { view } = fakeMapView()
+    const at = (x, y) => ({ clientX: x * 10 + 5, clientY: y * 10 + 5 })
+    const props = (deselect) =>
+      html`<${EditableMap}
+        map=${{ name: 'Test', tiles: start }}
+        tiles=${tiles}
+        onChange=${() => {}}
+        createView=${() => view}
+        onSelectionCount=${(n) => counts.push(n)}
+        deselect=${deselect}
+      />`
+    const { rerender } = render(props(0))
+    const canvas = document.querySelector('[data-map-canvas]')
+    fireEvent.pointerDown(canvas, { button: 0, ...at(0, 0) })
+    fireEvent.pointerUp(canvas, { button: 0, ...at(0, 0) })
+    expect(counts.at(-1)).toBe(1)
+    // The same value again (another render) leaves it.
+    rerender(props(0))
+    expect(counts.at(-1)).toBe(1)
+    rerender(props(1))
+    expect(counts.at(-1)).toBe(0)
+    expect([...view.calls.setMap.at(-1).selection]).toEqual([])
   })
 
   test('with tiles selected a right-click places nothing; the hint and count follow the selection', () => {
@@ -912,6 +1209,15 @@ describe('the Props layer', () => {
     click(10.2, 2.3, 0, { altKey: true })
     expect(picked).toEqual(['barrel'])
     expect(seen).toEqual([])
+  })
+
+  test('an Alt+Click prop pick clears the prop selection', () => {
+    const { click, picked, shownSelection } = setupProps([TABLE, BARREL])
+    click(10.2, 2.3)
+    expect(shownSelection()).toEqual([1])
+    click(10.2, 2.3, 0, { altKey: true })
+    expect(picked).toEqual(['barrel'])
+    expect(shownSelection()).toEqual([])
   })
 
   test('a prop dropped from the Props list is placed at the crossing; a tile is not', () => {

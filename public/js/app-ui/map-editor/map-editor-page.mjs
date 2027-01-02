@@ -306,12 +306,15 @@ export function MapEditorPage({
   const [error, setError] = useState('')
   // Which window of the tile table is open: 'import', 'manage' or null.
   const [tableMode, setTableMode] = useState(null)
+  // The one tile Manage Tile lists (its id), or null for the whole library.
+  const [tableOnly, setTableOnly] = useState(null)
   const [picked, setPicked] = useState(null)
   // The props library, as the tiles: the list, the drawing prop, its
   // rotation in degrees, and which window of the props table is open.
   const [props, setProps] = useState(null)
   const [propsError, setPropsError] = useState('')
   const [propTableMode, setPropTableMode] = useState(null)
+  const [propTableOnly, setPropTableOnly] = useState(null)
   // STL files dropped on the Tiles or Props panel, for its Import modal.
   const [droppedTiles, setDroppedTiles] = useState(null)
   const [droppedProps, setDroppedProps] = useState(null)
@@ -327,8 +330,15 @@ export function MapEditorPage({
   const [drawRotation, setDrawRotation] = useState(0)
   // How many tiles are selected on the open map (for the status bar).
   const [selectedCount, setSelectedCount] = useState(0)
+  // What the map's last Ctrl+Shift+O or Ctrl+Shift+E did, until the
+  // next edit or another map.
+  const [editNote, setEditNote] = useState('')
   // The 45° preview stays on when another map is opened.
   const [tilted, setTilted] = useState(false)
+  // Counts picks from the Tiles and Props lists; each clears the map's
+  // selection.
+  const [deselect, setDeselect] = useState(0)
+  const deselectMap = () => setDeselect((n) => n + 1)
   // Which content shows (edges, props, labels), in both views and in
   // exported pictures; kept between visits.
   const [visibility, setVisibility] = useState(() => savedVisibility())
@@ -341,6 +351,8 @@ export function MapEditorPage({
   // The open map's 3D view, for exporting what it shows.
   const mapView = useRef(null)
   const maps = useBattleMaps(mapsApi ? { api: mapsApi } : undefined)
+  // Another map starts with no optimization note.
+  useEffect(() => setEditNote(''), [maps.openId, maps.generation])
   const placed = useMemo(
     () => (maps.map ? usage(maps.map, tiles ?? []) : []),
     [maps.map, tiles],
@@ -393,7 +405,10 @@ export function MapEditorPage({
       id: 'manage',
       label: 'Manage Tiles',
       icon: 'edit',
-      run: () => setTableMode('manage'),
+      run: () => {
+        setTableOnly(null)
+        setTableMode('manage')
+      },
     },
   ]
 
@@ -408,7 +423,10 @@ export function MapEditorPage({
       id: 'manage',
       label: 'Manage Props',
       icon: 'edit',
-      run: () => setPropTableMode('manage'),
+      run: () => {
+        setPropTableOnly(null)
+        setPropTableMode('manage')
+      },
     },
   ]
 
@@ -477,6 +495,7 @@ export function MapEditorPage({
                   tiles=${tiles ?? []}
                   props=${props ?? []}
                   onChange=${maps.edit}
+                  onNote=${setEditNote}
                   drawTile=${picked}
                   drawProp=${pickedProp}
                   drawPropRotation=${propRotation}
@@ -487,6 +506,7 @@ export function MapEditorPage({
                   onDrawRotation=${setDrawRotation}
                   tilted=${tilted}
                   onTilted=${setTilted}
+                  deselect=${deselect}
                   visibility=${visibility}
                   onVisibility=${changeVisibility}
                   onPickTile=${setPicked}
@@ -533,9 +553,16 @@ export function MapEditorPage({
                     tiles=${tiles}
                     error=${error}
                     picked=${picked}
-                    onPick=${(tile) => setPicked(tile.id)}
+                    onPick=${(tile) => {
+                      setPicked(tile.id)
+                      deselectMap()
+                    }}
                     onLibraryChanged=${refresh}
                     onDropFiles=${dropInto(setDroppedTiles, setTableMode)}
+                    onManage=${(tile) => {
+                      setTableOnly(tile.id)
+                      setTableMode('manage')
+                    }}
                   />`
                 : layer === 'labels'
                   ? html`<${LabelsPanel}
@@ -555,9 +582,16 @@ export function MapEditorPage({
                       tiles=${props}
                       error=${propsError}
                       picked=${pickedProp}
-                      onPick=${(prop) => setPickedProp(prop.id)}
+                      onPick=${(prop) => {
+                        setPickedProp(prop.id)
+                        deselectMap()
+                      }}
                       onLibraryChanged=${refreshProps}
                       onDropFiles=${dropInto(setDroppedProps, setPropTableMode)}
+                      onManage=${(prop) => {
+                        setPropTableOnly(prop.id)
+                        setPropTableMode('manage')
+                      }}
                     />`
             }
           <//>
@@ -574,8 +608,10 @@ export function MapEditorPage({
         manage=${tableMode === 'manage'}
         existing=${tiles ?? []}
         files=${tableMode === 'import' ? droppedTiles : null}
+        only=${tableOnly ? [tableOnly] : null}
         onClose=${() => {
           setTableMode(null)
+          setTableOnly(null)
           setDroppedTiles(null)
         }}
         onSaved=${refresh}
@@ -590,8 +626,10 @@ export function MapEditorPage({
         manage=${propTableMode === 'manage'}
         existing=${props ?? []}
         files=${propTableMode === 'import' ? droppedProps : null}
+        only=${propTableOnly ? [propTableOnly] : null}
         onClose=${() => {
           setPropTableMode(null)
+          setPropTableOnly(null)
           setDroppedProps(null)
         }}
         onSaved=${refreshProps}
@@ -626,6 +664,7 @@ export function MapEditorPage({
                   })
           }<//
         >
+        <${Caption} data-edit-note>${editNote}<//>
         <${Caption} data-save-note>${maps.note}<//>
       </div>
       <${MapConflictModal} maps=${maps} />

@@ -1,22 +1,16 @@
 /**
- * Define Edges: a library tile top down on a grid one square bigger than it
+ * Define Edges / Multicolor: a library tile top down on a grid one square bigger than it
  * all round, drawn as the top-down map draws it, with the grid over it and
  * an unlabeled checkbox in each outside square next to an edge. A ticked
  * box is a wall edge (tile-edges.mjs), shown at once as a line in the
  * theme's primary colour. **Entrance** below the grid marks the tile as an
- * entrance: a circle in its middle, and edges that join nothing. **Orbit
- * View** switches to the tile's Orbit View.
+ * entrance: a circle in its middle, and edges that join nothing. Dragging
+ * over the tile paints its squares in the extra colour (`tile-paint.mjs`).
+ * **Orbit View** switches to the tile's Orbit View.
  */
 import { html } from 'htm/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import {
-  Mesh,
-  MeshStandardMaterial,
-  OrthographicCamera,
-  Scene,
-  Vector3,
-  WebGLRenderer,
-} from 'three'
+import { Mesh, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { css } from '../../custom-ui/goober-setup.mjs'
 import { Button } from '../../custom-ui/io/button.mjs'
 import { Checkbox } from '../../custom-ui/io/checkbox.mjs'
@@ -27,12 +21,19 @@ import { currentTheme } from '../../custom-ui/theme.mjs'
 import {
   Caption,
   HorizontalLayout,
+  Label,
   VerticalLayout,
 } from '../../custom-ui/themed-base.mjs'
 import { ErrorPanel } from '../error-panel.mjs'
 import { MODAL_ACTIONS_STYLE } from '../modal-actions.mjs'
 import { opaque } from './map-canvas.mjs'
 import { SQUARES_PER_INCH } from './map-model.mjs'
+import {
+  createTileMaterial,
+  HEIGHT_SHADE,
+  isUnshadedTile,
+} from './map-view.mjs'
+import { ARROW_OPACITY, orientationArrow } from './orientation-arrow.mjs'
 import {
   edgeLines,
   edgeSlots,
@@ -45,7 +46,23 @@ import {
   toggleEdge,
 } from './tile-edges.mjs'
 import { addTileLights } from './tile-lighting.mjs'
+import { ColorField, drawnColor } from './color-palette.mjs'
+import { loadFilamentPalette } from './palette-api.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
+import {
+  createWaterMaterial,
+  DEFAULT_WATER_COLOR,
+  tileWater,
+  waterGeometry,
+} from './tile-water.mjs'
+import {
+  addPaint,
+  isPainted,
+  paintedColor,
+  paintedSquares,
+  paintSquare,
+  withMulticolor,
+} from './tile-paint.mjs'
 import { saveTileInfo } from './tiles-api.mjs'
 
 /** The most and fewest pixels a square takes in the modal. */
@@ -68,38 +85,89 @@ export function squarePx(tile) {
  * Draw `geometry` top down on `canvas`, as the top-down map draws a tile:
  * its colour, the tiles' light, an orthographic camera looking straight
  * down with north up, `columns` × `rows` squares across the canvas and the
- * tile in the middle. Throws where WebGL is missing.
+ * tile in the middle. With `shaded` it is height shaded as the map's tiles
+ * are (`createTileMaterial`). `tile`, when given, adds its water plane
+ * (`tile-water.mjs`) or its painted squares (`tile-paint.mjs`), if it has
+ * them. Throws where WebGL is missing.
+ *
+ * The view stays open for live changes: `draw(tile)` draws it again with
+ * that tile's water and painted squares (Define Edges / Multicolor paints
+ * as the pointer drags), and `dispose()` frees the renderer, the materials
+ * and `geometry`.
+ *
+ * @returns {{ draw: (tile: object|null) => void, dispose: () => void }}
  */
-export function drawTileTopDown(canvas, geometry, color, columns, rows) {
+export function drawTileTopDown(
+  canvas,
+  geometry,
+  color,
+  columns,
+  rows,
+  shaded = false,
+  tile = null,
+) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
-  const material = new MeshStandardMaterial({ color, flatShading: true })
+  const shade = shaded ? { value: HEIGHT_SHADE } : null
+  const scene = new Scene()
+  const mesh = new Mesh(geometry)
+  const water = new Mesh()
+  let material = null
+  const camera = new OrthographicCamera(
+    -columns / 2,
+    columns / 2,
+    rows / 2,
+    -rows / 2,
+    -2000,
+    2000,
+  )
+
+  function clearWater() {
+    water.geometry.dispose()
+    water.material.dispose()
+  }
+
+  function draw(shown) {
+    material?.dispose()
+    material = createTileMaterial(shade)
+    material.color.set(color)
+    addPaint(material, shown, paintedColor(shown))
+    mesh.material = material
+    clearWater()
+    const wet = tileWater(shown)
+    if (wet) {
+      geometry.computeBoundingBox()
+      water.geometry = waterGeometry(shown, wet.height, geometry.boundingBox)
+      water.material = createWaterMaterial(wet.color)
+    }
+    water.visible = Boolean(wet)
+    renderer.render(scene, camera)
+  }
+
+  function dispose() {
+    material?.dispose()
+    clearWater()
+    geometry.dispose()
+    renderer.dispose()
+  }
+
   try {
     renderer.setClearColor(0x000000, 0)
     renderer.setPixelRatio(window.devicePixelRatio || 1)
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
-    const scene = new Scene()
     addTileLights(scene)
-    const mesh = new Mesh(geometry, material)
     mesh.scale.set(SQUARES_PER_INCH, SQUARES_PER_INCH, SQUARES_PER_INCH)
-    scene.add(mesh)
-    const camera = new OrthographicCamera(
-      -columns / 2,
-      columns / 2,
-      rows / 2,
-      -rows / 2,
-      -2000,
-      2000,
-    )
+    water.scale.copy(mesh.scale)
+    scene.add(mesh, water)
     camera.up.set(0, 0, -1)
     camera.position.set(0, 200, 0)
     camera.lookAt(new Vector3(0, 0, 0))
     camera.updateProjectionMatrix()
-    renderer.render(scene, camera)
-  } finally {
-    material.dispose()
-    geometry.dispose()
-    renderer.dispose()
+    draw(tile)
+  } catch (error) {
+    dispose()
+    throw error
   }
+  return { draw, dispose }
 }
 
 function gridClass(theme) {
@@ -118,12 +186,22 @@ function gridClass(theme) {
     }
     & > svg {
       pointer-events: none;
+      /* the orientation arrow runs half a square past the grid */
+      overflow: visible;
     }
     & > [data-edge-slot] {
       position: absolute;
       display: flex;
       align-items: center;
       justify-content: center;
+    }
+    & > [data-paint-area] {
+      position: absolute;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    & > [data-paint-area][data-disabled] {
+      cursor: not-allowed;
     }
   `
 }
@@ -144,11 +222,20 @@ function scrollClass() {
  *   loadGeometry?: (id: string) => Promise<import('three').BufferGeometry>,
  *   saveInfo?: (id: string, info: object) => Promise<object>,
  *   drawTile?: typeof drawTileTopDown,
+ *   loadPalette?: typeof loadFilamentPalette,
  * }} props - `tile` is the library tile whose edges are set (null when
  *   closed); `onSaved` hears the stored info. `onOrbit`, when given, adds
  *   an **Orbit View** action that switches to the tile's Orbit View (after
- *   asking, when there are unsaved changes). `loadGeometry`, `saveInfo`
- *   and `drawTile` are stand-ins in tests.
+ *   asking, when there are unsaved changes). `loadGeometry`, `saveInfo`,
+ *   `drawTile` and `loadPalette` are stand-ins in tests. The tile is drawn
+ *   in its map colour (`drawnColor`) and height shaded as the map shades it
+ *   (not a Floors tile).
+ *
+ * Multicolor (Alex, 2027-01-02): dragging over the tile paints its squares
+ * (a drag that starts on a painted square clears instead), shown at once in
+ * the **Painted Color**, the extra colour (`colors[1]`, the slot water's
+ * colour uses); **Remove Multicolor** clears every painted square. All of
+ * it is disabled while the tile's water is on.
  */
 export function TileEdgesModal({
   tile,
@@ -158,30 +245,61 @@ export function TileEdgesModal({
   loadGeometry = loadTileGeometry,
   saveInfo = saveTileInfo,
   drawTile = drawTileTopDown,
+  loadPalette = loadFilamentPalette,
 }) {
   const canvas = useRef(null)
+  const view = useRef(null)
+  // The tile as shown now, for a picture that finishes loading after a change.
+  const latest = useRef(null)
+  // The drag painting or clearing squares: { paint: boolean } or null.
+  const stroke = useRef(null)
   const [edges, setEdges] = useState(() =>
     tile ? normalizeEdges(tile.edges, tile) : emptyEdges(),
   )
+  const [painted, setPainted] = useState(() => paintedSquares(tile))
+  const [color, setColor] = useState(() => tile?.colors?.[1] ?? '')
+  const [palette, setPalette] = useState({ colors: [], error: '' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const theme = currentTheme.value
 
   useEffect(() => {
     if (!tile) return undefined
+    let live = true
+    loadPalette()
+      .then(({ colors }) => live && setPalette({ colors, error: '' }))
+      .catch(
+        (e) =>
+          live &&
+          setPalette({
+            colors: [],
+            error: `Could not load the filament palette: ${e.message}`,
+          }),
+      )
+    return () => {
+      live = false
+    }
+  }, [tile?.id])
+
+  useEffect(() => {
+    if (!tile) return undefined
     setEdges(normalizeEdges(tile.edges, tile))
+    setPainted(paintedSquares(tile))
+    setColor(tile.colors?.[1] ?? '')
     setError('')
     let live = true
     loadGeometry(tile.id)
       .then((geometry) => {
         if (!live || !canvas.current) return geometry.dispose()
         try {
-          drawTile(
+          view.current = drawTile(
             canvas.current,
             geometry,
-            tile.colors?.[0] ?? '#8c8c8c',
+            drawnColor(tile),
             tile.width + 2,
             tile.depth + 2,
+            !isUnshadedTile(tile),
+            latest.current ?? tile,
           )
         } catch (e) {
           log('map-editor', 'warn', `No edge view: ${e.message}`)
@@ -191,10 +309,19 @@ export function TileEdgesModal({
       .catch((e) => live && setError(`Could not load the tile: ${e.message}`))
     return () => {
       live = false
+      view.current?.dispose?.()
+      view.current = null
     }
   }, [tile?.id])
 
+  // The painted squares and their colour as set so far, on the picture.
+  useEffect(() => {
+    if (tile) view.current?.draw?.(withMulticolor(tile, painted, color))
+  }, [painted, color])
+
   if (!tile) return null
+  latest.current = withMulticolor(tile, painted, color)
+  const watery = Boolean(tile.water?.enabled)
   const px = squarePx(tile)
   const columns = tile.width + 2
   const rows = tile.depth + 2
@@ -205,7 +332,7 @@ export function TileEdgesModal({
     setSaving(true)
     setError('')
     try {
-      const { id, ...info } = tile
+      const { id, ...info } = withMulticolor(tile, painted, color)
       const next = { ...info, edges: normalizeEdges(edges, tile) }
       if (!hasEdgeMarks(next.edges)) delete next.edges
       const stored = await saveInfo(id, next)
@@ -222,7 +349,9 @@ export function TileEdgesModal({
   async function orbit() {
     const unsaved =
       JSON.stringify(normalizeEdges(edges, tile)) !==
-      JSON.stringify(normalizeEdges(tile.edges, tile))
+        JSON.stringify(normalizeEdges(tile.edges, tile)) ||
+      JSON.stringify(painted) !== JSON.stringify(paintedSquares(tile)) ||
+      color !== (tile.colors?.[1] ?? '')
     if (unsaved) {
       const choice = await showDialog(
         'The edge changes are not saved. Switch to Orbit View and drop them?',
@@ -234,17 +363,43 @@ export function TileEdgesModal({
     onOrbit()
   }
 
+  /** The tile square under a pointer event over the paint area, or null. */
+  function squareAt(e) {
+    const box = e.currentTarget.getBoundingClientRect()
+    const x = Math.floor(((e.clientX - box.left) / box.width) * tile.width)
+    const y = Math.floor(((e.clientY - box.top) / box.height) * tile.depth)
+    if (x < 0 || y < 0 || x >= tile.width || y >= tile.depth) return null
+    return [x, y]
+  }
+  function paintAt(square) {
+    if (!square || !stroke.current) return
+    setPainted((current) => paintSquare(current, square, stroke.current.paint))
+  }
+  function onPaintDown(e) {
+    if (watery || saving) return
+    const square = squareAt(e)
+    if (!square) return
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    stroke.current = { paint: !isPainted(painted, square) }
+    paintAt(square)
+  }
+
   const circle = entranceCircle(tile, edges)
   const gridLines = [
     ...Array.from({ length: columns + 1 }, (_, i) => [i, 0, i, rows]),
     ...Array.from({ length: rows + 1 }, (_, i) => [0, i, columns, i]),
   ]
   const sideName = (side) => `${side} edge`
+  // Out of the tile's +x side, under the right-hand checkboxes.
+  const arrow = orientationArrow({
+    maxX: tile.width + 1,
+    centerZ: 1 + tile.depth / 2,
+  })
 
   return html`<${Modal}
     isOpen=${true}
     onClose=${onClose}
-    title=${`Define Edges: ${tile.name}`}
+    title=${`Define Edges / Multicolor: ${tile.name}`}
     size="medium"
   >
     <${VerticalLayout} gap="medium" data-tile-edges>
@@ -294,7 +449,38 @@ export function TileEdgesModal({
                 fill=${primary}
               />`
             }
+            <g data-orientation-arrow>
+              ${arrow.map(
+                ([x1, y1, x2, y2]) =>
+                  html`<line
+                    x1=${x1}
+                    y1=${y1}
+                    x2=${x2}
+                    y2=${y2}
+                    stroke=${primary}
+                    stroke-opacity=${ARROW_OPACITY}
+                    stroke-width=${theme.border.width}
+                    stroke-linecap="round"
+                    vector-effect="non-scaling-stroke"
+                  />`,
+              )}
+            </g>
           </svg>
+          <div
+            data-paint-area
+            data-disabled=${watery ? '' : undefined}
+            aria-label=${`${tile.name}, squares to paint`}
+            style=${{
+              left: `${px}px`,
+              top: `${px}px`,
+              width: `${tile.width * px}px`,
+              height: `${tile.depth * px}px`,
+            }}
+            onPointerDown=${onPaintDown}
+            onPointerMove=${(e) => paintAt(squareAt(e))}
+            onPointerUp=${() => (stroke.current = null)}
+            onPointerCancel=${() => (stroke.current = null)}
+          ></div>
           ${edgeSlots(tile).map(
             (slot) =>
               html`<div
@@ -331,6 +517,32 @@ export function TileEdgesModal({
       <${Caption} style=${{ margin: 0 }}
         >tick the squares a wall runs through; lines that meet join up, but not
         on an entrance<//
+      >
+      <${HorizontalLayout} gap="small" alignItems="center" data-multicolor>
+        <${Label}>Painted Color<//>
+        <${ColorField}
+          value=${color || DEFAULT_WATER_COLOR}
+          colors=${palette.colors}
+          error=${palette.error}
+          disabled=${watery || saving}
+          label="painted colour"
+          onChange=${(hex) => setColor(hex.toLowerCase())}
+        />
+        <${Button}
+          size="small"
+          icon="x"
+          disabled=${watery || saving || painted.length === 0}
+          onClick=${() => setPainted([])}
+          data-remove-multicolor
+          >Remove Multicolor<//
+        >
+      <//>
+      <${Caption} style=${{ margin: 0 }} data-multicolor-hint
+        >${
+          watery
+            ? 'water is on · turn it off in Orbit View / Define Water to paint squares'
+            : 'drag over the tile to paint squares in the painted color; a drag from a painted square clears'
+        }<//
       >
       <${ErrorPanel} error=${error} />
       <${HorizontalLayout}
