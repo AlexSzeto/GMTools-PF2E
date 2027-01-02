@@ -42,7 +42,7 @@ describe('height shading', () => {
     )
     expect(shader.fragmentShader).toContain('uniform float heightShade;')
     expect(shader.fragmentShader).toMatch(
-      /sRGBTransferOETF\( vec4\( clamp\( outgoingLight, 0\.0, 1\.0 \), 1\.0 \) \)\.rgb;\s*float shadeBy = clamp\( heightShade \* \( 1\.0 - max\( vShadeY, 0\.0 \) \/ 4\.0 \), -1\.0, 1\.0 \);\s*float shadeL = \( max\( max\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \+ min\( min\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \) \* 0\.5;\s*float shadeToL = clamp\( shadeL \+ shadeBy, 0\.0, 1\.0 \);\s*shadeShown = shadeToL \+ \( shadeShown - shadeL \) \* \( 1\.0 - abs\( 2\.0 \* shadeToL - 1\.0 \) \) \/ max\( 1\.0 - abs\( 2\.0 \* shadeL - 1\.0 \), 1e-5 \);\s*outgoingLight = sRGBTransferEOTF\( vec4\( clamp\( shadeShown, 0\.0, 1\.0 \), 1\.0 \) \)\.rgb;\s*#include <opaque_fragment>/,
+      /sRGBTransferOETF\( vec4\( clamp\( outgoingLight, 0\.0, 1\.0 \), 1\.0 \) \)\.rgb;\s*float shadeBy = clamp\( heightShade \* \( 1\.0 - max\( vShadeY, 0\.0 \) \/ 4\.0 \), -1\.0, 1\.0 \);\s*float shadeL = \( max\( max\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \+ min\( min\( shadeShown\.r, shadeShown\.g \), shadeShown\.b \) \) \* 0\.5;\s*float shadeRoom = shadeBy > 0\.0 \? 2\.0 \* \( 1\.0 - shadeL \) : 2\.0 \* shadeL;\s*float shadeToL = clamp\( shadeL \+ shadeBy \* clamp\( shadeRoom, 0\.0, 1\.0 \), 0\.0, 1\.0 \);\s*shadeShown = shadeToL \+ \( shadeShown - shadeL \) \* \( 1\.0 - abs\( 2\.0 \* shadeToL - 1\.0 \) \) \/ max\( 1\.0 - abs\( 2\.0 \* shadeL - 1\.0 \), 1e-5 \);\s*outgoingLight = sRGBTransferEOTF\( vec4\( clamp\( shadeShown, 0\.0, 1\.0 \), 1\.0 \) \)\.rgb;\s*#include <opaque_fragment>/,
     )
     expect(shader.fragmentShader).not.toContain('vec3( 1.0 ), shadeBy')
     material.dispose()
@@ -158,7 +158,13 @@ describe('height shading', () => {
             .padStart(2, '0'),
         )
         .join('')
-    for (const color of ['#7b7b80', '#2e6b3a', '#b0302a', '#1d4fa0']) {
+    for (const color of [
+      '#7b7b80',
+      '#2e6b3a',
+      '#b0302a',
+      '#1d4fa0',
+      '#dac6a4',
+    ]) {
       const mine = rgb(hex(shadeLightness(rgb(color), 0.2)))
       const bright = rgb(brighten(color, 20))
       mine.forEach((v, i) => expect(v).toBeCloseTo(bright[i], 1))
@@ -174,9 +180,18 @@ describe('height shading', () => {
     const lighter = shadeLightness(green, 0.2)
     expect(hsl(lighter)[0]).toBeCloseTo(hsl(green)[0] + 0.2)
     expect(hsl(lighter)[1]).toBeCloseTo(hsl(green)[1])
+    // Darkening tapers towards black: at lightness 0.3 it is 0.6 of the step.
     const darker = shadeLightness(green, -0.2)
-    expect(hsl(darker)[0]).toBeCloseTo(hsl(green)[0] - 0.2)
+    expect(hsl(darker)[0]).toBeCloseTo(hsl(green)[0] - 0.2 * 2 * hsl(green)[0])
     expect(hsl(darker)[1]).toBeCloseTo(hsl(green)[1])
+    // A light colour is lifted less than a mid one, a dark one darkened less.
+    const tan = rgb('#dac6a4')
+    const lift = (c) => hsl(shadeLightness(c, 0.2))[0] - hsl(c)[0]
+    expect(lift(tan)).toBeCloseTo(0.2 * 2 * (1 - hsl(tan)[0]))
+    expect(lift(tan)).toBeLessThan(lift([0.5, 0.5, 0.5]) - 0.05)
+    const drop = (c) => hsl(c)[0] - hsl(shadeLightness(c, -0.2))[0]
+    expect(drop([0.1, 0.1, 0.1])).toBeCloseTo(0.04)
+    expect(drop([0.5, 0.5, 0.5])).toBeCloseTo(0.2)
     // Grey stays grey; white and black are the limits.
     expect(shadeLightness([0.5, 0.5, 0.5], 0.2)).toEqual([0.7, 0.7, 0.7])
     shadeLightness(rgb('#ffeecc'), 0.5).forEach((v) => expect(v).toBeCloseTo(1))

@@ -9,6 +9,7 @@ import {
   SWATCH_PX,
   BRIGHT_LIGHTNESS,
   brighten,
+  lightnessStep,
   colorTip,
   drawnColor,
   filterPalette,
@@ -70,12 +71,26 @@ describe('palette helpers', () => {
     expect(filterPalette(colors, '')).toBe(colors)
   })
 
-  test('brighten adds 20 points of HSL lightness, up to white', () => {
+  test('lightnessStep: the full step up to mid lightness, tapering to none at white (and black)', () => {
+    expect(lightnessStep(0.3, 0.2)).toBeCloseTo(0.5)
+    expect(lightnessStep(0.5, 0.2)).toBeCloseTo(0.7)
+    expect(lightnessStep(0.75, 0.2)).toBeCloseTo(0.85)
+    expect(lightnessStep(1, 0.2)).toBe(1)
+    expect(lightnessStep(0.75, -0.2)).toBeCloseTo(0.55)
+    expect(lightnessStep(0.25, -0.2)).toBeCloseTo(0.15)
+    expect(lightnessStep(0, -0.2)).toBe(0)
+    expect(lightnessStep(0.9, 1)).toBeCloseTo(1)
+    expect(lightnessStep(0.1, -1)).toBeCloseTo(0)
+  })
+
+  test('brighten adds 20 points of HSL lightness up to mid lightness, less on light colours', () => {
     expect(BRIGHT_LIGHTNESS).toBe(20)
     expect(brighten('#000000')).toBe('#333333')
     expect(brighten('#ff0000')).toBe('#ff6666')
     expect(brighten('#ffffff')).toBe('#ffffff')
-    expect(brighten('#f0f0f0')).toBe('#ffffff')
+    expect(brighten('#f0f0f0')).toBe('#f6f6f6')
+    // Alex's example, rgb(218, 198, 164): it went to #f7f3ed, almost white.
+    expect(brighten('#dac6a4')).toBe('#e9ddc8')
   })
 
   test('a stored colour is read as its base palette colour, Bright dropped', () => {
