@@ -184,6 +184,7 @@ describe('Orbit View', () => {
             loaded.push(id)
             return new BoxGeometry(2, 1, 1)
           }}
+          orbitModalProps=${{ loadPalette: async () => ({ colors: [] }) }}
         />
         <${ContextMenuHost} />`,
     )
@@ -191,7 +192,9 @@ describe('Orbit View', () => {
       clientX: 20,
       clientY: 20,
     })
-    fireEvent.click(await waitFor(() => view.getByText('Orbit View')))
+    fireEvent.click(
+      await waitFor(() => view.getByText('Orbit View / Define Water')),
+    )
     await waitFor(() =>
       expect(document.querySelector('[data-tile-orbit]')).toBeTruthy(),
     )
@@ -203,6 +206,27 @@ describe('Orbit View', () => {
         .getAttribute('aria-label'),
     ).toBe('Heavy Wall, orbit view')
     await waitFor(() => expect(loaded).toEqual(['w1']))
+  })
+  test("a tile's orbit view has the water controls", async () => {
+    const view = render(
+      html`<${TileLibraryPanel}
+          tiles=${tiles}
+          loadGeometry=${async () => new BoxGeometry(2, 1, 1)}
+          orbitModalProps=${{ loadPalette: async () => ({ colors: [] }) }}
+        />
+        <${ContextMenuHost} />`,
+    )
+    fireEvent.contextMenu(document.querySelector('[data-tile="w1"]'), {
+      clientX: 20,
+      clientY: 20,
+    })
+    fireEvent.click(
+      await waitFor(() => view.getByText('Orbit View / Define Water')),
+    )
+    await waitFor(() =>
+      expect(document.querySelector('[data-water-controls]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-save-water]')).toBeTruthy()
   })
 })
 
@@ -237,7 +261,7 @@ describe('Manage Tile', () => {
       clientX: 20,
       clientY: 20,
     })
-    await waitFor(() => view.getByText('Orbit View'))
+    await waitFor(() => view.getByText('Orbit View / Define Water'))
     expect(view.queryByText('Manage Tile')).toBeNull()
   })
 })
@@ -442,6 +466,12 @@ describe('the Props list', () => {
     await waitFor(() => view.getByText('Orbit View'))
     expect(view.getByText('Delete')).toBeTruthy()
     expect(view.queryByText('Define Edges')).toBeNull()
+    // A prop's Orbit View has no water.
+    fireEvent.click(view.getByText('Orbit View'))
+    await waitFor(() =>
+      expect(document.querySelector('[data-tile-orbit]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-water-controls]')).toBeNull()
   })
 
   test('a prop offers Manage Prop with onManage', async () => {

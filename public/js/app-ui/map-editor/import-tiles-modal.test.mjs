@@ -281,6 +281,23 @@ describe('Manage Tiles', () => {
     ])
   })
 
+  test('the colour columns read Tile Color and Extra Color; Extra Color sets the second colour', async () => {
+    const saveInfo = vi.fn(async (id, info) => ({ id, ...info }))
+    const { view, rows } = manage({ saveInfo })
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    const headers = [...document.querySelectorAll('[data-import-table] th')]
+      .map((th) => th.textContent.trim())
+      .filter(Boolean)
+    expect(headers).toContain('Tile Color')
+    expect(headers).toContain('Extra Color')
+    expect(headers).not.toContain('Colour')
+    const extra = rows()[1].querySelector('input[aria-label="extra colour"]')
+    fireEvent.change(extra, { target: { value: '#2050a0' } })
+    fireEvent.click(view.getByText('Save Tiles'))
+    await waitFor(() => expect(saveInfo).toHaveBeenCalledTimes(1))
+    expect(saveInfo.mock.calls[0][1].colors).toEqual(['#8c8c8c', '#2050a0'])
+  })
+
   test('Delete asks first, then deletes the ticked tiles', async () => {
     const remove = vi.fn(async (id) => ({ id }))
     const onDeleted = vi.fn()
@@ -450,6 +467,32 @@ describe('Import Props', () => {
       glb: new ArrayBuffer(8),
     }
   }
+
+  test('the props table keeps its one Colour column', async () => {
+    const { rows } = open({
+      kind: 'props',
+      manage: true,
+      existing: [
+        {
+          id: 'barrel',
+          name: 'Barrel',
+          category: '',
+          width: 1,
+          depth: 1,
+          colors: ['#8c8c8c'],
+          owned: 1,
+          scale: 100,
+        },
+      ],
+      loadGeometry: async () => null,
+    })
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    const headers = [
+      ...document.querySelectorAll('[data-import-table] th'),
+    ].map((th) => th.textContent.trim())
+    expect(headers).toContain('Colour')
+    expect(headers).not.toContain('Extra Color')
+  })
 
   test('a prop row keeps the exact footprint, an empty category and a scale of 100', () => {
     const row = propRowFor(

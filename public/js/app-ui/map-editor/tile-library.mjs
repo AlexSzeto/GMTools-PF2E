@@ -258,6 +258,7 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   removeTile?: (id: string) => Promise<void>,
  *   edgesModalProps?: object,
  *   propertiesModalProps?: object,
+ *   orbitModalProps?: object,
  *   onDropFiles?: (files: File[]) => void,
  *   onManage?: (tile: object) => void,
  *   kind?: 'tiles'|'props',
@@ -265,18 +266,19 @@ function TileThumb({ tile, loadGeometry, prefix }) {
  *   is the props and `picked` the drawing prop. `tiles` null while they load; `picked` is the id of the tile
  *   to draw with; a newly picked tile is scrolled into view, clearing a
  *   filter that hides it (an Alt+Click on the map). A right-click on a tile
- *   offers **Orbit View**, **Define Edges** (a prop: **Edit Properties**)
- *   and **Delete** (after asking); `onLibraryChanged` hears a Define Edges
- *   or Edit Properties save (with the stored info) or a delete.
- *   `loadGeometry` loads a model, `removeTile` deletes a tile, and
- *   `edgesModalProps` and `propertiesModalProps` go to the Define Edges and
- *   Edit Properties modals (stand-ins in tests). Files dragged from the
+ *   offers **Orbit View / Define Water** (a prop: **Orbit View**), **Define
+ *   Edges** (a prop: **Edit Properties**) and **Delete** (after asking);
+ *   `onLibraryChanged` hears a Define Water, Define Edges or Edit Properties
+ *   save (with the stored info) or a delete. `loadGeometry` loads a model,
+ *   `removeTile` deletes a tile, and `edgesModalProps`,
+ *   `propertiesModalProps` and `orbitModalProps` go to the Define Edges,
+ *   Edit Properties and Orbit View modals (stand-ins in tests). Files dragged from the
  *   computer onto the panel outline it, and a drop hands them to
  *   `onDropFiles` (the page opens the Import modal with them). With
  *   `onManage` the right-click menu also has **Manage Tile** (a prop:
  *   **Manage Prop**), which hands it the item. Tiles' thumbnails and
  *   Orbit View show them in their map colour (`withDrawnColor`: Floors
- *   brighter).
+ *   brighter); Orbit View is handed the stored tile, which it saves.
  */
 export function TileLibraryPanel({
   tiles,
@@ -288,6 +290,7 @@ export function TileLibraryPanel({
   removeTile,
   edgesModalProps = {},
   propertiesModalProps = {},
+  orbitModalProps = {},
   onDropFiles = null,
   onManage = null,
   kind = 'tiles',
@@ -361,7 +364,7 @@ export function TileLibraryPanel({
       items: [
         {
           id: 'orbit',
-          label: 'Orbit View',
+          label: look.edges ? 'Orbit View / Define Water' : 'Orbit View',
           icon: 'eye',
           run: () => setOrbiting(tile),
         },
@@ -507,7 +510,9 @@ export function TileLibraryPanel({
         </ul>`
       }
       <${TileOrbitModal}
-        tile=${kind === 'tiles' ? withDrawnColor(orbiting) : orbiting}
+        tile=${orbiting}
+        defineWater=${kind === 'tiles'}
+        onSaved=${onLibraryChanged}
         onClose=${() => setOrbiting(null)}
         onEdges=${
           look.edges
@@ -526,6 +531,7 @@ export function TileLibraryPanel({
             : null
         }
         loadGeometry=${thumbLoader}
+        ...${orbitModalProps}
       />
       ${
         edging &&

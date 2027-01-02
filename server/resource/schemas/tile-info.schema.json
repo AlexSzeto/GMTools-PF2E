@@ -69,7 +69,7 @@
       "minItems": 1,
       "maxItems": 2,
       "default": ["#8c8c8c"],
-      "description": "Print colours; only the first is drawn so far",
+      "description": "Print colours: the tile colour, then an optional extra colour, drawn only by a secondary feature such as water",
       "items": {
         "type": "string",
         "pattern": "^#[0-9a-fA-F]{6}$"
@@ -144,6 +144,23 @@
         "entrance": {
           "type": "boolean",
           "description": "The tile is an entrance: a circle in its middle, and every edge a stub that joins nothing"
+        }
+      }
+    },
+    "water": {
+      "type": "object",
+      "description": "A flat plane of water the size of the footprint, set in Orbit View / Define Water, drawn in the extra colour (colors[1]) while enabled",
+      "additionalProperties": false,
+      "required": ["enabled", "height"],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Height above the tile's base, in model inches"
         }
       }
     },

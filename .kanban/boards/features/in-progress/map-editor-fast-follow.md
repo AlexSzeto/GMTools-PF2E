@@ -31,6 +31,7 @@ Small improvements to GM Tools after the Battle Map Editor merged, starting with
 - [ ] `tile-optimization.md` — Tile Optimization
 - [ ] `automatic-walling.md` — Automatic Walling
 - [ ] `selection-rotation.md` — Selection Rotation
+- [ ] `water-tiles.md` — Water Tiles
 
 ## Tickets
 

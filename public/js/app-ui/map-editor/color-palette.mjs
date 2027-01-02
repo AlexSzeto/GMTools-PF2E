@@ -302,15 +302,18 @@ export function ColorPalette({
  *   colors?: { label: string, hex: string }[],
  *   error?: string,
  *   disabled?: boolean,
+ *   label?: string,
  *   onChange: (hex: string, palette: { hex: string, bright: boolean }|null) => void,
  * }} props - `onChange` hears the colour and the palette colour it was
- *   picked as, or null for a custom colour
+ *   picked as, or null for a custom colour; `label` names the field for
+ *   screen readers
  */
 export function ColorField({
   value,
   colors = [],
   error = '',
   disabled = false,
+  label = 'colour',
   onChange,
 }) {
   const [anchor, setAnchor] = useState(null)
@@ -320,7 +323,7 @@ export function ColorField({
       widthScale="compact"
       type="color"
       value=${value}
-      aria-label="colour"
+      aria-label=${label}
       disabled=${disabled}
       data-color-field
       onClick=${(e) => {

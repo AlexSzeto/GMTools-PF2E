@@ -46,6 +46,7 @@ import { deleteTile, saveTile, saveTileInfo } from './tiles-api.mjs'
 import { SearchInput } from '../search-input.mjs'
 import { ColorField, drawnColor } from './color-palette.mjs'
 import { loadFilamentPalette } from './palette-api.mjs'
+import { DEFAULT_WATER_COLOR } from './tile-water.mjs'
 
 /** Colour a new tile starts with. */
 export const DEFAULT_TILE_COLOR = '#8c8c8c'
@@ -102,6 +103,7 @@ export function rowFor(file, model, glb, existing) {
       existing.depth === model.depth
         ? { edges: existing.edges }
         : {}),
+      ...(existing?.water ? { water: existing.water } : {}),
     },
   }
 }
@@ -710,7 +712,12 @@ export function ImportTilesModal({
                         <th>Category</th>
                         <th>Set</th>
                         <th>Footprint</th>
-                        <th>Colour</th>
+                        ${
+                          kind === 'tiles'
+                            ? html`<th>Tile Color</th>
+                                <th>Extra Color</th>`
+                            : html`<th>Colour</th>`
+                        }
                         ${kind === 'props' && html`<th>Scale</th>`}
                         <th>Owned</th>
                         <th>Triangles</th>
@@ -751,6 +758,7 @@ export function ImportTilesModal({
                   }
                   background=${theme.colors.background.secondary}
                   label=${previewed ? `preview of ${previewed.info.name}` : ''}
+                  tile=${kind === 'tiles' ? (previewed?.info ?? null) : null}
                 />
                 <${Caption} style=${{ margin: 0 }}
                   >${previewed?.info.sourceName ?? ''}<//
@@ -911,6 +919,22 @@ function ImportRow({
             }))}
         />
       </td>
+      ${
+        !props &&
+        html`<td data-extra-color>
+          <${ColorField}
+            value=${info.colors[1] ?? DEFAULT_WATER_COLOR}
+            colors=${palette.colors}
+            error=${palette.error}
+            disabled=${unticked}
+            label="extra colour"
+            onChange=${(color) =>
+              change((each) => ({
+                colors: [each.colors[0] ?? DEFAULT_TILE_COLOR, color],
+              }))}
+          />
+        </td>`
+      }
       ${
         props &&
         html`<td>

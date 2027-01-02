@@ -50,6 +50,7 @@ import {
 import { addTileLights, turnSun } from './tile-lighting.mjs'
 import { drawnColor, isFloorsTile } from './color-palette.mjs'
 import { baseMatrix } from './prop-orientation.mjs'
+import { tileWater, waterGeometry } from './tile-water.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import {
   flatAxes,
@@ -236,6 +237,11 @@ outgoingLight = sRGBTransferEOTF( vec4( clamp( shadeShown, 0.0, 1.0 ), 1.0 ) ).r
  * A kind whose tile `isUnshadedTile` is drawn with `plainMaterial` when one
  * is given (a height-shaded `material` leaves Floors out).
  *
+ * A kind with water (`tileWater`) adds a second mesh after its own: the
+ * water planes, placed the same way, in `plainMaterial` and the water
+ * colour. Its geometry is its own (`userData.ownGeometry`), for the caller
+ * to dispose.
+ *
  * @param {{
  *   map: { tiles: object[] },
  *   tiles: object[],
@@ -248,16 +254,17 @@ outgoingLight = sRGBTransferEOTF( vec4( clamp( shadeShown, 0.0, 1.0 ), 1.0 ) ).r
  * }} options
  * @returns {InstancedMesh[]}
  */
-export function tileMeshes({
-  map,
-  tiles,
-  geometryFor,
-  material,
-  plainMaterial = material,
-  missingGeometry,
-  selection = new Set(),
-  selectedColor = null,
-}) {
+export function tileMeshes(options) {
+  const {
+    map,
+    tiles,
+    geometryFor,
+    material,
+    plainMaterial = material,
+    missingGeometry,
+    selection = new Set(),
+    selectedColor = null,
+  } = options
   const matrix = new Matrix4()
   const turn = new Quaternion()
   const place = new Vector3()
@@ -301,8 +308,49 @@ export function tileMeshes({
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     meshes.push(mesh)
+    const water = tileWater(tile)
+    if (water) {
+      meshes.push(waterMesh(mesh, tile, water, indexes, geometry, options))
+    }
   }
   return meshes
+}
+
+/**
+ * The water planes of one tile kind: placed like `tiles` (its instances, in
+ * the same order), kept inside the kind's model `geometry`, in the water
+ * colour, tinted like the tiles when selected.
+ * Its geometry is its own (`userData.ownGeometry`).
+ */
+function waterMesh(
+  tiles,
+  tile,
+  water,
+  indexes,
+  geometry,
+  { material, plainMaterial = material, selection = new Set(), selectedColor },
+) {
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  const mesh = new InstancedMesh(
+    waterGeometry(tile, water.height, geometry.boundingBox),
+    plainMaterial,
+    indexes.length,
+  )
+  mesh.userData.ownGeometry = true
+  const matrix = new Matrix4()
+  const tint = new Color()
+  indexes.forEach((index, i) => {
+    tiles.getMatrixAt(i, matrix)
+    mesh.setMatrixAt(i, matrix)
+    tint.set(water.color)
+    if (selectedColor && selection.has(index)) {
+      tint.lerp(selectedColor, SELECTED_MIX)
+    }
+    mesh.setColorAt(i, tint)
+  })
+  mesh.instanceMatrix.needsUpdate = true
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+  return mesh
 }
 
 /**
@@ -491,6 +539,12 @@ export function entranceMesh({ map, tiles, material }) {
  */
 export function edgeMeshes(options) {
   return [edgeMesh(options), entranceMesh(options)].filter(Boolean)
+}
+
+/** Free `mesh`, and its geometry when it is its own (tile water). */
+function disposeMesh(mesh) {
+  if (mesh.userData.ownGeometry) mesh.geometry.dispose()
+  mesh.dispose()
 }
 
 /** Remove `list`'s meshes from `scene` and free them, emptying it. */
@@ -785,7 +839,7 @@ export function createMapView(
   function rebuild() {
     for (const mesh of meshes.splice(0)) {
       scene.remove(mesh)
-      mesh.dispose()
+      disposeMesh(mesh)
     }
     for (const mesh of tileMeshes({
       map: current.map,
@@ -828,7 +882,7 @@ export function createMapView(
   function rebuildGhostTiles() {
     for (const mesh of ghostMeshes.splice(0)) {
       ghostScene.remove(mesh)
-      mesh.dispose()
+      disposeMesh(mesh)
     }
     dropMeshes(ghostScene, ghostEdges)
     if (ghostPlaced.length && !tilted) {
@@ -1071,9 +1125,9 @@ export function createMapView(
     dispose() {
       cancelAnimationFrame(frame)
       cameraListeners.clear()
-      for (const mesh of meshes) mesh.dispose()
+      for (const mesh of meshes) disposeMesh(mesh)
       for (const mesh of propMeshList) mesh.dispose()
-      for (const mesh of ghostMeshes) mesh.dispose()
+      for (const mesh of ghostMeshes) disposeMesh(mesh)
       for (const geometry of propGeometries.values()) geometry.dispose()
       propMaterial.dispose()
       ghostTileMaterial.dispose()

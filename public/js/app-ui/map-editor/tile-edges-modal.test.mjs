@@ -255,6 +255,7 @@ describe('switching between Orbit View and Define Edges', () => {
             drawTile: () => {},
             saveInfo: async (id, info) => ({ id, ...info }),
           }}
+          orbitModalProps=${{ loadPalette: async () => ({ colors: [] }) }}
         />
         <${ContextMenuHost} />`,
     )
@@ -267,7 +268,9 @@ describe('switching between Orbit View and Define Edges', () => {
 
   test('Orbit View has Define Edges, which switches to it, and back', async () => {
     const view = library()
-    fireEvent.click(await waitFor(() => view.getByText('Orbit View')))
+    fireEvent.click(
+      await waitFor(() => view.getByText('Orbit View / Define Water')),
+    )
     const toEdges = await waitFor(() => {
       const button = document.querySelector('[data-switch-edges]')
       expect(button).toBeTruthy()
@@ -326,6 +329,17 @@ describe('re-importing a tile', () => {
     ...pillar,
     edges: { top: [0], right: [], bottom: [], left: [] },
   }
+
+  test('keeps its water and extra colour', () => {
+    const wet = {
+      ...pillar,
+      colors: ['#8c8c8c', '#2050a0'],
+      water: { enabled: true, height: 0.4 },
+    }
+    const { info } = rowFor(file, model(2, 2), null, wet)
+    expect(info.water).toEqual({ enabled: true, height: 0.4 })
+    expect(info.colors).toEqual(['#8c8c8c', '#2050a0'])
+  })
 
   test('keeps its edges when its footprint is the same, and drops them when not', () => {
     expect(rowFor(file, model(1, 2), null, existing).info.edges).toEqual(

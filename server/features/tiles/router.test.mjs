@@ -185,6 +185,30 @@ describe('tile library routes', () => {
     expect(off.body.edges).toBeUndefined()
   })
 
+  test('water and an extra colour are kept; a bad water is refused', async () => {
+    await putModel('pool')
+    const put = await request(app)
+      .put('/api/campaign/tiles/pool')
+      .send({
+        ...INFO,
+        colors: ['#8C8C8C', '#3C78B4'],
+        water: { enabled: true, height: 0.25 },
+      })
+    expect(put.status).toBe(200)
+    expect(put.body.colors).toEqual(['#8c8c8c', '#3c78b4'])
+    expect(put.body.water).toEqual({ enabled: true, height: 0.25 })
+    for (const water of [
+      { enabled: true, height: -1 },
+      { enabled: true },
+      { enabled: true, height: 1, color: '#000000' },
+    ]) {
+      const bad = await request(app)
+        .put('/api/campaign/tiles/pool')
+        .send({ ...INFO, water })
+      expect(bad.status, JSON.stringify(water)).toBe(400)
+    }
+  })
+
   test('ids that could leave the tiles folder are refused', async () => {
     for (const id of ['..', 'a..b', 'UPPER', 'a_b', '-a']) {
       const res = await putModel(encodeURIComponent(id))
