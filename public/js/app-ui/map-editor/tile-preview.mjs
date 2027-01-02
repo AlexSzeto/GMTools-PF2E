@@ -14,7 +14,7 @@ import {
 } from 'three'
 import { log } from '../../custom-ui/logger.mjs'
 import { addTileLights } from './tile-lighting.mjs'
-import { tileWater, waterGeometry } from './tile-water.mjs'
+import { createWaterMaterial, tileWater, waterGeometry } from './tile-water.mjs'
 
 /**
  * Draw `geometry` in `color` with `renderer`, seen from above at an angle
@@ -39,10 +39,7 @@ export function renderTile(
   const water = tileWater(tile)
   const waterParts = water && {
     geometry: waterGeometry(tile, water.height, geometry.boundingBox),
-    material: new MeshStandardMaterial({
-      color: water.color,
-      flatShading: true,
-    }),
+    material: createWaterMaterial(water.color),
   }
   if (waterParts) scene.add(new Mesh(waterParts.geometry, waterParts.material))
 

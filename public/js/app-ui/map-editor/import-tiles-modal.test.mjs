@@ -468,7 +468,7 @@ describe('Import Props', () => {
     }
   }
 
-  test('the props table keeps its one Colour column', async () => {
+  test('the props table has one Color column', async () => {
     const { rows } = open({
       kind: 'props',
       manage: true,
@@ -490,7 +490,8 @@ describe('Import Props', () => {
     const headers = [
       ...document.querySelectorAll('[data-import-table] th'),
     ].map((th) => th.textContent.trim())
-    expect(headers).toContain('Colour')
+    expect(headers).toContain('Color')
+    expect(headers).not.toContain('Colour')
     expect(headers).not.toContain('Extra Color')
   })
 

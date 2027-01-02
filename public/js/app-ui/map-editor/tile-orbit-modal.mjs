@@ -51,7 +51,12 @@ import { addTileLights } from './tile-lighting.mjs'
 import { loadFilamentPalette } from './palette-api.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 import { saveTileInfo } from './tiles-api.mjs'
-import { DEFAULT_WATER_COLOR, tileWater, waterGeometry } from './tile-water.mjs'
+import {
+  createWaterMaterial,
+  DEFAULT_WATER_COLOR,
+  tileWater,
+  waterGeometry,
+} from './tile-water.mjs'
 import { orbitCamera, orbitDrag } from './view-math.mjs'
 
 /** How much one wheel notch zooms. */
@@ -94,10 +99,7 @@ export function createOrbitView(
     depthWrite: false,
     side: DoubleSide,
   })
-  const waterMaterial = new MeshStandardMaterial({
-    flatShading: true,
-    side: DoubleSide,
-  })
+  const waterMaterial = createWaterMaterial()
   const waterMesh = new Mesh(new BufferGeometry(), waterMaterial)
   waterMesh.visible = false
   waterMesh.matrixAutoUpdate = false

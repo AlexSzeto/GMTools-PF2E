@@ -716,7 +716,7 @@ export function ImportTilesModal({
                           kind === 'tiles'
                             ? html`<th>Tile Color</th>
                                 <th>Extra Color</th>`
-                            : html`<th>Colour</th>`
+                            : html`<th>Color</th>`
                         }
                         ${kind === 'props' && html`<th>Scale</th>`}
                         <th>Owned</th>

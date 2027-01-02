@@ -50,7 +50,7 @@ import {
 import { addTileLights, turnSun } from './tile-lighting.mjs'
 import { drawnColor, isFloorsTile } from './color-palette.mjs'
 import { baseMatrix } from './prop-orientation.mjs'
-import { tileWater, waterGeometry } from './tile-water.mjs'
+import { createWaterMaterial, tileWater, waterGeometry } from './tile-water.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import {
   flatAxes,
@@ -238,9 +238,10 @@ outgoingLight = sRGBTransferEOTF( vec4( clamp( shadeShown, 0.0, 1.0 ), 1.0 ) ).r
  * is given (a height-shaded `material` leaves Floors out).
  *
  * A kind with water (`tileWater`) adds a second mesh after its own: the
- * water planes, placed the same way, in `plainMaterial` and the water
- * colour. Its geometry is its own (`userData.ownGeometry`), for the caller
- * to dispose.
+ * water planes, placed the same way, half see-through in the water colour
+ * (or in `waterMaterial`, when given). Its geometry, and its material unless
+ * `waterMaterial` was given, are its own (`userData.ownGeometry`,
+ * `userData.ownMaterial`), for the caller to dispose.
  *
  * @param {{
  *   map: { tiles: object[] },
@@ -319,8 +320,10 @@ export function tileMeshes(options) {
 /**
  * The water planes of one tile kind: placed like `tiles` (its instances, in
  * the same order), kept inside the kind's model `geometry`, in the water
- * colour, tinted like the tiles when selected.
- * Its geometry is its own (`userData.ownGeometry`).
+ * colour, tinted like the tiles when selected. Its geometry is its own
+ * (`userData.ownGeometry`), and so is its half see-through material
+ * (`createWaterMaterial`, `userData.ownMaterial`) unless `waterMaterial` is
+ * given.
  */
 function waterMesh(
   tiles,
@@ -328,15 +331,16 @@ function waterMesh(
   water,
   indexes,
   geometry,
-  { material, plainMaterial = material, selection = new Set(), selectedColor },
+  { waterMaterial = null, selection = new Set(), selectedColor },
 ) {
   if (!geometry.boundingBox) geometry.computeBoundingBox()
   const mesh = new InstancedMesh(
     waterGeometry(tile, water.height, geometry.boundingBox),
-    plainMaterial,
+    waterMaterial ?? createWaterMaterial(),
     indexes.length,
   )
   mesh.userData.ownGeometry = true
+  mesh.userData.ownMaterial = !waterMaterial
   const matrix = new Matrix4()
   const tint = new Color()
   indexes.forEach((index, i) => {
@@ -541,9 +545,10 @@ export function edgeMeshes(options) {
   return [edgeMesh(options), entranceMesh(options)].filter(Boolean)
 }
 
-/** Free `mesh`, and its geometry when it is its own (tile water). */
+/** Free `mesh`, and its geometry and material when they are its own (tile water). */
 function disposeMesh(mesh) {
   if (mesh.userData.ownGeometry) mesh.geometry.dispose()
+  if (mesh.userData.ownMaterial) mesh.material.dispose()
   mesh.dispose()
 }
 
@@ -911,6 +916,7 @@ export function createMapView(
             return geometries.get(id)
           },
           material,
+          waterMaterial: material,
           missingGeometry,
         })) {
           mesh.renderOrder = order

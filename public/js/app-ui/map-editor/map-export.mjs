@@ -336,6 +336,7 @@ export async function renderMapImage(
   } finally {
     for (const mesh of meshes) {
       if (mesh.userData.ownGeometry) mesh.geometry.dispose()
+      if (mesh.userData.ownMaterial) mesh.material.dispose()
       mesh.dispose()
     }
     for (const geometry of geometries.values()) geometry.dispose()

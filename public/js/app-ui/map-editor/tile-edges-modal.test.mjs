@@ -31,7 +31,7 @@ function open(tile = pillar, props = {}) {
       onClose=${() => closed.push(true)}
       onSaved=${(info) => saved.push(info)}
       loadGeometry=${async () => new BoxGeometry(1, 1, 2)}
-      drawTile=${(...args) => drawn.push(args.slice(2))}
+      drawTile=${(...args) => drawn.push(args.slice(2, 6))}
       saveInfo=${async (id, info) => {
         saved.push({ id, sent: info })
         return { id, ...info }
@@ -65,6 +65,20 @@ describe('Define Edges', () => {
         .getAttribute('aria-label'),
     ).toBe('right edge, square 2')
     await waitFor(() => expect(drawn).toEqual([['#8c8c8c', 3, 4, true]]))
+  })
+
+  test('the picture is handed the tile, so its water is drawn', async () => {
+    const tiles = []
+    const wet = { ...pillar, water: { enabled: true, height: 0.5 } }
+    render(
+      html`<${TileEdgesModal}
+        tile=${wet}
+        onClose=${() => {}}
+        loadGeometry=${async () => new BoxGeometry(1, 1, 2)}
+        drawTile=${(...args) => tiles.push(args[6])}
+      />`,
+    )
+    await waitFor(() => expect(tiles).toEqual([wet]))
   })
 
   test('drawn as the map draws it: a Floors tile brighter and not height shaded', async () => {

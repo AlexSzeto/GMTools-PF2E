@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { Box3, BoxGeometry, Color, Matrix4, Vector3 } from 'three'
 import { createTileMaterial, tileMeshes } from './map-view.mjs'
-import { DEFAULT_WATER_COLOR, tileWater, waterGeometry } from './tile-water.mjs'
+import { thumbKey } from './tile-thumbs.mjs'
+import {
+  DEFAULT_WATER_COLOR,
+  tileWater,
+  WATER_OPACITY,
+  waterGeometry,
+} from './tile-water.mjs'
 
 describe('tile water', () => {
   test('is drawn only while enabled, in the extra colour or the default', () => {
@@ -88,7 +94,12 @@ describe('tile water', () => {
     ])
     const water = meshes[1]
     expect(water.count).toBe(2)
-    expect(water.material).toBe(plain)
+    // Its own half see-through material, not the tiles'.
+    expect(water.userData.ownMaterial).toBe(true)
+    expect(water.material).not.toBe(plain)
+    expect(water.material.transparent).toBe(true)
+    expect(water.material.opacity).toBe(WATER_OPACITY)
+    expect(water.material.depthWrite).toBe(false)
     // Placed where the tile is: the turned pool covers squares 0–2 × 0–4.
     const box = new Box3()
     water.geometry.computeBoundingBox()
@@ -109,10 +120,55 @@ describe('tile water', () => {
     expect(`#${color.getHexString()}`).not.toBe('#2050a0')
     for (const mesh of meshes) {
       if (mesh.userData.ownGeometry) mesh.geometry.dispose()
+      if (mesh.userData.ownMaterial) mesh.material.dispose()
       mesh.dispose()
     }
     geometry.dispose()
     material.dispose()
     plain.dispose()
+  })
+
+  test('ghost tiles draw their water in the ghost material', () => {
+    const geometry = new BoxGeometry(2, 1, 2)
+    const ghost = createTileMaterial()
+    const meshes = tileMeshes({
+      map: { tiles: [{ tile: 'pool', x: 0, y: 0, rotation: 0 }] },
+      tiles: [
+        {
+          id: 'pool',
+          width: 4,
+          depth: 4,
+          colors: ['#7b7b80'],
+          water: { enabled: true, height: 0.5 },
+        },
+      ],
+      geometryFor: () => geometry,
+      missingGeometry: geometry,
+      material: ghost,
+      waterMaterial: ghost,
+    })
+    expect(meshes[1].material).toBe(ghost)
+    expect(meshes[1].userData.ownMaterial).toBe(false)
+    meshes[1].geometry.dispose()
+    geometry.dispose()
+    ghost.dispose()
+  })
+
+  test('a thumbnail is drawn again when the water changes', () => {
+    const pool = { id: 'pool', colors: ['#7b7b80'], triangles: 12 }
+    const keys = [
+      pool,
+      { ...pool, colors: ['#7b7b80', '#2050a0'] },
+      { ...pool, water: { enabled: true, height: 0.5 } },
+      { ...pool, water: { enabled: true, height: 0.6 } },
+      {
+        ...pool,
+        colors: ['#7b7b80', '#2050a0'],
+        water: { enabled: true, height: 0.6 },
+      },
+    ].map((tile) => thumbKey(tile))
+    // The extra colour alone changes nothing: it is not drawn without water.
+    expect(keys[1]).toBe(keys[0])
+    expect(new Set(keys.slice(1)).size).toBe(4)
   })
 })

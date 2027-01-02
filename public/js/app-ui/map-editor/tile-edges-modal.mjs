@@ -46,6 +46,7 @@ import {
 import { addTileLights } from './tile-lighting.mjs'
 import { drawnColor } from './color-palette.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
+import { createWaterMaterial, tileWater, waterGeometry } from './tile-water.mjs'
 import { saveTileInfo } from './tiles-api.mjs'
 
 /** The most and fewest pixels a square takes in the modal. */
@@ -69,7 +70,8 @@ export function squarePx(tile) {
  * its colour, the tiles' light, an orthographic camera looking straight
  * down with north up, `columns` × `rows` squares across the canvas and the
  * tile in the middle. With `shaded` it is height shaded as the map's tiles
- * are (`createTileMaterial`). Throws where WebGL is missing.
+ * are (`createTileMaterial`). `tile`, when given, adds its water plane
+ * (`tile-water.mjs`), if it has one. Throws where WebGL is missing.
  */
 export function drawTileTopDown(
   canvas,
@@ -78,10 +80,12 @@ export function drawTileTopDown(
   columns,
   rows,
   shaded = false,
+  tile = null,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   const material = createTileMaterial(shaded ? { value: HEIGHT_SHADE } : null)
   material.color.set(color)
+  let waterParts = null
   try {
     renderer.setClearColor(0x000000, 0)
     renderer.setPixelRatio(window.devicePixelRatio || 1)
@@ -91,6 +95,17 @@ export function drawTileTopDown(
     const mesh = new Mesh(geometry, material)
     mesh.scale.set(SQUARES_PER_INCH, SQUARES_PER_INCH, SQUARES_PER_INCH)
     scene.add(mesh)
+    const water = tileWater(tile)
+    if (water) {
+      geometry.computeBoundingBox()
+      waterParts = {
+        geometry: waterGeometry(tile, water.height, geometry.boundingBox),
+        material: createWaterMaterial(water.color),
+      }
+      const plane = new Mesh(waterParts.geometry, waterParts.material)
+      plane.scale.copy(mesh.scale)
+      scene.add(plane)
+    }
     const camera = new OrthographicCamera(
       -columns / 2,
       columns / 2,
@@ -106,6 +121,8 @@ export function drawTileTopDown(
     renderer.render(scene, camera)
   } finally {
     material.dispose()
+    waterParts?.geometry.dispose()
+    waterParts?.material.dispose()
     geometry.dispose()
     renderer.dispose()
   }
@@ -196,6 +213,7 @@ export function TileEdgesModal({
             tile.width + 2,
             tile.depth + 2,
             !isUnshadedTile(tile),
+            tile,
           )
         } catch (e) {
           log('map-editor', 'warn', `No edge view: ${e.message}`)

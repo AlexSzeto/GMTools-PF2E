@@ -26,6 +26,10 @@ Alex's words (2027-01-01):
 
 > Another story: 2 colored tiles (water feature). one of the two ways a tile can be two colored, the tile's rendering gets an extra XY plane that's sized to the area of the tile, using a different color. Change the tile Orbit View action to "Orbit View / Define Water", and in between the orbit rendering and modal actions (which is currently define edges), and a row of form controls, including: 1. a checkbox for enabling water, 2. a slider that determines the water plane's Z position from 0 all the way to the model's maximum Z height, 3. and color picker for selecting the tile's water color, using the same palette/custom picker in the tile/props edit/management menus. The Import/Manage Tiles table now gets a "Tile Color" column (renamed from "Colour") and "Extra Color" column, used for water (and other ways secondary colors are defined). When water (and other secondary coloring features) are not defined, this color is simply ignored.
 
+Follow-up (2027-01-02):
+
+> You can update the column on the Props table from "Colour" to "Color". Can the water plane's opacity be set to 50%? Also for completeness, please add the water rendering to the preview in the tiles list and the define edges view.
+
 ## Tasks
 
 ### Phase 1 — Water on tiles
@@ -39,6 +43,12 @@ Alex's words (2027-01-01):
   - `tile-library.mjs`: the tiles' menu item reads **Orbit View / Define Water** (props keep **Orbit View**); the modal saves from the stored tile, not the brightened Floors copy, and a save calls `onLibraryChanged`.
   - `import-tiles-modal.mjs`: the tiles table's **Colour** column becomes **Tile Color**, and a new **Extra Color** column sets `colors[1]` (select-all edits like Tile Color); a re-import keeps `water`. Props' column is unchanged. Tested in `import-tiles-modal.test.mjs`.
   - `docs/map-editor.md`: Orbit View / Define Water, the two colour columns, how water is drawn.
+- [x] Half-see-through water, water in the Tiles list and Define Edges, props' Color column
+  - `tile-water.mjs`: `WATER_OPACITY = 0.5` and `createWaterMaterial(color)`, a transparent material at that opacity that writes no depth. Water uses it everywhere it is drawn: `tileMeshes` in `map-view.mjs` (its own material per water mesh, `userData.ownMaterial`, disposed by the map view and `map-export.mjs`; ghost tiles keep their ghost material through a `waterMaterial` option), `renderTile` in `tile-preview.mjs`, and `createOrbitView` in `tile-orbit-modal.mjs`.
+  - `tile-library.mjs` `TileThumb`: redraw when `thumbKey` changes, so a saved water change shows in the Tiles list at once (it only watched the colour, triangles and rotation).
+  - `tile-edges-modal.mjs` `drawTileTopDown`: takes the tile and draws its water over the model; `TileEdgesModal` passes it.
+  - `import-tiles-modal.mjs`: the props table's **Colour** header reads **Color**.
+  - Tests: `tile-water.test.mjs` (water mesh material is transparent at 0.5), `tile-library.test.mjs` (a thumbnail redraws on a water change), `import-tiles-modal.test.mjs` (props header); `docs/map-editor.md` Water section and the review-table line.
 
 ## Implementation Details
 

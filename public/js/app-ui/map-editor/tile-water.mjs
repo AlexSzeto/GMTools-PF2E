@@ -4,11 +4,33 @@
  * Orbit View / Define Water, in the tile's extra colour (`colors[1]`). The
  * extra colour is ignored while no secondary feature is on.
  */
-import { PlaneGeometry } from 'three'
+import { DoubleSide, MeshStandardMaterial, PlaneGeometry } from 'three'
 import { SQUARES_PER_INCH } from './map-model.mjs'
 
 /** The water colour of a tile with water and no extra colour. */
 export const DEFAULT_WATER_COLOR = '#3c78b4'
+
+/** How opaque water is drawn: half see-through (Alex, 2027-01-02). */
+export const WATER_OPACITY = 0.5
+
+/**
+ * The material water is drawn in: lit like the tiles, `WATER_OPACITY`
+ * opaque, seen from both sides, and writing no depth, so what is under it
+ * shows through. White by default, for an instanced mesh's own colours.
+ *
+ * @param {string|number} [color]
+ * @returns {MeshStandardMaterial}
+ */
+export function createWaterMaterial(color = 0xffffff) {
+  return new MeshStandardMaterial({
+    color,
+    flatShading: true,
+    transparent: true,
+    opacity: WATER_OPACITY,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+}
 
 /**
  * The tile's water as it is drawn, or null when it has none.

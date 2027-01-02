@@ -31,6 +31,7 @@ import { deleteTile } from './tiles-api.mjs'
 import {
   loadPropGeometry,
   loadTileGeometry,
+  thumbKey,
   tileThumb,
 } from './tile-thumbs.mjs'
 import { SearchInput } from '../search-input.mjs'
@@ -241,7 +242,8 @@ function TileThumb({ tile, loadGeometry, prefix }) {
     return () => {
       live = false
     }
-  }, [tile.id, tile.colors?.[0], tile.triangles, tile.baseRotation?.join()])
+    // Whatever the thumbnail is drawn from, water included.
+  }, [thumbKey(tile, prefix)])
   return src
     ? html`<img class="thumb" src=${src} alt="" draggable="false" />`
     : html`<span class="thumb" aria-hidden="true" data-thumb-pending></span>`
