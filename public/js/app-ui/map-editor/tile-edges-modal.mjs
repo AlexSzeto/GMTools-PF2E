@@ -47,6 +47,7 @@ import { addTileLights } from './tile-lighting.mjs'
 import { drawnColor } from './color-palette.mjs'
 import { loadTileGeometry } from './tile-thumbs.mjs'
 import { createWaterMaterial, tileWater, waterGeometry } from './tile-water.mjs'
+import { addPaint, paintedColor } from './tile-paint.mjs'
 import { saveTileInfo } from './tiles-api.mjs'
 
 /** The most and fewest pixels a square takes in the modal. */
@@ -71,7 +72,8 @@ export function squarePx(tile) {
  * down with north up, `columns` × `rows` squares across the canvas and the
  * tile in the middle. With `shaded` it is height shaded as the map's tiles
  * are (`createTileMaterial`). `tile`, when given, adds its water plane
- * (`tile-water.mjs`), if it has one. Throws where WebGL is missing.
+ * (`tile-water.mjs`) or its painted squares (`tile-paint.mjs`), if it has
+ * them. Throws where WebGL is missing.
  */
 export function drawTileTopDown(
   canvas,
@@ -85,6 +87,7 @@ export function drawTileTopDown(
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   const material = createTileMaterial(shaded ? { value: HEIGHT_SHADE } : null)
   material.color.set(color)
+  addPaint(material, tile, paintedColor(tile))
   let waterParts = null
   try {
     renderer.setClearColor(0x000000, 0)

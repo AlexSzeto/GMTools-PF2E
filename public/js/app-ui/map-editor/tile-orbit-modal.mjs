@@ -57,6 +57,7 @@ import {
   tileWater,
   waterGeometry,
 } from './tile-water.mjs'
+import { addPaint, paintedColor } from './tile-paint.mjs'
 import { orbitCamera, orbitDrag } from './view-math.mjs'
 
 /** How much one wheel notch zooms. */
@@ -69,7 +70,8 @@ const ZOOM_STEP = 1.15
  * draws the orientation arrow (`orientation-arrow.mjs`) out of the standing
  * model's +x side, on the table at its base, in `color` and `width` CSS
  * pixels wide on screen; it is in the scene, so the model hides the part
- * behind it. `water(tile)` shows the tile's water plane (`tile-water.mjs`),
+ * behind it. `tile`, when given, draws its painted squares
+ * (`tile-paint.mjs`). `water(tile)` shows the tile's water plane (`tile-water.mjs`),
  * or none when it has none. Throws where WebGL is missing.
  *
  * @returns {{ orbit: (dx: number, dy: number) => void, zoom: (factor: number) => void, orient: (rotation: number[]) => void, water: (tile: object|null) => void, dispose: () => void }}
@@ -79,7 +81,7 @@ export function createOrbitView(
   geometry,
   color,
   rotation = null,
-  { arrow = null } = {},
+  { arrow = null, tile = null } = {},
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setClearColor(0x000000, 0)
@@ -88,6 +90,7 @@ export function createOrbitView(
   const scene = new Scene()
   addTileLights(scene)
   const material = new MeshStandardMaterial({ color, flatShading: true })
+  addPaint(material, tile, paintedColor(tile))
   const mesh = new Mesh(geometry, material)
   mesh.matrixAutoUpdate = false
   scene.add(mesh)
@@ -318,6 +321,7 @@ export function TileOrbitModal({
                 color: opaque(theme.colors.primary.background),
                 width: parseFloat(theme.border.width) || 2,
               },
+              tile: defineWater ? tile : null,
             },
           )
         } catch (e) {

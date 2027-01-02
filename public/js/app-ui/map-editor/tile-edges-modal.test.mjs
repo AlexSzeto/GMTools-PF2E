@@ -344,6 +344,16 @@ describe('re-importing a tile', () => {
     edges: { top: [0], right: [], bottom: [], left: [] },
   }
 
+  test('keeps its painted squares when its footprint is the same, and drops them when not', () => {
+    const painted = { ...pillar, painted: [[0, 1]] }
+    expect(rowFor(file, model(1, 2), null, painted).info.painted).toEqual([
+      [0, 1],
+    ])
+    expect('painted' in rowFor(file, model(2, 2), null, painted).info).toBe(
+      false,
+    )
+  })
+
   test('keeps its water and extra colour', () => {
     const wet = {
       ...pillar,

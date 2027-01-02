@@ -69,7 +69,7 @@
       "minItems": 1,
       "maxItems": 2,
       "default": ["#8c8c8c"],
-      "description": "Print colours: the tile colour, then an optional extra colour, drawn only by a secondary feature such as water",
+      "description": "Print colours: the tile colour, then an optional extra colour, drawn only by a secondary feature (water or painted squares)",
       "items": {
         "type": "string",
         "pattern": "^#[0-9a-fA-F]{6}$"
@@ -144,6 +144,21 @@
         "entrance": {
           "type": "boolean",
           "description": "The tile is an entrance: a circle in its middle, and every edge a stub that joins nothing"
+        }
+      }
+    },
+    "painted": {
+      "type": "array",
+      "maxItems": 2304,
+      "description": "Squares painted in Define Edges / Multicolor, [x, y] on the unturned tile from the top left: every surface above or below one is drawn in the extra colour (colors[1]). Never with water on",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 47
         }
       }
     },

@@ -32,6 +32,7 @@ Small improvements to GM Tools after the Battle Map Editor merged, starting with
 - [ ] `automatic-walling.md` — Automatic Walling
 - [ ] `selection-rotation.md` — Selection Rotation
 - [ ] `water-tiles.md` — Water Tiles
+- [ ] `painted-squares.md` — Painted Squares (Multicolor Tiles)
 
 ## Tickets
 

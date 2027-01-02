@@ -15,11 +15,13 @@ import {
 import { log } from '../../custom-ui/logger.mjs'
 import { addTileLights } from './tile-lighting.mjs'
 import { createWaterMaterial, tileWater, waterGeometry } from './tile-water.mjs'
+import { addPaint, paintedColor } from './tile-paint.mjs'
 
 /**
  * Draw `geometry` in `color` with `renderer`, seen from above at an angle
  * and framed to fit, in the tiles' light (tile-lighting.mjs). `background` null leaves it transparent.
- * `tile`, when given, adds its water plane (`tile-water.mjs`), if it has one.
+ * `tile`, when given, adds its water plane (`tile-water.mjs`) or its painted
+ * squares (`tile-paint.mjs`), if it has them.
  * @returns {{ dispose: () => void }} The materials, for the caller to dispose
  */
 export function renderTile(
@@ -34,6 +36,7 @@ export function renderTile(
   if (background) scene.background = new Color(background)
   addTileLights(scene)
   const material = new MeshStandardMaterial({ color, flatShading: true })
+  addPaint(material, tile, paintedColor(tile))
   scene.add(new Mesh(geometry, material))
   geometry.computeBoundingBox()
   const water = tileWater(tile)

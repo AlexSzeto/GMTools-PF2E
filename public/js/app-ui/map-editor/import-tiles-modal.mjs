@@ -104,6 +104,12 @@ export function rowFor(file, model, glb, existing) {
         ? { edges: existing.edges }
         : {}),
       ...(existing?.water ? { water: existing.water } : {}),
+      // Painted squares, like edges, only fit the footprint they were set on.
+      ...(existing?.painted &&
+      existing.width === model.width &&
+      existing.depth === model.depth
+        ? { painted: existing.painted }
+        : {}),
     },
   }
 }

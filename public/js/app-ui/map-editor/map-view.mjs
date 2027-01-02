@@ -51,6 +51,7 @@ import { addTileLights, turnSun } from './tile-lighting.mjs'
 import { drawnColor, isFloorsTile } from './color-palette.mjs'
 import { baseMatrix } from './prop-orientation.mjs'
 import { createWaterMaterial, tileWater, waterGeometry } from './tile-water.mjs'
+import { addPaint, paintedColor, paintedSquares } from './tile-paint.mjs'
 import { loadPropGeometry, loadTileGeometry } from './tile-thumbs.mjs'
 import {
   flatAxes,
@@ -237,6 +238,11 @@ outgoingLight = sRGBTransferEOTF( vec4( clamp( shadeShown, 0.0, 1.0 ), 1.0 ) ).r
  * A kind whose tile `isUnshadedTile` is drawn with `plainMaterial` when one
  * is given (a height-shaded `material` leaves Floors out).
  *
+ * A kind with painted squares (`tile-paint.mjs`) is drawn in its own copy
+ * of its material (`addPaint`, `userData.ownMaterial`), its selected copies
+ * in a mesh of their own so the painted colour can be tinted too; `paint:
+ * false` (ghost tiles) draws it plain.
+ *
  * A kind with water (`tileWater`) adds a second mesh after its own: the
  * water planes, placed the same way, half see-through in the water colour
  * (or in `waterMaterial`, when given). Its geometry, and its material unless
@@ -265,6 +271,7 @@ export function tileMeshes(options) {
     missingGeometry,
     selection = new Set(),
     selectedColor = null,
+    paint = true,
   } = options
   const matrix = new Matrix4()
   const turn = new Quaternion()
@@ -283,16 +290,42 @@ export function tileMeshes(options) {
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(index)
   })
-  const meshes = []
+  // A painted kind draws its selected copies apart, with the painted
+  // colour tinted too: the colour is one per material.
+  const parts = []
   for (const [id, indexes] of groups) {
+    const tile = id === null ? null : lib.get(id)
+    const painted = paint && paintedSquares(tile).length > 0
+    const chosen =
+      painted && selectedColor
+        ? indexes.filter((index) => selection.has(index))
+        : []
+    const rest = indexes.filter((index) => !chosen.includes(index))
+    if (rest.length)
+      parts.push({ id, tile, indexes: rest, painted, selected: false })
+    if (chosen.length)
+      parts.push({ id, tile, indexes: chosen, painted, selected: true })
+  }
+  const meshes = []
+  for (const { id, tile, indexes, painted, selected } of parts) {
     const geometry = id === null ? missingGeometry : geometryFor(id)
     if (!geometry) continue
-    const tile = id === null ? null : lib.get(id)
+    const base = isUnshadedTile(tile) ? plainMaterial : material
     const mesh = new InstancedMesh(
       geometry,
-      isUnshadedTile(tile) ? plainMaterial : material,
+      painted
+        ? addPaint(
+            base.clone(),
+            tile,
+            selected
+              ? new Color(paintedColor(tile)).lerp(selectedColor, SELECTED_MIX)
+              : paintedColor(tile),
+            base,
+          )
+        : base,
       indexes.length,
     )
+    mesh.userData.ownMaterial = painted
     indexes.forEach((index, i) => {
       const placed = map.tiles[index]
       const { w, d } = footprint(tile ?? {}, placed.rotation)
@@ -917,6 +950,7 @@ export function createMapView(
           },
           material,
           waterMaterial: material,
+          paint: false,
           missingGeometry,
         })) {
           mesh.renderOrder = order
